@@ -27,3 +27,34 @@ configuration, the SQLite store, foundation migrations (users, audit,
 settings), structured logging, metrics, health checks, and the CLI
 skeleton (`init`, `health`, `version`, `healthcheck`). Domain modules
 land in later slices on top of this base.
+
+## Quick start
+
+Requires Python 3.10 or newer.
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+pip install -e ".[dev]"
+hoofline --db yard.db init
+hoofline --db yard.db health
+hoofline version
+```
+
+Every command accepts `--db PATH` (or the `HOOFLINE_DB` environment
+variable) and `--json` for machine-readable output on stdout. Human
+output goes to stdout as plain text; structured logs go to stderr as
+JSON, so piping stdout never mixes log lines into data.
+
+## Exit codes
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | success |
+| 1 | unexpected internal error |
+| 2 | usage or validation error |
+| 3 | record not found |
+| 4 | conflict with existing state |
+| 5 | permission denied |
+| 6 | database or storage error |
+| 7 | configuration error |
