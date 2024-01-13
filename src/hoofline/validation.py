@@ -53,3 +53,55 @@ def require_int(
     if maximum is not None and value > maximum:
         raise ValidationError(f"{field} is above maximum", detail=f"{value} > {maximum}")
     return value
+
+
+def require_actor(value: str) -> str:
+    """Every mutation names its actor; blank actors are rejected."""
+    return require_text(value, "actor", max_length=MAX_NAME)
+
+
+def require_money_cents(value: int, field: str, *, allow_negative: bool = False) -> int:
+    """Money is integer USD cents; floats and bools are rejected."""
+    cents = require_int(value, field)
+    if not allow_negative and cents < 0:
+        raise ValidationError(f"{field} must not be negative", detail=str(cents))
+    return cents
+
+
+def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
+    """Return ``value`` if it is exactly one of ``choices``."""
+    cleaned = require_text(value, field, max_length=MAX_NAME)
+    if cleaned not in choices:
+        raise ValidationError(
+            f"{field} must be one of {', '.join(choices)}",
+            detail=cleaned,
+        )
+    return cleaned
+
+
+def parse_iso_date(value: str, field: str) -> str:
+    """Validate an ISO ``YYYY-MM-DD`` date, returning it normalized."""
+    from datetime import date
+
+    cleaned = require_text(value, field, max_length=10)
+    try:
+        parsed = date.fromisoformat(cleaned)
+    except ValueError:
+        raise ValidationError(f"{field} must be an ISO date", detail=cleaned) from None
+    if parsed.isoformat() != cleaned:
+        raise ValidationError(f"{field} must be YYYY-MM-DD", detail=cleaned)
+    return cleaned
+
+
+def parse_iso_datetime(value: str, field: str) -> str:
+    """Validate an ISO datetime with timezone, normalized to UTC text."""
+    from datetime import datetime, timezone
+
+    cleaned = require_text(value, field, max_length=40)
+    try:
+        parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValidationError(f"{field} must be an ISO datetime", detail=cleaned) from None
+    if parsed.tzinfo is None:
+        raise ValidationError(f"{field} must carry a timezone", detail=cleaned)
+    return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
