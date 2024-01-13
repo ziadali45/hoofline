@@ -12,7 +12,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from hoofline.errors import ConfigError
+from hoofline.errors import ConfigError, ValidationError
+from hoofline.validation import require_choice, require_int, require_text
 
 ENV_DB = "HOOFLINE_DB"
 ENV_LOG_LEVEL = "HOOFLINE_LOG_LEVEL"
@@ -35,16 +36,19 @@ class Config:
     yard_name: str = "Hoofline Yard"
 
     def __post_init__(self) -> None:
-        if self.log_level not in LOG_LEVELS:
-            raise ConfigError(f"log level must be one of {LOG_LEVELS}", detail=self.log_level)
-        if not MIN_BUSY_TIMEOUT_MS <= self.busy_timeout_ms <= MAX_BUSY_TIMEOUT_MS:
-            raise ConfigError(
-                "busy timeout out of range",
-                detail=f"{self.busy_timeout_ms} not in "
-                f"[{MIN_BUSY_TIMEOUT_MS}, {MAX_BUSY_TIMEOUT_MS}]",
+        try:
+            object.__setattr__(
+                self, "log_level", require_choice(self.log_level, "log level", LOG_LEVELS)
             )
-        if not self.yard_name.strip():
-            raise ConfigError("yard name must not be blank")
+            require_int(
+                self.busy_timeout_ms,
+                "busy timeout",
+                minimum=MIN_BUSY_TIMEOUT_MS,
+                maximum=MAX_BUSY_TIMEOUT_MS,
+            )
+            object.__setattr__(self, "yard_name", require_text(self.yard_name, "yard name"))
+        except ValidationError as exc:
+            raise ConfigError(exc.message, detail=exc.detail) from None
         if str(self.db_path).strip() in ("", "."):
             raise ConfigError("database path must not be blank")
 

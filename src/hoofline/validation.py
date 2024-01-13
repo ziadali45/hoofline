@@ -6,6 +6,8 @@ exactly acceptable or the operation stops.
 
 from __future__ import annotations
 
+from datetime import date, datetime, timezone
+
 from hoofline.errors import ValidationError
 
 MAX_TEXT = 500
@@ -81,8 +83,6 @@ def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
 
 def parse_iso_date(value: str, field: str) -> str:
     """Validate an ISO ``YYYY-MM-DD`` date, returning it normalized."""
-    from datetime import date
-
     cleaned = require_text(value, field, max_length=10)
     try:
         parsed = date.fromisoformat(cleaned)
@@ -95,8 +95,6 @@ def parse_iso_date(value: str, field: str) -> str:
 
 def parse_iso_datetime(value: str, field: str) -> str:
     """Validate an ISO datetime with timezone, normalized to UTC text."""
-    from datetime import datetime, timezone
-
     cleaned = require_text(value, field, max_length=40)
     try:
         parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
