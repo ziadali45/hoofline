@@ -52,3 +52,18 @@ def test_actor_money_and_choice() -> None:
     assert require_choice("full", "livery", ("full", "grass")) == "full"
     with pytest.raises(ValidationError):
         require_choice("diy", "livery", ("full", "grass"))
+
+
+def test_iso_date_strict() -> None:
+    assert parse_iso_date("2026-02-28", "due") == "2026-02-28"
+    for bad in ("2026-2-8", "28/02/2026", "2026-02-30", ""):
+        with pytest.raises(ValidationError):
+            parse_iso_date(bad, "due")
+
+
+def test_iso_datetime_requires_timezone_and_normalizes_utc() -> None:
+    assert parse_iso_datetime("2026-01-01T12:00:00+02:00", "at") == "2026-01-01T10:00:00Z"
+    assert parse_iso_datetime("2026-01-01T10:00:00Z", "at") == "2026-01-01T10:00:00Z"
+    for bad in ("2026-01-01T10:00:00", "tomorrow", ""):
+        with pytest.raises(ValidationError):
+            parse_iso_datetime(bad, "at")
