@@ -52,3 +52,44 @@ class RecordMeta:
             updated_at=at or utc_now_iso(),
             updated_by=require_actor(actor),
         )
+
+
+@dataclass(frozen=True)
+class Page:
+    """A validated page request; ``limit``/``offset`` feed bound SQL."""
+
+    limit: int = DEFAULT_PAGE_SIZE
+    offset: int = 0
+
+    def __post_init__(self) -> None:
+        require_int(self.limit, "limit", minimum=1, maximum=MAX_PAGE_SIZE)
+        require_int(self.offset, "offset", minimum=0)
+
+
+def require_sort(value: str, allowed: tuple[str, ...]) -> tuple[str, bool]:
+    """Validate ``field`` or ``-field`` against an allow-list.
+
+    Returns ``(field, descending)``. The field never reaches SQL as
+    raw text: callers map it through their own column allow-list.
+    """
+    cleaned = value.strip()
+    descending = cleaned.startswith("-")
+    field = cleaned[1:] if descending else cleaned
+    if field not in allowed:
+        raise ValidationError(
+            f"sort must be one of {', '.join(allowed)}",
+            detail=value,
+        )
+    return field, descending
+
+
+def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:
+    """Wrap one page of row dicts with its total for JSON output."""
+    require_int(total, "total", minimum=0)
+    return {
+        "items": rows,
+        "total": total,
+        "limit": page.limit,
+        "offset": page.offset,
+        "has_more": page.offset + len(rows) < total,
+    }
