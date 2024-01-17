@@ -14,8 +14,9 @@ import sqlite3
 from pathlib import Path
 from types import TracebackType
 
-from hoofline.config import DEFAULT_BUSY_TIMEOUT_MS
-from hoofline.errors import StorageError
+from hoofline.config import DEFAULT_BUSY_TIMEOUT_MS, MAX_BUSY_TIMEOUT_MS, MIN_BUSY_TIMEOUT_MS
+from hoofline.errors import StorageError, ValidationError
+from hoofline.validation import require_int
 
 
 class Store:
@@ -23,7 +24,15 @@ class Store:
 
     def __init__(self, path: Path, *, busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS) -> None:
         self.path = path
-        self.busy_timeout_ms = busy_timeout_ms
+        try:
+            self.busy_timeout_ms = require_int(
+                busy_timeout_ms,
+                "busy timeout",
+                minimum=MIN_BUSY_TIMEOUT_MS,
+                maximum=MAX_BUSY_TIMEOUT_MS,
+            )
+        except ValidationError as exc:
+            raise StorageError(exc.message, detail=exc.detail) from None
         self._conn: sqlite3.Connection | None = None
 
     @property
@@ -126,7 +135,3 @@ class _Transaction:
         except sqlite3.Error as err:
             raise StorageError("cannot finish transaction", detail=str(err)) from None
 
-
-def transaction(store: Store) -> _Transaction:
-    """Context manager wrapping one atomic write unit on ``store``."""
-    return _Transaction(store)
