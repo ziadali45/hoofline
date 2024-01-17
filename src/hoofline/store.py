@@ -92,3 +92,41 @@ class Store:
     ) -> dict[str, object] | None:
         rows = self.query(sql, params)
         return rows[0] if rows else None
+
+    def transaction(self) -> _Transaction:
+        """One atomic ``BEGIN IMMEDIATE`` write unit; see module docs."""
+        return _Transaction(self)
+
+
+class _Transaction:
+    """``BEGIN IMMEDIATE`` unit of work: commit or roll back whole."""
+
+    def __init__(self, store: Store) -> None:
+        self._store = store
+
+    def __enter__(self) -> sqlite3.Connection:
+        conn = self._store.conn
+        if conn.in_transaction:
+            raise StorageError("nested transactions are not supported")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+        except sqlite3.Error as exc:
+            raise StorageError("cannot begin transaction", detail=str(exc)) from None
+        return conn
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        conn = self._store.conn
+        try:
+            conn.execute("ROLLBACK" if exc_type is not None else "COMMIT")
+        except sqlite3.Error as err:
+            raise StorageError("cannot finish transaction", detail=str(err)) from None
+
+
+def transaction(store: Store) -> _Transaction:
+    """Context manager wrapping one atomic write unit on ``store``."""
+    return _Transaction(store)
