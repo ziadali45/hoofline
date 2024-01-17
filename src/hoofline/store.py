@@ -46,3 +46,49 @@ class Store:
         self._conn = conn
         self._apply_pragmas()
         return self
+
+    def _apply_pragmas(self) -> None:
+        conn = self.conn
+        try:
+            mode = conn.execute("PRAGMA journal_mode=WAL").fetchone()
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute(f"PRAGMA busy_timeout={int(self.busy_timeout_ms)}")
+            conn.execute("PRAGMA synchronous=NORMAL")
+        except sqlite3.Error as exc:
+            raise StorageError("cannot configure database", detail=str(exc)) from None
+        if mode is None or str(mode[0]).lower() != "wal":
+            raise StorageError("database did not enter WAL mode", detail=str(self.path))
+        if self.path.exists():
+            os.chmod(self.path, 0o600)
+
+    def close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
+    def __enter__(self) -> Store:
+        return self.open()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def query(
+        self, sql: str, params: tuple[object, ...] = ()
+    ) -> list[dict[str, object]]:
+        """Run a read with bound parameters; returns row dicts."""
+        try:
+            rows = self.conn.execute(sql, params).fetchall()
+        except sqlite3.Error as exc:
+            raise StorageError("query failed", detail=str(exc)) from None
+        return [dict(row) for row in rows]
+
+    def query_one(
+        self, sql: str, params: tuple[object, ...] = ()
+    ) -> dict[str, object] | None:
+        rows = self.query(sql, params)
+        return rows[0] if rows else None
