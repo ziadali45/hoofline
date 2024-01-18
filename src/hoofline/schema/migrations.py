@@ -51,3 +51,26 @@ _MIGRATION_0001 = Migration(
         "CREATE INDEX idx_users_role ON users (role, is_active)",
     ),
 )
+
+
+_MIGRATION_0002 = Migration(
+    version=2,
+    name="audit_log",
+    statements=(
+        """
+        CREATE TABLE audit_log (
+            id INTEGER PRIMARY KEY,
+            at TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            detail_json TEXT NOT NULL DEFAULT '{}',
+            prev_hash TEXT NOT NULL,
+            entry_hash TEXT NOT NULL UNIQUE
+        )
+        """,
+        "CREATE INDEX idx_audit_entity ON audit_log (entity_type, entity_id, id)",
+        "CREATE INDEX idx_audit_actor ON audit_log (actor, id)",
+    ),
+)
