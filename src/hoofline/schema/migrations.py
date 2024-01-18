@@ -28,3 +28,26 @@ class Migration:
     def checksum(self) -> str:
         joined = "\n".join(statement.strip() for statement in self.statements)
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
+
+
+_MIGRATION_0001 = Migration(
+    version=1,
+    name="users",
+    statements=(
+        """
+        CREATE TABLE users (
+            id INTEGER PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN
+                ('owner', 'manager', 'staff', 'instructor', 'viewer')),
+            is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+            created_at TEXT NOT NULL,
+            created_by TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            updated_by TEXT NOT NULL
+        )
+        """,
+        "CREATE INDEX idx_users_role ON users (role, is_active)",
+    ),
+)
