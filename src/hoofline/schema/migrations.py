@@ -101,3 +101,49 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     applied_at TEXT NOT NULL
 )
 """
+
+
+def _applied(store: Store) -> dict[int, str]:
+    store.conn.execute(_REGISTRY_DDL)
+    rows = store.query("SELECT version, checksum FROM schema_migrations ORDER BY version")
+    return {int(str(row["version"])): str(row["checksum"]) for row in rows}
+
+
+def current_version(store: Store) -> int:
+    """Highest applied migration version, or 0 on a fresh database."""
+    applied = _applied(store)
+    return max(applied) if applied else 0
+
+
+def apply_migrations(store: Store) -> list[int]:
+    """Apply pending migrations in order; returns versions applied now.
+
+    Already-applied migrations are checksum-verified: editing a
+    shipped migration is a storage error, never a silent re-run.
+    Each migration commits atomically with its registry row.
+    """
+    versions = [migration.version for migration in MIGRATIONS]
+    if versions != sorted(set(versions)):
+        raise StorageError("migration versions must be unique and ascending")
+    applied = _applied(store)
+    known = {migration.version: migration for migration in MIGRATIONS}
+    for version, checksum in applied.items():
+        migration = known.get(version)
+        if migration is None:
+            raise StorageError("database has unknown migration", detail=str(version))
+        if migration.checksum != checksum:
+            raise StorageError("migration checksum drift", detail=migration.name)
+    done: list[int] = []
+    for migration in MIGRATIONS:
+        if migration.version in applied:
+            continue
+        with store.transaction() as conn:
+            for statement in migration.statements:
+                conn.execute(statement)
+            conn.execute(
+                "INSERT INTO schema_migrations (version, name, checksum, applied_at)"
+                " VALUES (?, ?, ?, ?)",
+                (migration.version, migration.name, migration.checksum, utc_now_iso()),
+            )
+        done.append(migration.version)
+    return done
