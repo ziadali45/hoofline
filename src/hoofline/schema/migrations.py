@@ -74,3 +74,30 @@ _MIGRATION_0002 = Migration(
         "CREATE INDEX idx_audit_actor ON audit_log (actor, id)",
     ),
 )
+
+
+_MIGRATION_0003 = Migration(
+    version=3,
+    name="settings",
+    statements=(
+        """
+        CREATE TABLE settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            updated_by TEXT NOT NULL
+        )
+        """,
+    ),
+)
+
+MIGRATIONS: tuple[Migration, ...] = (_MIGRATION_0001, _MIGRATION_0002, _MIGRATION_0003)
+
+_REGISTRY_DDL = """
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    checksum TEXT NOT NULL,
+    applied_at TEXT NOT NULL
+)
+"""
