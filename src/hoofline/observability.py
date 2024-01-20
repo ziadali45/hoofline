@@ -46,3 +46,22 @@ def configure_logging(level: str = "INFO") -> None:
 def get_logger(name: str = "hoofline") -> Any:
     """Return a bound structlog logger for ``name``."""
     return structlog.get_logger(name)
+
+
+def bind_context(**fields: object) -> None:
+    """Bind fields (actor, command) onto every later log line."""
+    structlog.contextvars.bind_contextvars(**fields)
+
+
+def clear_context() -> None:
+    """Drop all bound context; called between CLI invocations."""
+    structlog.contextvars.clear_contextvars()
+
+
+def log_event(event: str, *, level: str = "info", **fields: object) -> None:
+    """Emit one structured event at ``level`` with extra fields."""
+    logger = get_logger()
+    method = getattr(logger, level.lower(), None)
+    if method is None:
+        raise ValueError(f"unknown log level: {level}")
+    method(event, **fields)
