@@ -1,0 +1,50 @@
+"""In-process metrics: counters and duration observations.
+
+Deliberately tiny: the CLI is short-lived, so metrics summarize one
+invocation (commands run, rows written, milliseconds spent) for the
+health/report output instead of feeding an external collector.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from hoofline.errors import ValidationError
+from hoofline.validation import require_text
+
+
+class Metrics:
+    """Thread-safe counters plus named duration samples."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._counters: dict[str, int] = {}
+        self._durations: dict[str, list[float]] = {}
+
+    def increment(self, name: str, amount: int = 1) -> int:
+        """Add ``amount`` to counter ``name``; returns the new total."""
+        key = require_text(name, "metric name", max_length=80)
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount == 0:
+            raise ValidationError("metric amount must be a nonzero integer")
+        with self._lock:
+            self._counters[key] = self._counters.get(key, 0) + amount
+            return self._counters[key]
+
+    def observe_ms(self, name: str, milliseconds: float) -> None:
+        key = require_text(name, "metric name", max_length=80)
+        if milliseconds < 0:
+            raise ValidationError("duration must not be negative")
+        with self._lock:
+            self._durations.setdefault(key, []).append(float(milliseconds))
+
+    @contextmanager
+    def timed(self, name: str) -> Iterator[None]:
+        """Time the wrapped block and record it under ``name``."""
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.observe_ms(name, (time.perf_counter() - start) * 1000.0)
