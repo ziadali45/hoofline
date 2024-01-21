@@ -48,3 +48,27 @@ class Metrics:
             yield
         finally:
             self.observe_ms(name, (time.perf_counter() - start) * 1000.0)
+
+    def snapshot(self) -> dict[str, object]:
+        """JSON-ready summary: counters and duration aggregates."""
+        with self._lock:
+            counters = dict(sorted(self._counters.items()))
+            durations = {
+                name: {
+                    "count": len(samples),
+                    "total_ms": round(sum(samples), 3),
+                    "max_ms": round(max(samples), 3),
+                }
+                for name, samples in sorted(self._durations.items())
+            }
+        return {"counters": counters, "durations": durations}
+
+    def render_text(self) -> str:
+        """One ``name value`` line per counter and duration total."""
+        with self._lock:
+            lines = [f"{n} {v}" for n, v in sorted(self._counters.items())]
+            lines += [
+                f"{n}_ms_total {round(sum(s), 3)}"
+                for n, s in sorted(self._durations.items())
+            ]
+        return "\n".join(lines)
