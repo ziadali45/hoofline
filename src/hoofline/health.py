@@ -7,8 +7,11 @@ pass; a check that cannot run reports ``error`` with the reason.
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 
+from hoofline import __version__
+from hoofline.schema import MIGRATIONS, current_version
 from hoofline.store import Store
 
 MIN_FREE_BYTES = 10 * 1024 * 1024
@@ -39,3 +42,39 @@ def check_database(store: Store) -> Check:
     if fk:
         return Check("database", "error", f"{len(fk)} foreign key violations")
     return Check("database", "ok", "integrity ok, foreign keys consistent")
+
+
+def check_schema(store: Store) -> Check:
+    """Applied schema version matches the newest known migration."""
+    try:
+        applied = current_version(store)
+    except Exception as exc:
+        return Check("schema", "error", str(exc))
+    latest = MIGRATIONS[-1].version
+    if applied == 0:
+        return Check("schema", "error", "database not initialized; run init")
+    if applied < latest:
+        return Check("schema", "warn", f"schema at {applied}, latest is {latest}; run init")
+    return Check("schema", "ok", f"schema version {applied}")
+
+
+def check_disk(store: Store) -> Check:
+    """Free space beside the database file."""
+    try:
+        free = shutil.disk_usage(store.path.parent).free
+    except OSError as exc:
+        return Check("disk", "error", str(exc))
+    if free < MIN_FREE_BYTES:
+        return Check("disk", "warn", f"only {free} bytes free")
+    return Check("disk", "ok", f"{free} bytes free")
+
+
+def health_report(store: Store) -> dict[str, object]:
+    """Aggregate all checks; ``ok`` only when every check passes."""
+    checks = [check_database(store), check_schema(store), check_disk(store)]
+    return {
+        "ok": all(check.status == "ok" for check in checks),
+        "version": __version__,
+        "database": str(store.path),
+        "checks": [check.to_dict() for check in checks],
+    }
