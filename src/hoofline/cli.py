@@ -69,3 +69,21 @@ def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
     }
     text = f"initialized {config.db_path} (schema {version}, yard: {config.yard_name})"
     return payload, text, 0
+
+
+def _cmd_health(args: argparse.Namespace, *, strict: bool) -> tuple[dict[str, object], str, int]:
+    config = from_env(db_override=args.db)
+    configure_logging(config.log_level)
+    bind_context(command="healthcheck" if strict else "health")
+    with Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms) as store:
+        report = health_report(store)
+    checks = report["checks"]
+    lines = [f"health: {'ok' if report['ok'] else 'NOT OK'} (version {__version__})"]
+    if isinstance(checks, list):
+        lines += [f"  {c['name']}: {c['status']} - {c['detail']}" for c in checks]
+    exit_code = 0 if report["ok"] or not strict else 6
+    return report, "\n".join(lines), exit_code
+
+
+def _cmd_version(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
+    return {"version": __version__}, f"hoofline {__version__}", 0
