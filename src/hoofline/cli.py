@@ -39,3 +39,33 @@ def _emit(payload: dict[str, object], *, as_json: bool, text: str) -> None:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         print(text)
+
+
+def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
+    actor = require_actor(args.actor)
+    config = from_env(db_override=args.db)
+    configure_logging(config.log_level)
+    bind_context(actor=actor, command="init")
+    with Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms) as store:
+        applied = apply_migrations(store)
+        from hoofline.records import utc_now_iso
+
+        stamp = utc_now_iso()
+        with store.transaction() as conn:
+            conn.execute(
+                "INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT(key) DO UPDATE SET value=excluded.value,"
+                " updated_at=excluded.updated_at, updated_by=excluded.updated_by",
+                ("yard_name", config.yard_name, stamp, actor),
+            )
+        version = current_version(store)
+    log_event("yard_initialized", database=str(config.db_path), applied=applied)
+    payload: dict[str, object] = {
+        "ok": True,
+        "database": str(config.db_path),
+        "yard_name": config.yard_name,
+        "schema_version": version,
+        "migrations_applied": applied,
+    }
+    text = f"initialized {config.db_path} (schema {version}, yard: {config.yard_name})"
+    return payload, text, 0
