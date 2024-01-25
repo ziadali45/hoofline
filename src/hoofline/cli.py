@@ -87,3 +87,32 @@ def _cmd_health(args: argparse.Namespace, *, strict: bool) -> tuple[dict[str, ob
 
 def _cmd_version(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
     return {"version": __version__}, f"hoofline {__version__}", 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point; returns the process exit code (never raises)."""
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == "init":
+            payload, text, code = _cmd_init(args)
+        elif args.command == "health":
+            payload, text, code = _cmd_health(args, strict=False)
+        elif args.command == "healthcheck":
+            payload, text, code = _cmd_health(args, strict=True)
+        elif args.command == "version":
+            payload, text, code = _cmd_version(args)
+        else:  # argparse restricts choices; this guards future edits
+            raise HooflineError(f"unknown command: {args.command}")
+    except HooflineError as err:
+        if args.json:
+            print(json.dumps(err.to_dict(), sort_keys=True), file=sys.stderr)
+        else:
+            detail = f" ({err.detail})" if err.detail else ""
+            print(f"error [{err.code}]: {err.message}{detail}", file=sys.stderr)
+        return err.exit_code
+    except BrokenPipeError:
+        return 1
+    finally:
+        clear_context()
+    _emit(payload, as_json=args.json, text=text)
+    return code
