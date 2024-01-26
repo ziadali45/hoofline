@@ -8,7 +8,9 @@ pasted logic visible so it gets extracted into a shared helper.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import sys
 from pathlib import Path
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
@@ -50,3 +52,24 @@ def find_duplicates(root: Path, block: int) -> list[str]:
                     f"{path}:{chunk[0][0]} duplicates {first[0]}:{first[1]}"
                 )
     return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--block", type=int, default=8)
+    args = parser.parse_args(argv)
+    if args.block < 3:
+        parser.error("--block must be at least 3")
+    problems = find_duplicates(Path(args.root), args.block)
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"duplication: {len(problems)} repeated blocks", file=sys.stderr)
+        return 1
+    print("duplication: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
