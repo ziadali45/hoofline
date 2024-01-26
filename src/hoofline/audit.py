@@ -53,3 +53,17 @@ def append_audit(
         (stamp, who, action, entity_type, str(entity_id), detail_json, prev_hash, entry_hash),
     )
     return entry_hash
+
+
+def verify_chain(rows: list[dict[str, object]]) -> bool:
+    """True when every row links to and hashes from its predecessor."""
+    prev_hash = GENESIS_HASH
+    for row in rows:
+        expected = _entry_hash(
+            prev_hash, str(row["at"]), str(row["actor"]), str(row["action"]),
+            str(row["entity_type"]), str(row["entity_id"]), str(row["detail_json"]),
+        )
+        if row["prev_hash"] != prev_hash or row["entry_hash"] != expected:
+            return False
+        prev_hash = expected
+    return True

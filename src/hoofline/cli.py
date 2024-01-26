@@ -12,10 +12,12 @@ import json
 import sys
 
 from hoofline import __version__
-from hoofline.config import from_env
+from hoofline.audit import append_audit
+from hoofline.config import Config, from_env
 from hoofline.errors import HooflineError
 from hoofline.health import health_report
 from hoofline.observability import bind_context, clear_context, configure_logging, log_event
+from hoofline.records import utc_now_iso
 from hoofline.schema import apply_migrations, current_version
 from hoofline.store import Store
 from hoofline.validation import require_actor
@@ -41,15 +43,19 @@ def _emit(payload: dict[str, object], *, as_json: bool, text: str) -> None:
         print(text)
 
 
-def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
-    actor = require_actor(args.actor)
+def _configured_store(args: argparse.Namespace, command: str) -> tuple[Config, Store]:
     config = from_env(db_override=args.db)
     configure_logging(config.log_level)
-    bind_context(actor=actor, command="init")
-    with Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms) as store:
-        applied = apply_migrations(store)
-        from hoofline.records import utc_now_iso
+    bind_context(command=command)
+    return config, Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms)
 
+
+def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
+    actor = require_actor(args.actor)
+    config, store = _configured_store(args, "init")
+    bind_context(actor=actor)
+    with store:
+        applied = apply_migrations(store)
         stamp = utc_now_iso()
         with store.transaction() as conn:
             conn.execute(
@@ -58,6 +64,8 @@ def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
                 " updated_at=excluded.updated_at, updated_by=excluded.updated_by",
                 ("yard_name", config.yard_name, stamp, actor),
             )
+            append_audit(conn, actor=actor, action="yard.init", entity_type="yard",
+                         entity_id="settings", detail={"applied": applied}, at=stamp)
         version = current_version(store)
     log_event("yard_initialized", database=str(config.db_path), applied=applied)
     payload: dict[str, object] = {
@@ -72,10 +80,8 @@ def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
 
 
 def _cmd_health(args: argparse.Namespace, *, strict: bool) -> tuple[dict[str, object], str, int]:
-    config = from_env(db_override=args.db)
-    configure_logging(config.log_level)
-    bind_context(command="healthcheck" if strict else "health")
-    with Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms) as store:
+    _, store = _configured_store(args, "healthcheck" if strict else "health")
+    with store:
         report = health_report(store)
     checks = report["checks"]
     lines = [f"health: {'ok' if report['ok'] else 'NOT OK'} (version {__version__})"]
