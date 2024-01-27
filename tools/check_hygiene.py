@@ -8,6 +8,8 @@ newline and carry no trailing whitespace or tab indentation in code.
 
 from __future__ import annotations
 
+import argparse
+import sys
 from pathlib import Path
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
@@ -38,3 +40,24 @@ def check_file(path: Path, max_lines: int) -> list[str]:
         if path.suffix == ".py" and line.startswith("\t"):
             problems.append(f"{path}:{number}: tab indentation")
     return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--max-lines", type=int, default=500)
+    args = parser.parse_args(argv)
+    problems: list[str] = []
+    for path in iter_files(Path(args.root)):
+        problems.extend(check_file(path, args.max_lines))
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"hygiene: {len(problems)} problems", file=sys.stderr)
+        return 1
+    print("hygiene: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
