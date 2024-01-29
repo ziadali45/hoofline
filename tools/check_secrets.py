@@ -14,7 +14,8 @@ import re
 import sys
 from pathlib import Path
 
-SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
+from _common import iter_files
+
 SKIP_FILES = {"check_secrets.py"}
 
 PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -30,16 +31,6 @@ PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
 )
-
-
-def iter_files(root: Path) -> list[Path]:
-    files: list[Path] = []
-    for path in sorted(root.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
-        if path.is_file() and path.name not in SKIP_FILES:
-            files.append(path)
-    return files
 
 
 def scan_file(path: Path) -> list[str]:
@@ -60,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args(argv)
     findings: list[str] = []
-    for path in iter_files(Path(args.root)):
+    for path in iter_files(Path(args.root), skip_files=SKIP_FILES):
         findings.extend(scan_file(path))
     for finding in findings:
         print(finding)
