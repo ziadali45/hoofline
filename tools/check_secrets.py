@@ -9,7 +9,9 @@ matched value, so CI logs cannot leak what they caught.
 
 from __future__ import annotations
 
+import argparse
 import re
+import sys
 from pathlib import Path
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
@@ -51,3 +53,23 @@ def scan_file(path: Path) -> list[str]:
             if pattern.search(line):
                 findings.append(f"{path}:{number}: possible {label}")
     return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", nargs="?", default=".")
+    args = parser.parse_args(argv)
+    findings: list[str] = []
+    for path in iter_files(Path(args.root)):
+        findings.extend(scan_file(path))
+    for finding in findings:
+        print(finding)
+    if findings:
+        print(f"secrets: {len(findings)} findings", file=sys.stderr)
+        return 1
+    print("secrets: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
