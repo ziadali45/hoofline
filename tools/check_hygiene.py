@@ -12,18 +12,9 @@ import argparse
 import sys
 from pathlib import Path
 
-SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
+from _common import iter_files
+
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".yml", ".yaml", ".txt", ".cfg"}
-
-
-def iter_files(root: Path) -> list[Path]:
-    files: list[Path] = []
-    for path in sorted(root.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
-        if path.is_file() and path.suffix in TEXT_SUFFIXES:
-            files.append(path)
-    return files
 
 
 def check_file(path: Path, max_lines: int) -> list[str]:
@@ -48,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-lines", type=int, default=500)
     args = parser.parse_args(argv)
     problems: list[str] = []
-    for path in iter_files(Path(args.root)):
+    for path in iter_files(Path(args.root), suffixes=TEXT_SUFFIXES):
         problems.extend(check_file(path, args.max_lines))
     for problem in problems:
         print(problem)

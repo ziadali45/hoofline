@@ -13,18 +13,9 @@ import hashlib
 import sys
 from pathlib import Path
 
-SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
+from _common import iter_files
+
 SUFFIXES = {".py"}
-
-
-def iter_files(root: Path) -> list[Path]:
-    files: list[Path] = []
-    for path in sorted(root.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
-        if path.is_file() and path.suffix in SUFFIXES:
-            files.append(path)
-    return files
 
 
 def normalized_lines(path: Path) -> list[tuple[int, str]]:
@@ -39,7 +30,7 @@ def normalized_lines(path: Path) -> list[tuple[int, str]]:
 def find_duplicates(root: Path, block: int) -> list[str]:
     seen: dict[str, tuple[Path, int]] = {}
     problems: list[str] = []
-    for path in iter_files(root):
+    for path in iter_files(root, suffixes=SUFFIXES):
         lines = normalized_lines(path)
         for index in range(len(lines) - block + 1):
             chunk = lines[index : index + block]
