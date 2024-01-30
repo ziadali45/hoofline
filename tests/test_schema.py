@@ -18,12 +18,10 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
         assert {"users", "audit_log", "settings", "schema_migrations"} <= tables
 
 
-def test_apply_is_idempotent(tmp_path: Path) -> None:
-    with Store(tmp_path / "yard.db") as store:
-        assert apply_migrations(store) == [1, 2, 3]
-        assert apply_migrations(store) == []
-        rows = store.query("SELECT version FROM schema_migrations ORDER BY version")
-        assert [row["version"] for row in rows] == [1, 2, 3]
+def test_apply_is_idempotent(yard_store: Store) -> None:
+    assert apply_migrations(yard_store) == []
+    rows = yard_store.query("SELECT version FROM schema_migrations ORDER BY version")
+    assert [row["version"] for row in rows] == [1, 2, 3]
 
 
 def test_checksum_drift_rejected(tmp_path: Path) -> None:
