@@ -3,14 +3,11 @@
 from pathlib import Path
 
 from hoofline.health import check_schema, health_report
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 
-def test_health_ok_after_init(tmp_path: Path) -> None:
-    with Store(tmp_path / "yard.db") as store:
-        apply_migrations(store)
-        report = health_report(store)
+def test_health_ok_after_init(yard_store: Store) -> None:
+    report = health_report(yard_store)
     assert report["ok"] is True
     assert report["version"] == "0.1.0"
     checks = report["checks"]
