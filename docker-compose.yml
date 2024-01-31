@@ -1,0 +1,15 @@
+services:
+  hoofline:
+    build: .
+    image: hoofline:0.1.0
+    environment:
+      HOOFLINE_DB: /data/yard.db
+      HOOFLINE_LOG_LEVEL: ${HOOFLINE_LOG_LEVEL:-INFO}
+      HOOFLINE_YARD_NAME: ${HOOFLINE_YARD_NAME:-Hoofline Yard}
+    volumes:
+      - yard-data:/data
+    command: ["health"]
+    restart: "no"
+
+volumes:
+  yard-data:
