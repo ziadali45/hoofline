@@ -58,3 +58,39 @@ JSON, so piping stdout never mixes log lines into data.
 | 5 | permission denied |
 | 6 | database or storage error |
 | 7 | configuration error |
+
+## Architecture
+
+```
+src/hoofline/
+  errors.py         typed errors, stable codes, exit codes
+  validation.py     text/int/money/date/actor validators
+  config.py         HOOFLINE_* environment configuration
+  records.py        timestamps, references, pagination, sorting
+  store.py          SQLite connection, pragmas, transactions
+  schema/           numbered migrations (foundation block 1-9)
+  audit.py          hash-chained append-only audit entries
+  observability.py  structlog JSON logging to stderr
+  metrics.py        counters and duration observations
+  health.py         database, schema, and disk checks
+  cli.py            argparse commands and exit-code mapping
+tools/              duplication, hygiene, and secrets checkers
+tests/              pytest suite mirroring the package layout
+```
+
+Domain modules (owners, horses, livery, feed, visits, lessons,
+rotas, transport, competitions, tack, billing, reports) land as
+services above this foundation, each with its own migration block.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+ruff check src tests tools && ruff format --check src tests tools
+mypy src/hoofline tools
+pytest --cov=src/hoofline --cov-report=term-missing
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and
+[SECURITY.md](SECURITY.md) for the trust boundary. Licensed under
+the [MIT License](LICENSE).
