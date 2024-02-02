@@ -39,9 +39,7 @@ def find_duplicates(root: Path, block: int) -> list[str]:
             if first is None:
                 seen[digest] = (path, chunk[0][0])
             elif first[0] != path or first[1] != chunk[0][0]:
-                problems.append(
-                    f"{path}:{chunk[0][0]} duplicates {first[0]}:{first[1]}"
-                )
+                problems.append(f"{path}:{chunk[0][0]} duplicates {first[0]}:{first[1]}")
     return problems
 
 

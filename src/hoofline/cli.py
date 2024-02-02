@@ -64,8 +64,15 @@ def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
                 " updated_at=excluded.updated_at, updated_by=excluded.updated_by",
                 ("yard_name", config.yard_name, stamp, actor),
             )
-            append_audit(conn, actor=actor, action="yard.init", entity_type="yard",
-                         entity_id="settings", detail={"applied": applied}, at=stamp)
+            append_audit(
+                conn,
+                actor=actor,
+                action="yard.init",
+                entity_type="yard",
+                entity_id="settings",
+                detail={"applied": applied},
+                at=stamp,
+            )
         version = current_version(store)
     log_event("yard_initialized", database=str(config.db_path), applied=applied)
     payload: dict[str, object] = {
@@ -91,7 +98,7 @@ def _cmd_health(args: argparse.Namespace, *, strict: bool) -> tuple[dict[str, ob
     return report, "\n".join(lines), exit_code
 
 
-def _cmd_version(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
+def _cmd_version() -> tuple[dict[str, object], str, int]:
     return {"version": __version__}, f"hoofline {__version__}", 0
 
 
@@ -106,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "healthcheck":
             payload, text, code = _cmd_health(args, strict=True)
         elif args.command == "version":
-            payload, text, code = _cmd_version(args)
+            payload, text, code = _cmd_version()
         else:  # argparse restricts choices; this guards future edits
             raise HooflineError(f"unknown command: {args.command}")
     except HooflineError as err:

@@ -86,9 +86,7 @@ class Store:
     ) -> None:
         self.close()
 
-    def query(
-        self, sql: str, params: tuple[object, ...] = ()
-    ) -> list[dict[str, object]]:
+    def query(self, sql: str, params: tuple[object, ...] = ()) -> list[dict[str, object]]:
         """Run a read with bound parameters; returns row dicts."""
         try:
             rows = self.conn.execute(sql, params).fetchall()
@@ -96,9 +94,7 @@ class Store:
             raise StorageError("query failed", detail=str(exc)) from None
         return [dict(row) for row in rows]
 
-    def query_one(
-        self, sql: str, params: tuple[object, ...] = ()
-    ) -> dict[str, object] | None:
+    def query_one(self, sql: str, params: tuple[object, ...] = ()) -> dict[str, object] | None:
         rows = self.query(sql, params)
         return rows[0] if rows else None
 
@@ -134,4 +130,3 @@ class _Transaction:
             conn.execute("ROLLBACK" if exc_type is not None else "COMMIT")
         except sqlite3.Error as err:
             raise StorageError("cannot finish transaction", detail=str(err)) from None
-

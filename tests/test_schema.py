@@ -14,7 +14,9 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
         assert current_version(store) == 0
         assert apply_migrations(store) == [1, 2, 3]
         assert current_version(store) == 3
-        tables = {r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")}
+        tables = {
+            r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
+        }
         assert {"users", "audit_log", "settings", "schema_migrations"} <= tables
 
 
@@ -37,7 +39,9 @@ def test_unknown_applied_migration_rejected(tmp_path: Path) -> None:
     with Store(tmp_path / "yard.db") as store:
         apply_migrations(store)
         with store.transaction() as conn:
-            conn.execute("INSERT INTO schema_migrations VALUES (?,?,?,?)", (999, "future", "x", "t"))
+            conn.execute(
+                "INSERT INTO schema_migrations VALUES (?,?,?,?)", (999, "future", "x", "t")
+            )
         with pytest.raises(StorageError, match="unknown"):
             apply_migrations(store)
 

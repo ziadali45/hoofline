@@ -68,7 +68,6 @@ class Metrics:
         with self._lock:
             lines = [f"{n} {v}" for n, v in sorted(self._counters.items())]
             lines += [
-                f"{n}_ms_total {round(sum(s), 3)}"
-                for n, s in sorted(self._durations.items())
+                f"{n}_ms_total {round(sum(s), 3)}" for n, s in sorted(self._durations.items())
             ]
         return "\n".join(lines)
