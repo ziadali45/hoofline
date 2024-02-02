@@ -11,10 +11,9 @@ from __future__ import annotations
 
 import argparse
 import re
-import sys
 from pathlib import Path
 
-from _common import iter_files
+from _common import iter_files, run
 
 SKIP_FILES = {"check_secrets.py"}
 
@@ -50,16 +49,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args(argv)
-    findings: list[str] = []
-    for path in iter_files(Path(args.root), skip_files=SKIP_FILES):
-        findings.extend(scan_file(path))
-    for finding in findings:
-        print(finding)
-    if findings:
-        print(f"secrets: {len(findings)} findings", file=sys.stderr)
-        return 1
-    print("secrets: ok")
-    return 0
+
+    def collect() -> list[str]:
+        findings: list[str] = []
+        for path in iter_files(Path(args.root), skip_files=SKIP_FILES):
+            findings.extend(scan_file(path))
+        return findings
+
+    return run("secrets", collect)
 
 
 if __name__ == "__main__":
