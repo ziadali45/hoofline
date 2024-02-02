@@ -84,13 +84,6 @@ services above this foundation, each with its own migration block.
 
 ## Development
 
-```bash
-pip install -e ".[dev]"
-ruff check src tests tools && ruff format --check src tests tools
-mypy src/hoofline tools
-pytest --cov=src/hoofline --cov-report=term-missing
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and
-[SECURITY.md](SECURITY.md) for the trust boundary. Licensed under
-the [MIT License](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, quality gates, and
+ground rules, and [SECURITY.md](SECURITY.md) for the trust boundary.
+Licensed under the [MIT License](LICENSE).
