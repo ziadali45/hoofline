@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from hoofline.schema import apply_migrations  # noqa: E402
-from hoofline.store import Store  # noqa: E402
+from hoofline.schema import apply_migrations
+from hoofline.store import Store
 
 
 @pytest.fixture()
