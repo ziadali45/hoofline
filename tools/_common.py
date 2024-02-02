@@ -1,7 +1,9 @@
-"""Shared file walking for the repository check tools."""
+"""Shared file walking and CLI plumbing for the repository checks."""
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable
 from pathlib import Path
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules", ".mypy_cache", ".ruff_cache"}
@@ -26,3 +28,19 @@ def iter_files(
             continue
         files.append(path)
     return files
+
+
+def report(name: str, problems: list[str]) -> int:
+    """Print findings and return the tool exit code."""
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"{name}: {len(problems)} problems", file=sys.stderr)
+        return 1
+    print(f"{name}: ok")
+    return 0
+
+
+def run(name: str, collect: Callable[[], list[str]]) -> int:
+    """Run a check collector and report through the shared format."""
+    return report(name, collect())

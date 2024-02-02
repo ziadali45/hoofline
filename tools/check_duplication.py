@@ -10,10 +10,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import sys
 from pathlib import Path
 
-from _common import iter_files
+from _common import iter_files, run
 
 SUFFIXES = {".py"}
 
@@ -50,14 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.block < 3:
         parser.error("--block must be at least 3")
-    problems = find_duplicates(Path(args.root), args.block)
-    for problem in problems:
-        print(problem)
-    if problems:
-        print(f"duplication: {len(problems)} repeated blocks", file=sys.stderr)
-        return 1
-    print("duplication: ok")
-    return 0
+    return run("duplication", lambda: find_duplicates(Path(args.root), args.block))
 
 
 if __name__ == "__main__":

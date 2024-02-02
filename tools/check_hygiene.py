@@ -9,10 +9,9 @@ newline and carry no trailing whitespace or tab indentation in code.
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
-from _common import iter_files
+from _common import iter_files, run
 
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".yml", ".yaml", ".txt", ".cfg"}
 
@@ -38,16 +37,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("root", nargs="?", default=".")
     parser.add_argument("--max-lines", type=int, default=500)
     args = parser.parse_args(argv)
-    problems: list[str] = []
-    for path in iter_files(Path(args.root), suffixes=TEXT_SUFFIXES):
-        problems.extend(check_file(path, args.max_lines))
-    for problem in problems:
-        print(problem)
-    if problems:
-        print(f"hygiene: {len(problems)} problems", file=sys.stderr)
-        return 1
-    print("hygiene: ok")
-    return 0
+
+    def collect() -> list[str]:
+        problems: list[str] = []
+        for path in iter_files(Path(args.root), suffixes=TEXT_SUFFIXES):
+            problems.extend(check_file(path, args.max_lines))
+        return problems
+
+    return run("hygiene", collect)
 
 
 if __name__ == "__main__":
