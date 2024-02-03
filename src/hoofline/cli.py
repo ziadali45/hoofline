@@ -22,6 +22,8 @@ from hoofline.schema import apply_migrations, current_version
 from hoofline.store import Store
 from hoofline.validation import require_actor
 
+Result = tuple[dict[str, object], str, int]
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hoofline", description=__doc__)
@@ -50,7 +52,7 @@ def _configured_store(args: argparse.Namespace, command: str) -> tuple[Config, S
     return config, Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms)
 
 
-def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
+def _cmd_init(args: argparse.Namespace) -> Result:
     actor = require_actor(args.actor)
     config, store = _configured_store(args, "init")
     bind_context(actor=actor)
@@ -86,7 +88,7 @@ def _cmd_init(args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
     return payload, text, 0
 
 
-def _cmd_health(args: argparse.Namespace, *, strict: bool) -> tuple[dict[str, object], str, int]:
+def _cmd_health(args: argparse.Namespace, *, strict: bool) -> Result:
     _, store = _configured_store(args, "healthcheck" if strict else "health")
     with store:
         report = health_report(store)
@@ -98,24 +100,24 @@ def _cmd_health(args: argparse.Namespace, *, strict: bool) -> tuple[dict[str, ob
     return report, "\n".join(lines), exit_code
 
 
-def _cmd_version() -> tuple[dict[str, object], str, int]:
+def _cmd_version() -> Result:
     return {"version": __version__}, f"hoofline {__version__}", 0
 
 
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
+    handlers = {
+        "init": lambda: _cmd_init(args),
+        "health": lambda: _cmd_health(args, strict=False),
+        "healthcheck": lambda: _cmd_health(args, strict=True),
+        "version": _cmd_version,
+    }
     try:
-        if args.command == "init":
-            payload, text, code = _cmd_init(args)
-        elif args.command == "health":
-            payload, text, code = _cmd_health(args, strict=False)
-        elif args.command == "healthcheck":
-            payload, text, code = _cmd_health(args, strict=True)
-        elif args.command == "version":
-            payload, text, code = _cmd_version()
-        else:  # argparse restricts choices; this guards future edits
+        handler = handlers.get(args.command)
+        if handler is None:  # argparse restricts choices; guards future edits
             raise HooflineError(f"unknown command: {args.command}")
+        payload, text, code = handler()
     except HooflineError as err:
         if args.json:
             print(json.dumps(err.to_dict(), sort_keys=True), file=sys.stderr)
