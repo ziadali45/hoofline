@@ -11,12 +11,23 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import TracebackType
 
 from hoofline.config import DEFAULT_BUSY_TIMEOUT_MS, MAX_BUSY_TIMEOUT_MS, MIN_BUSY_TIMEOUT_MS
 from hoofline.errors import StorageError, ValidationError
 from hoofline.validation import require_int
+
+
+@contextmanager
+def _guard(message: str) -> Iterator[None]:
+    """Translate OS/SQLite failures into one typed storage error."""
+    try:
+        yield
+    except (OSError, sqlite3.Error) as exc:
+        raise StorageError(message, detail=str(exc)) from None
 
 
 class Store:
@@ -44,13 +55,11 @@ class Store:
     def open(self) -> Store:
         if self._conn is not None:
             return self
-        try:
+        with _guard("cannot open database file"):
             self.path.parent.mkdir(parents=True, exist_ok=True)
             if not self.path.exists():
                 os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
             conn = sqlite3.connect(str(self.path), isolation_level=None)
-        except OSError as exc:
-            raise StorageError("cannot open database file", detail=str(exc)) from None
         conn.row_factory = sqlite3.Row
         self._conn = conn
         self._apply_pragmas()
@@ -58,13 +67,11 @@ class Store:
 
     def _apply_pragmas(self) -> None:
         conn = self.conn
-        try:
+        with _guard("cannot configure database"):
             mode = conn.execute("PRAGMA journal_mode=WAL").fetchone()
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute(f"PRAGMA busy_timeout={int(self.busy_timeout_ms)}")
             conn.execute("PRAGMA synchronous=NORMAL")
-        except sqlite3.Error as exc:
-            raise StorageError("cannot configure database", detail=str(exc)) from None
         if mode is None or str(mode[0]).lower() != "wal":
             raise StorageError("database did not enter WAL mode", detail=str(self.path))
         if self.path.exists():
@@ -88,10 +95,8 @@ class Store:
 
     def query(self, sql: str, params: tuple[object, ...] = ()) -> list[dict[str, object]]:
         """Run a read with bound parameters; returns row dicts."""
-        try:
+        with _guard("query failed"):
             rows = self.conn.execute(sql, params).fetchall()
-        except sqlite3.Error as exc:
-            raise StorageError("query failed", detail=str(exc)) from None
         return [dict(row) for row in rows]
 
     def query_one(self, sql: str, params: tuple[object, ...] = ()) -> dict[str, object] | None:
@@ -113,10 +118,8 @@ class _Transaction:
         conn = self._store.conn
         if conn.in_transaction:
             raise StorageError("nested transactions are not supported")
-        try:
+        with _guard("cannot begin transaction"):
             conn.execute("BEGIN IMMEDIATE")
-        except sqlite3.Error as exc:
-            raise StorageError("cannot begin transaction", detail=str(exc)) from None
         return conn
 
     def __exit__(
@@ -126,7 +129,5 @@ class _Transaction:
         tb: TracebackType | None,
     ) -> None:
         conn = self._store.conn
-        try:
+        with _guard("cannot finish transaction"):
             conn.execute("ROLLBACK" if exc_type is not None else "COMMIT")
-        except sqlite3.Error as err:
-            raise StorageError("cannot finish transaction", detail=str(err)) from None
