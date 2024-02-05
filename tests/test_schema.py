@@ -26,24 +26,20 @@ def test_apply_is_idempotent(yard_store: Store) -> None:
     assert [row["version"] for row in rows] == [1, 2, 3]
 
 
-def test_checksum_drift_rejected(tmp_path: Path) -> None:
-    with Store(tmp_path / "yard.db") as store:
-        apply_migrations(store)
-        with store.transaction() as conn:
-            conn.execute("UPDATE schema_migrations SET checksum=? WHERE version=?", ("0" * 64, 1))
-        with pytest.raises(StorageError, match="drift"):
-            apply_migrations(store)
-
-
-def test_unknown_applied_migration_rejected(tmp_path: Path) -> None:
-    with Store(tmp_path / "yard.db") as store:
-        apply_migrations(store)
-        with store.transaction() as conn:
-            conn.execute(
-                "INSERT INTO schema_migrations VALUES (?,?,?,?)", (999, "future", "x", "t")
-            )
-        with pytest.raises(StorageError, match="unknown"):
-            apply_migrations(store)
+@pytest.mark.parametrize(
+    ("sql", "params", "match"),
+    [
+        ("UPDATE schema_migrations SET checksum=? WHERE version=?", ("0" * 64, 1), "drift"),
+        ("INSERT INTO schema_migrations VALUES (?,?,?,?)", (999, "future", "x", "t"), "unknown"),
+    ],
+)
+def test_registry_tampering_rejected(
+    yard_store: Store, sql: str, params: tuple[object, ...], match: str
+) -> None:
+    with yard_store.transaction() as conn:
+        conn.execute(sql, params)
+    with pytest.raises(StorageError, match=match):
+        apply_migrations(yard_store)
 
 
 def test_registry_versions_ascending_and_unique() -> None:
