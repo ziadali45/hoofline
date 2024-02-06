@@ -34,42 +34,24 @@ class HooflineError(Exception):
 
 
 class ValidationError(HooflineError):
-    """Input failed validation; the caller can fix and retry."""
-
-    code = "validation_error"
-    exit_code = 2
+    code, exit_code = "validation_error", 2
 
 
 class NotFoundError(HooflineError):
-    """The named record does not exist."""
-
-    code = "not_found"
-    exit_code = 3
+    code, exit_code = "not_found", 3
 
 
 class ConflictError(HooflineError):
-    """The request conflicts with current state (duplicate, overlap)."""
-
-    code = "conflict"
-    exit_code = 4
+    code, exit_code = "conflict", 4
 
 
 class PermissionDeniedError(HooflineError):
-    """The actor lacks the permission the operation requires."""
-
-    code = "permission_denied"
-    exit_code = 5
+    code, exit_code = "permission_denied", 5
 
 
 class StorageError(HooflineError):
-    """The database could not be opened, written, or migrated."""
-
-    code = "storage_error"
-    exit_code = 6
+    code, exit_code = "storage_error", 6
 
 
 class ConfigError(HooflineError):
-    """Configuration is missing or invalid."""
-
-    code = "config_error"
-    exit_code = 7
+    code, exit_code = "config_error", 7
