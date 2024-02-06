@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from _common import iter_files, run
+from _common import collect_files, iter_files, run
 
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".yml", ".yaml", ".txt", ".cfg"}
 
@@ -38,13 +38,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-lines", type=int, default=500)
     args = parser.parse_args(argv)
 
-    def collect() -> list[str]:
-        problems: list[str] = []
-        for path in iter_files(Path(args.root), suffixes=TEXT_SUFFIXES):
-            problems.extend(check_file(path, args.max_lines))
-        return problems
-
-    return run("hygiene", collect)
+    paths = iter_files(Path(args.root), suffixes=TEXT_SUFFIXES)
+    return run("hygiene", lambda: collect_files(paths, lambda p: check_file(p, args.max_lines)))
 
 
 if __name__ == "__main__":

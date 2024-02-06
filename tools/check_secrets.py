@@ -13,7 +13,7 @@ import argparse
 import re
 from pathlib import Path
 
-from _common import iter_files, run
+from _common import collect_files, iter_files, run
 
 SKIP_FILES = {"check_secrets.py"}
 
@@ -50,13 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("root", nargs="?", default=".")
     args = parser.parse_args(argv)
 
-    def collect() -> list[str]:
-        findings: list[str] = []
-        for path in iter_files(Path(args.root), skip_files=SKIP_FILES):
-            findings.extend(scan_file(path))
-        return findings
-
-    return run("secrets", collect)
+    paths = iter_files(Path(args.root), skip_files=SKIP_FILES)
+    return run("secrets", lambda: collect_files(paths, scan_file))
 
 
 if __name__ == "__main__":

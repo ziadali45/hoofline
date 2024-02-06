@@ -44,3 +44,8 @@ def report(name: str, problems: list[str]) -> int:
 def run(name: str, collect: Callable[[], list[str]]) -> int:
     """Run a check collector and report through the shared format."""
     return report(name, collect())
+
+
+def collect_files(paths: list[Path], check: Callable[[Path], list[str]]) -> list[str]:
+    """Apply a per-file check across ``paths``, flattening findings."""
+    return [finding for path in paths for finding in check(path)]
