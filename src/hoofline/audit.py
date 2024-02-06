@@ -18,16 +18,11 @@ from hoofline.validation import require_actor, require_text
 GENESIS_HASH = "0" * 64
 
 
-def _entry_hash(
-    prev_hash: str,
-    at: str,
-    actor: str,
-    action: str,
-    entity_type: str,
-    entity_id: str,
-    detail_json: str,
-) -> str:
-    material = "|".join([prev_hash, at, actor, action, entity_type, entity_id, detail_json])
+_FIELDS = ("at", "actor", "action", "entity_type", "entity_id", "detail_json")
+
+
+def _entry_hash(prev_hash: str, fields: tuple[str, ...]) -> str:
+    material = "|".join((prev_hash, *fields))
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -47,8 +42,7 @@ def append_audit(
     detail_json = json.dumps(detail or {}, sort_keys=True)
     row = conn.execute("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
     prev_hash = str(row[0]) if row else GENESIS_HASH
-    entry_hash = _entry_hash(
-        prev_hash,
+    fields = (
         stamp,
         who,
         require_text(action, "action"),
@@ -56,11 +50,11 @@ def append_audit(
         str(entity_id),
         detail_json,
     )
+    entry_hash = _entry_hash(prev_hash, fields)
+    columns = ", ".join(_FIELDS)
     conn.execute(
-        "INSERT INTO audit_log"
-        " (at, actor, action, entity_type, entity_id, detail_json, prev_hash, entry_hash)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (stamp, who, action, entity_type, str(entity_id), detail_json, prev_hash, entry_hash),
+        f"INSERT INTO audit_log ({columns}, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (*fields, prev_hash, entry_hash),
     )
     return entry_hash
 
@@ -69,15 +63,7 @@ def verify_chain(rows: list[dict[str, object]]) -> bool:
     """True when every row links to and hashes from its predecessor."""
     prev_hash = GENESIS_HASH
     for row in rows:
-        expected = _entry_hash(
-            prev_hash,
-            str(row["at"]),
-            str(row["actor"]),
-            str(row["action"]),
-            str(row["entity_type"]),
-            str(row["entity_id"]),
-            str(row["detail_json"]),
-        )
+        expected = _entry_hash(prev_hash, tuple(str(row[field]) for field in _FIELDS))
         if row["prev_hash"] != prev_hash or row["entry_hash"] != expected:
             return False
         prev_hash = expected
