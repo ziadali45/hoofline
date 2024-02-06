@@ -8,6 +8,7 @@ pass; a check that cannot run reports ``error`` with the reason.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from hoofline import __version__
@@ -29,13 +30,18 @@ class Check:
         return {"name": self.name, "status": self.status, "detail": self.detail}
 
 
+def _run(name: str, check: Callable[[], Check]) -> Check:
+    """Health checks report failures; they never raise to the CLI."""
+    try:
+        return check()
+    except Exception as exc:
+        return Check(name, "error", str(exc))
+
+
 def check_database(store: Store) -> Check:
     """SQLite integrity and foreign-key consistency."""
-    try:
-        row = store.query_one("PRAGMA integrity_check")
-        fk = store.query("PRAGMA foreign_key_check")
-    except Exception as exc:  # health must report, not raise
-        return Check("database", "error", str(exc))
+    row = store.query_one("PRAGMA integrity_check")
+    fk = store.query("PRAGMA foreign_key_check")
     result = str(row["integrity_check"]) if row else "no result"
     if result != "ok":
         return Check("database", "error", f"integrity_check: {result}")
@@ -46,10 +52,7 @@ def check_database(store: Store) -> Check:
 
 def check_schema(store: Store) -> Check:
     """Applied schema version matches the newest known migration."""
-    try:
-        applied = current_version(store)
-    except Exception as exc:
-        return Check("schema", "error", str(exc))
+    applied = current_version(store)
     latest = MIGRATIONS[-1].version
     if applied == 0:
         return Check("schema", "error", "database not initialized; run init")
@@ -60,10 +63,7 @@ def check_schema(store: Store) -> Check:
 
 def check_disk(store: Store) -> Check:
     """Free space beside the database file."""
-    try:
-        free = shutil.disk_usage(store.path.parent).free
-    except OSError as exc:
-        return Check("disk", "error", str(exc))
+    free = shutil.disk_usage(store.path.parent).free
     if free < MIN_FREE_BYTES:
         return Check("disk", "warn", f"only {free} bytes free")
     return Check("disk", "ok", f"{free} bytes free")
@@ -71,7 +71,11 @@ def check_disk(store: Store) -> Check:
 
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
-    checks = [check_database(store), check_schema(store), check_disk(store)]
+    checks = [
+        _run("database", lambda: check_database(store)),
+        _run("schema", lambda: check_schema(store)),
+        _run("disk", lambda: check_disk(store)),
+    ]
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
