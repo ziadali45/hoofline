@@ -58,14 +58,10 @@ def get_logger(name: str = "hoofline") -> Any:
     return structlog.get_logger(name)
 
 
-def bind_context(**fields: object) -> None:
-    """Bind fields (actor, command) onto every later log line."""
-    structlog.contextvars.bind_contextvars(**fields)
-
-
-def clear_context() -> None:
-    """Drop all bound context; called between CLI invocations."""
-    structlog.contextvars.clear_contextvars()
+# Bound context (actor, command) rides on every later log line;
+# clear it between CLI invocations.
+bind_context = structlog.contextvars.bind_contextvars
+clear_context = structlog.contextvars.clear_contextvars
 
 
 def log_event(event: str, *, level: str = "info", **fields: object) -> None:
