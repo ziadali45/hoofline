@@ -81,13 +81,18 @@ def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
     return cleaned
 
 
+def _parse_iso(value: str, field: str, kind: str, max_length: int) -> tuple[str, date | datetime]:
+    cleaned = require_text(value, field, max_length=max_length)
+    parser = date.fromisoformat if kind == "date" else datetime.fromisoformat
+    try:
+        return cleaned, parser(cleaned.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValidationError(f"{field} must be an ISO {kind}", detail=cleaned) from None
+
+
 def parse_iso_date(value: str, field: str) -> str:
     """Validate an ISO ``YYYY-MM-DD`` date, returning it normalized."""
-    cleaned = require_text(value, field, max_length=10)
-    try:
-        parsed = date.fromisoformat(cleaned)
-    except ValueError:
-        raise ValidationError(f"{field} must be an ISO date", detail=cleaned) from None
+    cleaned, parsed = _parse_iso(value, field, "date", 10)
     if parsed.isoformat() != cleaned:
         raise ValidationError(f"{field} must be YYYY-MM-DD", detail=cleaned)
     return cleaned
@@ -95,11 +100,7 @@ def parse_iso_date(value: str, field: str) -> str:
 
 def parse_iso_datetime(value: str, field: str) -> str:
     """Validate an ISO datetime with timezone, normalized to UTC text."""
-    cleaned = require_text(value, field, max_length=40)
-    try:
-        parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
-    except ValueError:
-        raise ValidationError(f"{field} must be an ISO datetime", detail=cleaned) from None
-    if parsed.tzinfo is None:
+    cleaned, parsed = _parse_iso(value, field, "datetime", 40)
+    if not isinstance(parsed, datetime) or parsed.tzinfo is None:
         raise ValidationError(f"{field} must carry a timezone", detail=cleaned)
     return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
