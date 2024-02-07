@@ -1,6 +1,9 @@
 """Check tools find planted problems and pass clean trees."""
 
 from pathlib import Path
+from types import ModuleType
+
+import pytest
 
 import check_duplication
 import check_hygiene
@@ -16,9 +19,10 @@ def test_duplication_finds_repeated_block(tmp_path: Path) -> None:
     assert check_duplication.main([str(tmp_path), "--block", "8"]) == 1
 
 
-def test_duplication_clean_tree(tmp_path: Path) -> None:
+@pytest.mark.parametrize("tool", [check_duplication, check_hygiene, check_secrets])
+def test_clean_tree_passes(tmp_path: Path, tool: ModuleType) -> None:
     (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
-    assert check_duplication.main([str(tmp_path)]) == 0
+    assert tool.main([str(tmp_path)]) == 0
 
 
 def test_hygiene_flags_whitespace_and_size(tmp_path: Path) -> None:
@@ -30,11 +34,6 @@ def test_hygiene_flags_whitespace_and_size(tmp_path: Path) -> None:
     assert check_hygiene.check_file(tmp_path / "big.py", max_lines=5)
 
 
-def test_hygiene_clean_tree(tmp_path: Path) -> None:
-    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
-    assert check_hygiene.main([str(tmp_path)]) == 0
-
-
 def test_secrets_flags_without_echoing_value(tmp_path: Path) -> None:
     secret = "AKIA" + "A" * 16
     (tmp_path / "config.txt").write_text(f"key = {secret}\n", encoding="utf-8")
@@ -42,8 +41,3 @@ def test_secrets_flags_without_echoing_value(tmp_path: Path) -> None:
     assert len(findings) == 1
     assert secret not in findings[0]
     assert check_secrets.main([str(tmp_path)]) == 1
-
-
-def test_secrets_clean_tree(tmp_path: Path) -> None:
-    (tmp_path / "a.txt").write_text("nothing to see\n", encoding="utf-8")
-    assert check_secrets.main([str(tmp_path)]) == 0
