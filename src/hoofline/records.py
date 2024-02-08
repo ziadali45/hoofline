@@ -5,7 +5,7 @@ and bounded pagination that rejects out-of-range requests, never clamps.
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from hoofline.errors import ValidationError
@@ -41,17 +41,11 @@ class RecordMeta:
 
     @classmethod
     def created(cls, actor: str, *, at: str | None = None) -> RecordMeta:
-        stamp = at or utc_now_iso()
-        who = require_actor(actor)
-        return cls(created_at=stamp, created_by=who, updated_at=stamp, updated_by=who)
+        stamp, who = at or utc_now_iso(), require_actor(actor)
+        return cls(stamp, who, stamp, who)
 
     def touched(self, actor: str, *, at: str | None = None) -> RecordMeta:
-        return RecordMeta(
-            created_at=self.created_at,
-            created_by=self.created_by,
-            updated_at=at or utc_now_iso(),
-            updated_by=require_actor(actor),
-        )
+        return replace(self, updated_at=at or utc_now_iso(), updated_by=require_actor(actor))
 
 
 @dataclass(frozen=True)
