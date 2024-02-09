@@ -14,7 +14,6 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from types import TracebackType
 
 from hoofline.config import DEFAULT_BUSY_TIMEOUT_MS, MAX_BUSY_TIMEOUT_MS, MIN_BUSY_TIMEOUT_MS
 from hoofline.errors import StorageError, ValidationError
@@ -85,12 +84,7 @@ class Store:
     def __enter__(self) -> Store:
         return self.open()
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
     def query(self, sql: str, params: tuple[object, ...] = ()) -> list[dict[str, object]]:
@@ -122,12 +116,7 @@ class _Transaction:
             conn.execute("BEGIN IMMEDIATE")
         return conn
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
+    def __exit__(self, *exc: object) -> None:
         conn = self._store.conn
         with _guard("cannot finish transaction"):
-            conn.execute("ROLLBACK" if exc_type is not None else "COMMIT")
+            conn.execute("ROLLBACK" if exc and exc[0] is not None else "COMMIT")
