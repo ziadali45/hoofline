@@ -10,6 +10,10 @@ from hoofline.cli import main
 from hoofline.store import Store
 
 
+def _init(db: str, actor: str = "sam") -> None:
+    assert main(["--db", db, "init", "--actor", actor]) == 0
+
+
 def test_version_text_and_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["version"]) == 0
     assert capsys.readouterr().out.strip() == "hoofline 0.1.0"
@@ -32,8 +36,8 @@ def test_init_then_health_json(tmp_path: Path, capsys: pytest.CaptureFixture[str
 
 def test_init_is_idempotent_and_audited(tmp_path: Path) -> None:
     db = str(tmp_path / "yard.db")
-    assert main(["--db", db, "init", "--actor", "sam"]) == 0
-    assert main(["--db", db, "init", "--actor", "jo"]) == 0
+    _init(db)
+    _init(db, "jo")
     with Store(Path(db)) as store:
         rows = store.query("SELECT * FROM audit_log ORDER BY id")
         setting = store.query_one("SELECT value FROM settings WHERE key = ?", ("yard_name",))
@@ -70,7 +74,7 @@ def test_healthcheck_uninitialized_exit_6(
 
 def test_audit_tamper_breaks_chain(tmp_path: Path) -> None:
     db = str(tmp_path / "yard.db")
-    assert main(["--db", db, "init", "--actor", "sam"]) == 0
+    _init(db)
     with Store(Path(db)) as store:
         rows = store.query("SELECT * FROM audit_log ORDER BY id")
     rows[0]["actor"] = "mallory"
