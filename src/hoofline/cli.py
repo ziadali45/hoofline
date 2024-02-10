@@ -12,14 +12,13 @@ import json
 import sys
 
 from hoofline import __version__
-from hoofline.audit import append_audit
 from hoofline.config import Config, from_env
 from hoofline.errors import HooflineError
 from hoofline.health import health_report
 from hoofline.observability import bind_context, clear_context, configure_logging, log_event
 from hoofline.records import utc_now_iso
 from hoofline.schema import apply_migrations, current_version
-from hoofline.store import Store
+from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor
 
 Result = tuple[dict[str, object], str, int]
