@@ -5,9 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from hoofline.audit import verify_chain
 from hoofline.cli import main
-from hoofline.store import Store
+from hoofline.store import Store, verify_chain
 
 
 def _init(db: str, actor: str = "sam") -> None:

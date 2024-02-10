@@ -1,14 +1,16 @@
-"""SQLite store: one file, WAL, foreign keys, atomic writes.
+"""SQLite store and hash-chained audit log.
 
 Connections run with ``isolation_level=None`` so transaction control
-is explicit: reads are plain selects, writes go through
-:meth:`Store.transaction`, which issues ``BEGIN IMMEDIATE`` so a
-writer holds the reserved lock for the whole unit of work. The
-database file is created with ``0600`` permissions.
+is explicit: writes go through :meth:`Store.transaction`
+(``BEGIN IMMEDIATE``), the database file is ``0600``, and audit
+entries hash-link to their predecessor inside the same transaction
+as the mutation they describe, so edited history breaks the chain.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import sqlite3
 from collections.abc import Iterator
@@ -17,7 +19,8 @@ from pathlib import Path
 
 from hoofline.config import DEFAULT_BUSY_TIMEOUT_MS, MAX_BUSY_TIMEOUT_MS, MIN_BUSY_TIMEOUT_MS
 from hoofline.errors import StorageError, ValidationError
-from hoofline.validation import require_int
+from hoofline.records import utc_now_iso
+from hoofline.validation import require_actor, require_int, require_text
 
 
 @contextmanager
@@ -120,3 +123,53 @@ class _Transaction:
         conn = self._store.conn
         with _guard("cannot finish transaction"):
             conn.execute("ROLLBACK" if exc and exc[0] is not None else "COMMIT")
+
+
+GENESIS_HASH = "0" * 64
+_AUDIT_FIELDS = ("at", "actor", "action", "entity_type", "entity_id", "detail_json")
+
+
+def _entry_hash(prev_hash: str, fields: tuple[str, ...]) -> str:
+    material = "|".join((prev_hash, *fields))
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def append_audit(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    detail: dict[str, object] | None = None,
+    at: str | None = None,
+) -> str:
+    """Append one audit entry inside ``conn``'s transaction."""
+    fields = (
+        at or utc_now_iso(),
+        require_actor(actor),
+        require_text(action, "action"),
+        require_text(entity_type, "entity type"),
+        str(entity_id),
+        json.dumps(detail or {}, sort_keys=True),
+    )
+    row = conn.execute("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
+    prev_hash = str(row[0]) if row else GENESIS_HASH
+    entry_hash = _entry_hash(prev_hash, fields)
+    columns = ", ".join(_AUDIT_FIELDS)
+    conn.execute(
+        f"INSERT INTO audit_log ({columns}, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (*fields, prev_hash, entry_hash),
+    )
+    return entry_hash
+
+
+def verify_chain(rows: list[dict[str, object]]) -> bool:
+    """True when every row links to and hashes from its predecessor."""
+    prev_hash = GENESIS_HASH
+    for row in rows:
+        expected = _entry_hash(prev_hash, tuple(str(row[field]) for field in _AUDIT_FIELDS))
+        if row["prev_hash"] != prev_hash or row["entry_hash"] != expected:
+            return False
+        prev_hash = expected
+    return True
