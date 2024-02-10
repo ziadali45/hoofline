@@ -30,77 +30,57 @@ class Migration:
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
-_MIGRATION_0001 = Migration(
-    version=1,
-    name="users",
-    statements=(
-        """
-        CREATE TABLE users (
-            id INTEGER PRIMARY KEY,
-            username TEXT NOT NULL UNIQUE,
-            display_name TEXT NOT NULL,
-            role TEXT NOT NULL CHECK (role IN
-                ('owner', 'manager', 'staff', 'instructor', 'viewer')),
-            is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
-            created_at TEXT NOT NULL,
-            created_by TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            updated_by TEXT NOT NULL
-        )
-        """,
-        "CREATE INDEX idx_users_role ON users (role, is_active)",
+_META = (
+    "created_at TEXT NOT NULL, created_by TEXT NOT NULL, "
+    "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL"
+)
+_ROLES = "'owner', 'manager', 'staff', 'instructor', 'viewer'"
+
+
+def _table(name: str, columns: str, *indexes: str) -> tuple[str, ...]:
+    return (f"CREATE TABLE {name} ({columns})", *indexes)
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        1,
+        "users",
+        _table(
+            "users",
+            "id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, "
+            f"role TEXT NOT NULL CHECK (role IN ({_ROLES})), "
+            "is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)), " + _META,
+            "CREATE INDEX idx_users_role ON users (role, is_active)",
+        ),
+    ),
+    Migration(
+        2,
+        "audit_log",
+        _table(
+            "audit_log",
+            "id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, "
+            "entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, "
+            "detail_json TEXT NOT NULL DEFAULT '{}', prev_hash TEXT NOT NULL, "
+            "entry_hash TEXT NOT NULL UNIQUE",
+            "CREATE INDEX idx_audit_entity ON audit_log (entity_type, entity_id, id)",
+            "CREATE INDEX idx_audit_actor ON audit_log (actor, id)",
+        ),
+    ),
+    Migration(
+        3,
+        "settings",
+        _table(
+            "settings",
+            "key TEXT PRIMARY KEY, value TEXT NOT NULL, "
+            "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL",
+        ),
     ),
 )
 
-
-_MIGRATION_0002 = Migration(
-    version=2,
-    name="audit_log",
-    statements=(
-        """
-        CREATE TABLE audit_log (
-            id INTEGER PRIMARY KEY,
-            at TEXT NOT NULL,
-            actor TEXT NOT NULL,
-            action TEXT NOT NULL,
-            entity_type TEXT NOT NULL,
-            entity_id TEXT NOT NULL,
-            detail_json TEXT NOT NULL DEFAULT '{}',
-            prev_hash TEXT NOT NULL,
-            entry_hash TEXT NOT NULL UNIQUE
-        )
-        """,
-        "CREATE INDEX idx_audit_entity ON audit_log (entity_type, entity_id, id)",
-        "CREATE INDEX idx_audit_actor ON audit_log (actor, id)",
-    ),
+_REGISTRY_DDL = (
+    "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, "
+    "name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)"
 )
-
-
-_MIGRATION_0003 = Migration(
-    version=3,
-    name="settings",
-    statements=(
-        """
-        CREATE TABLE settings (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            updated_by TEXT NOT NULL
-        )
-        """,
-    ),
-)
-
-MIGRATIONS: tuple[Migration, ...] = (_MIGRATION_0001, _MIGRATION_0002, _MIGRATION_0003)
-
-_REGISTRY_DDL = """
-CREATE TABLE IF NOT EXISTS schema_migrations (
-    version INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    checksum TEXT NOT NULL,
-    applied_at TEXT NOT NULL
-)
-"""
 
 
 def _applied(store: Store) -> dict[int, str]:
