@@ -3,8 +3,13 @@
 import pytest
 
 from hoofline.errors import ValidationError
-from hoofline.metrics import Metrics
-from hoofline.observability import bind_context, clear_context, configure_logging, log_event
+from hoofline.observability import (
+    Metrics,
+    bind_context,
+    clear_context,
+    configure_logging,
+    log_event,
+)
 
 
 def test_configure_logging_accepts_levels_and_rejects_unknown() -> None:
