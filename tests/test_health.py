@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from hoofline.health import check_schema, health_report
+from hoofline.observability import check_schema, health_report
 from hoofline.store import Store
 
 
