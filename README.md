@@ -67,14 +67,11 @@ src/hoofline/
   validation.py     text/int/money/date/actor validators
   config.py         HOOFLINE_* environment configuration
   records.py        timestamps, references, pagination, sorting
-  store.py          SQLite connection, pragmas, transactions
+  store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation block 1-9)
-  audit.py          hash-chained append-only audit entries
-  observability.py  structlog JSON logging to stderr
-  metrics.py        counters and duration observations
-  health.py         database, schema, and disk checks
+  observability.py  structlog logging, metrics, health checks
   cli.py            argparse commands and exit-code mapping
-tools/              duplication, hygiene, and secrets checkers
+tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
 ```
 
