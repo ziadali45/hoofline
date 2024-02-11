@@ -75,6 +75,28 @@ MIGRATIONS: tuple[Migration, ...] = (
             "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL",
         ),
     ),
+    # Horses block 15-19. owner_id (migration 16) is a plain integer:
+    # the owners block (10-14) is built in parallel and is not on main
+    # yet, so no foreign key can reference owners(id) from here. The
+    # merge that lands both blocks must add that constraint in a later
+    # migration; until then the service validates owner ids as positive
+    # integers and never invents an owner row.
+    Migration(
+        15,
+        "horses",
+        _table(
+            "horses",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+            "breed TEXT NOT NULL, sex TEXT NOT NULL CHECK (sex IN ('mare', 'gelding', 'stallion')), "
+            "birth_date TEXT NOT NULL, colour TEXT NOT NULL, "
+            "height_cm INTEGER NOT NULL CHECK (height_cm BETWEEN 80 AND 220), "
+            "status TEXT NOT NULL CHECK (status IN "
+            "('expected', 'resident', 'away', 'retired', 'deceased')), "
+            "deceased_on TEXT, deceased_note TEXT, " + _META,
+            "CREATE INDEX idx_horses_status ON horses (status, name)",
+            "CREATE INDEX idx_horses_name ON horses (name, id)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
