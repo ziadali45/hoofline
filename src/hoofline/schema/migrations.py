@@ -75,6 +75,22 @@ MIGRATIONS: tuple[Migration, ...] = (
             "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL",
         ),
     ),
+    Migration(
+        35,
+        "stock_items",
+        _table(
+            "stock_items",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+            "kind TEXT NOT NULL CHECK (kind IN ('feed', 'hay', 'bedding', 'supplement')), "
+            "unit TEXT NOT NULL CHECK (unit IN ('kg', 'bale', 'bag', 'scoop')), "
+            "reorder_level_x100 INTEGER NOT NULL CHECK (reorder_level_x100 >= 0), "
+            "avg_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (avg_cost_cents >= 0), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'discontinued')), " + _META,
+            "CREATE UNIQUE INDEX idx_stock_items_name_kind ON stock_items (name, kind)",
+            "CREATE INDEX idx_stock_items_status ON stock_items (status, kind, name)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
