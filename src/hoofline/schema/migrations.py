@@ -128,6 +128,19 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_feed_plans_horse ON feed_plans (horse_id, status, effective_from)",
         ),
     ),
+    Migration(
+        38,
+        "feed_plan_items",
+        _table(
+            "feed_plan_items",
+            "plan_id INTEGER NOT NULL REFERENCES feed_plans (id), "
+            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
+            "qty_per_day_x100 INTEGER NOT NULL CHECK (qty_per_day_x100 > 0), "
+            "meals_per_day INTEGER NOT NULL CHECK (meals_per_day BETWEEN 1 AND 12), "
+            "PRIMARY KEY (plan_id, item_id)",
+            "CREATE INDEX idx_feed_plan_items_item ON feed_plan_items (item_id, plan_id)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
