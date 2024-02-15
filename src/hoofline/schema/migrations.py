@@ -138,6 +138,27 @@ MIGRATIONS: tuple[Migration, ...] = (
             "(horse_id, measured_on DESC, id DESC)",
         ),
     ),
+    Migration(
+        19,
+        "horse_notes_flags",
+        (
+            *_table(
+                "horse_notes",
+                "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL REFERENCES horses(id), "
+                "body TEXT NOT NULL, pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)), " + _META,
+                "CREATE INDEX idx_horse_notes ON horse_notes (horse_id, pinned DESC, id DESC)",
+            ),
+            *_table(
+                "horse_flags",
+                "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL REFERENCES horses(id), "
+                "kind TEXT NOT NULL CHECK (kind IN "
+                "('isolation', 'medical', 'behaviour', 'feeding', 'other')), "
+                "detail TEXT NOT NULL, is_active INTEGER NOT NULL CHECK (is_active IN (0, 1)), "
+                "cleared_at TEXT, cleared_by TEXT, " + _META,
+                "CREATE INDEX idx_horse_flags ON horse_flags (horse_id, is_active, kind)",
+            ),
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
