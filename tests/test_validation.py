@@ -9,8 +9,11 @@ from hoofline.validation import (
     parse_iso_datetime,
     require_actor,
     require_choice,
+    require_country,
+    require_email,
     require_int,
     require_money_cents,
+    require_phone,
     require_text,
 )
 
@@ -67,3 +70,19 @@ def test_iso_datetime_requires_timezone_and_normalizes_utc() -> None:
     for bad in ("2026-01-01T10:00:00", "tomorrow", ""):
         with pytest.raises(ValidationError):
             parse_iso_datetime(bad, "at")
+
+
+def test_email_phone_country_shapes() -> None:
+    assert require_email("  Sam@Example.COM ") == "sam@example.com"
+    for bad in ("sam@example", "a@@b.co", "@b.co", "a@b..co", "a b@c.co"):
+        with pytest.raises(ValidationError):
+            require_email(bad)
+    assert require_phone("+442071234567") == "+442071234567"
+    assert require_phone("+1234567") == "+1234567"
+    for bad in ("442071234567", "+123456", "+1234567890123456", "+01234567"):
+        with pytest.raises(ValidationError):
+            require_phone(bad)
+    assert require_country("gb") == "GB"
+    for bad in ("GBR", "G1", ""):
+        with pytest.raises(ValidationError):
+            require_country(bad)
