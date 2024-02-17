@@ -75,6 +75,24 @@ MIGRATIONS: tuple[Migration, ...] = (
             "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL",
         ),
     ),
+    Migration(
+        10,
+        "owners",
+        _table(
+            "owners",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "kind TEXT NOT NULL CHECK (kind IN ('person', 'business')), "
+            "display_name TEXT NOT NULL, legal_name TEXT, email TEXT, phone TEXT, "
+            "status TEXT NOT NULL CHECK (status IN "
+            "('prospect', 'active', 'suspended', 'archived')), " + _META + ", "
+            "CHECK ((kind = 'business' AND legal_name IS NOT NULL) OR "
+            "(kind = 'person' AND legal_name IS NULL))",
+            "CREATE UNIQUE INDEX idx_owners_email ON owners (email) "
+            "WHERE email IS NOT NULL",
+            "CREATE INDEX idx_owners_status ON owners (status, display_name)",
+            "CREATE INDEX idx_owners_kind ON owners (kind, status)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
