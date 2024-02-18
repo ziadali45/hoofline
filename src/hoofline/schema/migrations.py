@@ -93,6 +93,24 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_owners_kind ON owners (kind, status)",
         ),
     ),
+    Migration(
+        11,
+        "owner_contacts",
+        _table(
+            "owner_contacts",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "channel TEXT NOT NULL CHECK (channel IN ('email', 'phone')), "
+            "value TEXT NOT NULL, label TEXT, "
+            "is_primary INTEGER NOT NULL CHECK (is_primary IN (0, 1)), "
+            "verified_at TEXT, " + _META + ", "
+            "UNIQUE (owner_id, channel, value)",
+            "CREATE UNIQUE INDEX idx_contacts_primary ON owner_contacts "
+            "(owner_id, channel) WHERE is_primary = 1",
+            "CREATE INDEX idx_contacts_owner ON owner_contacts (owner_id, channel)",
+            "CREATE INDEX idx_contacts_value ON owner_contacts (channel, value)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
