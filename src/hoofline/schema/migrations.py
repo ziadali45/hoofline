@@ -111,6 +111,21 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_contacts_value ON owner_contacts (channel, value)",
         ),
     ),
+    Migration(
+        12,
+        "owner_addresses",
+        _table(
+            "owner_addresses",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "label TEXT NOT NULL CHECK (label IN ('home', 'billing', 'yard', 'other')), "
+            "line1 TEXT NOT NULL, line2 TEXT, city TEXT NOT NULL, region TEXT, "
+            "postcode TEXT NOT NULL, country TEXT NOT NULL "
+            "CHECK (length(country) = 2), " + _META,
+            "CREATE INDEX idx_addresses_owner ON owner_addresses (owner_id, label)",
+            "CREATE INDEX idx_addresses_postcode ON owner_addresses (country, postcode)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
