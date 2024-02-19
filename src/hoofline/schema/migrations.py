@@ -130,6 +130,24 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_assign_horse ON box_assignments (horse_id, from_date, to_date)",
         ),
     ),
+    Migration(
+        23,
+        "turnout_groups",
+        (
+            "CREATE TABLE turnout_groups (id INTEGER PRIMARY KEY, "
+            "name TEXT NOT NULL UNIQUE, "
+            "paddock_id INTEGER NOT NULL REFERENCES paddocks (id), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'archived')), " + _META + ")",
+            "CREATE TABLE turnout_group_members ("
+            "group_id INTEGER NOT NULL REFERENCES turnout_groups (id), "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "added_at TEXT NOT NULL, added_by TEXT NOT NULL, "
+            "PRIMARY KEY (group_id, horse_id))",
+            "CREATE INDEX idx_groups_paddock ON turnout_groups (paddock_id, status)",
+            "CREATE INDEX idx_members_horse ON turnout_group_members (horse_id, group_id)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
