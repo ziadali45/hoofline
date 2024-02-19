@@ -148,6 +148,25 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_members_horse ON turnout_group_members (horse_id, group_id)",
         ),
     ),
+    Migration(
+        24,
+        "turnout_sessions",
+        (
+            "CREATE TABLE turnout_sessions (id INTEGER PRIMARY KEY, "
+            "group_id INTEGER NOT NULL REFERENCES turnout_groups (id), "
+            "yard_date TEXT NOT NULL, out_at TEXT NOT NULL, in_at TEXT, "
+            "status TEXT NOT NULL DEFAULT 'out' "
+            "CHECK (status IN ('out', 'in')), " + _META
+            + ", CHECK (in_at IS NULL OR in_at > out_at))",
+            "CREATE TABLE turnout_session_horses ("
+            "session_id INTEGER NOT NULL REFERENCES turnout_sessions (id), "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "PRIMARY KEY (session_id, horse_id))",
+            "CREATE INDEX idx_sessions_group ON turnout_sessions (group_id, yard_date)",
+            "CREATE INDEX idx_sessions_date ON turnout_sessions (yard_date, status)",
+            "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
