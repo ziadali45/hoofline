@@ -38,8 +38,7 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
     "deceased": (),
 }
 SORTABLE = ("name", "birth_date", "status", "created_at", "height_cm")
-_COLUMNS = {"name": "name", "birth_date": "birth_date", "status": "status",
-            "created_at": "created_at", "height_cm": "height_cm"}
+_COLUMNS = {field: field for field in SORTABLE}
 
 
 def resolve_today(today: date | None) -> date:
@@ -85,11 +84,7 @@ def fetch_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 
 def get_horse(store: Store, ref: str) -> dict[str, object]:
     """One horse row by reference (read path)."""
-    cleaned = require_text(ref, "horse ref", max_length=20)
-    row = store.query_one("SELECT * FROM horses WHERE ref = ?", (cleaned,))
-    if row is None:
-        raise NotFoundError("horse not found", detail=cleaned)
-    return row
+    return fetch_horse(store.conn, ref)
 
 
 def audit_horse(
@@ -99,3 +94,37 @@ def audit_horse(
     """Append the audit entry for one horse mutation."""
     append_audit(conn, actor=actor, action=action, entity_type="horse",
                  entity_id=str(horse["ref"]), detail=detail, at=stamp)
+
+
+def add_horse(
+    store: Store, *, actor: str, name: str, breed: str, sex: str,
+    birth_date: str, colour: str, height_cm: int, status: str,
+    today: date | None = None,
+) -> dict[str, object]:
+    """Create a horse as ``expected`` or ``resident``; status is explicit."""
+    who = require_actor(actor)
+    fields = validate_identity(name=name, breed=breed, sex=sex, birth_date=birth_date,
+                               colour=colour, height_cm=height_cm,
+                               today=resolve_today(today))
+    fields["status"] = require_choice(status, "status", INITIAL_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        for _attempt in range(5):
+            ref = new_reference("HRS")
+            try:
+                conn.execute(
+                    "INSERT INTO horses (ref, name, breed, sex, birth_date, colour,"
+                    " height_cm, status, created_at, created_by, updated_at, updated_by)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (ref, fields["name"], fields["breed"], fields["sex"],
+                     fields["birth_date"], fields["colour"], fields["height_cm"],
+                     fields["status"], stamp, who, stamp, who),
+                )
+                break
+            except sqlite3.IntegrityError:
+                continue
+        else:
+            raise ConflictError("could not allocate a unique horse reference")
+        horse = fetch_horse(conn, ref)
+        audit_horse(conn, who, "horse.add", horse, {"status": fields["status"]}, stamp)
+    return horse
