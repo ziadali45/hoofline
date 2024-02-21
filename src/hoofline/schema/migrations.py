@@ -126,6 +126,20 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_addresses_postcode ON owner_addresses (country, postcode)",
         ),
     ),
+    Migration(
+        13,
+        "emergency_contacts",
+        _table(
+            "emergency_contacts",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "name TEXT NOT NULL, relation TEXT NOT NULL, phone TEXT NOT NULL, "
+            "priority INTEGER NOT NULL CHECK (priority >= 1), " + _META + ", "
+            "UNIQUE (owner_id, priority)",
+            "CREATE INDEX idx_emergency_owner ON emergency_contacts "
+            "(owner_id, priority)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
