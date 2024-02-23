@@ -128,3 +128,46 @@ def _item_view(row: dict[str, object], on_hand_x100: int) -> dict[str, object]:
 
 def add_item(
     store: Store,
+    *,
+    actor: str,
+    name: str,
+    kind: str,
+    unit: str,
+    reorder_level_x100: int,
+) -> dict[str, object]:
+    """Create an active stock item with a fresh ``STK-`` reference."""
+    who = require_actor(actor)
+    clean_name = require_text(name, "name", max_length=120)
+    clean_kind = require_choice(kind, "kind", ITEM_KINDS)
+    clean_unit = require_choice(unit, "unit", ITEM_UNITS)
+    reorder = _qty(reorder_level_x100, "reorder_level_x100", minimum=0)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        clash = conn.execute(
+            "SELECT ref FROM stock_items WHERE name = ? AND kind = ?",
+            (clean_name, clean_kind),
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError(
+                "stock item with this name and kind already exists",
+                detail=str(clash[0]),
+            )
+        ref = new_reference("STK")
+        cur = conn.execute(
+            "INSERT INTO stock_items (ref, name, kind, unit, reorder_level_x100,"
+            " avg_cost_cents, status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?)",
+            (ref, clean_name, clean_kind, clean_unit, reorder, stamp, who, stamp, who),
+        )
+        append_audit(
+            conn,
+            actor=who,
+            action="stock.item.add",
+            entity_type="stock_item",
+            entity_id=ref,
+            detail={"name": clean_name, "kind": clean_kind, "unit": clean_unit},
+            at=stamp,
+        )
+        row = _item_row_conn(conn, ref)
+        assert cur.lastrowid is not None
+    return _item_view(row, 0)
