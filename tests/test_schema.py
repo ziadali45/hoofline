@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from hoofline.errors import StorageError
-from hoofline.schema import MIGRATIONS, apply_migrations, current_version
+from hoofline.schema import MIGRATIONS, SCHEMA_VERSION, apply_migrations, current_version
 from hoofline.store import Store
 
 
@@ -17,7 +17,11 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
         tables = {
             r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert {"users", "audit_log", "settings", "schema_migrations", "owners"} <= tables
+        assert SCHEMA_VERSION == 14
+        assert {
+            "users", "audit_log", "settings", "schema_migrations", "owners",
+            "owner_contacts", "owner_addresses", "emergency_contacts", "owner_notes",
+        } <= tables
 
 
 def test_apply_is_idempotent(yard_store: Store) -> None:

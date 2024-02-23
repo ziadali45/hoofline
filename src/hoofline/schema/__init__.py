@@ -7,6 +7,12 @@ shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.
 """
 
-from hoofline.schema.migrations import MIGRATIONS, Migration, apply_migrations, current_version
+from hoofline.schema.migrations import (
+    MIGRATIONS,
+    SCHEMA_VERSION,
+    Migration,
+    apply_migrations,
+    current_version,
+)
 
-__all__ = ["MIGRATIONS", "Migration", "apply_migrations", "current_version"]
+__all__ = ["MIGRATIONS", "SCHEMA_VERSION", "Migration", "apply_migrations", "current_version"]
