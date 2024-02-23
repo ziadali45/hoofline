@@ -44,3 +44,55 @@ def meta_values(actor: str) -> tuple[str, str, str, str]:
     who = require_actor(actor)
     stamp = utc_now_iso()
     return stamp, who, stamp, who
+
+
+def fetch_one(
+    conn: sqlite3.Connection, table: str, record_id: int, label: str
+) -> dict[str, object]:
+    """Fetch one row by id inside ``conn`` or raise NotFoundError."""
+    if table not in TABLE_SORTS:
+        raise ConflictError("unknown yard table", detail=table)
+    row = conn.execute(f"SELECT * FROM {table} WHERE id = ?", (record_id,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{label} not found", detail=str(record_id))
+    return dict(row)
+
+
+def fetch_by_ref(store: Store, table: str, ref: str, label: str) -> dict[str, object]:
+    """Fetch one row by its human reference or raise NotFoundError."""
+    if table not in TABLE_SORTS:
+        raise ConflictError("unknown yard table", detail=table)
+    row = store.query_one(f"SELECT * FROM {table} WHERE ref = ?", (ref,))
+    if row is None:
+        raise NotFoundError(f"{label} not found", detail=ref)
+    return row
+
+
+def require_transition(
+    label: str, current: str, target: str, allowed: dict[str, tuple[str, ...]]
+) -> None:
+    """Raise ConflictError naming from/to for unlisted transitions."""
+    if target not in allowed.get(current, ()):
+        raise ConflictError(
+            f"{label} cannot move from {current} to {target}",
+            detail=f"{current} -> {target}",
+        )
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: int,
+    detail: dict[str, object],
+) -> None:
+    """Append the audit entry for one yard mutation."""
+    append_audit(
+        conn,
+        actor=require_actor(actor),
+        action=action,
+        entity_type=entity_type,
+        entity_id=str(entity_id),
+        detail=detail,
+    )
