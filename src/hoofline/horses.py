@@ -182,3 +182,50 @@ def show_horse(store: Store, ref: str, *, today: date | None = None) -> dict[str
     return {**horse, "owners": owners_of(store, horse_id), "passport": passport,
             "flags": flags, "latest_measurement": latest,
             "passport_warning": passport_warning(passport, resolve_today(today))}
+
+
+def passport_warning(passport: dict[str, object] | None, today: date) -> str | None:
+    """``expired``/``expires_soon`` (30-day window)/``missing`` or None."""
+    if passport is None:
+        return "missing"
+    expires = date.fromisoformat(str(passport["expires_on"]))
+    if expires < today:
+        return "expired"
+    if (expires - today).days <= 30:
+        return "expires_soon"
+    return None
+
+
+def update_horse(
+    store: Store, ref: str, *, actor: str, name: str | None = None,
+    breed: str | None = None, sex: str | None = None,
+    birth_date: str | None = None, colour: str | None = None,
+    height_cm: int | None = None, today: date | None = None,
+) -> dict[str, object]:
+    """Update identity fields; at least one must be given, none defaulted."""
+    who = require_actor(actor)
+    given = {"name": name, "breed": breed, "sex": sex, "birth_date": birth_date,
+             "colour": colour, "height_cm": height_cm}
+    if all(value is None for value in given.values()):
+        raise ValidationError("update needs at least one field")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        if horse["status"] == "deceased":
+            raise ConflictError("a deceased horse cannot be updated", detail=ref)
+        merged = {key: (given[key] if given[key] is not None else horse[key])
+                  for key in given}
+        fields = validate_identity(
+            name=str(merged["name"]), breed=str(merged["breed"]),
+            sex=str(merged["sex"]), birth_date=str(merged["birth_date"]),
+            colour=str(merged["colour"]),
+            height_cm=int(str(merged["height_cm"])), today=resolve_today(today))
+        changed = sorted(k for k in given if given[k] is not None)
+        conn.execute(
+            "UPDATE horses SET name = ?, breed = ?, sex = ?, birth_date = ?,"
+            " colour = ?, height_cm = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (fields["name"], fields["breed"], fields["sex"], fields["birth_date"],
+             fields["colour"], fields["height_cm"], stamp, who, horse["id"]),
+        )
+        audit_horse(conn, who, "horse.update", horse, {"fields": changed}, stamp)
+        return fetch_horse(conn, ref)
