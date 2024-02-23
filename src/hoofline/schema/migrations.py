@@ -140,7 +140,22 @@ MIGRATIONS: tuple[Migration, ...] = (
             "(owner_id, priority)",
         ),
     ),
+    Migration(
+        14,
+        "owner_notes",
+        _table(
+            "owner_notes",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "body TEXT NOT NULL, "
+            "pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)), " + _META,
+            "CREATE INDEX idx_notes_owner ON owner_notes "
+            "(owner_id, pinned DESC, id DESC)",
+        ),
+    ),
 )
+
+SCHEMA_VERSION = MIGRATIONS[-1].version
 
 _REGISTRY_DDL = (
     "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, "

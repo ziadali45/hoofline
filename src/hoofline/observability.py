@@ -21,7 +21,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.errors import ValidationError
-from hoofline.schema import MIGRATIONS, current_version
+from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
 
@@ -173,7 +173,7 @@ def check_database(store: Store) -> Check:
 
 
 def check_schema(store: Store) -> Check:
-    applied, latest = current_version(store), MIGRATIONS[-1].version
+    applied, latest = current_version(store), SCHEMA_VERSION
     if applied == 0:
         return Check("schema", "error", "database not initialized; run init")
     if applied < latest:
