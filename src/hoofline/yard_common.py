@@ -96,3 +96,44 @@ def audit(
         entity_id=str(entity_id),
         detail=detail,
     )
+
+
+def list_page(
+    store: Store,
+    table: str,
+    *,
+    page: Page,
+    sort: str,
+    where: str = "",
+    params: tuple[object, ...] = (),
+    columns: str = "*",
+) -> dict[str, object]:
+    """One bounded page; sort maps through the table allow-list only.
+
+    ``where``/``columns`` are internal constants from service code,
+    never caller text; every value still travels as a bound parameter.
+    """
+    allowed = TABLE_SORTS.get(table)
+    if allowed is None:
+        raise ConflictError("unknown yard table", detail=table)
+    field, descending = require_sort(sort, allowed)
+    direction = "DESC" if descending else "ASC"
+    clause = f" WHERE {where}" if where else ""
+    total_row = store.query_one(f"SELECT COUNT(*) AS n FROM {table}{clause}", params)
+    total = int(str(total_row["n"])) if total_row else 0
+    rows = store.query(
+        f"SELECT {columns} FROM {table}{clause}"
+        f" ORDER BY {field} {direction}, id ASC LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    return page_of(rows, total, page)
+
+
+def touch(conn: sqlite3.Connection, table: str, record_id: int, actor: str) -> None:
+    """Stamp ``updated_at/by`` on one row inside ``conn``."""
+    if table not in TABLE_SORTS:
+        raise ConflictError("unknown yard table", detail=table)
+    conn.execute(
+        f"UPDATE {table} SET updated_at = ?, updated_by = ? WHERE id = ?",
+        (utc_now_iso(), require_actor(actor), record_id),
+    )
