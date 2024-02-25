@@ -171,3 +171,31 @@ def add_item(
         row = _item_row_conn(conn, ref)
         assert cur.lastrowid is not None
     return _item_view(row, 0)
+
+
+_ITEM_SORTS = {
+    "ref": "i.ref",
+    "name": "i.name",
+    "kind": "i.kind",
+    "status": "i.status",
+    "on_hand": "on_hand_x100",
+    "reorder_level": "i.reorder_level_x100",
+    "created_at": "i.created_at",
+}
+_ITEM_SELECT = (
+    "SELECT i.*, COALESCE(SUM(m.qty_x100), 0) AS on_hand_x100"
+    " FROM stock_items i LEFT JOIN stock_movements m ON m.item_id = i.id"
+)
+
+
+def get_item(store: Store, ref: str) -> dict[str, object]:
+    """One item by reference, with live on-hand and valuation."""
+    cleaned = require_text(ref, "item ref", max_length=20)
+    row = store.query_one(_ITEM_SELECT + " WHERE i.ref = ? GROUP BY i.id", (cleaned,))
+    if row is None:
+        raise NotFoundError("stock item not found", detail=cleaned)
+    return _item_view(row, int(str(row["on_hand_x100"])))
+
+
+def list_items(
+    store: Store,
