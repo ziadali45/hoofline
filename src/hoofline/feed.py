@@ -199,3 +199,31 @@ def get_item(store: Store, ref: str) -> dict[str, object]:
 
 def list_items(
     store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    kind: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """Paged items; optional exact kind/status filters, allow-list sort."""
+    field, descending = require_sort(sort, tuple(_ITEM_SORTS))
+    clauses: list[str] = []
+    params: list[object] = []
+    if kind is not None:
+        clauses.append("i.kind = ?")
+        params.append(require_choice(kind, "kind", ITEM_KINDS))
+    if status is not None:
+        clauses.append("i.status = ?")
+        params.append(require_choice(status, "status", ITEM_STATUSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    total_row = store.query_one(
+        f"SELECT COUNT(*) AS n FROM stock_items i{where}", tuple(params)
+    )
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        _ITEM_SELECT + where + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"
+        " LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    views = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
+    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
