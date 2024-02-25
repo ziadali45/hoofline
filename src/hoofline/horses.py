@@ -170,15 +170,10 @@ def show_horse(store: Store, ref: str, *, today: date | None = None) -> dict[str
     horse = get_horse(store, ref)
     horse_id = int(str(horse["id"]))
     passport = store.query_one("SELECT * FROM passports WHERE horse_id = ?", (horse_id,))
-    flags = store.query(
-        "SELECT * FROM horse_flags WHERE horse_id = ? AND is_active = 1 ORDER BY id",
-        (horse_id,),
-    )
-    latest = store.query_one(
-        "SELECT * FROM horse_measurements WHERE horse_id = ?"
-        " ORDER BY measured_on DESC, id DESC LIMIT 1",
-        (horse_id,),
-    )
+    flags = store.query("SELECT * FROM horse_flags WHERE horse_id = ?"
+                        " AND is_active = 1 ORDER BY id", (horse_id,))
+    latest = store.query_one("SELECT * FROM horse_measurements WHERE horse_id = ?"
+                             " ORDER BY measured_on DESC, id DESC LIMIT 1", (horse_id,))
     return {**horse, "owners": owners_of(store, horse_id), "passport": passport,
             "flags": flags, "latest_measurement": latest,
             "passport_warning": passport_warning(passport, resolve_today(today))}
@@ -228,4 +223,54 @@ def update_horse(
              fields["colour"], fields["height_cm"], stamp, who, horse["id"]),
         )
         audit_horse(conn, who, "horse.update", horse, {"fields": changed}, stamp)
+        return fetch_horse(conn, ref)
+
+
+def ensure_bookable(horse: dict[str, object]) -> None:
+    """Only resident horses take contracts, lessons, or turnout."""
+    if horse["status"] != "resident":
+        raise ConflictError("horse is not resident and cannot be booked",
+                            detail=f"{horse['ref']}: {horse['status']}")
+
+
+def ensure_not_deceased(horse: dict[str, object], action: str) -> None:
+    """Deceased horses accept notes only, no new operational records."""
+    if horse["status"] == "deceased":
+        raise ConflictError(f"a deceased horse cannot {action}",
+                            detail=str(horse["ref"]))
+
+
+def transition_horse(
+    store: Store, ref: str, *, actor: str, to_status: str,
+    deceased_on: str | None = None, deceased_note: str | None = None,
+    today: date | None = None,
+) -> dict[str, object]:
+    """Move along TRANSITIONS; deceased requires a date and a note."""
+    who = require_actor(actor)
+    target = require_choice(to_status, "to_status", STATUSES)
+    if target == "deceased":
+        if deceased_on is None or deceased_note is None:
+            raise ValidationError("deceased requires deceased_on and deceased_note")
+        died = date_not_future(deceased_on, "deceased_on", resolve_today(today))
+        note: str | None = require_text(deceased_note, "deceased_note")
+    elif deceased_on is not None or deceased_note is not None:
+        raise ValidationError("deceased fields only apply to the deceased transition")
+    else:
+        died, note = None, None
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        current = str(horse["status"])
+        if target not in TRANSITIONS[current]:
+            raise ConflictError(f"cannot move horse from {current} to {target}",
+                                detail=str(horse["ref"]))
+        if died is not None and died < str(horse["birth_date"]):
+            raise ValidationError("deceased_on is before birth_date", detail=died)
+        conn.execute(
+            "UPDATE horses SET status = ?, deceased_on = ?, deceased_note = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, died, note, stamp, who, horse["id"]),
+        )
+        audit_horse(conn, who, f"horse.{target}", horse,
+                    {"from": current, "to": target}, stamp)
         return fetch_horse(conn, ref)
