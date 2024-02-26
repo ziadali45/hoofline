@@ -227,3 +227,23 @@ def list_items(
     )
     views = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
     return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
+
+
+def _movement_view(row: dict[str, object], item_ref: str) -> dict[str, object]:
+    qty = int(str(row["qty_x100"]))
+    cost = int(str(row["unit_cost_cents"]))
+    return {
+        "id": int(str(row["id"])),
+        "item_ref": item_ref,
+        "kind": str(row["kind"]),
+        "qty_x100": qty,
+        "unit_cost_cents": cost,
+        "value_cents": round_half_up_div(qty * cost, 100),
+        "at": str(row["at"]),
+        "actor": str(row["actor"]),
+        "note": row["note"],
+        "horse_id": row["horse_id"],
+        "plan_id": row["plan_id"],
+        "issue_date": row["issue_date"],
+    }
+
