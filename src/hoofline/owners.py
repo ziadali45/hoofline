@@ -52,3 +52,52 @@ def _validate_kind_legal(kind: str, legal_name: str | None) -> tuple[str, str | 
     if cleaned_kind == "person" and cleaned_legal is not None:
         raise ValidationError("person owner must not set legal name", detail=cleaned_legal)
     return cleaned_kind, cleaned_legal
+
+
+def normalize_ref(ref: str) -> str:
+    """Validate an ``OWN-XXXXXX`` reference, normalized upper case."""
+    cleaned = require_text(ref, "owner ref", max_length=12).upper()
+    suffix = cleaned[4:] if cleaned.startswith("OWN-") else ""
+    if len(suffix) != 6 or not suffix.isalnum():
+        raise ValidationError("owner ref must look like OWN-XXXXXX", detail=cleaned)
+    return cleaned
+
+
+def fetch_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Fetch one owner row by ref inside ``conn`` or raise NotFound."""
+    row = conn.execute(
+        f"SELECT {_COLUMNS} FROM owners WHERE ref = ?", (normalize_ref(ref),)
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("owner not found", detail=normalize_ref(ref))
+    return dict(row)
+
+
+def ensure_mutable(owner: dict[str, object]) -> None:
+    """Archived owners are terminal: no mutation of any kind."""
+    if owner["status"] == "archived":
+        raise ConflictError("archived owner is terminal", detail=str(owner["ref"]))
+
+
+def _check_email_free(
+    conn: sqlite3.Connection, email: str | None, *, exclude_id: object = None
+) -> None:
+    if email is None:
+        return
+    row = conn.execute("SELECT id, ref FROM owners WHERE email = ?", (email,)).fetchone()
+    if row is not None and row[0] != exclude_id:
+        raise ConflictError("email already belongs to another owner", detail=str(row[1]))
+
+
+def _audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    ref: str,
+    detail: dict[str, object],
+    at: str,
+) -> None:
+    append_audit(
+        conn, actor=actor, action=action, entity_type="owner",
+        entity_id=ref, detail=detail, at=at,
+    )
