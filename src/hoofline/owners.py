@@ -101,3 +101,44 @@ def _audit(
         conn, actor=actor, action=action, entity_type="owner",
         entity_id=ref, detail=detail, at=at,
     )
+
+
+def add_owner(
+    store: Store,
+    *,
+    actor: str,
+    kind: str,
+    display_name: str,
+    legal_name: str | None,
+    email: str | None,
+    phone: str | None,
+    status: str,
+) -> dict[str, object]:
+    """Create an owner as prospect or active; audited as ``owner.add``."""
+    who = require_actor(actor)
+    clean_kind, clean_legal = _validate_kind_legal(kind, legal_name)
+    name = require_text(display_name, "display name", max_length=MAX_NAME)
+    clean_email = require_email(email) if email is not None else None
+    clean_phone = require_phone(phone) if phone is not None else None
+    clean_status = require_choice(status, "status", ADD_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        _check_email_free(conn, clean_email)
+        ref = new_reference("OWN")
+        for _ in range(5):
+            clash = conn.execute("SELECT 1 FROM owners WHERE ref = ?", (ref,)).fetchone()
+            if clash is None:
+                break
+            ref = new_reference("OWN")
+        else:
+            raise ConflictError("could not allocate a unique owner ref")
+        conn.execute(
+            "INSERT INTO owners (ref, kind, display_name, legal_name, email, phone,"
+            " status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ref, clean_kind, name, clean_legal, clean_email, clean_phone,
+             clean_status, stamp, who, stamp, who),
+        )
+        _audit(conn, who, "owner.add", ref,
+               {"kind": clean_kind, "status": clean_status}, stamp)
+        return fetch_owner(conn, ref)
