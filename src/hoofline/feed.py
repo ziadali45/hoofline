@@ -288,3 +288,46 @@ def _insert_movement(
     view = _movement_view(dict(row), str(item["ref"]))
     view["on_hand_x100"] = after
     return view
+
+
+def receive(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    qty_x100: int,
+    unit_cost_cents: int,
+    at: str | None = None,
+    note: str | None = None,
+) -> dict[str, object]:
+    """Receive stock; recompute weighted average cost in x100 space."""
+    who, qty = require_actor(actor), _qty(qty_x100, "qty_x100")
+    cost = require_money_cents(unit_cost_cents, "unit_cost_cents")
+    stamp, clean_note = _stamp(at), optional_text(note, "note")
+    with store.transaction() as conn:
+        item = _item_row_conn(conn, ref)
+        if item["status"] != "active":
+            raise ConflictError(
+                "discontinued item cannot receive stock",
+                detail=f"{item['ref']}: {item['status']} -> receipt",
+            )
+        old_qty = _on_hand_conn(conn, int(str(item["id"])))
+        old_avg = int(str(item["avg_cost_cents"]))
+        new_avg = round_half_up_div(old_qty * old_avg + qty * cost, old_qty + qty)
+        view = _insert_movement(
+            conn, item=item, kind="receipt", qty_x100=qty,
+            unit_cost_cents=cost, actor=who, at=stamp, note=clean_note,
+        )
+        conn.execute(
+            "UPDATE stock_items SET avg_cost_cents = ?, updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (new_avg, stamp, who, int(str(item["id"]))),
+        )
+        append_audit(
+            conn, actor=who, action="stock.receive", entity_type="stock_item",
+            entity_id=str(item["ref"]),
+            detail={"qty_x100": qty, "unit_cost_cents": cost, "avg_cost_cents": new_avg},
+            at=stamp,
+        )
+    view["avg_cost_cents"] = new_avg
+    return view
