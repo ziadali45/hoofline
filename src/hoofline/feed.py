@@ -331,3 +331,52 @@ def receive(
         )
     view["avg_cost_cents"] = new_avg
     return view
+
+
+def _outbound(
+    store: Store,
+    *,
+    kind: str,
+    actor: str,
+    ref: str,
+    qty_x100: int,
+    at: str | None,
+    note: str | None,
+    horse_id: int | None,
+) -> dict[str, object]:
+    who, qty = require_actor(actor), _qty(qty_x100, "qty_x100")
+    stamp, clean_note = _stamp(at), optional_text(note, "note")
+    horse = _horse_id(horse_id) if horse_id is not None else None
+    with store.transaction() as conn:
+        item = _item_row_conn(conn, ref)
+        view = _insert_movement(
+            conn, item=item, kind=kind, qty_x100=-qty,
+            unit_cost_cents=int(str(item["avg_cost_cents"])),
+            actor=who, at=stamp, note=clean_note, horse_id=horse,
+        )
+        append_audit(
+            conn, actor=who, action=f"stock.{kind}", entity_type="stock_item",
+            entity_id=str(item["ref"]),
+            detail={"qty_x100": -qty, "horse_id": horse}, at=stamp,
+        )
+    return view
+
+
+def issue(
+    store: Store, *, actor: str, ref: str, qty_x100: int,
+    at: str | None = None, note: str | None = None, horse_id: int | None = None,
+) -> dict[str, object]:
+    """Issue stock out (feeding); valued at current average cost."""
+    return _outbound(store, kind="issue", actor=actor, ref=ref,
+                     qty_x100=qty_x100, at=at, note=note, horse_id=horse_id)
+
+
+def waste(
+    store: Store, *, actor: str, ref: str, qty_x100: int,
+    at: str | None = None, note: str | None = None,
+) -> dict[str, object]:
+    """Record spoilage/waste out of stock; a note is required."""
+    if note is None:
+        raise ValidationError("waste requires a note explaining the loss")
+    return _outbound(store, kind="waste", actor=actor, ref=ref,
+                     qty_x100=qty_x100, at=at, note=note, horse_id=None)
