@@ -49,3 +49,36 @@ def validate_shares(shares: list[Share]) -> list[Share]:
     if total != 10000:
         raise ValidationError("shares must sum to exactly 10000 bp", detail=str(total))
     return cleaned
+
+
+def set_shares(
+    store: Store, ref: str, *, actor: str, shares: list[Share],
+) -> list[dict[str, object]]:
+    """Replace all ownership shares atomically; the old set is audited."""
+    who = require_actor(actor)
+    cleaned = validate_shares(shares)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        ensure_not_deceased(horse, "change owners")
+        previous = owners_of(store, int(str(horse["id"])))
+        conn.execute("DELETE FROM horse_owners WHERE horse_id = ?", (horse["id"],))
+        for owner_id, share_bp, is_primary in cleaned:
+            conn.execute(
+                "INSERT INTO horse_owners (horse_id, owner_id, share_bp, is_primary,"
+                " created_at, created_by, updated_at, updated_by)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (horse["id"], owner_id, share_bp, int(is_primary),
+                 stamp, who, stamp, who),
+            )
+        total = conn.execute(
+            "SELECT COALESCE(SUM(share_bp), 0) FROM horse_owners WHERE horse_id = ?",
+            (horse["id"],),
+        ).fetchone()
+        if total is None or int(total[0]) != 10000:  # pragma: no cover - validated above
+            raise ConflictError("shares do not sum to 10000 bp", detail=ref)
+        audit_horse(conn, who, "horse.owners.set", horse,
+                    {"previous": previous,
+                     "shares": [{"owner_id": o, "share_bp": bp, "is_primary": p}
+                                for o, bp, p in cleaned]}, stamp)
+    return owners_of(store, int(str(horse["id"])))
