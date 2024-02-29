@@ -142,3 +142,50 @@ def add_owner(
         _audit(conn, who, "owner.add", ref,
                {"kind": clean_kind, "status": clean_status}, stamp)
         return fetch_owner(conn, ref)
+
+
+def get_owner(store: Store, ref: str) -> dict[str, object]:
+    """Return one owner by ref (read-only, no actor needed)."""
+    row = store.query_one(
+        f"SELECT {_COLUMNS} FROM owners WHERE ref = ?", (normalize_ref(ref),)
+    )
+    if row is None:
+        raise NotFoundError("owner not found", detail=normalize_ref(ref))
+    return row
+
+
+def list_owners(
+    store: Store,
+    *,
+    status: str | None = None,
+    kind: str | None = None,
+    search: str | None = None,
+    sort: str = "display_name",
+    page: Page | None = None,
+) -> dict[str, object]:
+    """List owners with validated filters, sort allow-list, and paging."""
+    field, descending = require_sort(sort, SORTS)
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", STATUSES))
+    if kind is not None:
+        clauses.append("kind = ?")
+        params.append(require_choice(kind, "kind", KINDS))
+    if search is not None:
+        needle = f"%{require_text(search, 'search', max_length=MAX_NAME).lower()}%"
+        clauses.append("(lower(display_name) LIKE ? OR lower(coalesce(email, '')) LIKE ?"
+                       " OR lower(ref) LIKE ?)")
+        params.extend([needle, needle, needle])
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    total_row = store.query_one(f"SELECT count(*) AS n FROM owners {where}", tuple(params))
+    total = int(str(total_row["n"])) if total_row else 0
+    chosen = page or Page()
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT {_COLUMNS} FROM owners {where} "
+        f"ORDER BY {_SORT_COLUMNS[field]} {direction}, ref ASC LIMIT ? OFFSET ?",
+        (*params, chosen.limit, chosen.offset),
+    )
+    return page_of(rows, total, chosen)
