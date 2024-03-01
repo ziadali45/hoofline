@@ -137,3 +137,13 @@ def touch(conn: sqlite3.Connection, table: str, record_id: int, actor: str) -> N
         f"UPDATE {table} SET updated_at = ?, updated_by = ? WHERE id = ?",
         (utc_now_iso(), require_actor(actor), record_id),
     )
+
+
+def get_by_id(store: Store, table: str, record_id: int, label: str) -> dict[str, object]:
+    """Read one row by id outside a transaction."""
+    if table not in TABLE_SORTS:
+        raise ConflictError("unknown yard table", detail=table)
+    row = store.query_one(f"SELECT * FROM {table} WHERE id = ?", (record_id,))
+    if row is None:
+        raise NotFoundError(f"{label} not found", detail=str(record_id))
+    return row
