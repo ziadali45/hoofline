@@ -467,3 +467,36 @@ def reorder_list(
     )
     views = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
     return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
+
+
+_MOVEMENT_SORTS = {"at": "m.at", "id": "m.id", "qty": "m.qty_x100", "kind": "m.kind"}
+
+
+def list_movements(
+    store: Store,
+    *,
+    ref: str,
+    page: Page,
+    sort: str = "-id",
+    kind: str | None = None,
+) -> dict[str, object]:
+    """Paged movement history for one item, newest first by default."""
+    item = get_item(store, ref)
+    field, descending = require_sort(sort, tuple(_MOVEMENT_SORTS))
+    clauses, params = ["m.item_id = ?"], [item["id"]]
+    if kind is not None:
+        clauses.append("m.kind = ?")
+        params.append(require_choice(kind, "kind", MOVEMENT_KINDS))
+    where = " WHERE " + " AND ".join(clauses)
+    total_row = store.query_one(
+        f"SELECT COUNT(*) AS n FROM stock_movements m{where}", tuple(params)
+    )
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT m.* FROM stock_movements m{where}"
+        f" ORDER BY {_MOVEMENT_SORTS[field]} {direction}, m.id DESC"
+        " LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    views = [_movement_view(r, str(item["ref"])) for r in rows]
+    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
