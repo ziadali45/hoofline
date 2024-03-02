@@ -189,3 +189,61 @@ def list_owners(
         (*params, chosen.limit, chosen.offset),
     )
     return page_of(rows, total, chosen)
+
+
+def update_owner(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    display_name: str | None = None,
+    legal_name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    clear_email: bool = False,
+    clear_phone: bool = False,
+) -> dict[str, object]:
+    """Update named fields only; clearing needs its explicit flag.
+
+    Passing both a value and its clear flag, or no field at all, is a
+    validation error rather than a silent no-op.
+    """
+    who = require_actor(actor)
+    if email is not None and clear_email:
+        raise ValidationError("pass email or clear_email, not both")
+    if phone is not None and clear_phone:
+        raise ValidationError("pass phone or clear_phone, not both")
+    changes: dict[str, object] = {}
+    if display_name is not None:
+        changes["display_name"] = require_text(
+            display_name, "display name", max_length=MAX_NAME)
+    if legal_name is not None:
+        changes["legal_name"] = require_text(legal_name, "legal name", max_length=MAX_NAME)
+    if email is not None:
+        changes["email"] = require_email(email)
+    elif clear_email:
+        changes["email"] = None
+    if phone is not None:
+        changes["phone"] = require_phone(phone)
+    elif clear_phone:
+        changes["phone"] = None
+    if not changes:
+        raise ValidationError("update needs at least one field")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        owner = fetch_owner(conn, ref)
+        ensure_mutable(owner)
+        merged_legal = changes.get("legal_name", owner["legal_name"])
+        _validate_kind_legal(str(owner["kind"]),
+                             str(merged_legal) if merged_legal is not None else None)
+        new_email = changes.get("email")
+        _check_email_free(conn, str(new_email) if new_email else None,
+                          exclude_id=owner["id"])
+        assignments = ", ".join(f"{column} = ?" for column in changes)
+        conn.execute(
+            f"UPDATE owners SET {assignments}, updated_at = ?, updated_by = ? WHERE id = ?",
+            (*changes.values(), stamp, who, owner["id"]),
+        )
+        _audit(conn, who, "owner.update", str(owner["ref"]),
+               {"fields": sorted(changes)}, stamp)
+        return fetch_owner(conn, str(owner["ref"]))
