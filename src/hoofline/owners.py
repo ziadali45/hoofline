@@ -247,3 +247,33 @@ def update_owner(
         _audit(conn, who, "owner.update", str(owner["ref"]),
                {"fields": sorted(changes)}, stamp)
         return fetch_owner(conn, str(owner["ref"]))
+
+
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    return {str(row[1]) for row in rows}
+
+
+def open_obligations(conn: sqlite3.Connection, owner_id: object) -> list[str]:
+    """Active contracts / unpaid invoices blocking suspend or archive.
+
+    Contracts and billing land in later groups; when their tables do
+    not exist yet there is nothing to block on, and once they exist
+    this guard starts enforcing without an owners change.
+    """
+    blockers: list[str] = []
+    if {"owner_id", "status"} <= _table_columns(conn, "contracts"):
+        row = conn.execute(
+            "SELECT count(*) FROM contracts WHERE owner_id = ?"
+            " AND status IN ('active', 'notice')", (owner_id,)).fetchone()
+        if row and int(row[0]):
+            blockers.append(f"{int(row[0])} active contract(s)")
+    cols = _table_columns(conn, "invoices")
+    if {"owner_id", "status", "total_cents", "paid_cents"} <= cols:
+        row = conn.execute(
+            "SELECT count(*) FROM invoices WHERE owner_id = ?"
+            " AND status IN ('issued', 'part_paid', 'overdue')"
+            " AND total_cents > paid_cents", (owner_id,)).fetchone()
+        if row and int(row[0]):
+            blockers.append(f"{int(row[0])} unpaid invoice(s)")
+    return blockers
