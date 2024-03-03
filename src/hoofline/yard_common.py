@@ -107,6 +107,7 @@ def list_page(
     where: str = "",
     params: tuple[object, ...] = (),
     columns: str = "*",
+    column_params: tuple[object, ...] = (),
 ) -> dict[str, object]:
     """One bounded page; sort maps through the table allow-list only.
 
@@ -124,7 +125,7 @@ def list_page(
     rows = store.query(
         f"SELECT {columns} FROM {table}{clause}"
         f" ORDER BY {field} {direction}, id ASC LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset),
+        (*column_params, *params, page.limit, page.offset),
     )
     return page_of(rows, total, page)
 
