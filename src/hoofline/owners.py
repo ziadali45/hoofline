@@ -277,3 +277,38 @@ def open_obligations(conn: sqlite3.Connection, owner_id: object) -> list[str]:
         if row and int(row[0]):
             blockers.append(f"{int(row[0])} unpaid invoice(s)")
     return blockers
+
+
+def transition_owner(
+    store: Store, *, actor: str, ref: str, to_status: str, reason: str | None = None
+) -> dict[str, object]:
+    """Move an owner along TRANSITIONS; anything else is a conflict.
+
+    Suspending or archiving with an active contract or unpaid invoice
+    is blocked by :func:`open_obligations`.
+    """
+    who = require_actor(actor)
+    target = require_choice(to_status, "status", STATUSES)
+    clean_reason = optional_text(reason, "reason")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        owner = fetch_owner(conn, ref)
+        current = str(owner["status"])
+        if target not in TRANSITIONS[current]:
+            raise ConflictError(
+                f"owner cannot move from {current} to {target}",
+                detail=str(owner["ref"]))
+        if target in ("suspended", "archived"):
+            blockers = open_obligations(conn, owner["id"])
+            if blockers:
+                raise ConflictError(
+                    f"cannot move owner to {target}: " + ", ".join(blockers),
+                    detail=str(owner["ref"]))
+        conn.execute(
+            "UPDATE owners SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, owner["id"]))
+        detail: dict[str, object] = {"from": current, "to": target}
+        if clean_reason is not None:
+            detail["reason"] = clean_reason
+        _audit(conn, who, f"owner.{target}", str(owner["ref"]), detail, stamp)
+        return fetch_owner(conn, str(owner["ref"]))
