@@ -1,12 +1,9 @@
 """Owners service: yard clients, person or business.
 
-An owner is the billing and contact party for horses and contracts.
-Email is normalized lower case and unique across owners when present;
-phone is E.164-ish. Business owners must carry a legal name, person
-owners must not. Status moves only along ``TRANSITIONS``; archived is
-terminal and rejects every later mutation. Every write names its
-actor, runs in one ``BEGIN IMMEDIATE`` transaction, binds parameters,
-and appends its audit entry in that same transaction.
+Email is lower-case and unique across owners; phone is E.164-ish.
+Business owners must carry a legal name, person owners must not.
+Status moves only along ``TRANSITIONS``; archived is terminal. Every
+write names its actor, binds SQL, and audits in the same transaction.
 """
 
 from __future__ import annotations
@@ -36,7 +33,6 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
     "archived": (),
 }
 SORTS = ("display_name", "created_at", "ref", "status")
-_SORT_COLUMNS = {name: name for name in SORTS}
 _COLUMNS = (
     "id, ref, kind, display_name, legal_name, email, phone, status, "
     "created_at, created_by, updated_at, updated_by"
@@ -185,7 +181,7 @@ def list_owners(
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT {_COLUMNS} FROM owners {where} "
-        f"ORDER BY {_SORT_COLUMNS[field]} {direction}, ref ASC LIMIT ? OFFSET ?",
+        f"ORDER BY {field} {direction}, ref ASC LIMIT ? OFFSET ?",  # field is allow-listed
         (*params, chosen.limit, chosen.offset),
     )
     return page_of(rows, total, chosen)
