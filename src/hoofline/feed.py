@@ -197,6 +197,11 @@ def get_item(store: Store, ref: str) -> dict[str, object]:
     return _item_view(row, int(str(row["on_hand_x100"])))
 
 
+def _total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int:
+    row = store.query_one(f"SELECT COUNT(*) AS n FROM {from_where}", params)
+    return int(str(row["n"])) if row else 0
+
+
 def list_items(
     store: Store,
     *,
@@ -216,9 +221,6 @@ def list_items(
         clauses.append("i.status = ?")
         params.append(require_choice(status, "status", ITEM_STATUSES))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    total_row = store.query_one(
-        f"SELECT COUNT(*) AS n FROM stock_items i{where}", tuple(params)
-    )
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         _ITEM_SELECT + where + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"
@@ -226,7 +228,7 @@ def list_items(
         (*params, page.limit, page.offset),
     )
     views = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
-    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
+    return page_of(views, _total(store, f"stock_items i{where}", tuple(params)), page)
 
 
 def _movement_view(row: dict[str, object], item_ref: str) -> dict[str, object]:
@@ -456,9 +458,6 @@ def reorder_list(
         " AND COALESCE((SELECT SUM(m.qty_x100) FROM stock_movements m"
         " WHERE m.item_id = i.id), 0) <= i.reorder_level_x100"
     )
-    total_row = store.query_one(
-        f"SELECT COUNT(*) AS n FROM stock_items i{where}"
-    )
     rows = store.query(
         _ITEM_SELECT + where
         + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"
@@ -466,7 +465,7 @@ def reorder_list(
         (page.limit, page.offset),
     )
     views = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
-    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
+    return page_of(views, _total(store, f"stock_items i{where}"), page)
 
 
 _MOVEMENT_SORTS = {"at": "m.at", "id": "m.id", "qty": "m.qty_x100", "kind": "m.kind"}
@@ -488,9 +487,6 @@ def list_movements(
         clauses.append("m.kind = ?")
         params.append(require_choice(kind, "kind", MOVEMENT_KINDS))
     where = " WHERE " + " AND ".join(clauses)
-    total_row = store.query_one(
-        f"SELECT COUNT(*) AS n FROM stock_movements m{where}", tuple(params)
-    )
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT m.* FROM stock_movements m{where}"
@@ -499,4 +495,5 @@ def list_movements(
         (*params, page.limit, page.offset),
     )
     views = [_movement_view(r, str(item["ref"])) for r in rows]
-    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
+    total = _total(store, f"stock_movements m{where}", tuple(params))
+    return page_of(views, total, page)
