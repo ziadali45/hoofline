@@ -57,3 +57,19 @@ def test_get_missing_and_malformed_ref(yard_store: Store) -> None:
         get_owner(yard_store, "OWN-ABC123")
     with pytest.raises(ValidationError):
         get_owner(yard_store, "HRS-ABC123")
+
+
+def test_list_filters_sort_and_paging(yard_store: Store) -> None:
+    _add(yard_store, "Zoe", status="prospect")
+    _add(yard_store, "Amy", email="amy@example.com")
+    _add(yard_store, "Acme", kind="business", legal_name="Acme Ltd")
+    page = list_owners(yard_store, sort="-display_name", page=Page(limit=2))
+    assert page["total"] == 3 and page["has_more"] is True
+    assert [r["display_name"] for r in page["items"]] == ["Zoe", "Amy"]  # type: ignore[index]
+    assert list_owners(yard_store, status="prospect")["total"] == 1
+    assert list_owners(yard_store, kind="business")["total"] == 1
+    assert list_owners(yard_store, search="AMY@")["total"] == 1
+    with pytest.raises(ValidationError, match="sort must be"):
+        list_owners(yard_store, sort="email; DROP TABLE owners")
+    with pytest.raises(ValidationError):
+        list_owners(yard_store, status="gone")
