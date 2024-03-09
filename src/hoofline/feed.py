@@ -588,3 +588,47 @@ def get_plan(store: Store, plan_id: int) -> dict[str, object]:
     checked = require_int(plan_id, "plan_id", minimum=1)
     with store.transaction() as conn:
         return _plan_view_conn(conn, checked)
+
+
+def activate_plan(store: Store, *, actor: str, plan_id: int) -> dict[str, object]:
+    """draft -> active, superseding the horse's previous active plan."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    checked = require_int(plan_id, "plan_id", minimum=1)
+    with store.transaction() as conn:
+        row = conn.execute(
+            "SELECT * FROM feed_plans WHERE id = ?", (checked,)
+        ).fetchone()
+        if row is None:
+            raise NotFoundError("feed plan not found", detail=str(checked))
+        plan = dict(row)
+        _check_transition(PLAN_TRANSITIONS, "feed plan",
+                          str(plan["status"]), "active")
+        previous = conn.execute(
+            "SELECT id, ref FROM feed_plans"
+            " WHERE horse_id = ? AND status = 'active'",
+            (int(str(plan["horse_id"])),),
+        ).fetchall()
+        for old in previous:
+            _check_transition(PLAN_TRANSITIONS, "feed plan", "active", "superseded")
+            conn.execute(
+                "UPDATE feed_plans SET status = 'superseded', updated_at = ?,"
+                " updated_by = ? WHERE id = ?",
+                (stamp, who, int(old[0])),
+            )
+            append_audit(
+                conn, actor=who, action="feed.plan.supersede",
+                entity_type="feed_plan", entity_id=str(old[1]),
+                detail={"superseded_by": str(plan["ref"])}, at=stamp,
+            )
+        conn.execute(
+            "UPDATE feed_plans SET status = 'active', updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (stamp, who, checked),
+        )
+        append_audit(
+            conn, actor=who, action="feed.plan.activate",
+            entity_type="feed_plan", entity_id=str(plan["ref"]),
+            detail={"horse_id": int(str(plan["horse_id"]))}, at=stamp,
+        )
+        view = _plan_view_conn(conn, checked)
+    return view
