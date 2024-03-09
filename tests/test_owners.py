@@ -3,7 +3,7 @@
 import pytest
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.owners import add_owner, get_owner, list_owners
+from hoofline.owners import add_owner, get_owner, list_owners, transition_owner, update_owner
 from hoofline.records import Page
 from hoofline.store import Store
 
@@ -73,3 +73,22 @@ def test_list_filters_sort_and_paging(yard_store: Store) -> None:
         list_owners(yard_store, sort="email; DROP TABLE owners")
     with pytest.raises(ValidationError):
         list_owners(yard_store, status="gone")
+
+
+def test_update_fields_clear_and_conflicts(yard_store: Store) -> None:
+    owner = _add(yard_store, email="sam@example.com", phone="+442071234567")
+    ref = str(owner["ref"])
+    _add(yard_store, "Other", email="other@example.com")
+    updated = update_owner(yard_store, actor="jo", ref=ref,
+                           display_name="Sam R", clear_phone=True)
+    assert updated["display_name"] == "Sam R" and updated["phone"] is None
+    assert updated["email"] == "sam@example.com"  # untouched stays
+    with pytest.raises(ConflictError):
+        update_owner(yard_store, actor="jo", ref=ref, email="other@example.com")
+    with pytest.raises(ValidationError, match="not both"):
+        update_owner(yard_store, actor="jo", ref=ref,
+                     email="x@y.co", clear_email=True)
+    with pytest.raises(ValidationError, match="at least one"):
+        update_owner(yard_store, actor="jo", ref=ref)
+    with pytest.raises(ValidationError, match="must not set legal"):
+        update_owner(yard_store, actor="jo", ref=ref, legal_name="Sam Ltd")
