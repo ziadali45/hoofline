@@ -92,3 +92,26 @@ def test_update_fields_clear_and_conflicts(yard_store: Store) -> None:
         update_owner(yard_store, actor="jo", ref=ref)
     with pytest.raises(ValidationError, match="must not set legal"):
         update_owner(yard_store, actor="jo", ref=ref, legal_name="Sam Ltd")
+
+
+def test_transition_round_trip_and_illegal_pairs(yard_store: Store) -> None:
+    ref = str(_add(yard_store, status="prospect")["ref"])
+    with pytest.raises(ConflictError, match="prospect to suspended"):
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended")
+    with pytest.raises(ConflictError, match="prospect to archived"):
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
+    assert transition_owner(yard_store, actor="jo", ref=ref,
+                            to_status="active")["status"] == "active"
+    assert transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended",
+                            reason="late payer")["status"] == "suspended"
+    assert transition_owner(yard_store, actor="jo", ref=ref,
+                            to_status="active")["status"] == "active"
+    transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
+    with pytest.raises(ConflictError, match="archived to active"):
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="active")
+    with pytest.raises(ConflictError, match="terminal"):
+        update_owner(yard_store, actor="jo", ref=ref, display_name="New")
+    actions = [r["action"] for r in yard_store.query(
+        "SELECT action FROM audit_log ORDER BY id")]
+    assert actions == ["owner.add", "owner.active", "owner.suspended",
+                       "owner.active", "owner.archived"]
