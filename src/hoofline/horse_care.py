@@ -83,3 +83,45 @@ def list_measurements(
     assert isinstance(items, list)
     result["items"] = [present_measurement(row) for row in items]
     return result
+
+
+def add_flag(
+    store: Store, ref: str, *, actor: str, kind: str, detail: str,
+) -> dict[str, object]:
+    """Raise an active flag; an identical active flag is a conflict."""
+    who = require_actor(actor)
+    flag_kind = require_choice(kind, "kind", FLAG_KINDS)
+    text = require_text(detail, "detail")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        ensure_not_deceased(horse, "be flagged")
+        dupe = conn.execute(
+            "SELECT id FROM horse_flags WHERE horse_id = ? AND kind = ?"
+            " AND detail = ? AND is_active = 1",
+            (horse["id"], flag_kind, text),
+        ).fetchone()
+        if dupe is not None:
+            raise ConflictError("identical active flag already exists",
+                                detail=f"flag {dupe[0]}")
+        cursor = conn.execute(
+            "INSERT INTO horse_flags (horse_id, kind, detail, is_active,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
+            (horse["id"], flag_kind, text, stamp, who, stamp, who),
+        )
+        audit_horse(conn, who, "horse.flag.add", horse,
+                    {"flag_id": cursor.lastrowid, "kind": flag_kind}, stamp)
+        row = conn.execute("SELECT * FROM horse_flags WHERE id = ?",
+                           (cursor.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def list_flags(
+    store: Store, ref: str, *, page: Page, active_only: bool,
+    sort: str = "-created_at",
+) -> dict[str, object]:
+    """Flags for one horse, optionally only those still active."""
+    extra = " AND is_active = 1" if active_only else ""
+    return scoped_page(store, ref, "horse_flags", page=page, sort=sort,
+                       allowed=("created_at", "kind", "id"), extra=extra)
