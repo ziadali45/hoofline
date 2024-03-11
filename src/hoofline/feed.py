@@ -632,3 +632,46 @@ def activate_plan(store: Store, *, actor: str, plan_id: int) -> dict[str, object
         )
         view = _plan_view_conn(conn, checked)
     return view
+
+
+def set_plan(
+    store: Store, *, actor: str, horse_id: int, effective_from: str,
+    items: list[PlanItemInput],
+) -> dict[str, object]:
+    """Create and immediately activate a plan (the CLI ``plan set``)."""
+    draft = create_plan(store, actor=actor, horse_id=horse_id,
+                        effective_from=effective_from, items=items)
+    return activate_plan(store, actor=actor, plan_id=int(str(draft["id"])))
+
+
+_PLAN_SORTS = {
+    "effective_from": "effective_from",
+    "horse_id": "horse_id",
+    "status": "status",
+    "created_at": "created_at",
+}
+
+
+def list_plans(
+    store: Store, *, page: Page, sort: str = "horse_id",
+    horse_id: int | None = None, status: str | None = None,
+) -> dict[str, object]:
+    """Paged plans with items; optional horse/status exact filters."""
+    field, descending = require_sort(sort, tuple(_PLAN_SORTS))
+    clauses: list[str] = []
+    params: list[object] = []
+    if horse_id is not None:
+        clauses.append("horse_id = ?")
+        params.append(_horse_id(horse_id))
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", PLAN_STATUSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT id FROM feed_plans{where}"
+        f" ORDER BY {_PLAN_SORTS[field]} {direction}, id LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    views = [get_plan(store, int(str(r["id"]))) for r in rows]
+    return page_of(views, _total(store, f"feed_plans{where}", tuple(params)), page)
