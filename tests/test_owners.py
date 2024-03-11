@@ -115,3 +115,24 @@ def test_transition_round_trip_and_illegal_pairs(yard_store: Store) -> None:
         "SELECT action FROM audit_log ORDER BY id")]
     assert actions == ["owner.add", "owner.active", "owner.suspended",
                        "owner.active", "owner.archived"]
+
+
+def test_suspend_and_archive_blocked_by_open_obligations(yard_store: Store) -> None:
+    owner = _add(yard_store)
+    ref, oid = str(owner["ref"]), owner["id"]
+    with yard_store.transaction() as conn:
+        conn.execute("CREATE TABLE contracts (id INTEGER PRIMARY KEY,"
+                     " owner_id INTEGER, status TEXT)")
+        conn.execute("CREATE TABLE invoices (id INTEGER PRIMARY KEY, owner_id INTEGER,"
+                     " status TEXT, total_cents INTEGER, paid_cents INTEGER)")
+        conn.execute("INSERT INTO contracts VALUES (1, ?, 'active')", (oid,))
+        conn.execute("INSERT INTO invoices VALUES (1, ?, 'issued', 10000, 2500)", (oid,))
+    with pytest.raises(ConflictError, match="active contract"):
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended")
+    with pytest.raises(ConflictError, match="unpaid invoice"):
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
+    with yard_store.transaction() as conn:
+        conn.execute("UPDATE contracts SET status = 'ended'")
+        conn.execute("UPDATE invoices SET paid_cents = total_cents")
+    assert transition_owner(yard_store, actor="jo", ref=ref,
+                            to_status="suspended")["status"] == "suspended"
