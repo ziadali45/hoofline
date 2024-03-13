@@ -85,7 +85,7 @@ def _check_email_free(
         raise ConflictError("email already belongs to another owner", detail=str(row[1]))
 
 
-def _audit(
+def audit_owner(
     conn: sqlite3.Connection,
     actor: str,
     action: str,
@@ -135,7 +135,7 @@ def add_owner(
             (ref, clean_kind, name, clean_legal, clean_email, clean_phone,
              clean_status, stamp, who, stamp, who),
         )
-        _audit(conn, who, "owner.add", ref,
+        audit_owner(conn, who, "owner.add", ref,
                {"kind": clean_kind, "status": clean_status}, stamp)
         return fetch_owner(conn, ref)
 
@@ -240,7 +240,7 @@ def update_owner(
             f"UPDATE owners SET {assignments}, updated_at = ?, updated_by = ? WHERE id = ?",
             (*changes.values(), stamp, who, owner["id"]),
         )
-        _audit(conn, who, "owner.update", str(owner["ref"]),
+        audit_owner(conn, who, "owner.update", str(owner["ref"]),
                {"fields": sorted(changes)}, stamp)
         return fetch_owner(conn, str(owner["ref"]))
 
@@ -306,5 +306,5 @@ def transition_owner(
         detail: dict[str, object] = {"from": current, "to": target}
         if clean_reason is not None:
             detail["reason"] = clean_reason
-        _audit(conn, who, f"owner.{target}", str(owner["ref"]), detail, stamp)
+        audit_owner(conn, who, f"owner.{target}", str(owner["ref"]), detail, stamp)
         return fetch_owner(conn, str(owner["ref"]))
