@@ -675,3 +675,35 @@ def list_plans(
     )
     views = [get_plan(store, int(str(r["id"]))) for r in rows]
     return page_of(views, _total(store, f"feed_plans{where}", tuple(params)), page)
+
+
+def _issue_day_line(
+    conn: sqlite3.Connection, *, plan: sqlite3.Row, item_id: int,
+    qty_x100: int, day: str, actor: str, stamp: str,
+) -> tuple[dict[str, object], bool]:
+    """One plan line for a day; returns (entry, was_already_issued)."""
+    item = dict(conn.execute(
+        "SELECT * FROM stock_items WHERE id = ?", (item_id,)
+    ).fetchone())
+    entry: dict[str, object] = {
+        "plan_id": int(plan[0]), "plan_ref": str(plan[1]),
+        "horse_id": int(plan[2]), "item_ref": str(item["ref"]),
+        "qty_x100": qty_x100,
+    }
+    existing = conn.execute(
+        "SELECT id FROM stock_movements WHERE kind = 'issue'"
+        " AND plan_id = ? AND issue_date = ? AND item_id = ?",
+        (int(plan[0]), day, item_id),
+    ).fetchone()
+    if existing is not None:
+        entry["movement_id"] = int(existing[0])
+        return entry, True
+    view = _insert_movement(
+        conn, item=item, kind="issue", qty_x100=-qty_x100,
+        unit_cost_cents=int(str(item["avg_cost_cents"])), actor=actor,
+        at=stamp, note=f"daily feed {day}", horse_id=int(plan[2]),
+        plan_id=int(plan[0]), issue_date=day,
+    )
+    entry["movement_id"] = view["id"]
+    entry["value_cents"] = -int(str(view["value_cents"]))
+    return entry, False
