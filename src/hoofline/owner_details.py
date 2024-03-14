@@ -41,3 +41,47 @@ def _owner_for_write(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 def _bool_row(row: dict[str, object], field: str) -> dict[str, object]:
     row[field] = bool(row[field])
     return row
+
+
+def add_contact(
+    store: Store, *, actor: str, ref: str, channel: str, value: str,
+    is_primary: bool, label: str | None = None, verified_at: str | None = None,
+) -> dict[str, object]:
+    """Add an email/phone contact; primary rules are conflicts, not swaps."""
+    who = require_actor(actor)
+    clean_channel = require_choice(channel, "channel", CHANNELS)
+    clean_value = require_email(value) if clean_channel == "email" else require_phone(value)
+    if not isinstance(is_primary, bool):
+        raise ValidationError("is_primary must be a boolean")
+    clean_label = optional_text(label, "label", max_length=MAX_NAME)
+    clean_verified = (parse_iso_datetime(verified_at, "verified at")
+                      if verified_at is not None else None)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        existing = conn.execute(
+            "SELECT count(*), coalesce(sum(is_primary), 0) FROM owner_contacts"
+            " WHERE owner_id = ? AND channel = ?", (owner["id"], clean_channel)).fetchone()
+        count, primaries = int(existing[0]), int(existing[1])
+        if count == 0 and not is_primary:
+            raise ConflictError("first contact on a channel must be primary",
+                                detail=clean_channel)
+        if is_primary and primaries:
+            raise ConflictError("channel already has a primary contact",
+                                detail=clean_channel)
+        dupe = conn.execute(
+            "SELECT 1 FROM owner_contacts WHERE owner_id = ? AND channel = ? AND value = ?",
+            (owner["id"], clean_channel, clean_value)).fetchone()
+        if dupe:
+            raise ConflictError("contact already exists for owner", detail=clean_value)
+        cur = conn.execute(
+            "INSERT INTO owner_contacts (owner_id, channel, value, label, is_primary,"
+            " verified_at, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (owner["id"], clean_channel, clean_value, clean_label, int(is_primary),
+             clean_verified, stamp, who, stamp, who))
+        audit_owner(conn, who, "owner.contact_add", str(owner["ref"]),
+                    {"channel": clean_channel, "primary": is_primary}, stamp)
+        row = conn.execute(f"SELECT {_CONTACT_COLS} FROM owner_contacts WHERE id = ?",
+                           (cur.lastrowid,)).fetchone()
+        return _bool_row(dict(row), "is_primary")
