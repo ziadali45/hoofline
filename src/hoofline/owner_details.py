@@ -85,3 +85,49 @@ def add_contact(
         row = conn.execute(f"SELECT {_CONTACT_COLS} FROM owner_contacts WHERE id = ?",
                            (cur.lastrowid,)).fetchone()
         return _bool_row(dict(row), "is_primary")
+
+
+def list_contacts(store: Store, ref: str,
+                  channel: str | None = None) -> list[dict[str, object]]:
+    """Contacts for an owner, primary first within each channel."""
+    owner = get_owner(store, ref)
+    clause, params = "", [owner["id"]]
+    if channel is not None:
+        clause = " AND channel = ?"
+        params.append(require_choice(channel, "channel", CHANNELS))
+    rows = store.query(
+        f"SELECT {_CONTACT_COLS} FROM owner_contacts WHERE owner_id = ?{clause}"
+        " ORDER BY channel, is_primary DESC, id", tuple(params))
+    return [_bool_row(row, "is_primary") for row in rows]
+
+
+def _fetch_contact(conn: sqlite3.Connection, owner_id: object,
+                   contact_id: int) -> dict[str, object]:
+    require_int(contact_id, "contact id", minimum=1)
+    row = conn.execute(
+        f"SELECT {_CONTACT_COLS} FROM owner_contacts WHERE id = ? AND owner_id = ?",
+        (contact_id, owner_id)).fetchone()
+    if row is None:
+        raise NotFoundError("contact not found", detail=str(contact_id))
+    return dict(row)
+
+
+def set_primary_contact(store: Store, *, actor: str, ref: str,
+                        contact_id: int) -> dict[str, object]:
+    """Swap the primary flag within the contact's channel, atomically."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        contact = _fetch_contact(conn, owner["id"], contact_id)
+        if contact["is_primary"]:
+            raise ConflictError("contact is already primary", detail=str(contact_id))
+        conn.execute(
+            "UPDATE owner_contacts SET is_primary = 0, updated_at = ?, updated_by = ?"
+            " WHERE owner_id = ? AND channel = ? AND is_primary = 1",
+            (stamp, who, owner["id"], contact["channel"]))
+        conn.execute(
+            "UPDATE owner_contacts SET is_primary = 1, updated_at = ?, updated_by = ?"
+            " WHERE id = ?", (stamp, who, contact_id))
+        audit_owner(conn, who, "owner.contact_primary", str(owner["ref"]),
+                    {"channel": contact["channel"], "contact_id": contact_id}, stamp)
+        return _bool_row(_fetch_contact(conn, owner["id"], contact_id), "is_primary")
