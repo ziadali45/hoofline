@@ -748,3 +748,18 @@ def issue_day(store: Store, *, actor: str, date: str) -> dict[str, object]:
         "issued_count": len(issued), "already_issued_count": len(already),
         "total_value_cents": sum(int(str(e["value_cents"])) for e in issued),
     }
+
+
+def _count_view(row: dict[str, object], item_ref: str) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "item_ref": item_ref,
+        "counted_qty_x100": int(str(row["counted_qty_x100"])),
+        "expected_qty_x100": int(str(row["expected_qty_x100"])),
+        "variance_x100": int(str(row["variance_x100"])),
+        "at": str(row["at"]),
+        "actor": str(row["actor"]),
+        "note": row["note"],
+    }
+
+
