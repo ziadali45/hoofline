@@ -763,3 +763,44 @@ def _count_view(row: dict[str, object], item_ref: str) -> dict[str, object]:
     }
 
 
+def count_stock(
+    store: Store, *, actor: str, ref: str, counted_qty_x100: int,
+    at: str | None = None, note: str | None = None,
+) -> dict[str, object]:
+    """Record a physical count; variance becomes an adjustment movement."""
+    who = require_actor(actor)
+    counted = _qty(counted_qty_x100, "counted_qty_x100", minimum=0)
+    stamp, clean_note = _stamp(at), optional_text(note, "note")
+    with store.transaction() as conn:
+        item = _item_row_conn(conn, ref)
+        expected = _on_hand_conn(conn, int(str(item["id"])))
+        variance = counted - expected
+        cur = conn.execute(
+            "INSERT INTO stock_counts (item_id, counted_qty_x100,"
+            " expected_qty_x100, variance_x100, at, actor, note)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (int(str(item["id"])), counted, expected, variance,
+             stamp, who, clean_note),
+        )
+        movement_id: object = None
+        if variance != 0:
+            view = _insert_movement(
+                conn, item=item, kind="adjustment", qty_x100=variance,
+                unit_cost_cents=int(str(item["avg_cost_cents"])), actor=who,
+                at=stamp, note=clean_note or "stock count variance",
+            )
+            movement_id = view["id"]
+        append_audit(
+            conn, actor=who, action="stock.count", entity_type="stock_item",
+            entity_id=str(item["ref"]),
+            detail={"counted_x100": counted, "expected_x100": expected,
+                    "variance_x100": variance},
+            at=stamp,
+        )
+        row = dict(conn.execute(
+            "SELECT * FROM stock_counts WHERE id = ?", (cur.lastrowid,)
+        ).fetchone())
+    result = _count_view(row, str(item["ref"]))
+    result["movement_id"] = movement_id
+    result["on_hand_x100"] = counted
+    return result
