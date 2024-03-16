@@ -131,3 +131,25 @@ def set_primary_contact(store: Store, *, actor: str, ref: str,
         audit_owner(conn, who, "owner.contact_primary", str(owner["ref"]),
                     {"channel": contact["channel"], "contact_id": contact_id}, stamp)
         return _bool_row(_fetch_contact(conn, owner["id"], contact_id), "is_primary")
+
+
+def remove_contact(store: Store, *, actor: str, ref: str,
+                   contact_id: int) -> dict[str, object]:
+    """Remove a contact; the primary cannot go while others remain."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        contact = _fetch_contact(conn, owner["id"], contact_id)
+        if contact["is_primary"]:
+            others = conn.execute(
+                "SELECT count(*) FROM owner_contacts WHERE owner_id = ?"
+                " AND channel = ? AND id != ?",
+                (owner["id"], contact["channel"], contact_id)).fetchone()
+            if others and int(others[0]):
+                raise ConflictError(
+                    "set another primary before removing this one",
+                    detail=str(contact_id))
+        conn.execute("DELETE FROM owner_contacts WHERE id = ?", (contact_id,))
+        audit_owner(conn, who, "owner.contact_remove", str(owner["ref"]),
+                    {"channel": contact["channel"], "contact_id": contact_id}, stamp)
+        return _bool_row(contact, "is_primary")
