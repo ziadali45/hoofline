@@ -3,18 +3,10 @@
 import pytest
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.owners import add_owner, get_owner, list_owners, transition_owner, update_owner
+from conftest import make_owner as _add
+from hoofline.owners import get_owner, list_owners, transition_owner, update_owner
 from hoofline.records import Page
 from hoofline.store import Store
-
-
-def _add(store: Store, name: str = "Sam Reed", **over: object) -> dict[str, object]:
-    args: dict[str, object] = {
-        "actor": "jo", "kind": "person", "display_name": name, "legal_name": None,
-        "email": None, "phone": None, "status": "active",
-    }
-    args.update(over)
-    return add_owner(store, **args)  # type: ignore[arg-type]
 
 
 def test_add_person_normalizes_and_audits(yard_store: Store) -> None:
