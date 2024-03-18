@@ -2,8 +2,8 @@
 
 import pytest
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from conftest import make_owner as _add
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.owners import get_owner, list_owners, transition_owner, update_owner
 from hoofline.records import Page
 from hoofline.store import Store
