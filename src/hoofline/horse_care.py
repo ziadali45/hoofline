@@ -6,6 +6,7 @@ Flags are soft state: clearing stamps who/when, never deletes.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import date
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
@@ -17,6 +18,14 @@ from hoofline.validation import require_actor, require_choice, require_int, requ
 
 FLAG_KINDS = ("isolation", "medical", "behaviour", "feeding", "other")
 MEASURE_SORTABLE = ("measured_on", "weight_kg_x10", "condition_score")
+
+
+def _row_by_id(conn: sqlite3.Connection, table: str, row_id: object) -> dict[str, object]:
+    """Fetch one just-written row from an allow-listed care table."""
+    if table not in ("horse_measurements", "horse_flags", "horse_notes"):
+        raise ValidationError("unknown horse-scoped table", detail=table)
+    row = conn.execute(f"SELECT * FROM {table} WHERE id = ?", (row_id,)).fetchone()
+    return dict(row)
 
 
 def present_measurement(row: dict[str, object]) -> dict[str, object]:
@@ -48,9 +57,8 @@ def add_measurement(
         )
         audit_horse(conn, who, "horse.measure.add", horse,
                     {"measured_on": measured, "weight_kg_x10": weight, "score": score}, stamp)
-        row = conn.execute("SELECT * FROM horse_measurements WHERE id = ?",
-                           (cursor.lastrowid,)).fetchone()
-    return present_measurement(dict(row))
+        row = _row_by_id(conn, "horse_measurements", cursor.lastrowid)
+    return present_measurement(row)
 
 
 def scoped_page(
@@ -112,9 +120,8 @@ def add_flag(
         )
         audit_horse(conn, who, "horse.flag.add", horse,
                     {"flag_id": cursor.lastrowid, "kind": flag_kind}, stamp)
-        row = conn.execute("SELECT * FROM horse_flags WHERE id = ?",
-                           (cursor.lastrowid,)).fetchone()
-    return dict(row)
+        row = _row_by_id(conn, "horse_flags", cursor.lastrowid)
+    return row
 
 
 def list_flags(
@@ -148,8 +155,8 @@ def clear_flag(
             (stamp, who, stamp, who, fid),
         )
         audit_horse(conn, who, "horse.flag.clear", horse, {"flag_id": fid}, stamp)
-        cleared = conn.execute("SELECT * FROM horse_flags WHERE id = ?", (fid,)).fetchone()
-    return dict(cleared)
+        cleared = _row_by_id(conn, "horse_flags", fid)
+    return cleared
 
 
 def add_note(
@@ -170,6 +177,13 @@ def add_note(
         )
         audit_horse(conn, who, "horse.note.add", horse,
                     {"note_id": cursor.lastrowid, "pinned": pinned}, stamp)
-        row = conn.execute("SELECT * FROM horse_notes WHERE id = ?",
-                           (cursor.lastrowid,)).fetchone()
-    return dict(row)
+        row = _row_by_id(conn, "horse_notes", cursor.lastrowid)
+    return row
+
+
+def list_notes(
+    store: Store, ref: str, *, page: Page, sort: str = "-pinned",
+) -> dict[str, object]:
+    """Notes for one horse, pinned first unless another sort is named."""
+    return scoped_page(store, ref, "horse_notes", page=page, sort=sort,
+                       allowed=("pinned", "created_at", "id"))
