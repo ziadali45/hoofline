@@ -35,3 +35,36 @@ def test_contact_primary_rules(yard_store: Store) -> None:
     assert phone["channel"] == "phone"  # primary is per channel
     assert [c["id"] for c in list_contacts(yard_store, ref, "email")] == [
         first["id"], second["id"]]
+
+
+def test_set_primary_swap_and_remove_guards(yard_store: Store) -> None:
+    ref = str(make_owner(yard_store)["ref"])
+    first = _contact(yard_store, ref, "sam@example.com", True)
+    second = _contact(yard_store, ref, "other@example.com", False)
+    with pytest.raises(ConflictError, match="already primary"):
+        set_primary_contact(yard_store, actor="jo", ref=ref,
+                            contact_id=int(str(first["id"])))
+    swapped = set_primary_contact(yard_store, actor="jo", ref=ref,
+                                  contact_id=int(str(second["id"])))
+    assert swapped["is_primary"] is True
+    primaries = [c for c in list_contacts(yard_store, ref) if c["is_primary"]]
+    assert [c["id"] for c in primaries] == [second["id"]]
+    with pytest.raises(ConflictError, match="another primary"):
+        remove_contact(yard_store, actor="jo", ref=ref,
+                       contact_id=int(str(second["id"])))
+    remove_contact(yard_store, actor="jo", ref=ref, contact_id=int(str(first["id"])))
+    remove_contact(yard_store, actor="jo", ref=ref, contact_id=int(str(second["id"])))
+    assert list_contacts(yard_store, ref) == []
+    with pytest.raises(NotFoundError):
+        remove_contact(yard_store, actor="jo", ref=ref, contact_id=999)
+
+
+def test_contact_validation_and_archived_owner(yard_store: Store) -> None:
+    ref = str(make_owner(yard_store)["ref"])
+    with pytest.raises(ValidationError):
+        _contact(yard_store, ref, "not-an-email", True)
+    with pytest.raises(ValidationError):
+        _contact(yard_store, ref, "+123", True, channel="phone")
+    transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
+    with pytest.raises(ConflictError, match="terminal"):
+        _contact(yard_store, ref, "sam@example.com", True)
