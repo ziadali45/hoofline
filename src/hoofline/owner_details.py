@@ -153,3 +153,41 @@ def remove_contact(store: Store, *, actor: str, ref: str,
         audit_owner(conn, who, "owner.contact_remove", str(owner["ref"]),
                     {"channel": contact["channel"], "contact_id": contact_id}, stamp)
         return _bool_row(contact, "is_primary")
+
+
+_ADDR_COLS = "id, owner_id, label, line1, line2, city, region, postcode, country"
+
+
+def add_address(
+    store: Store, *, actor: str, ref: str, label: str, line1: str,
+    line2: str | None, city: str, region: str | None, postcode: str, country: str,
+) -> dict[str, object]:
+    """Add a labelled postal address; country is ISO-2, stored upper."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    values = (
+        require_choice(label, "label", ADDRESS_LABELS),
+        require_text(line1, "line1"), optional_text(line2, "line2"),
+        require_text(city, "city", max_length=MAX_NAME),
+        optional_text(region, "region", max_length=MAX_NAME),
+        require_text(postcode, "postcode", max_length=20), require_country(country),
+    )
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        cur = conn.execute(
+            "INSERT INTO owner_addresses (owner_id, label, line1, line2, city, region,"
+            " postcode, country, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (owner["id"], *values, stamp, who, stamp, who))
+        audit_owner(conn, who, "owner.address_add", str(owner["ref"]),
+                    {"label": values[0], "country": values[6]}, stamp)
+        row = conn.execute(f"SELECT {_ADDR_COLS} FROM owner_addresses WHERE id = ?",
+                           (cur.lastrowid,)).fetchone()
+        return dict(row)
+
+
+def list_addresses(store: Store, ref: str) -> list[dict[str, object]]:
+    """All addresses for an owner, oldest first."""
+    owner = get_owner(store, ref)
+    return store.query(
+        f"SELECT {_ADDR_COLS} FROM owner_addresses WHERE owner_id = ? ORDER BY id",
+        (owner["id"],))
