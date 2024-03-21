@@ -191,3 +191,28 @@ def list_addresses(store: Store, ref: str) -> list[dict[str, object]]:
     return store.query(
         f"SELECT {_ADDR_COLS} FROM owner_addresses WHERE owner_id = ? ORDER BY id",
         (owner["id"],))
+
+
+def _remove_detail(store: Store, *, actor: str, ref: str, table: str,
+                   columns: str, row_id: int, action: str) -> dict[str, object]:
+    """Delete one detail row owned by ``ref``; table/columns are internal."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    require_int(row_id, "id", minimum=1)
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        row = conn.execute(
+            f"SELECT {columns} FROM {table} WHERE id = ? AND owner_id = ?",
+            (row_id, owner["id"])).fetchone()
+        if row is None:
+            raise NotFoundError(f"{table} row not found", detail=str(row_id))
+        conn.execute(f"DELETE FROM {table} WHERE id = ?", (row_id,))
+        audit_owner(conn, who, action, str(owner["ref"]), {"id": row_id}, stamp)
+        return dict(row)
+
+
+def remove_address(store: Store, *, actor: str, ref: str,
+                   address_id: int) -> dict[str, object]:
+    """Remove one address by id."""
+    return _remove_detail(store, actor=actor, ref=ref, table="owner_addresses",
+                          columns=_ADDR_COLS, row_id=address_id,
+                          action="owner.address_remove")
