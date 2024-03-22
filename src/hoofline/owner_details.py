@@ -216,3 +216,50 @@ def remove_address(store: Store, *, actor: str, ref: str,
     return _remove_detail(store, actor=actor, ref=ref, table="owner_addresses",
                           columns=_ADDR_COLS, row_id=address_id,
                           action="owner.address_remove")
+
+
+_EMERG_COLS = "id, owner_id, name, relation, phone, priority"
+
+
+def add_emergency(
+    store: Store, *, actor: str, ref: str, name: str, relation: str,
+    phone: str, priority: int,
+) -> dict[str, object]:
+    """Add an emergency contact; priority is unique per owner."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    values = (require_text(name, "name", max_length=MAX_NAME),
+              require_text(relation, "relation", max_length=MAX_NAME),
+              require_phone(phone), require_int(priority, "priority", minimum=1, maximum=99))
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        clash = conn.execute(
+            "SELECT 1 FROM emergency_contacts WHERE owner_id = ? AND priority = ?",
+            (owner["id"], values[3])).fetchone()
+        if clash:
+            raise ConflictError("emergency priority already used", detail=str(values[3]))
+        cur = conn.execute(
+            "INSERT INTO emergency_contacts (owner_id, name, relation, phone, priority,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (owner["id"], *values, stamp, who, stamp, who))
+        audit_owner(conn, who, "owner.emergency_add", str(owner["ref"]),
+                    {"priority": values[3]}, stamp)
+        row = conn.execute(f"SELECT {_EMERG_COLS} FROM emergency_contacts WHERE id = ?",
+                           (cur.lastrowid,)).fetchone()
+        return dict(row)
+
+
+def list_emergency(store: Store, ref: str) -> list[dict[str, object]]:
+    """Emergency contacts in priority order."""
+    owner = get_owner(store, ref)
+    return store.query(
+        f"SELECT {_EMERG_COLS} FROM emergency_contacts WHERE owner_id = ?"
+        " ORDER BY priority", (owner["id"],))
+
+
+def remove_emergency(store: Store, *, actor: str, ref: str,
+                     emergency_id: int) -> dict[str, object]:
+    """Remove one emergency contact by id."""
+    return _remove_detail(store, actor=actor, ref=ref, table="emergency_contacts",
+                          columns=_EMERG_COLS, row_id=emergency_id,
+                          action="owner.emergency_remove")
