@@ -53,3 +53,38 @@ def register_horse_commands(sub: argparse._SubParsersAction[argparse.ArgumentPar
     update.add_argument("ref")
     _actor(update)
     _identity(update, required=False)
+    _register_more(actions)
+
+
+
+def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    for name, target in (("arrive", "resident"), ("away", "away"),
+                         ("return", "resident"), ("retire", "retired"),
+                         ("deceased", "deceased")):
+        parser = actions.add_parser(name, help=f"move horse to {target}")
+        parser.add_argument("ref")
+        _actor(parser)
+        parser.set_defaults(to_status=target)
+        if name == "deceased":
+            parser.add_argument("--on", required=True, help="date of death YYYY-MM-DD")
+            parser.add_argument("--note", required=True)
+    owner = actions.add_parser("owner", help="ownership shares")
+    owner_actions = owner.add_subparsers(dest="owner_action", required=True)
+    shares = owner_actions.add_parser("set-shares", help="replace all shares")
+    shares.add_argument("ref")
+    _actor(shares)
+    shares.add_argument("--share", action="append", required=True,
+                        help="OWNER_ID:SHARE_BP or OWNER_ID:SHARE_BP:primary")
+    passport = actions.add_parser("passport", help="passport and microchip")
+    passport_actions = passport.add_subparsers(dest="passport_action", required=True)
+    pset = passport_actions.add_parser("set", help="create or replace passport")
+    pset.add_argument("ref")
+    _actor(pset)
+    pset.add_argument("--number", required=True)
+    pset.add_argument("--issuer", required=True)
+    pset.add_argument("--issued-on", required=True)
+    pset.add_argument("--expires-on", required=True)
+    pset.add_argument("--microchip", required=True, help="exactly 15 digits")
+    pshow = passport_actions.add_parser("show", help="show passport")
+    pshow.add_argument("ref")
+    _register_care(actions)
