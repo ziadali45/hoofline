@@ -263,3 +263,40 @@ def remove_emergency(store: Store, *, actor: str, ref: str,
     return _remove_detail(store, actor=actor, ref=ref, table="emergency_contacts",
                           columns=_EMERG_COLS, row_id=emergency_id,
                           action="owner.emergency_remove")
+
+
+_NOTE_COLS = "id, owner_id, body, pinned, created_at, created_by"
+
+
+def add_note(store: Store, *, actor: str, ref: str, body: str,
+             pinned: bool) -> dict[str, object]:
+    """Append a note; pinned is explicit, never assumed."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    clean_body = require_text(body, "note body", max_length=2000)
+    if not isinstance(pinned, bool):
+        raise ValidationError("pinned must be a boolean")
+    with store.transaction() as conn:
+        owner = _owner_for_write(conn, ref)
+        cur = conn.execute(
+            "INSERT INTO owner_notes (owner_id, body, pinned, created_at, created_by,"
+            " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (owner["id"], clean_body, int(pinned), stamp, who, stamp, who))
+        audit_owner(conn, who, "owner.note_add", str(owner["ref"]),
+                    {"pinned": pinned}, stamp)
+        row = conn.execute(f"SELECT {_NOTE_COLS} FROM owner_notes WHERE id = ?",
+                           (cur.lastrowid,)).fetchone()
+        return _bool_row(dict(row), "pinned")
+
+
+def list_notes(store: Store, ref: str, page: Page | None = None) -> dict[str, object]:
+    """Notes pinned-first then newest, paged through records.Page."""
+    owner = get_owner(store, ref)
+    chosen = page or Page()
+    total_row = store.query_one(
+        "SELECT count(*) AS n FROM owner_notes WHERE owner_id = ?", (owner["id"],))
+    rows = store.query(
+        f"SELECT {_NOTE_COLS} FROM owner_notes WHERE owner_id = ?"
+        " ORDER BY pinned DESC, id DESC LIMIT ? OFFSET ?",
+        (owner["id"], chosen.limit, chosen.offset))
+    notes = [_bool_row(row, "pinned") for row in rows]
+    return page_of(notes, int(str(total_row["n"])) if total_row else 0, chosen)
