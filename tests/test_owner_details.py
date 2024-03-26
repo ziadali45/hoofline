@@ -5,9 +5,17 @@ import pytest
 from conftest import make_owner
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.owner_details import (
+    add_address,
     add_contact,
+    add_emergency,
+    add_note,
+    list_addresses,
     list_contacts,
+    list_emergency,
+    list_notes,
+    remove_address,
     remove_contact,
+    remove_emergency,
     set_primary_contact,
 )
 from hoofline.owners import transition_owner
@@ -68,3 +76,22 @@ def test_contact_validation_and_archived_owner(yard_store: Store) -> None:
     transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
     with pytest.raises(ConflictError, match="terminal"):
         _contact(yard_store, ref, "sam@example.com", True)
+
+
+def test_address_round_trip_and_country(yard_store: Store) -> None:
+    ref = str(make_owner(yard_store)["ref"])
+    addr = add_address(yard_store, actor="jo", ref=ref, label="billing",
+                       line1="1 Stable Lane", line2=None, city="York",
+                       region=None, postcode="YO1 1AA", country="gb")
+    assert addr["country"] == "GB" and addr["label"] == "billing"
+    assert [a["id"] for a in list_addresses(yard_store, ref)] == [addr["id"]]
+    with pytest.raises(ValidationError):
+        add_address(yard_store, actor="jo", ref=ref, label="home", line1="x",
+                    line2=None, city="York", region=None, postcode="YO1",
+                    country="GBR")
+    with pytest.raises(ValidationError):
+        add_address(yard_store, actor="jo", ref=ref, label="work", line1="x",
+                    line2=None, city="York", region=None, postcode="YO1",
+                    country="GB")
+    remove_address(yard_store, actor="jo", ref=ref, address_id=int(str(addr["id"])))
+    assert list_addresses(yard_store, ref) == []
