@@ -128,3 +128,47 @@ def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     n_list.add_argument("ref")
     _page(n_list, "-pinned")
     actions.add_parser("stats", help="horse counts and passport risk")
+
+
+
+def _render(payload: dict[str, object]) -> str:
+    """Plain-text mirror of the JSON payload (same fields, no extras)."""
+    items = payload.get("items")
+    if isinstance(items, list):
+        lines = []
+        for item in items:
+            if isinstance(item, dict) and "ref" in item:
+                lines.append(f"{item['ref']} {item.get('name', '')} {item.get('status', '')}")
+            elif isinstance(item, dict):
+                lines.append(" ".join(f"{k}={v}" for k, v in item.items()
+                                      if not isinstance(v, (dict, list))))
+            else:
+                lines.append(str(item))
+        lines.append(f"total {payload.get('total')} limit {payload.get('limit')}"
+                     f" offset {payload.get('offset')}")
+        return "\n".join(lines)
+    return "\n".join(f"{key}: {value}" for key, value in payload.items())
+
+
+def _result(payload: dict[str, object]) -> Result:
+    return payload, _render(payload), 0
+
+
+def _parse_shares(raw: list[str]) -> list[Share]:
+    """Parse OWNER:BP[:primary] entries; malformed input is rejected."""
+    shares: list[Share] = []
+    for entry in raw:
+        parts = entry.split(":")
+        if len(parts) not in (2, 3) or (len(parts) == 3 and parts[2] != "primary"):
+            raise ValidationError("share must be OWNER_ID:SHARE_BP[:primary]", detail=entry)
+        try:
+            owner_id, share_bp = int(parts[0]), int(parts[1])
+        except ValueError:
+            raise ValidationError("share owner and bp must be integers",
+                                  detail=entry) from None
+        shares.append((owner_id, share_bp, len(parts) == 3))
+    return shares
+
+
+def _page_args(args: argparse.Namespace) -> Page:
+    return Page(limit=args.limit, offset=args.offset)
