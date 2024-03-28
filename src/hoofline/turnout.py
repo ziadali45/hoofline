@@ -168,3 +168,30 @@ def archive_group(store: Store, *, actor: str, group_id: int) -> dict[str, objec
         group = fetch_one(conn, "turnout_groups", int(str(group["id"])), "group")
         group["horse_ids"] = _members(conn, int(str(group["id"])))
         return group
+
+
+def list_groups(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    paddock_id: int | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """List groups with member counts, optionally filtered."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if paddock_id is not None:
+        clauses.append("paddock_id = ?")
+        params.append(require_id(paddock_id, "paddock_id"))
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", GROUP_STATUSES))
+    columns = (
+        "*, (SELECT COUNT(*) FROM turnout_group_members"
+        " WHERE group_id = turnout_groups.id) AS member_count"
+    )
+    return list_page(
+        store, "turnout_groups", page=page, sort=sort,
+        where=" AND ".join(clauses), params=tuple(params), columns=columns,
+    )
