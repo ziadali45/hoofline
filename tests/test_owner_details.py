@@ -95,3 +95,34 @@ def test_address_round_trip_and_country(yard_store: Store) -> None:
                     country="GB")
     remove_address(yard_store, actor="jo", ref=ref, address_id=int(str(addr["id"])))
     assert list_addresses(yard_store, ref) == []
+
+
+def test_emergency_priority_unique_and_ordered(yard_store: Store) -> None:
+    ref = str(make_owner(yard_store)["ref"])
+    add_emergency(yard_store, actor="jo", ref=ref, name="Pat", relation="partner",
+                  phone="+442071234568", priority=2)
+    first = add_emergency(yard_store, actor="jo", ref=ref, name="Kim",
+                          relation="sister", phone="+442071234569", priority=1)
+    assert [e["name"] for e in list_emergency(yard_store, ref)] == ["Kim", "Pat"]
+    with pytest.raises(ConflictError, match="priority already used"):
+        add_emergency(yard_store, actor="jo", ref=ref, name="Lee", relation="friend",
+                      phone="+442071234560", priority=1)
+    with pytest.raises(ValidationError):
+        add_emergency(yard_store, actor="jo", ref=ref, name="Lee", relation="friend",
+                      phone="07123", priority=3)
+    remove_emergency(yard_store, actor="jo", ref=ref,
+                     emergency_id=int(str(first["id"])))
+    assert [e["name"] for e in list_emergency(yard_store, ref)] == ["Pat"]
+
+
+def test_notes_pinned_first_and_paged(yard_store: Store) -> None:
+    ref = str(make_owner(yard_store)["ref"])
+    add_note(yard_store, actor="jo", ref=ref, body="first", pinned=False)
+    add_note(yard_store, actor="jo", ref=ref, body="gate code on file", pinned=True)
+    add_note(yard_store, actor="jo", ref=ref, body="third", pinned=False)
+    page = list_notes(yard_store, ref)
+    assert page["total"] == 3
+    bodies = [n["body"] for n in page["items"]]  # type: ignore[index]
+    assert bodies == ["gate code on file", "third", "first"]
+    with pytest.raises(ValidationError):
+        add_note(yard_store, actor="jo", ref=ref, body="  ", pinned=False)
