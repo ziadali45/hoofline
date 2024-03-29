@@ -164,3 +164,34 @@ def add_feed_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     """Register ``stock`` and ``feed`` on the foundation parser."""
     _add_stock_parser(sub)
     _add_feed_parser(sub)
+
+
+def _open_store(args: argparse.Namespace) -> Store:
+    config = from_env(db_override=args.db)
+    configure_logging(config.log_level)
+    bind_context(command=args.command)
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    apply_migrations(store)
+    return store
+
+
+def _parse_plan_items(specs: list[str]) -> list[feed.PlanItemInput]:
+    items: list[feed.PlanItemInput] = []
+    for spec in specs:
+        parts = spec.split(":")
+        if len(parts) != 3:
+            raise ValidationError(
+                "plan item must be REF:QTY_X100:MEALS", detail=spec
+            )
+        try:
+            qty, meals = int(parts[1]), int(parts[2])
+        except ValueError:
+            raise ValidationError(
+                "plan item qty and meals must be integers", detail=spec
+            ) from None
+        items.append((parts[0], qty, meals))
+    return items
+
+
+def _page(args: argparse.Namespace) -> Page:
+    return Page(limit=args.limit, offset=args.offset)
