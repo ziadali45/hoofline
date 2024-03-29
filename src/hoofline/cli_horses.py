@@ -172,3 +172,43 @@ def _parse_shares(raw: list[str]) -> list[Share]:
 
 def _page_args(args: argparse.Namespace) -> Page:
     return Page(limit=args.limit, offset=args.offset)
+
+
+
+def run_horse_command(store: Store, args: argparse.Namespace) -> Result:
+    """Dispatch one parsed ``horse`` command against an open store."""
+    action = args.horse_action
+    if action == "add":
+        return _result(add_horse(
+            store, actor=args.actor, name=args.name, breed=args.breed, sex=args.sex,
+            birth_date=args.birth_date, colour=args.colour,
+            height_cm=args.height_cm, status=args.status))
+    if action == "show":
+        return _result(show_horse(store, args.ref))
+    if action == "list":
+        return _result(list_horses(store, page=_page_args(args), sort=args.sort,
+                                   status=args.status, search=args.search))
+    if action == "update":
+        return _result(update_horse(
+            store, args.ref, actor=args.actor, name=args.name, breed=args.breed,
+            sex=args.sex, birth_date=args.birth_date, colour=args.colour,
+            height_cm=args.height_cm))
+    if action in ("arrive", "away", "return", "retire", "deceased"):
+        return _result(transition_horse(
+            store, args.ref, actor=args.actor, to_status=args.to_status,
+            deceased_on=getattr(args, "on", None),
+            deceased_note=getattr(args, "note", None)))
+    if action == "stats":
+        return _result(horse_stats(store))
+    if action == "owner":
+        owners = set_shares(store, args.ref, actor=args.actor,
+                            shares=_parse_shares(args.share))
+        return _result({"ref": args.ref, "owners": owners})
+    if action == "passport":
+        if args.passport_action == "show":
+            return _result(get_passport(store, args.ref))
+        return _result(set_passport(
+            store, args.ref, actor=args.actor, number=args.number,
+            issuer=args.issuer, issued_on=args.issued_on,
+            expires_on=args.expires_on, microchip=args.microchip))
+    return _run_care(store, args)
