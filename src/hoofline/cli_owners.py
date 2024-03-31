@@ -53,3 +53,42 @@ def _ref(parser: argparse.ArgumentParser) -> None:
 def _page(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--limit", type=int, default=50, help="page size 1-500")
     parser.add_argument("--offset", type=int, default=0, help="rows to skip")
+
+
+def _core_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    add = sub.add_parser("add", help="create an owner")
+    _actor(add)
+    add.add_argument("--kind", required=True, choices=KINDS)
+    add.add_argument("--display-name", required=True)
+    add.add_argument("--legal-name", help="required for business, forbidden for person")
+    add.add_argument("--email")
+    add.add_argument("--phone", help="E.164-ish, e.g. +442071234567")
+    add.add_argument("--status", required=True, choices=ADD_STATUSES)
+    show = sub.add_parser("show", help="show one owner with all details")
+    _ref(show)
+    listing = sub.add_parser("list", help="list owners")
+    listing.add_argument("--status", choices=STATUSES)
+    listing.add_argument("--kind", choices=KINDS)
+    listing.add_argument("--search", help="match name, email, or ref")
+    listing.add_argument("--sort", default="display_name",
+                         help=f"one of {', '.join(SORTS)}, prefix - for descending")
+    _page(listing)
+    update = sub.add_parser("update", help="update named fields")
+    _ref(update)
+    _actor(update)
+    update.add_argument("--display-name")
+    update.add_argument("--legal-name")
+    update.add_argument("--email")
+    update.add_argument("--phone")
+    update.add_argument("--clear-email", action="store_true")
+    update.add_argument("--clear-phone", action="store_true")
+    for verb, help_text in (
+        ("activate", "prospect or suspended to active"),
+        ("reactivate", "suspended (or prospect) back to active"),
+        ("suspend", "active to suspended"),
+        ("archive", "active or suspended to archived (terminal)"),
+    ):
+        cmd = sub.add_parser(verb, help=help_text)
+        _ref(cmd)
+        _actor(cmd)
+        cmd.add_argument("--reason", help="recorded in the audit entry")
