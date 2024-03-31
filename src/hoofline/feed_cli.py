@@ -195,3 +195,49 @@ def _parse_plan_items(specs: list[str]) -> list[feed.PlanItemInput]:
 
 def _page(args: argparse.Namespace) -> Page:
     return Page(limit=args.limit, offset=args.offset)
+
+
+def _handle_item(store: Store, args: argparse.Namespace) -> Result:
+    if args.item_command == "add":
+        return _result(feed.add_item(
+            store, actor=args.actor, name=args.name, kind=args.kind,
+            unit=args.unit, reorder_level_x100=args.reorder_level_x100,
+        ))
+    if args.item_command == "list":
+        return _result(feed.list_items(
+            store, page=_page(args), sort=args.sort,
+            kind=args.kind, status=args.status,
+        ))
+    if args.item_command == "show":
+        return _result(feed.get_item(store, args.ref))
+    if args.item_command == "discontinue":
+        return _result(feed.discontinue_item(
+            store, actor=args.actor, ref=args.ref))
+    raise ValidationError(f"unknown item command: {args.item_command}")
+
+
+def _handle_stock(store: Store, args: argparse.Namespace) -> Result:
+    command = args.stock_command
+    if command == "item":
+        return _handle_item(store, args)
+    if command == "receive":
+        return _result(feed.receive(
+            store, actor=args.actor, ref=args.ref, qty_x100=args.qty_x100,
+            unit_cost_cents=args.unit_cost_cents, at=args.at, note=args.note,
+        ))
+    if command == "issue":
+        return _result(feed.issue(
+            store, actor=args.actor, ref=args.ref, qty_x100=args.qty_x100,
+            at=args.at, note=args.note, horse_id=args.horse_id,
+        ))
+    if command == "waste":
+        return _result(feed.waste(
+            store, actor=args.actor, ref=args.ref, qty_x100=args.qty_x100,
+            at=args.at, note=args.note,
+        ))
+    if command == "adjust":
+        return _result(feed.adjust(
+            store, actor=args.actor, ref=args.ref, delta_x100=args.delta_x100,
+            note=args.note, at=args.at,
+        ))
+    raise ValidationError(f"unknown stock command: {command}")
