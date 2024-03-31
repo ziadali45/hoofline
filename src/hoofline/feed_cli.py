@@ -240,4 +240,22 @@ def _handle_stock(store: Store, args: argparse.Namespace) -> Result:
             store, actor=args.actor, ref=args.ref, delta_x100=args.delta_x100,
             note=args.note, at=args.at,
         ))
+    if command == "on-hand":
+        return _result(feed.on_hand(store, args.ref))
+    if command == "reorder":
+        return _result(feed.reorder_list(store, page=_page(args), sort=args.sort))
+    if command == "movements":
+        return _result(feed.list_movements(
+            store, ref=args.ref, page=_page(args), sort=args.sort, kind=args.kind,
+        ))
+    if command == "count":
+        return _result(feed.count_stock(
+            store, actor=args.actor, ref=args.ref,
+            counted_qty_x100=args.counted_qty_x100, at=args.at, note=args.note,
+        ))
+    if command == "counts":
+        return _result(feed.list_counts(
+            store, ref=args.ref, page=_page(args), sort=args.sort))
+    if command == "metrics":
+        return _result(feed.stock_metrics(store))
     raise ValidationError(f"unknown stock command: {command}")
