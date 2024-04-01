@@ -259,3 +259,40 @@ def _handle_stock(store: Store, args: argparse.Namespace) -> Result:
     if command == "metrics":
         return _result(feed.stock_metrics(store))
     raise ValidationError(f"unknown stock command: {command}")
+
+
+def _handle_feed(store: Store, args: argparse.Namespace) -> Result:
+    if args.feed_command == "issue-day":
+        return _result(feed.issue_day(
+            store, actor=args.actor, date=args.date))
+    if args.feed_command != "plan":
+        raise ValidationError(f"unknown feed command: {args.feed_command}")
+    if args.plan_command in ("create", "set"):
+        create = feed.create_plan if args.plan_command == "create" else feed.set_plan
+        return _result(create(
+            store, actor=args.actor, horse_id=args.horse_id,
+            effective_from=args.effective_from,
+            items=_parse_plan_items(args.item),
+        ))
+    if args.plan_command == "activate":
+        return _result(feed.activate_plan(
+            store, actor=args.actor, plan_id=args.plan_id))
+    if args.plan_command == "show":
+        return _result(feed.get_plan(store, args.plan_id))
+    if args.plan_command == "list":
+        return _result(feed.list_plans(
+            store, page=_page(args), sort=args.sort,
+            horse_id=args.horse_id, status=args.status,
+        ))
+    raise ValidationError(f"unknown plan command: {args.plan_command}")
+
+
+def handle_feed_command(args: argparse.Namespace) -> Result:
+    """Dispatch a ``stock``/``feed`` invocation; opens and closes the store."""
+    store = _open_store(args)
+    try:
+        if args.command == "stock":
+            return _handle_stock(store, args)
+        return _handle_feed(store, args)
+    finally:
+        store.close()
