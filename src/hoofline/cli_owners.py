@@ -92,3 +92,42 @@ def _core_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[typ
         _ref(cmd)
         _actor(cmd)
         cmd.add_argument("--reason", help="recorded in the audit entry")
+
+
+def _detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    contact = sub.add_parser("contact", help="owner contacts").add_subparsers(
+        dest="contact_command", required=True)
+    c_add = contact.add_parser("add", help="add an email/phone contact")
+    _ref(c_add)
+    _actor(c_add)
+    c_add.add_argument("--channel", required=True, choices=CHANNELS)
+    c_add.add_argument("--value", required=True)
+    c_add.add_argument("--primary", action=argparse.BooleanOptionalAction, required=True,
+                       help="state --primary or --no-primary explicitly")
+    c_add.add_argument("--label")
+    c_add.add_argument("--verified-at", help="ISO datetime with timezone")
+    c_list = contact.add_parser("list", help="list contacts")
+    _ref(c_list)
+    c_list.add_argument("--channel", choices=CHANNELS)
+    for verb in ("set-primary", "remove"):
+        cmd = contact.add_parser(verb, help=f"{verb} a contact by id")
+        _ref(cmd)
+        cmd.add_argument("contact_id", type=int)
+        _actor(cmd)
+    address = sub.add_parser("address", help="owner addresses").add_subparsers(
+        dest="address_command", required=True)
+    a_add = address.add_parser("add", help="add an address")
+    _ref(a_add)
+    _actor(a_add)
+    a_add.add_argument("--label", required=True, choices=ADDRESS_LABELS)
+    a_add.add_argument("--line1", required=True)
+    a_add.add_argument("--line2")
+    a_add.add_argument("--city", required=True)
+    a_add.add_argument("--region")
+    a_add.add_argument("--postcode", required=True)
+    a_add.add_argument("--country", required=True, help="ISO-2 code, e.g. GB")
+    _ref(address.add_parser("list", help="list addresses"))
+    a_rm = address.add_parser("remove", help="remove an address by id")
+    _ref(a_rm)
+    a_rm.add_argument("address_id", type=int)
+    _actor(a_rm)
