@@ -131,3 +131,40 @@ def _detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[t
     _ref(a_rm)
     a_rm.add_argument("address_id", type=int)
     _actor(a_rm)
+
+
+def _more_detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    emergency = sub.add_parser("emergency", help="emergency contacts").add_subparsers(
+        dest="emergency_command", required=True)
+    e_add = emergency.add_parser("add", help="add an emergency contact")
+    _ref(e_add)
+    _actor(e_add)
+    e_add.add_argument("--name", required=True)
+    e_add.add_argument("--relation", required=True)
+    e_add.add_argument("--phone", required=True)
+    e_add.add_argument("--priority", required=True, type=int)
+    _ref(emergency.add_parser("list", help="list emergency contacts"))
+    e_rm = emergency.add_parser("remove", help="remove an emergency contact")
+    _ref(e_rm)
+    e_rm.add_argument("emergency_id", type=int)
+    _actor(e_rm)
+    note = sub.add_parser("note", help="owner notes").add_subparsers(
+        dest="note_command", required=True)
+    n_add = note.add_parser("add", help="append a note")
+    _ref(n_add)
+    _actor(n_add)
+    n_add.add_argument("--body", required=True)
+    n_add.add_argument("--pinned", action=argparse.BooleanOptionalAction, required=True,
+                       help="state --pinned or --no-pinned explicitly")
+    n_list = note.add_parser("list", help="list notes, pinned first")
+    _ref(n_list)
+    _page(n_list)
+
+
+def add_owner_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register the ``owner`` group on the top-level subparsers."""
+    owner = sub.add_parser("owner", help="owners and contacts").add_subparsers(
+        dest="owner_command", required=True)
+    _core_commands(owner)
+    _detail_commands(owner)
+    _more_detail_commands(owner)
