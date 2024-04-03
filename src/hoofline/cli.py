@@ -12,6 +12,7 @@ import json
 import sys
 
 from hoofline import __version__
+from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.config import Config, from_env
 from hoofline.errors import HooflineError
 from hoofline.observability import (
@@ -39,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("health", help="report database, schema, and disk health")
     sub.add_parser("healthcheck", help="exit 0 only when health is fully ok")
     sub.add_parser("version", help="print the Hoofline version")
+    register_horse_commands(sub)
     return parser
 
 
@@ -104,6 +106,15 @@ def _cmd_health(args: argparse.Namespace, *, strict: bool) -> Result:
     return report, "\n".join(lines), exit_code
 
 
+def _cmd_horse(args: argparse.Namespace) -> Result:
+    _, store = _configured_store(args, "horse")
+    if getattr(args, "actor", None):
+        bind_context(actor=args.actor)
+    with store:
+        apply_migrations(store)
+        return run_horse_command(store, args)
+
+
 def _cmd_version() -> Result:
     return {"version": __version__}, f"hoofline {__version__}", 0
 
@@ -116,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         "health": lambda: _cmd_health(args, strict=False),
         "healthcheck": lambda: _cmd_health(args, strict=True),
         "version": _cmd_version,
+        "horse": lambda: _cmd_horse(args),
     }
     try:
         handler = handlers.get(args.command)
