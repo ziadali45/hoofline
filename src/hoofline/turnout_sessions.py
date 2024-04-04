@@ -124,3 +124,49 @@ def turnout_out(
         session = fetch_one(conn, "turnout_sessions", session_id, "session")
         session["horse_ids"] = members
         return session
+
+
+def turnout_in(
+    store: Store, *, actor: str, session_id: int, in_at: str
+) -> dict[str, object]:
+    """Bring a session in: ``in_at`` after ``out_at``, same yard date."""
+    who = require_actor(actor)
+    stamp = parse_iso_datetime(in_at, "in_at")
+    with store.transaction() as conn:
+        session = fetch_one(
+            conn, "turnout_sessions", require_id(session_id, "session_id"), "session"
+        )
+        require_transition("session", str(session["status"]), "in", SESSION_TRANSITIONS)
+        if stamp[:10] != str(session["yard_date"]):
+            raise ValidationError(
+                "in_at must fall on the yard date",
+                detail=f"{stamp} vs {session['yard_date']}",
+            )
+        if stamp <= str(session["out_at"]):
+            raise ValidationError(
+                "in_at must be after out_at", detail=f"{session['out_at']}..{stamp}"
+            )
+        conn.execute(
+            "UPDATE turnout_sessions SET in_at = ?, status = 'in' WHERE id = ?",
+            (stamp, session["id"]),
+        )
+        touch(conn, "turnout_sessions", int(str(session["id"])), who)
+        audit(conn, who, "turnout.in", "turnout_session", int(str(session["id"])),
+              {"in_at": stamp})
+        session = fetch_one(conn, "turnout_sessions", int(str(session["id"])), "session")
+        session["horse_ids"] = _session_horses(conn, int(str(session["id"])))
+        return session
+
+
+def get_session(store: Store, session_id: int) -> dict[str, object]:
+    """Fetch one session with its snapshotted horse ids."""
+    session = get_by_id(
+        store, "turnout_sessions", require_id(session_id, "session_id"), "session"
+    )
+    rows = store.query(
+        "SELECT horse_id FROM turnout_session_horses WHERE session_id = ?"
+        " ORDER BY horse_id",
+        (session["id"],),
+    )
+    session["horse_ids"] = [int(str(row["horse_id"])) for row in rows]
+    return session
