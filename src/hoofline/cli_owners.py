@@ -168,3 +168,67 @@ def add_owner_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore
     _core_commands(owner)
     _detail_commands(owner)
     _more_detail_commands(owner)
+
+
+def _owner_text(owner: dict[str, object]) -> str:
+    parts = [f"{owner['ref']} {owner['display_name']} ({owner['kind']}, {owner['status']})"]
+    for field in ("legal_name", "email", "phone"):
+        if owner.get(field):
+            parts.append(f"{field}={owner[field]}")
+    return " ".join(parts)
+
+
+def _rows_text(title: str, rows: list[dict[str, object]]) -> str:
+    lines = [f"{title}: {len(rows)}"]
+    for row in rows:
+        lines.append("  " + " ".join(f"{k}={v}" for k, v in row.items() if v is not None))
+    return "\n".join(lines)
+
+
+_TRANSITION_TARGETS = {
+    "activate": "active", "reactivate": "active",
+    "suspend": "suspended", "archive": "archived",
+}
+
+
+def _handle_core(args: argparse.Namespace, store: Store) -> Result | None:
+    cmd = args.owner_command
+    if cmd == "add":
+        owner = add_owner(store, actor=args.actor, kind=args.kind,
+                          display_name=args.display_name, legal_name=args.legal_name,
+                          email=args.email, phone=args.phone, status=args.status)
+        return owner, _owner_text(owner), 0
+    if cmd == "show":
+        owner = get_owner(store, args.ref)
+        profile: dict[str, object] = {
+            **owner,
+            "contacts": list_contacts(store, args.ref),
+            "addresses": list_addresses(store, args.ref),
+            "emergency_contacts": list_emergency(store, args.ref),
+            "notes": list_notes(store, args.ref),
+        }
+        text = "\n".join([
+            _owner_text(owner),
+            _rows_text("contacts", profile["contacts"]),  # type: ignore[arg-type]
+            _rows_text("addresses", profile["addresses"]),  # type: ignore[arg-type]
+            _rows_text("emergency_contacts", profile["emergency_contacts"]),  # type: ignore[arg-type]
+        ])
+        return profile, text, 0
+    if cmd == "list":
+        page = list_owners(store, status=args.status, kind=args.kind,
+                           search=args.search, sort=args.sort,
+                           page=Page(limit=args.limit, offset=args.offset))
+        items = page["items"]
+        lines = [_owner_text(r) for r in items] if isinstance(items, list) else []
+        return page, "\n".join(lines) or "no owners", 0
+    if cmd == "update":
+        owner = update_owner(store, actor=args.actor, ref=args.ref,
+                             display_name=args.display_name, legal_name=args.legal_name,
+                             email=args.email, phone=args.phone,
+                             clear_email=args.clear_email, clear_phone=args.clear_phone)
+        return owner, _owner_text(owner), 0
+    if cmd in _TRANSITION_TARGETS:
+        owner = transition_owner(store, actor=args.actor, ref=args.ref,
+                                 to_status=_TRANSITION_TARGETS[cmd], reason=args.reason)
+        return owner, _owner_text(owner), 0
+    return None
