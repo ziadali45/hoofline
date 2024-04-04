@@ -170,3 +170,34 @@ def get_session(store: Store, session_id: int) -> dict[str, object]:
     )
     session["horse_ids"] = [int(str(row["horse_id"])) for row in rows]
     return session
+
+
+def list_sessions(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "out_at",
+    group_id: int | None = None,
+    yard_date: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """List sessions with horse counts, optionally filtered."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if group_id is not None:
+        clauses.append("group_id = ?")
+        params.append(require_id(group_id, "group_id"))
+    if yard_date is not None:
+        clauses.append("yard_date = ?")
+        params.append(parse_iso_date(yard_date, "yard_date"))
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", SESSION_STATUSES))
+    columns = (
+        "*, (SELECT COUNT(*) FROM turnout_session_horses"
+        " WHERE session_id = turnout_sessions.id) AS horse_count"
+    )
+    return list_page(
+        store, "turnout_sessions", page=page, sort=sort,
+        where=" AND ".join(clauses), params=tuple(params), columns=columns,
+    )
