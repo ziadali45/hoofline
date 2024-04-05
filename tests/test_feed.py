@@ -55,3 +55,43 @@ def test_duplicate_name_and_kind_conflicts(yard_store: Store) -> None:
         unit="scoop", reorder_level_x100=0,
     )
     assert other["kind"] == "supplement"
+
+
+def test_weighted_average_cost_sequence(yard_store: Store) -> None:
+    ref = _item(yard_store)
+    first = feed.receive(yard_store, actor="sam", ref=ref,
+                         qty_x100=1000, unit_cost_cents=200)
+    assert first["avg_cost_cents"] == 200
+    second = feed.receive(yard_store, actor="sam", ref=ref,
+                          qty_x100=1000, unit_cost_cents=301)
+    # (1000*200 + 1000*301) / 2000 = 250.5 -> 251 half-up.
+    assert second["avg_cost_cents"] == 251
+    assert second["on_hand_x100"] == 2000
+    balance = feed.on_hand(yard_store, ref)
+    assert balance["value_cents"] == 5020
+
+
+def test_issue_beyond_on_hand_conflicts_and_rolls_back(
+    yard_store: Store,
+) -> None:
+    ref = _stocked(yard_store, qty=300)
+    with pytest.raises(ConflictError, match="negative"):
+        feed.issue(yard_store, actor="sam", ref=ref, qty_x100=301)
+    assert feed.on_hand(yard_store, ref)["on_hand_x100"] == 300
+    history = feed.list_movements(yard_store, ref=ref, page=Page())
+    assert history["total"] == 1
+
+
+def test_issue_waste_adjust_values(yard_store: Store) -> None:
+    ref = _stocked(yard_store, qty=1000, cost=200)
+    issued = feed.issue(yard_store, actor="sam", ref=ref,
+                        qty_x100=250, horse_id=7)
+    assert issued["qty_x100"] == -250
+    assert issued["value_cents"] == -500
+    assert issued["horse_id"] == 7
+    wasted = feed.waste(yard_store, actor="sam", ref=ref,
+                        qty_x100=50, note="mould")
+    assert wasted["on_hand_x100"] == 700
+    adjusted = feed.adjust(yard_store, actor="sam", ref=ref,
+                           delta_x100=-100, note="spillage")
+    assert adjusted["on_hand_x100"] == 600
