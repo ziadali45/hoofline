@@ -232,3 +232,60 @@ def _handle_core(args: argparse.Namespace, store: Store) -> Result | None:
                                  to_status=_TRANSITION_TARGETS[cmd], reason=args.reason)
         return owner, _owner_text(owner), 0
     return None
+
+
+def _one(title: str, row: dict[str, object]) -> Result:
+    return row, _rows_text(title, [row]), 0
+
+
+def _many(title: str, rows: list[dict[str, object]]) -> Result:
+    return {"items": rows, "total": len(rows)}, _rows_text(title, rows), 0
+
+
+def _handle_details(args: argparse.Namespace, store: Store) -> Result:
+    cmd = args.owner_command
+    if cmd == "contact":
+        if args.contact_command == "add":
+            return _one("contact", add_contact(
+                store, actor=args.actor, ref=args.ref, channel=args.channel,
+                value=args.value, is_primary=args.primary, label=args.label,
+                verified_at=args.verified_at))
+        if args.contact_command == "list":
+            return _many("contacts", list_contacts(store, args.ref, args.channel))
+        if args.contact_command == "set-primary":
+            return _one("contact", set_primary_contact(
+                store, actor=args.actor, ref=args.ref, contact_id=args.contact_id))
+        return _one("removed contact", remove_contact(
+            store, actor=args.actor, ref=args.ref, contact_id=args.contact_id))
+    if cmd == "address":
+        if args.address_command == "add":
+            return _one("address", add_address(
+                store, actor=args.actor, ref=args.ref, label=args.label,
+                line1=args.line1, line2=args.line2, city=args.city,
+                region=args.region, postcode=args.postcode, country=args.country))
+        if args.address_command == "list":
+            return _many("addresses", list_addresses(store, args.ref))
+        return _one("removed address", remove_address(
+            store, actor=args.actor, ref=args.ref, address_id=args.address_id))
+    if cmd == "emergency":
+        if args.emergency_command == "add":
+            return _one("emergency contact", add_emergency(
+                store, actor=args.actor, ref=args.ref, name=args.name,
+                relation=args.relation, phone=args.phone, priority=args.priority))
+        if args.emergency_command == "list":
+            return _many("emergency contacts", list_emergency(store, args.ref))
+        return _one("removed emergency contact", remove_emergency(
+            store, actor=args.actor, ref=args.ref, emergency_id=args.emergency_id))
+    if args.note_command == "add":
+        return _one("note", add_note(store, actor=args.actor, ref=args.ref,
+                                     body=args.body, pinned=args.pinned))
+    page = list_notes(store, args.ref, Page(limit=args.limit, offset=args.offset))
+    items = page["items"]
+    rows = items if isinstance(items, list) else []
+    return page, _rows_text("notes", rows), 0
+
+
+def handle_owner(args: argparse.Namespace, store: Store) -> Result:
+    """Dispatch one parsed ``owner`` command against an open store."""
+    core = _handle_core(args, store)
+    return core if core is not None else _handle_details(args, store)
