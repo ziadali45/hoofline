@@ -95,3 +95,44 @@ def test_issue_waste_adjust_values(yard_store: Store) -> None:
     adjusted = feed.adjust(yard_store, actor="sam", ref=ref,
                            delta_x100=-100, note="spillage")
     assert adjusted["on_hand_x100"] == 600
+
+
+def test_movement_validation_is_loud(yard_store: Store) -> None:
+    ref = _stocked(yard_store)
+    with pytest.raises(ValidationError):
+        feed.receive(yard_store, actor="sam", ref=ref,
+                     qty_x100=0, unit_cost_cents=100)
+    with pytest.raises(ValidationError):
+        feed.receive(yard_store, actor="sam", ref=ref,
+                     qty_x100=100, unit_cost_cents=-1)
+    with pytest.raises(ValidationError):
+        feed.adjust(yard_store, actor="sam", ref=ref,
+                    delta_x100=0, note="noop")
+    with pytest.raises(ValidationError):
+        feed.waste(yard_store, actor="sam", ref=ref, qty_x100=10)
+    with pytest.raises(NotFoundError):
+        feed.issue(yard_store, actor="sam", ref="STK-NOPE99", qty_x100=10)
+
+
+def test_discontinued_blocks_receipt_but_not_issue(
+    yard_store: Store,
+) -> None:
+    ref = _stocked(yard_store, qty=500)
+    stopped = feed.discontinue_item(yard_store, actor="sam", ref=ref)
+    assert stopped["status"] == "discontinued"
+    with pytest.raises(ConflictError, match="discontinued"):
+        feed.receive(yard_store, actor="sam", ref=ref,
+                     qty_x100=100, unit_cost_cents=100)
+    with pytest.raises(ConflictError, match="discontinued to discontinued"):
+        feed.discontinue_item(yard_store, actor="sam", ref=ref)
+    issued = feed.issue(yard_store, actor="sam", ref=ref, qty_x100=500)
+    assert issued["on_hand_x100"] == 0
+
+
+def test_reorder_boundary_equality_counts(yard_store: Store) -> None:
+    ref = _stocked(yard_store, qty=500)
+    listed = feed.reorder_list(yard_store, page=Page())
+    assert [i["ref"] for i in listed["items"]] == [ref]
+    feed.receive(yard_store, actor="sam", ref=ref,
+                 qty_x100=1, unit_cost_cents=250)
+    assert feed.reorder_list(yard_store, page=Page())["total"] == 0
