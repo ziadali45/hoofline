@@ -12,8 +12,9 @@ import json
 import sys
 
 from hoofline import __version__
+from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
-from hoofline.errors import HooflineError
+from hoofline.errors import HooflineError, StorageError
 from hoofline.observability import (
     bind_context,
     clear_context,
@@ -22,7 +23,7 @@ from hoofline.observability import (
     log_event,
 )
 from hoofline.records import utc_now_iso
-from hoofline.schema import apply_migrations, current_version
+from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor
 
@@ -39,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("health", help="report database, schema, and disk health")
     sub.add_parser("healthcheck", help="exit 0 only when health is fully ok")
     sub.add_parser("version", help="print the Hoofline version")
+    add_owner_commands(sub)
     return parser
 
 
@@ -108,6 +110,16 @@ def _cmd_version() -> Result:
     return {"version": __version__}, f"hoofline {__version__}", 0
 
 
+def _cmd_owner(args: argparse.Namespace) -> Result:
+    _, store = _configured_store(args, f"owner.{args.owner_command}")
+    with store:
+        if current_version(store) < SCHEMA_VERSION:
+            raise StorageError("database schema is behind; run init first")
+        result = handle_owner(args, store)
+    log_event("owner_command", owner_command=args.owner_command)
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
@@ -116,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         "health": lambda: _cmd_health(args, strict=False),
         "healthcheck": lambda: _cmd_health(args, strict=True),
         "version": _cmd_version,
+        "owner": lambda: _cmd_owner(args),
     }
     try:
         handler = handlers.get(args.command)
