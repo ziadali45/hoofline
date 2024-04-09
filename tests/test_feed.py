@@ -172,3 +172,40 @@ def test_plan_lifecycle_supersedes_previous(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="active to active"):
         feed.activate_plan(yard_store, actor="sam",
                            plan_id=int(str(second["id"])))
+
+
+def test_plan_validation(yard_store: Store) -> None:
+    ref = _stocked(yard_store)
+    with pytest.raises(ValidationError):
+        feed.create_plan(yard_store, actor="sam", horse_id=0,
+                         effective_from="2026-01-01", items=[(ref, 100, 1)])
+    with pytest.raises(ValidationError):
+        feed.create_plan(yard_store, actor="sam", horse_id=7,
+                         effective_from="01/01/2026", items=[(ref, 100, 1)])
+    with pytest.raises(ValidationError):
+        feed.create_plan(yard_store, actor="sam", horse_id=7,
+                         effective_from="2026-01-01", items=[])
+    with pytest.raises(ValidationError, match="duplicate"):
+        feed.create_plan(yard_store, actor="sam", horse_id=7,
+                         effective_from="2026-01-01",
+                         items=[(ref, 100, 1), (ref, 50, 1)])
+    with pytest.raises(ValidationError):
+        feed.create_plan(yard_store, actor="sam", horse_id=7,
+                         effective_from="2026-01-01", items=[(ref, 100, 0)])
+    with pytest.raises(NotFoundError):
+        feed.get_plan(yard_store, 999)
+
+
+def test_issue_day_idempotent_and_valued(yard_store: Store) -> None:
+    ref = _stocked(yard_store, qty=2000, cost=250)
+    feed.set_plan(yard_store, actor="sam", horse_id=7,
+                  effective_from="2026-01-01", items=[(ref, 250, 2)])
+    feed.set_plan(yard_store, actor="sam", horse_id=8,
+                  effective_from="2026-06-01", items=[(ref, 100, 1)])
+    day = feed.issue_day(yard_store, actor="sam", date="2026-01-02")
+    assert day["issued_count"] == 1
+    assert day["total_value_cents"] == 625
+    again = feed.issue_day(yard_store, actor="sam", date="2026-01-02")
+    assert again["issued_count"] == 0
+    assert again["already_issued_count"] == 1
+    assert feed.on_hand(yard_store, ref)["on_hand_x100"] == 1750
