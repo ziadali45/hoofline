@@ -209,3 +209,40 @@ def test_issue_day_idempotent_and_valued(yard_store: Store) -> None:
     assert again["issued_count"] == 0
     assert again["already_issued_count"] == 1
     assert feed.on_hand(yard_store, ref)["on_hand_x100"] == 1750
+
+
+def test_issue_day_insufficient_stock_rolls_back_all(
+    yard_store: Store,
+) -> None:
+    oats = _stocked(yard_store, qty=1000)
+    hay = feed.add_item(yard_store, actor="sam", name="Hay", kind="hay",
+                        unit="bale", reorder_level_x100=0)
+    hay_ref = str(hay["ref"])
+    feed.receive(yard_store, actor="sam", ref=hay_ref,
+                 qty_x100=100, unit_cost_cents=900)
+    feed.set_plan(yard_store, actor="sam", horse_id=7,
+                  effective_from="2026-01-01",
+                  items=[(oats, 250, 2), (hay_ref, 200, 1)])
+    with pytest.raises(ConflictError, match="negative"):
+        feed.issue_day(yard_store, actor="sam", date="2026-01-02")
+    assert feed.on_hand(yard_store, oats)["on_hand_x100"] == 1000
+    assert feed.on_hand(yard_store, hay_ref)["on_hand_x100"] == 100
+
+
+def test_count_variance_creates_adjustment(yard_store: Store) -> None:
+    ref = _stocked(yard_store, qty=1000)
+    counted = feed.count_stock(yard_store, actor="sam", ref=ref,
+                               counted_qty_x100=940, note="weekly count")
+    assert counted["expected_qty_x100"] == 1000
+    assert counted["variance_x100"] == -60
+    assert counted["movement_id"] is not None
+    assert feed.on_hand(yard_store, ref)["on_hand_x100"] == 940
+    exact = feed.count_stock(yard_store, actor="sam", ref=ref,
+                             counted_qty_x100=940)
+    assert exact["variance_x100"] == 0
+    assert exact["movement_id"] is None
+    history = feed.list_counts(yard_store, ref=ref, page=Page())
+    assert history["total"] == 2
+    adjustments = feed.list_movements(
+        yard_store, ref=ref, page=Page(), kind="adjustment")
+    assert adjustments["total"] == 1
