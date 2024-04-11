@@ -1,0 +1,39 @@
+"""Turnout sessions: out/in, overlap, snapshot, resting paddock."""
+
+import pytest
+
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.paddocks import add_paddock, set_paddock_status
+from hoofline.records import Page
+from hoofline.store import Store
+from hoofline.turnout import add_horse, create_group, remove_horse
+from hoofline.turnout_sessions import get_session, list_sessions, turnout_in, turnout_out
+
+
+def _group(store: Store, name: str, paddock_name: str, horses: list[int]) -> int:
+    paddock = add_paddock(store, actor="sam", name=paddock_name, area_m2=8000,
+                          capacity_horses=4, surface="grass")
+    group = create_group(store, actor="sam", name=name,
+                         paddock_id=int(str(paddock["id"])))
+    group_id = int(str(group["id"]))
+    for horse in horses:
+        add_horse(store, actor="sam", group_id=group_id, horse_id=horse)
+    return group_id
+
+
+def test_out_then_in_round_trip(yard_store: Store) -> None:
+    group_id = _group(yard_store, "Morning", "Top", [7, 8])
+    session = turnout_out(yard_store, actor="sam", group_id=group_id,
+                          yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+    assert session["status"] == "out" and session["horse_ids"] == [7, 8]
+    closed = turnout_in(yard_store, actor="jo", session_id=int(str(session["id"])),
+                        in_at="2027-01-05T12:30:00Z")
+    assert closed["status"] == "in" and closed["in_at"] == "2027-01-05T12:30:00Z"
+    assert get_session(yard_store, int(str(session["id"])))["horse_ids"] == [7, 8]
+
+
+def test_empty_group_cannot_turn_out(yard_store: Store) -> None:
+    group_id = _group(yard_store, "Morning", "Top", [])
+    with pytest.raises(ConflictError, match="no horses"):
+        turnout_out(yard_store, actor="sam", group_id=group_id,
+                    yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
