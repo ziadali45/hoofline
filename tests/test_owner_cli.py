@@ -39,3 +39,29 @@ def test_owner_add_show_list_json(tmp_path: Path,
     assert code == 0 and ref in out and "Sam Reed" in out
     code, out, _ = _run(db, capsys, "--json", "owner", "list", "--sort=-ref")
     assert json.loads(out)["total"] == 1
+
+
+def test_owner_transitions_and_errors(tmp_path: Path,
+                                      capsys: pytest.CaptureFixture[str]) -> None:
+    db = str(tmp_path / "yard.db")
+    _init(db, capsys)
+    ref = _add(db, capsys)
+    code, _, err = _run(db, capsys, "--json", "owner", "suspend", ref, "--actor", "jo")
+    assert code == 4 and json.loads(err)["error"] == "conflict"
+    assert _run(db, capsys, "owner", "activate", ref, "--actor", "jo")[0] == 0
+    assert _run(db, capsys, "owner", "suspend", ref, "--actor", "jo",
+                "--reason", "late")[0] == 0
+    assert _run(db, capsys, "owner", "reactivate", ref, "--actor", "jo")[0] == 0
+    assert _run(db, capsys, "owner", "archive", ref, "--actor", "jo")[0] == 0
+    code, _, err = _run(db, capsys, "--json", "owner", "show", "OWN-ABC123")
+    assert code == 3 and json.loads(err)["error"] == "not_found"
+    code, _, _ = _run(db, capsys, "owner", "update", ref, "--actor", " ",
+                      "--display-name", "X")
+    assert code == 2
+
+
+def test_owner_before_init_is_storage_error(tmp_path: Path,
+                                            capsys: pytest.CaptureFixture[str]) -> None:
+    db = str(tmp_path / "fresh.db")
+    code, _, err = _run(db, capsys, "--json", "owner", "list")
+    assert code == 6 and "run init" in json.loads(err)["message"]
