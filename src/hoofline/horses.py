@@ -290,12 +290,10 @@ def horse_stats(store: Store, *, today: date | None = None) -> dict[str, object]
         " WHERE h.status IN ('expected', 'resident', 'away')",
         (day.isoformat(), day.isoformat(), day.isoformat()),
     )
-    flags = store.query_one(
-        "SELECT COUNT(*) AS n FROM horse_flags WHERE is_active = 1")
-    return {
-        "total": sum(by_status.values()), "by_status": by_status,
-        "passport_missing": int(str(risk["missing"] or 0)) if risk else 0,
-        "passport_expired": int(str(risk["expired"] or 0)) if risk else 0,
-        "passport_expires_soon": int(str(risk["expires_soon"] or 0)) if risk else 0,
-        "active_flags": int(str(flags["n"])) if flags else 0,
-    }
+    flags = store.query_one("SELECT COUNT(*) AS n FROM horse_flags WHERE is_active = 1")
+    stats: dict[str, object] = {"total": sum(by_status.values()), "by_status": by_status,
+                                "active_flags": int(str(flags["n"])) if flags else 0}
+    for key, column in (("passport_missing", "missing"), ("passport_expired", "expired"),
+                        ("passport_expires_soon", "expires_soon")):
+        stats[key] = int(str(risk[column] or 0)) if risk else 0
+    return stats
