@@ -90,3 +90,46 @@ def test_update_and_not_found(yard_store: Store) -> None:
         get_horse(yard_store, "HRS-XXXXXX")
     with pytest.raises(ValidationError, match="actor"):
         update_horse(yard_store, ref, actor=" ", name="New")
+
+
+def test_lifecycle_round_trip_and_bookable(yard_store: Store) -> None:
+    horse = make(yard_store, status="expected")
+    ref = str(horse["ref"])
+    with pytest.raises(ConflictError, match="not resident"):
+        ensure_bookable(horse)
+    resident = transition_horse(yard_store, ref, actor="mgr", to_status="resident")
+    ensure_bookable(resident)
+    away = transition_horse(yard_store, ref, actor="mgr", to_status="away")
+    assert away["status"] == "away"
+    with pytest.raises(ConflictError, match="away to away"):
+        transition_horse(yard_store, ref, actor="mgr", to_status="away")
+    back = transition_horse(yard_store, ref, actor="mgr", to_status="resident")
+    retired = transition_horse(yard_store, ref, actor="mgr", to_status="retired")
+    assert back["status"] == "resident"
+    with pytest.raises(ConflictError, match="not resident"):
+        ensure_bookable(retired)
+    with pytest.raises(ConflictError, match="retired to resident"):
+        transition_horse(yard_store, ref, actor="mgr", to_status="resident")
+
+
+def test_deceased_requires_date_and_note(yard_store: Store) -> None:
+    horse = make(yard_store)
+    ref = str(horse["ref"])
+    with pytest.raises(ValidationError, match="deceased_on"):
+        transition_horse(yard_store, ref, actor="mgr", to_status="deceased")
+    with pytest.raises(ValidationError, match="only apply"):
+        transition_horse(yard_store, ref, actor="mgr", to_status="away",
+                         deceased_note="misplaced")
+    with pytest.raises(ValidationError, match="before birth"):
+        transition_horse(yard_store, ref, actor="mgr", to_status="deceased",
+                         deceased_on="2019-01-01", deceased_note="colic", today=TODAY)
+    dead = transition_horse(yard_store, ref, actor="mgr", to_status="deceased",
+                            deceased_on="2026-12-01", deceased_note="colic",
+                            today=TODAY)
+    assert dead["deceased_on"] == "2026-12-01"
+    with pytest.raises(ConflictError, match="deceased to resident"):
+        transition_horse(yard_store, ref, actor="mgr", to_status="resident")
+    with pytest.raises(ConflictError, match="cannot be updated"):
+        update_horse(yard_store, ref, actor="mgr", name="Ghost", today=TODAY)
+    with pytest.raises(ConflictError, match="not resident"):
+        ensure_bookable(dead)
