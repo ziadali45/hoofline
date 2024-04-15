@@ -181,6 +181,19 @@ def check_schema(store: Store) -> Check:
     return Check("schema", "ok", f"schema version {applied}")
 
 
+def check_owners(store: Store) -> Check:
+    """Owner counts by status; missing table means init has not run."""
+    if current_version(store) < 14:
+        return Check("owners", "error", "owners table not migrated; run init")
+    rows = store.query("SELECT status, count(*) AS n FROM owners GROUP BY status")
+    counts = {str(row["status"]): int(str(row["n"])) for row in rows}
+    total = sum(counts.values())
+    detail = f"{total} owners" + (
+        " (" + ", ".join(f"{k}={counts[k]}" for k in sorted(counts)) + ")" if counts else ""
+    )
+    return Check("owners", "ok", detail)
+
+
 def check_disk(store: Store) -> Check:
     free = shutil.disk_usage(store.path.parent).free
     if free < MIN_FREE_BYTES:
@@ -193,6 +206,7 @@ def health_report(store: Store) -> dict[str, object]:
     checks = [
         _run_check("database", lambda: check_database(store)),
         _run_check("schema", lambda: check_schema(store)),
+        _run_check("owners", lambda: check_owners(store)),
         _run_check("disk", lambda: check_disk(store)),
     ]
     return {
