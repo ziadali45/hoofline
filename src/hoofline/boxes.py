@@ -16,7 +16,6 @@ to assert the horse's isolation flag explicitly.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timezone
 
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, new_reference
@@ -39,6 +38,7 @@ from hoofline.yard_common import (
     require_id,
     require_transition,
     touch,
+    yard_today,
 )
 
 BOX_KINDS = ("standard", "foaling", "isolation")
@@ -97,10 +97,6 @@ def get_box_by_ref(store: Store, ref: str) -> dict[str, object]:
     return fetch_by_ref(store, "boxes", require_text(ref, "ref", max_length=20), "box")
 
 
-def _today() -> str:
-    return datetime.now(timezone.utc).date().isoformat()
-
-
 def list_boxes(
     store: Store,
     *,
@@ -116,7 +112,7 @@ def list_boxes(
     ``on_date`` defaults to today (UTC); ``occupied_horse_id`` is
     null when no assignment covers that date.
     """
-    day = parse_iso_date(on_date, "on_date") if on_date is not None else _today()
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
     clauses: list[str] = []
     params: list[object] = []
     if status is not None:
@@ -161,7 +157,7 @@ def set_box_status(
     """
     who = require_actor(actor)
     clean_target = require_choice(target, "status", BOX_STATUSES)
-    day = parse_iso_date(on_date, "on_date") if on_date is not None else _today()
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
     with store.transaction() as conn:
         box = fetch_one(conn, "boxes", require_id(box_id, "box_id"), "box")
         require_transition("box", str(box["status"]), clean_target, BOX_TRANSITIONS)

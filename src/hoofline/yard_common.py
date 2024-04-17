@@ -12,6 +12,7 @@ the same transaction.
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timezone
 
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.records import Page, page_of, require_sort, utc_now_iso
@@ -168,3 +169,8 @@ def insert_row(
         (*values.values(), *meta_values(actor)),
     )
     return int(cursor.lastrowid or 0)
+
+
+def yard_today() -> str:
+    """Today as a yard-local date; UTC until yard timezones land."""
+    return datetime.now(timezone.utc).date().isoformat()
