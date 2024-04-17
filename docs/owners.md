@@ -49,3 +49,47 @@ prefix with `-` for descending, written `--sort=-ref` so the shell and
 argparse do not read it as a flag. `--json` output mirrors the text
 fields exactly; lists return `items`, `total`, `limit`, `offset`, and
 `has_more`.
+
+## Contacts, addresses, emergency contacts, notes
+
+Each channel (`email`, `phone`) has exactly one primary contact per
+owner. The first contact on a channel must be `--primary`; adding a
+second primary is a conflict, so use `set-primary` to swap. Removing
+the primary while other contacts remain on that channel is also a
+conflict. `--primary`/`--no-primary` and `--pinned`/`--no-pinned`
+must always be stated explicitly.
+
+```bash
+hoofline --db yard.db owner contact add OWN-ABC123 --actor jo \
+  --channel email --value sam@example.com --primary
+hoofline --db yard.db owner contact add OWN-ABC123 --actor jo \
+  --channel email --value sam@work.example.com --no-primary --label work
+hoofline --db yard.db owner contact list OWN-ABC123 --channel email
+hoofline --db yard.db owner contact set-primary OWN-ABC123 2 --actor jo
+hoofline --db yard.db owner contact remove OWN-ABC123 1 --actor jo
+
+hoofline --db yard.db owner address add OWN-ABC123 --actor jo \
+  --label billing --line1 "1 Stable Lane" --city York \
+  --postcode "YO1 1AA" --country GB
+hoofline --db yard.db owner address list OWN-ABC123
+hoofline --db yard.db owner address remove OWN-ABC123 1 --actor jo
+
+hoofline --db yard.db owner emergency add OWN-ABC123 --actor jo \
+  --name "Kim Reed" --relation sister --phone +442071234569 --priority 1
+hoofline --db yard.db owner emergency list OWN-ABC123
+hoofline --db yard.db owner emergency remove OWN-ABC123 1 --actor jo
+
+hoofline --db yard.db owner note add OWN-ABC123 --actor jo \
+  --body "Prefers email invoices" --pinned
+hoofline --db yard.db owner note list OWN-ABC123 --limit 50 --offset 0
+```
+
+Address labels are `home`, `billing`, `yard`, or `other`; country is
+an ISO-2 code stored upper-case. Emergency priority is unique per
+owner and lists in priority order. Notes list pinned first, then
+newest. `owner show` returns the owner plus contacts, addresses,
+emergency contacts, and the first page of notes in one payload.
+
+Exit codes follow the global table: 2 validation, 3 not found,
+4 conflict, 6 storage (including running owner commands before
+`init` has applied migration 14).
