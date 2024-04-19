@@ -39,3 +39,47 @@ def yard_tables_present(store: Store) -> bool:
     )
     present = {str(row["name"]) for row in rows}
     return all(table in present for table in YARD_TABLES)
+
+
+def occupancy(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+    """Box/paddock/turnout occupancy snapshot for one yard date."""
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
+    occupied = _count(
+        store,
+        "SELECT COUNT(DISTINCT box_id) AS n FROM box_assignments"
+        " WHERE from_date <= ? AND (to_date IS NULL OR ? < to_date)",
+        (day, day),
+    )
+    available = _count(
+        store, "SELECT COUNT(*) AS n FROM boxes WHERE status = 'available'"
+    )
+    bp = (2 * occupied * 10000 + available) // (2 * available) if available else None
+    return {
+        "on_date": day,
+        "boxes_total": _count(store, "SELECT COUNT(*) AS n FROM boxes"),
+        "boxes_by_status": _by_status(store, "boxes"),
+        "boxes_occupied": occupied,
+        "boxes_available": available,
+        "occupancy_numerator": occupied,
+        "occupancy_denominator": available,
+        "occupancy_bp": bp,
+        "paddocks_by_status": _by_status(store, "paddocks"),
+        "paddock_capacity_open": _count(
+            store,
+            "SELECT COALESCE(SUM(capacity_horses), 0) AS n FROM paddocks"
+            " WHERE status = 'open'",
+        ),
+        "groups_active": _count(
+            store,
+            "SELECT COUNT(*) AS n FROM turnout_groups WHERE status = 'active'",
+        ),
+        "sessions_out": _count(
+            store,
+            "SELECT COUNT(*) AS n FROM turnout_sessions WHERE status = 'out'",
+        ),
+        "horses_out": _count(
+            store,
+            "SELECT COUNT(DISTINCT h.horse_id) AS n FROM turnout_session_horses h"
+            " JOIN turnout_sessions s ON s.id = h.session_id WHERE s.status = 'out'",
+        ),
+    }
