@@ -136,3 +136,29 @@ def _violations(store: Store) -> dict[str, int]:
         "groups_over_capacity": over_capacity,
         "overlapping_sessions": overlapping_sessions,
     }
+
+
+def yard_health(store: Store, *, on_date: str | None = None) -> dict[str, object]:
+    """Health status/detail for the yard domain plus its metrics."""
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
+    if not yard_tables_present(store):
+        return {"status": "error", "detail": "yard tables missing; run init",
+                "violations": {}, "stale_open_sessions": 0}
+    violations = _violations(store)
+    stale = _count(
+        store,
+        "SELECT COUNT(*) AS n FROM turnout_sessions"
+        " WHERE status = 'out' AND yard_date < ?",
+        (day,),
+    )
+    broken = {name: amount for name, amount in violations.items() if amount}
+    if broken:
+        detail = ", ".join(f"{name}={amount}" for name, amount in sorted(broken.items()))
+        return {"status": "error", "detail": f"invariant violations: {detail}",
+                "violations": violations, "stale_open_sessions": stale}
+    if stale:
+        return {"status": "warn",
+                "detail": f"{stale} turnout session(s) still out from before {day}",
+                "violations": violations, "stale_open_sessions": stale}
+    return {"status": "ok", "detail": "yard invariants hold, no stale sessions",
+            "violations": violations, "stale_open_sessions": stale}
