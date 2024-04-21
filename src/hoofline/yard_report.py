@@ -101,3 +101,38 @@ def yard_metrics(store: Store) -> dict[str, object]:
         " JOIN turnout_sessions s ON s.id = h.session_id WHERE s.status = 'out'",
     )
     return {"counters": counters, "durations": {}}
+
+
+def _violations(store: Store) -> dict[str, int]:
+    """Invariant violations service checks should have prevented."""
+    overlapping_assignments = _count(
+        store,
+        "SELECT COUNT(*) AS n FROM box_assignments a"
+        " JOIN box_assignments b ON b.id > a.id"
+        " AND (b.box_id = a.box_id OR b.horse_id = a.horse_id)"
+        " AND (a.to_date IS NULL OR b.from_date < a.to_date)"
+        " AND (b.to_date IS NULL OR a.from_date < b.to_date)",
+    )
+    over_capacity = _count(
+        store,
+        "SELECT COUNT(*) AS n FROM turnout_groups g"
+        " JOIN paddocks p ON p.id = g.paddock_id"
+        " WHERE g.status = 'active' AND (SELECT COUNT(*)"
+        " FROM turnout_group_members m WHERE m.group_id = g.id)"
+        " > p.capacity_horses",
+    )
+    overlapping_sessions = _count(
+        store,
+        "SELECT COUNT(*) AS n FROM turnout_session_horses h1"
+        " JOIN turnout_session_horses h2"
+        " ON h2.horse_id = h1.horse_id AND h2.session_id > h1.session_id"
+        " JOIN turnout_sessions s1 ON s1.id = h1.session_id"
+        " JOIN turnout_sessions s2 ON s2.id = h2.session_id"
+        " AND (s1.in_at IS NULL OR s2.out_at < s1.in_at)"
+        " AND (s2.in_at IS NULL OR s1.out_at < s2.in_at)",
+    )
+    return {
+        "overlapping_assignments": overlapping_assignments,
+        "groups_over_capacity": over_capacity,
+        "overlapping_sessions": overlapping_sessions,
+    }
