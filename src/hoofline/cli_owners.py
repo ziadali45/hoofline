@@ -40,6 +40,7 @@ from hoofline.records import Page
 from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
+SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
 
 
 def _actor(parser: argparse.ArgumentParser) -> None:
@@ -55,7 +56,7 @@ def _page(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--offset", type=int, default=0, help="rows to skip")
 
 
-def _core_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def _core_commands(sub: SubParsers) -> None:
     add = sub.add_parser("add", help="create an owner")
     _actor(add)
     add.add_argument("--kind", required=True, choices=KINDS)
@@ -94,7 +95,7 @@ def _core_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[typ
         cmd.add_argument("--reason", help="recorded in the audit entry")
 
 
-def _detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def _detail_commands(sub: SubParsers) -> None:
     contact = sub.add_parser("contact", help="owner contacts").add_subparsers(
         dest="contact_command", required=True)
     c_add = contact.add_parser("add", help="add an email/phone contact")
@@ -133,7 +134,7 @@ def _detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[t
     _actor(a_rm)
 
 
-def _more_detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def _more_detail_commands(sub: SubParsers) -> None:
     emergency = sub.add_parser("emergency", help="emergency contacts").add_subparsers(
         dest="emergency_command", required=True)
     e_add = emergency.add_parser("add", help="add an emergency contact")
@@ -161,7 +162,7 @@ def _more_detail_commands(sub: argparse._SubParsersAction) -> None:  # type: ign
     _page(n_list)
 
 
-def add_owner_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def add_owner_commands(sub: SubParsers) -> None:
     """Register the ``owner`` group on the top-level subparsers."""
     owner = sub.add_parser("owner", help="owners and contacts").add_subparsers(
         dest="owner_command", required=True)
@@ -200,18 +201,17 @@ def _handle_core(args: argparse.Namespace, store: Store) -> Result | None:
         return owner, _owner_text(owner), 0
     if cmd == "show":
         owner = get_owner(store, args.ref)
+        contacts = list_contacts(store, args.ref)
+        addresses = list_addresses(store, args.ref)
+        emergency = list_emergency(store, args.ref)
         profile: dict[str, object] = {
-            **owner,
-            "contacts": list_contacts(store, args.ref),
-            "addresses": list_addresses(store, args.ref),
-            "emergency_contacts": list_emergency(store, args.ref),
-            "notes": list_notes(store, args.ref),
+            **owner, "contacts": contacts, "addresses": addresses,
+            "emergency_contacts": emergency, "notes": list_notes(store, args.ref),
         }
         text = "\n".join([
-            _owner_text(owner),
-            _rows_text("contacts", profile["contacts"]),  # type: ignore[arg-type]
-            _rows_text("addresses", profile["addresses"]),  # type: ignore[arg-type]
-            _rows_text("emergency_contacts", profile["emergency_contacts"]),  # type: ignore[arg-type]
+            _owner_text(owner), _rows_text("contacts", contacts),
+            _rows_text("addresses", addresses),
+            _rows_text("emergency_contacts", emergency),
         ])
         return profile, text, 0
     if cmd == "list":
