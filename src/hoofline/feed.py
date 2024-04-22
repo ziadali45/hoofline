@@ -563,15 +563,10 @@ def create_plan(
                 " VALUES (?, ?, ?, ?)",
                 (plan_id, int(str(item["id"])), qty, meals),
             )
-        append_audit(
-            conn, actor=who, action="feed.plan.create", entity_type="feed_plan",
-            entity_id=ref,
-            detail={"horse_id": horse, "effective_from": effective,
-                    "items": [str(i[0]["ref"]) for i in validated]},
-            at=stamp,
-        )
-        view = _plan_view_conn(conn, plan_id)
-    return view
+        _audit(conn, who, "feed.plan.create", "feed_plan", ref,
+               {"horse_id": horse, "effective_from": effective,
+                "items": [str(i[0]["ref"]) for i in validated]}, stamp)
+        return _plan_view_conn(conn, plan_id)
 
 
 def get_plan(store: Store, plan_id: int) -> dict[str, object]:
@@ -606,23 +601,17 @@ def activate_plan(store: Store, *, actor: str, plan_id: int) -> dict[str, object
                 " updated_by = ? WHERE id = ?",
                 (stamp, who, int(old[0])),
             )
-            append_audit(
-                conn, actor=who, action="feed.plan.supersede",
-                entity_type="feed_plan", entity_id=str(old[1]),
-                detail={"superseded_by": str(plan["ref"])}, at=stamp,
-            )
+            _audit(conn, who, "feed.plan.supersede", "feed_plan",
+                   str(old[1]), {"superseded_by": str(plan["ref"])}, stamp)
         conn.execute(
             "UPDATE feed_plans SET status = 'active', updated_at = ?,"
             " updated_by = ? WHERE id = ?",
             (stamp, who, checked),
         )
-        append_audit(
-            conn, actor=who, action="feed.plan.activate",
-            entity_type="feed_plan", entity_id=str(plan["ref"]),
-            detail={"horse_id": int(str(plan["horse_id"]))}, at=stamp,
-        )
-        view = _plan_view_conn(conn, checked)
-    return view
+        _audit(conn, who, "feed.plan.activate", "feed_plan",
+               str(plan["ref"]),
+               {"horse_id": int(str(plan["horse_id"]))}, stamp)
+        return _plan_view_conn(conn, checked)
 
 
 def set_plan(
@@ -728,12 +717,8 @@ def issue_day(store: Store, *, actor: str, date: str) -> dict[str, object]:
                     qty_x100=int(line[1]), day=day, actor=who, stamp=stamp,
                 )
                 (already if was else issued).append(entry)
-        append_audit(
-            conn, actor=who, action="feed.issue_day", entity_type="feed_day",
-            entity_id=day,
-            detail={"issued": len(issued), "already_issued": len(already)},
-            at=stamp,
-        )
+        _audit(conn, who, "feed.issue_day", "feed_day", day,
+               {"issued": len(issued), "already_issued": len(already)}, stamp)
     return {
         "date": day, "issued": issued, "already_issued": already,
         "issued_count": len(issued), "already_issued_count": len(already),
@@ -781,13 +766,9 @@ def count_stock(
                 at=stamp, note=clean_note or "stock count variance",
             )
             movement_id = view["id"]
-        append_audit(
-            conn, actor=who, action="stock.count", entity_type="stock_item",
-            entity_id=str(item["ref"]),
-            detail={"counted_x100": counted, "expected_x100": expected,
-                    "variance_x100": variance},
-            at=stamp,
-        )
+        _audit(conn, who, "stock.count", "stock_item", str(item["ref"]),
+               {"counted_x100": counted, "expected_x100": expected,
+                "variance_x100": variance}, stamp)
         row = dict(conn.execute(
             "SELECT * FROM stock_counts WHERE id = ?", (cur.lastrowid,)
         ).fetchone())
