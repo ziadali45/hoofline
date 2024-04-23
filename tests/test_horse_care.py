@@ -73,3 +73,27 @@ def test_flag_add_clear_history(yard_store: Store) -> None:
     again = add_flag(yard_store, ref, actor="vet", kind="isolation",
                      detail="new arrival, 14 days")
     assert again["id"] != flag["id"]
+
+
+def test_notes_pinned_first_and_after_death(yard_store: Store) -> None:
+    horse = make(yard_store)
+    ref = str(horse["ref"])
+    add_note(yard_store, ref, actor="mgr", body="loads well", pinned=False)
+    add_note(yard_store, ref, actor="mgr", body="allergic to penicillin",
+             pinned=True)
+    notes = list_notes(yard_store, ref, page=Page())
+    items = notes["items"]
+    assert isinstance(items, list)
+    assert items[0]["body"] == "allergic to penicillin"
+    with pytest.raises(ValidationError, match="body"):
+        add_note(yard_store, ref, actor="mgr", body=" ", pinned=False)
+    transition_horse(yard_store, ref, actor="mgr", to_status="deceased",
+                     deceased_on="2026-12-01", deceased_note="colic", today=TODAY)
+    memorial = add_note(yard_store, ref, actor="mgr", body="much loved",
+                        pinned=False)
+    assert memorial["body"] == "much loved"
+    with pytest.raises(ConflictError, match="deceased"):
+        add_flag(yard_store, ref, actor="mgr", kind="medical", detail="late")
+    with pytest.raises(ConflictError, match="deceased"):
+        add_measurement(yard_store, ref, actor="mgr", measured_on="2026-12-20",
+                        weight_kg_x10=5000, condition_score=5, today=TODAY)
