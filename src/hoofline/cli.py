@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 
 from hoofline import __version__
 from hoofline.cli_owners import add_owner_commands, handle_owner
@@ -123,7 +124,7 @@ def _cmd_owner(args: argparse.Namespace) -> Result:
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
-    handlers = {
+    handlers: dict[str, Callable[[], Result]] = {
         "init": lambda: _cmd_init(args),
         "health": lambda: _cmd_health(args, strict=False),
         "healthcheck": lambda: _cmd_health(args, strict=True),
