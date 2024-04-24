@@ -17,8 +17,13 @@ from hoofline.store import Store
 def make_owner(store: Store, name: str = "Sam Reed", **over: object) -> dict[str, object]:
     """Create an active person owner, overriding fields as needed."""
     args: dict[str, object] = {
-        "actor": "jo", "kind": "person", "display_name": name, "legal_name": None,
-        "email": None, "phone": None, "status": "active",
+        "actor": "jo",
+        "kind": "person",
+        "display_name": name,
+        "legal_name": None,
+        "email": None,
+        "phone": None,
+        "status": "active",
     }
     args.update(over)
     return add_owner(store, **args)  # type: ignore[arg-type]
