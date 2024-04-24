@@ -19,8 +19,15 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
         }
         assert SCHEMA_VERSION == 14
         assert {
-            "users", "audit_log", "settings", "schema_migrations", "owners",
-            "owner_contacts", "owner_addresses", "emergency_contacts", "owner_notes",
+            "users",
+            "audit_log",
+            "settings",
+            "schema_migrations",
+            "owners",
+            "owner_contacts",
+            "owner_addresses",
+            "emergency_contacts",
+            "owner_notes",
         } <= tables
 
 

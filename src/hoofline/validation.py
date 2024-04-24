@@ -130,9 +130,7 @@ def require_phone(value: str, field: str = "phone") -> str:
     cleaned = require_text(value, field, max_length=16)
     digits = cleaned[1:] if cleaned.startswith("+") else ""
     if not digits.isdigit() or not 7 <= len(digits) <= 15 or digits.startswith("0"):
-        raise ValidationError(
-            f"{field} must be + followed by 7-15 digits", detail=cleaned
-        )
+        raise ValidationError(f"{field} must be + followed by 7-15 digits", detail=cleaned)
     return cleaned
 
 

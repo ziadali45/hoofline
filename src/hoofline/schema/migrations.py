@@ -87,8 +87,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "('prospect', 'active', 'suspended', 'archived')), " + _META + ", "
             "CHECK ((kind = 'business' AND legal_name IS NOT NULL) OR "
             "(kind = 'person' AND legal_name IS NULL))",
-            "CREATE UNIQUE INDEX idx_owners_email ON owners (email) "
-            "WHERE email IS NOT NULL",
+            "CREATE UNIQUE INDEX idx_owners_email ON owners (email) WHERE email IS NOT NULL",
             "CREATE INDEX idx_owners_status ON owners (status, display_name)",
             "CREATE INDEX idx_owners_kind ON owners (kind, status)",
         ),
@@ -136,8 +135,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "name TEXT NOT NULL, relation TEXT NOT NULL, phone TEXT NOT NULL, "
             "priority INTEGER NOT NULL CHECK (priority >= 1), " + _META + ", "
             "UNIQUE (owner_id, priority)",
-            "CREATE INDEX idx_emergency_owner ON emergency_contacts "
-            "(owner_id, priority)",
+            "CREATE INDEX idx_emergency_owner ON emergency_contacts (owner_id, priority)",
         ),
     ),
     Migration(
@@ -149,8 +147,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "owner_id INTEGER NOT NULL REFERENCES owners (id), "
             "body TEXT NOT NULL, "
             "pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)), " + _META,
-            "CREATE INDEX idx_notes_owner ON owner_notes "
-            "(owner_id, pinned DESC, id DESC)",
+            "CREATE INDEX idx_notes_owner ON owner_notes (owner_id, pinned DESC, id DESC)",
         ),
     ),
 )
