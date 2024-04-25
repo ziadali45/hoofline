@@ -94,8 +94,13 @@ def audit_owner(
     at: str,
 ) -> None:
     append_audit(
-        conn, actor=actor, action=action, entity_type="owner",
-        entity_id=ref, detail=detail, at=at,
+        conn,
+        actor=actor,
+        action=action,
+        entity_type="owner",
+        entity_id=ref,
+        detail=detail,
+        at=at,
     )
 
 
@@ -132,19 +137,29 @@ def add_owner(
             "INSERT INTO owners (ref, kind, display_name, legal_name, email, phone,"
             " status, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ref, clean_kind, name, clean_legal, clean_email, clean_phone,
-             clean_status, stamp, who, stamp, who),
+            (
+                ref,
+                clean_kind,
+                name,
+                clean_legal,
+                clean_email,
+                clean_phone,
+                clean_status,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
-        audit_owner(conn, who, "owner.add", ref,
-               {"kind": clean_kind, "status": clean_status}, stamp)
+        audit_owner(
+            conn, who, "owner.add", ref, {"kind": clean_kind, "status": clean_status}, stamp
+        )
         return fetch_owner(conn, ref)
 
 
 def get_owner(store: Store, ref: str) -> dict[str, object]:
     """Return one owner by ref (read-only, no actor needed)."""
-    row = store.query_one(
-        f"SELECT {_COLUMNS} FROM owners WHERE ref = ?", (normalize_ref(ref),)
-    )
+    row = store.query_one(f"SELECT {_COLUMNS} FROM owners WHERE ref = ?", (normalize_ref(ref),))
     if row is None:
         raise NotFoundError("owner not found", detail=normalize_ref(ref))
     return row
@@ -171,8 +186,9 @@ def list_owners(
         params.append(require_choice(kind, "kind", KINDS))
     if search is not None:
         needle = f"%{require_text(search, 'search', max_length=MAX_NAME).lower()}%"
-        clauses.append("(lower(display_name) LIKE ? OR lower(coalesce(email, '')) LIKE ?"
-                       " OR lower(ref) LIKE ?)")
+        clauses.append(
+            "(lower(display_name) LIKE ? OR lower(coalesce(email, '')) LIKE ? OR lower(ref) LIKE ?)"
+        )
         params.extend([needle, needle, needle])
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     total_row = store.query_one(f"SELECT count(*) AS n FROM owners {where}", tuple(params))
@@ -211,8 +227,7 @@ def update_owner(
         raise ValidationError("pass phone or clear_phone, not both")
     changes: dict[str, object] = {}
     if display_name is not None:
-        changes["display_name"] = require_text(
-            display_name, "display name", max_length=MAX_NAME)
+        changes["display_name"] = require_text(display_name, "display name", max_length=MAX_NAME)
     if legal_name is not None:
         changes["legal_name"] = require_text(legal_name, "legal name", max_length=MAX_NAME)
     if email is not None:
@@ -230,18 +245,19 @@ def update_owner(
         owner = fetch_owner(conn, ref)
         ensure_mutable(owner)
         merged_legal = changes.get("legal_name", owner["legal_name"])
-        _validate_kind_legal(str(owner["kind"]),
-                             str(merged_legal) if merged_legal is not None else None)
+        _validate_kind_legal(
+            str(owner["kind"]), str(merged_legal) if merged_legal is not None else None
+        )
         new_email = changes.get("email")
-        _check_email_free(conn, str(new_email) if new_email else None,
-                          exclude_id=owner["id"])
+        _check_email_free(conn, str(new_email) if new_email else None, exclude_id=owner["id"])
         assignments = ", ".join(f"{column} = ?" for column in changes)
         conn.execute(
             f"UPDATE owners SET {assignments}, updated_at = ?, updated_by = ? WHERE id = ?",
             (*changes.values(), stamp, who, owner["id"]),
         )
-        audit_owner(conn, who, "owner.update", str(owner["ref"]),
-               {"fields": sorted(changes)}, stamp)
+        audit_owner(
+            conn, who, "owner.update", str(owner["ref"]), {"fields": sorted(changes)}, stamp
+        )
         return fetch_owner(conn, str(owner["ref"]))
 
 
@@ -260,8 +276,9 @@ def open_obligations(conn: sqlite3.Connection, owner_id: object) -> list[str]:
     blockers: list[str] = []
     if {"owner_id", "status"} <= _table_columns(conn, "contracts"):
         row = conn.execute(
-            "SELECT count(*) FROM contracts WHERE owner_id = ?"
-            " AND status IN ('active', 'notice')", (owner_id,)).fetchone()
+            "SELECT count(*) FROM contracts WHERE owner_id = ? AND status IN ('active', 'notice')",
+            (owner_id,),
+        ).fetchone()
         if row and int(row[0]):
             blockers.append(f"{int(row[0])} active contract(s)")
     cols = _table_columns(conn, "invoices")
@@ -269,7 +286,9 @@ def open_obligations(conn: sqlite3.Connection, owner_id: object) -> list[str]:
         row = conn.execute(
             "SELECT count(*) FROM invoices WHERE owner_id = ?"
             " AND status IN ('issued', 'part_paid', 'overdue')"
-            " AND total_cents > paid_cents", (owner_id,)).fetchone()
+            " AND total_cents > paid_cents",
+            (owner_id,),
+        ).fetchone()
         if row and int(row[0]):
             blockers.append(f"{int(row[0])} unpaid invoice(s)")
     return blockers
@@ -292,17 +311,19 @@ def transition_owner(
         current = str(owner["status"])
         if target not in TRANSITIONS[current]:
             raise ConflictError(
-                f"owner cannot move from {current} to {target}",
-                detail=str(owner["ref"]))
+                f"owner cannot move from {current} to {target}", detail=str(owner["ref"])
+            )
         if target in ("suspended", "archived"):
             blockers = open_obligations(conn, owner["id"])
             if blockers:
                 raise ConflictError(
                     f"cannot move owner to {target}: " + ", ".join(blockers),
-                    detail=str(owner["ref"]))
+                    detail=str(owner["ref"]),
+                )
         conn.execute(
             "UPDATE owners SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
-            (target, stamp, who, owner["id"]))
+            (target, stamp, who, owner["id"]),
+        )
         detail: dict[str, object] = {"from": current, "to": target}
         if clean_reason is not None:
             detail["reason"] = clean_reason
