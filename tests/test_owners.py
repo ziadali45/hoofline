@@ -71,15 +71,13 @@ def test_update_fields_clear_and_conflicts(yard_store: Store) -> None:
     owner = _add(yard_store, email="sam@example.com", phone="+442071234567")
     ref = str(owner["ref"])
     _add(yard_store, "Other", email="other@example.com")
-    updated = update_owner(yard_store, actor="jo", ref=ref,
-                           display_name="Sam R", clear_phone=True)
+    updated = update_owner(yard_store, actor="jo", ref=ref, display_name="Sam R", clear_phone=True)
     assert updated["display_name"] == "Sam R" and updated["phone"] is None
     assert updated["email"] == "sam@example.com"  # untouched stays
     with pytest.raises(ConflictError):
         update_owner(yard_store, actor="jo", ref=ref, email="other@example.com")
     with pytest.raises(ValidationError, match="not both"):
-        update_owner(yard_store, actor="jo", ref=ref,
-                     email="x@y.co", clear_email=True)
+        update_owner(yard_store, actor="jo", ref=ref, email="x@y.co", clear_email=True)
     with pytest.raises(ValidationError, match="at least one"):
         update_owner(yard_store, actor="jo", ref=ref)
     with pytest.raises(ValidationError, match="must not set legal"):
@@ -92,31 +90,44 @@ def test_transition_round_trip_and_illegal_pairs(yard_store: Store) -> None:
         transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended")
     with pytest.raises(ConflictError, match="prospect to archived"):
         transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
-    assert transition_owner(yard_store, actor="jo", ref=ref,
-                            to_status="active")["status"] == "active"
-    assert transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended",
-                            reason="late payer")["status"] == "suspended"
-    assert transition_owner(yard_store, actor="jo", ref=ref,
-                            to_status="active")["status"] == "active"
+    assert (
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="active")["status"] == "active"
+    )
+    assert (
+        transition_owner(
+            yard_store, actor="jo", ref=ref, to_status="suspended", reason="late payer"
+        )["status"]
+        == "suspended"
+    )
+    assert (
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="active")["status"] == "active"
+    )
     transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
     with pytest.raises(ConflictError, match="archived to active"):
         transition_owner(yard_store, actor="jo", ref=ref, to_status="active")
     with pytest.raises(ConflictError, match="terminal"):
         update_owner(yard_store, actor="jo", ref=ref, display_name="New")
-    actions = [r["action"] for r in yard_store.query(
-        "SELECT action FROM audit_log ORDER BY id")]
-    assert actions == ["owner.add", "owner.active", "owner.suspended",
-                       "owner.active", "owner.archived"]
+    actions = [r["action"] for r in yard_store.query("SELECT action FROM audit_log ORDER BY id")]
+    assert actions == [
+        "owner.add",
+        "owner.active",
+        "owner.suspended",
+        "owner.active",
+        "owner.archived",
+    ]
 
 
 def test_suspend_and_archive_blocked_by_open_obligations(yard_store: Store) -> None:
     owner = _add(yard_store)
     ref, oid = str(owner["ref"]), owner["id"]
     with yard_store.transaction() as conn:
-        conn.execute("CREATE TABLE contracts (id INTEGER PRIMARY KEY,"
-                     " owner_id INTEGER, status TEXT)")
-        conn.execute("CREATE TABLE invoices (id INTEGER PRIMARY KEY, owner_id INTEGER,"
-                     " status TEXT, total_cents INTEGER, paid_cents INTEGER)")
+        conn.execute(
+            "CREATE TABLE contracts (id INTEGER PRIMARY KEY, owner_id INTEGER, status TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE invoices (id INTEGER PRIMARY KEY, owner_id INTEGER,"
+            " status TEXT, total_cents INTEGER, paid_cents INTEGER)"
+        )
         conn.execute("INSERT INTO contracts VALUES (1, ?, 'active')", (oid,))
         conn.execute("INSERT INTO invoices VALUES (1, ?, 'issued', 10000, 2500)", (oid,))
     with pytest.raises(ConflictError, match="active contract"):
@@ -126,5 +137,7 @@ def test_suspend_and_archive_blocked_by_open_obligations(yard_store: Store) -> N
     with yard_store.transaction() as conn:
         conn.execute("UPDATE contracts SET status = 'ended'")
         conn.execute("UPDATE invoices SET paid_cents = total_cents")
-    assert transition_owner(yard_store, actor="jo", ref=ref,
-                            to_status="suspended")["status"] == "suspended"
+    assert (
+        transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended")["status"]
+        == "suspended"
+    )
