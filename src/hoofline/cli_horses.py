@@ -22,6 +22,11 @@ def _actor(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--actor", required=True, help="who is making this change")
 
 
+def _ref_actor(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("ref")
+    _actor(parser)
+
+
 def _page(parser: argparse.ArgumentParser, sort: str) -> None:
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--offset", type=int, default=0)
@@ -58,8 +63,7 @@ def register_horse_commands(sub: argparse._SubParsersAction[argparse.ArgumentPar
     listing.add_argument("--status")
     listing.add_argument("--search")
     update = actions.add_parser("update", help="update identity fields")
-    update.add_argument("ref")
-    _actor(update)
+    _ref_actor(update)
     _identity(update, required=False)
     _register_more(actions)
 
@@ -70,22 +74,19 @@ def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser])
                          ("return", "resident"), ("retire", "retired"),
                          ("deceased", "deceased")):
         parser = actions.add_parser(name, help=f"move horse to {target}")
-        parser.add_argument("ref")
-        _actor(parser)
+        _ref_actor(parser)
         parser.set_defaults(to_status=target)
         if name == "deceased":
             parser.add_argument("--on", required=True, help="date of death YYYY-MM-DD")
             parser.add_argument("--note", required=True)
     owner_actions = _group(actions, "owner", "ownership shares")
     shares = owner_actions.add_parser("set-shares", help="replace all shares")
-    shares.add_argument("ref")
-    _actor(shares)
+    _ref_actor(shares)
     shares.add_argument("--share", action="append", required=True,
                         help="OWNER_ID:SHARE_BP or OWNER_ID:SHARE_BP:primary")
     passport_actions = _group(actions, "passport", "passport and microchip")
     pset = passport_actions.add_parser("set", help="create or replace passport")
-    pset.add_argument("ref")
-    _actor(pset)
+    _ref_actor(pset)
     for flag in ("--number", "--issuer", "--issued-on", "--expires-on"):
         pset.add_argument(flag, required=True)
     pset.add_argument("--microchip", required=True, help="exactly 15 digits")
@@ -98,8 +99,7 @@ def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser])
 def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     m_actions = _group(actions, "measure", "weight and condition")
     m_add = m_actions.add_parser("add", help="record a measurement")
-    m_add.add_argument("ref")
-    _actor(m_add)
+    _ref_actor(m_add)
     m_add.add_argument("--on", required=True, help="measured date YYYY-MM-DD")
     m_add.add_argument("--weight-kg-x10", required=True, type=int,
                        help="kilograms times ten, e.g. 5125 means 512.5 kg")
@@ -109,13 +109,11 @@ def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     _page(m_list, "-measured_on")
     f_actions = _group(actions, "flag", "isolation/medical/behaviour flags")
     f_add = f_actions.add_parser("add", help="raise a flag")
-    f_add.add_argument("ref")
-    _actor(f_add)
+    _ref_actor(f_add)
     f_add.add_argument("--kind", required=True)
     f_add.add_argument("--detail", required=True)
     f_clear = f_actions.add_parser("clear", help="clear an active flag")
-    f_clear.add_argument("ref")
-    _actor(f_clear)
+    _ref_actor(f_clear)
     f_clear.add_argument("--flag-id", required=True, type=int)
     f_list = f_actions.add_parser("list", help="list flags")
     f_list.add_argument("ref")
@@ -123,8 +121,7 @@ def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     _page(f_list, "-created_at")
     n_actions = _group(actions, "note", "horse notes")
     n_add = n_actions.add_parser("add", help="append a note")
-    n_add.add_argument("ref")
-    _actor(n_add)
+    _ref_actor(n_add)
     n_add.add_argument("--body", required=True)
     n_add.add_argument("--pinned", action="store_true")
     n_list = n_actions.add_parser("list", help="list notes, pinned first")
