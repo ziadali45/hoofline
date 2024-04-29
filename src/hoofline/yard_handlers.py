@@ -77,3 +77,45 @@ BOX_HANDLERS: dict[str, Handler] = {
         on_date=args.on_date,
     ),
 }
+
+
+PADDOCK_HANDLERS: dict[str, Handler] = {
+    "add": lambda store, args: add_paddock(
+        store, actor=args.actor, name=args.name, area_m2=args.area_m2,
+        capacity_horses=args.capacity_horses, surface=args.surface,
+    ),
+    "list": lambda store, args: list_paddocks(
+        store, page=_page(args), sort=args.sort, status=args.status,
+        surface=args.surface,
+    ),
+    "show": lambda store, args: get_paddock(store, args.id),
+    "rest": lambda store, args: set_paddock_status(
+        store, actor=args.actor, paddock_id=args.id, target="resting"
+    ),
+    "reopen": lambda store, args: set_paddock_status(
+        store, actor=args.actor, paddock_id=args.id, target="open"
+    ),
+    "retire": lambda store, args: set_paddock_status(
+        store, actor=args.actor, paddock_id=args.id, target="retired"
+    ),
+}
+
+GROUP_HANDLERS: dict[str, Handler] = {
+    "create": lambda store, args: create_group(
+        store, actor=args.actor, name=args.name, paddock_id=args.paddock_id
+    ),
+    "list": lambda store, args: list_groups(
+        store, page=_page(args), sort=args.sort, paddock_id=args.paddock_id,
+        status=args.status,
+    ),
+    "show": lambda store, args: get_group(store, args.id),
+    "add-horse": lambda store, args: add_horse(
+        store, actor=args.actor, group_id=args.group_id, horse_id=args.horse_id
+    ),
+    "remove-horse": lambda store, args: remove_horse(
+        store, actor=args.actor, group_id=args.group_id, horse_id=args.horse_id
+    ),
+    "archive": lambda store, args: archive_group(
+        store, actor=args.actor, group_id=args.id
+    ),
+}
