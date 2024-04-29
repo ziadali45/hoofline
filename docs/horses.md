@@ -46,3 +46,35 @@ hoofline --db yard.db horse owner set-shares HRS-XXXXXX --actor mgr \
 previous and the new shares. Sums of 9999 or 10001, duplicate
 owners, zero shares, and zero or multiple primaries are validation
 errors (exit 2).
+
+## Passports and microchips
+
+One passport per horse. The microchip is exactly 15 digits and
+unique across horses; the passport number is unique per issuer (the
+same number under a different issuer is a different passport).
+Expiry must not precede issue. `horse show` reports
+`passport_warning`: `missing`, `expired`, `expires_soon` (expiry
+within 30 days, inclusive), or `null`. Setting a passport replaces
+the previous one and audits the new microchip and expiry; a clash
+with another horse is a conflict naming the holding horse id.
+
+```bash
+hoofline --db yard.db horse passport set HRS-XXXXXX --actor mgr \
+  --number GB-12345 --issuer Weatherbys --issued-on 2021-01-10 \
+  --expires-on 2031-01-09 --microchip 981020031234567
+hoofline --db yard.db --json horse passport show HRS-XXXXXX
+```
+
+## Measurements, flags, notes
+
+Weight is integer kilograms times ten (`--weight-kg-x10 5125` is
+512.5 kg); no float ever stores a weight. Condition score is the
+1-9 integer scale. Measurement dates must not be in the future or
+before the horse's birth date.
+
+Flags (`isolation|medical|behaviour|feeding|other`) are soft state:
+clearing stamps `cleared_at`/`cleared_by` and keeps the row, so flag
+history survives. An identical active flag is a conflict; the same
+flag may be raised again after clearing. Notes are append-only,
+pinned notes list first, and notes remain allowed after retirement
+or death.
