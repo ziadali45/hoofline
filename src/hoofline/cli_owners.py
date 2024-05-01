@@ -8,6 +8,7 @@ requires ``--actor``; boolean choices such as ``--primary`` /
 from __future__ import annotations
 
 import argparse
+from typing import TYPE_CHECKING
 
 from hoofline.owner_details import (
     ADDRESS_LABELS,
@@ -40,7 +41,8 @@ from hoofline.records import Page
 from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
-SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
+if TYPE_CHECKING:
+    SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
 
 
 def _actor(parser: argparse.ArgumentParser) -> None:

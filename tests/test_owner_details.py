@@ -4,20 +4,10 @@ import pytest
 
 from conftest import make_owner
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.owner_details import (
-    add_address,
-    add_contact,
-    add_emergency,
-    add_note,
-    list_addresses,
-    list_contacts,
-    list_emergency,
-    list_notes,
-    remove_address,
-    remove_contact,
-    remove_emergency,
-    set_primary_contact,
-)
+from hoofline.owner_details import add_address, add_contact, add_emergency, add_note
+from hoofline.owner_details import list_addresses, list_contacts, list_emergency, list_notes
+from hoofline.owner_details import remove_address, remove_contact, remove_emergency
+from hoofline.owner_details import set_primary_contact
 from hoofline.owners import transition_owner
 from hoofline.store import Store
 
