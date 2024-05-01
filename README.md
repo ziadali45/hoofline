@@ -25,8 +25,14 @@ named actor and written to an append-only audit chain.
 Foundation release `v0.1.0`: package scaffold, typed errors, validated
 configuration, the SQLite store, foundation migrations (users, audit,
 settings), structured logging, metrics, health checks, and the CLI
-skeleton (`init`, `health`, `version`, `healthcheck`). Domain modules
-land in later slices on top of this base.
+skeleton (`init`, `health`, `version`, `healthcheck`).
+
+Horses and passports (migrations 15-19) are in: lifecycle
+(`expected/resident/away/retired/deceased`), ownership shares summing
+to exactly 10,000 bp, passports with 15-digit microchips,
+measurements in kg x10, flags, and notes, under `hoofline horse ...`.
+See [docs/horses.md](docs/horses.md), including the plain-integer
+`owner_id` note while the owners block is built in parallel.
 
 ## Quick start
 
@@ -68,14 +74,19 @@ src/hoofline/
   config.py         HOOFLINE_* environment configuration
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
-  schema/           numbered migrations (foundation block 1-9)
+  schema/           numbered migrations (foundation 1-9, horses 15-19)
   observability.py  structlog logging, metrics, health checks
+  horses.py         horse identity, lifecycle, stats
+  horse_records.py  ownership shares and passports
+  horse_care.py     measurements, flags, notes
   cli.py            argparse commands and exit-code mapping
+  cli_horses.py     the `horse` command tree
 tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
+docs/horses.md      horses and passports guide
 ```
 
-Domain modules (owners, horses, livery, feed, visits, lessons,
+Remaining domain modules (owners, livery, feed, visits, lessons,
 rotas, transport, competitions, tack, billing, reports) land as
 services above this foundation, each with its own migration block.
 
