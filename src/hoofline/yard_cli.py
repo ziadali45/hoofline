@@ -133,3 +133,35 @@ def _group_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) 
     archive = group_actions.add_parser("archive", help="archive a group")
     _actor(archive)
     archive.add_argument("--id", type=int, required=True)
+
+
+def _turnout_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    turnout = sub.add_parser("turnout", help="turnout groups and sessions")
+    actions = turnout.add_subparsers(dest="turnout_command", required=True)
+    _group_parser(actions)
+    out = actions.add_parser("out", help="turn a group out")
+    _actor(out)
+    out.add_argument("--group-id", type=int, required=True)
+    out.add_argument("--date", required=True, help="yard date YYYY-MM-DD")
+    out.add_argument("--out-at", required=True, help="UTC ISO timestamp")
+    bring_in = actions.add_parser("in", help="bring a session in")
+    _actor(bring_in)
+    bring_in.add_argument("--session-id", type=int, required=True)
+    bring_in.add_argument("--in-at", required=True, help="UTC ISO timestamp")
+    listing = actions.add_parser("list", help="list sessions")
+    _list_args(listing, "out_at")
+    listing.add_argument("--group-id", type=int)
+    listing.add_argument("--date")
+    listing.add_argument("--status", choices=SESSION_STATUSES)
+    show = actions.add_parser("show", help="show one session")
+    show.add_argument("--id", type=int, required=True)
+
+
+def register_yard_commands(
+    sub: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    """Attach box/paddock/turnout/yard commands to the root parser."""
+    _box_parser(sub)
+    _paddock_parser(sub)
+    _turnout_parser(sub)
+    _yard_parser(sub)
