@@ -165,3 +165,55 @@ def register_yard_commands(
     _paddock_parser(sub)
     _turnout_parser(sub)
     _yard_parser(sub)
+
+
+def _handler_for(args: argparse.Namespace) -> Handler:
+    tables: dict[str, tuple[dict[str, Handler], str]] = {
+        "box": (BOX_HANDLERS, args.box_command),
+        "paddock": (PADDOCK_HANDLERS, args.paddock_command),
+        "yard": (YARD_HANDLERS, args.yard_command),
+    }
+    if args.command == "turnout":
+        if args.turnout_command == "group":
+            handler = GROUP_HANDLERS.get(args.group_command)
+        else:
+            handler = SESSION_HANDLERS.get(args.turnout_command)
+    else:
+        table, key = tables[args.command]
+        handler = table.get(key)
+    if handler is None:  # argparse restricts choices; guards future edits
+        raise HooflineError(f"unknown yard command: {args.command}")
+    return handler
+
+
+def _render_value(value: object) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, list):
+        return ",".join(str(item) for item in value) or "-"
+    if isinstance(value, dict):
+        return " ".join(f"{key}={_render_value(item)}" for key, item in value.items())
+    return str(value)
+
+
+def render_payload(payload: dict[str, object]) -> str:
+    """Text rendering of exactly the payload fields ``--json`` emits."""
+    items = payload.get("items")
+    if isinstance(items, list):
+        lines = [
+            " ".join(f"{key}={_render_value(value)}" for key, value in item.items())
+            if isinstance(item, dict) else str(item)
+            for item in items
+        ]
+        lines.append(
+            f"total={payload.get('total')} limit={payload.get('limit')}"
+            f" offset={payload.get('offset')} has_more={payload.get('has_more')}"
+        )
+        return "\n".join(lines)
+    return "\n".join(f"{key}: {_render_value(value)}" for key, value in payload.items())
+
+
+def run_yard_command(store: Store, args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
+    """Execute one yard command; returns payload, text, exit code."""
+    payload = _handler_for(args)(store, args)
+    return payload, render_payload(payload), 0
