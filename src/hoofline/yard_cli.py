@@ -110,3 +110,26 @@ def _yard_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
     actions.add_parser("metrics", help="yard counters")
     health = actions.add_parser("health", help="yard invariant health")
     health.add_argument("--on-date")
+
+
+def _group_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    group = actions.add_parser("group", help="turnout groups")
+    group_actions = group.add_subparsers(dest="group_command", required=True)
+    create = group_actions.add_parser("create", help="create a group on a paddock")
+    _actor(create)
+    create.add_argument("--name", required=True)
+    create.add_argument("--paddock-id", type=int, required=True)
+    listing = group_actions.add_parser("list", help="list groups")
+    _list_args(listing, "name")
+    listing.add_argument("--paddock-id", type=int)
+    listing.add_argument("--status", choices=GROUP_STATUSES)
+    show = group_actions.add_parser("show", help="show one group")
+    show.add_argument("--id", type=int, required=True)
+    for name in ("add-horse", "remove-horse"):
+        action = group_actions.add_parser(name, help=f"{name} in a group")
+        _actor(action)
+        action.add_argument("--group-id", type=int, required=True)
+        action.add_argument("--horse-id", type=int, required=True)
+    archive = group_actions.add_parser("archive", help="archive a group")
+    _actor(archive)
+    archive.add_argument("--id", type=int, required=True)
