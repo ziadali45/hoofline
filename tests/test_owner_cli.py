@@ -162,3 +162,69 @@ def test_owner_detail_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert profile["notes"]["items"][0]["body"] == "prefers email"
     code, out, _ = _run(db, capsys, "owner", "note", "list", ref)
     assert code == 0 and "prefers email" in out
+
+
+def test_owner_update_and_detail_list_remove(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = str(tmp_path / "yard.db")
+    _init(db, capsys)
+    ref = _add(db, capsys)
+    out = _ok(
+        db,
+        capsys,
+        "--json",
+        "owner",
+        "update",
+        ref,
+        "--actor",
+        "jo",
+        "--display-name",
+        "Sam R",
+        "--clear-email",
+    )
+    assert json.loads(out)["display_name"] == "Sam R"
+    assert json.loads(out)["email"] is None
+    first = json.loads(
+        _ok(
+            db,
+            capsys,
+            "--json",
+            "owner",
+            "contact",
+            "add",
+            ref,
+            "--actor",
+            "jo",
+            "--channel",
+            "phone",
+            "--value",
+            "+442071234567",
+            "--primary",
+        )
+    )
+    second = json.loads(
+        _ok(
+            db,
+            capsys,
+            "--json",
+            "owner",
+            "contact",
+            "add",
+            ref,
+            "--actor",
+            "jo",
+            "--channel",
+            "phone",
+            "--value",
+            "+442071234568",
+            "--no-primary",
+        )
+    )
+    _ok(db, capsys, "owner", "contact", "set-primary", ref, str(second["id"]), "--actor", "jo")
+    listed = json.loads(_ok(db, capsys, "--json", "owner", "contact", "list", ref))
+    assert listed["total"] == 2 and listed["items"][0]["id"] == second["id"]
+    _ok(db, capsys, "owner", "contact", "remove", ref, str(first["id"]), "--actor", "jo")
+    for group in ("address", "emergency"):
+        payload = json.loads(_ok(db, capsys, "--json", "owner", group, "list", ref))
+        assert payload == {"items": [], "total": 0}
