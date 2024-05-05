@@ -169,9 +169,9 @@ def register_yard_commands(
 
 def _handler_for(args: argparse.Namespace) -> Handler:
     tables: dict[str, tuple[dict[str, Handler], str]] = {
-        "box": (BOX_HANDLERS, args.box_command),
-        "paddock": (PADDOCK_HANDLERS, args.paddock_command),
-        "yard": (YARD_HANDLERS, args.yard_command),
+        "box": (BOX_HANDLERS, getattr(args, "box_command", "")),
+        "paddock": (PADDOCK_HANDLERS, getattr(args, "paddock_command", "")),
+        "yard": (YARD_HANDLERS, getattr(args, "yard_command", "")),
     }
     if args.command == "turnout":
         if args.turnout_command == "group":
