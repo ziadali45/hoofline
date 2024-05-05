@@ -228,3 +228,59 @@ def test_owner_update_and_detail_list_remove(
     for group in ("address", "emergency"):
         payload = json.loads(_ok(db, capsys, "--json", "owner", group, "list", ref))
         assert payload == {"items": [], "total": 0}
+
+
+def test_owner_address_emergency_remove_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = str(tmp_path / "yard.db")
+    _init(db, capsys)
+    ref = _add(db, capsys)
+    addr = json.loads(
+        _ok(
+            db,
+            capsys,
+            "--json",
+            "owner",
+            "address",
+            "add",
+            ref,
+            "--actor",
+            "jo",
+            "--label",
+            "yard",
+            "--line1",
+            "Barn 2",
+            "--city",
+            "York",
+            "--postcode",
+            "YO1 1AA",
+            "--country",
+            "GB",
+        )
+    )
+    emerg = json.loads(
+        _ok(
+            db,
+            capsys,
+            "--json",
+            "owner",
+            "emergency",
+            "add",
+            ref,
+            "--actor",
+            "jo",
+            "--name",
+            "Kim",
+            "--relation",
+            "sister",
+            "--phone",
+            "+442071234569",
+            "--priority",
+            "1",
+        )
+    )
+    _ok(db, capsys, "owner", "address", "remove", ref, str(addr["id"]), "--actor", "jo")
+    _ok(db, capsys, "owner", "emergency", "remove", ref, str(emerg["id"]), "--actor", "jo")
+    profile = json.loads(_ok(db, capsys, "--json", "owner", "show", ref))
+    assert profile["addresses"] == [] and profile["emergency_contacts"] == []
