@@ -2,7 +2,8 @@
 
 The package is layered: ``errors`` and ``validation`` at the bottom,
 ``config`` and ``store`` above them, ``schema`` migrations beside the
-store, and domain services plus the CLI on top. Nothing in a lower
+store, domain services (``owners``, ``owner_details``) above that,
+and the CLI (``cli``, ``cli_owners``) on top. Nothing in a lower
 layer imports from a higher one.
 """
 
