@@ -1,8 +1,9 @@
 """Numbered, forward-only schema migrations.
 
 Migrations are grouped in blocks of five per domain area. The
-foundation block is 1-9 (users, audit, settings); domain blocks start
-at 10 and step by five so a new area never renumbers an old one. A
+foundation block is 1-9 (users, audit, settings); owners and contacts
+are 10-14, and later domain blocks step by five so a new area never
+renumbers an old one. ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.
 """
