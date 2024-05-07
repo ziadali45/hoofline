@@ -277,7 +277,7 @@ def transition_horse(
 def horse_stats(store: Store, *, today: date | None = None) -> dict[str, object]:
     """Counts for metrics/health: by status, passport risk, active flags."""
     day = resolve_today(today)
-    by_status = {status: 0 for status in STATUSES}
+    by_status = dict.fromkeys(STATUSES, 0)
     for row in store.query("SELECT status, COUNT(*) AS n FROM horses GROUP BY status"):
         by_status[str(row["status"])] = int(str(row["n"]))
     risk = store.query_one(

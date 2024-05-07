@@ -10,8 +10,13 @@ import sqlite3
 from datetime import date
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.horses import audit_horse, date_not_future, ensure_not_deceased, fetch_horse
-from hoofline.horses import resolve_today
+from hoofline.horses import (
+    audit_horse,
+    date_not_future,
+    ensure_not_deceased,
+    fetch_horse,
+    resolve_today,
+)
 from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_int, require_text
@@ -120,8 +125,7 @@ def add_flag(
         )
         audit_horse(conn, who, "horse.flag.add", horse,
                     {"flag_id": cursor.lastrowid, "kind": flag_kind}, stamp)
-        row = _row_by_id(conn, "horse_flags", cursor.lastrowid)
-    return row
+        return _row_by_id(conn, "horse_flags", cursor.lastrowid)
 
 
 def list_flags(
@@ -155,8 +159,7 @@ def clear_flag(
             (stamp, who, stamp, who, fid),
         )
         audit_horse(conn, who, "horse.flag.clear", horse, {"flag_id": fid}, stamp)
-        cleared = _row_by_id(conn, "horse_flags", fid)
-    return cleared
+        return _row_by_id(conn, "horse_flags", fid)
 
 
 def add_note(
@@ -177,8 +180,7 @@ def add_note(
         )
         audit_horse(conn, who, "horse.note.add", horse,
                     {"note_id": cursor.lastrowid, "pinned": pinned}, stamp)
-        row = _row_by_id(conn, "horse_notes", cursor.lastrowid)
-    return row
+        return _row_by_id(conn, "horse_notes", cursor.lastrowid)
 
 
 def list_notes(

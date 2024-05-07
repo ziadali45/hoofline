@@ -5,8 +5,17 @@ from datetime import date
 import pytest
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.horses import add_horse, ensure_bookable, get_horse, horse_stats
-from hoofline.horses import list_horses, show_horse, transition_horse, update_horse
+from hoofline.horses import (
+    add_horse,
+    ensure_bookable,
+    get_horse,
+    horse_stats,
+    list_horses,
+    passport_warning,
+    show_horse,
+    transition_horse,
+    update_horse,
+)
 from hoofline.records import Page
 from hoofline.store import Store
 
@@ -150,8 +159,6 @@ def test_stats_counts_status_and_passport_risk(yard_store: Store) -> None:
 
 
 def test_passport_warning_window() -> None:
-    from hoofline.horses import passport_warning
-
     assert passport_warning(None, TODAY) == "missing"
     assert passport_warning({"expires_on": "2026-12-27"}, TODAY) == "expired"
     assert passport_warning({"expires_on": "2026-12-28"}, TODAY) == "expires_soon"

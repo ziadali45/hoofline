@@ -7,11 +7,26 @@ import argparse
 from typing import TypedDict
 
 from hoofline.errors import ValidationError
-from hoofline.horse_care import add_flag, add_measurement, add_note, clear_flag
-from hoofline.horse_care import list_flags, list_measurements, list_notes
+from hoofline.horse_care import (
+    add_flag,
+    add_measurement,
+    add_note,
+    clear_flag,
+    list_flags,
+    list_measurements,
+    list_notes,
+)
 from hoofline.horse_records import Share, get_passport, set_passport, set_shares
-from hoofline.horses import INITIAL_STATUSES, SEXES, add_horse, horse_stats
-from hoofline.horses import list_horses, show_horse, transition_horse, update_horse
+from hoofline.horses import (
+    INITIAL_STATUSES,
+    SEXES,
+    add_horse,
+    horse_stats,
+    list_horses,
+    show_horse,
+    transition_horse,
+    update_horse,
+)
 from hoofline.records import Page
 from hoofline.store import Store
 
