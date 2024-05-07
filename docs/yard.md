@@ -48,3 +48,36 @@ Isolation boxes accept only horses asserted to carry the isolation
 flag. `box unassign` ends an active assignment at a date
 (exclusive); ending later than planned is allowed only if the
 extended range still overlaps nothing.
+
+## Paddocks and turnout groups
+
+A paddock has a `PAD-` reference, unique name, `area_m2`
+(100–1,000,000), `capacity_horses` (1–100), and surface
+`grass | sand | woodchip | all_weather`. State machine:
+`open -> resting -> open`, `open|resting -> retired` (terminal).
+A resting paddock takes no new groups and no turnout sessions;
+existing groups stay recorded. Retirement is blocked while an
+active group points at the paddock.
+
+A turnout group is a named set of horses bound to one paddock,
+created only while the paddock is open. Group size never exceeds
+`capacity_horses`: the member count, duplicate check, and insert
+share one `BEGIN IMMEDIATE` transaction, so capacity cannot be
+raced. A horse may belong to several groups (different days);
+simultaneous turnout is prevented at session level. Groups move
+`active -> archived` (terminal, membership kept for history) and
+cannot archive while a session is still out.
+
+## Turnout sessions
+
+`turnout out` opens a session for a group on one yard date and
+snapshots its members, so later membership edits never rewrite
+history. `out_at`/`in_at` are UTC ISO timestamps whose date part
+must equal the yard date; `in_at` must be after `out_at` on the
+same yard date (overnight turnout is two sessions). The group must
+be active and non-empty, the paddock open and within capacity,
+and no member horse may already be in an overlapping session:
+intervals are half-open `[out_at, in_at)` and an open session
+overlaps everything after its `out_at`, so sessions are recorded
+live, out then in. Bringing a group in at the exact moment another
+session starts is allowed (touching endpoints).
