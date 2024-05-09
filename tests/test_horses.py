@@ -5,14 +5,12 @@ from datetime import date
 import pytest
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.horse_queries import list_horses, passport_warning, show_horse
 from hoofline.horses import (
     add_horse,
     ensure_bookable,
     get_horse,
     horse_stats,
-    list_horses,
-    passport_warning,
-    show_horse,
     transition_horse,
     update_horse,
 )
