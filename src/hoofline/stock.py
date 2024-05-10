@@ -28,21 +28,14 @@ ITEM_KINDS = ("feed", "hay", "bedding", "supplement")
 ITEM_UNITS = ("kg", "bale", "bag", "scoop")
 ITEM_STATUSES = ("active", "discontinued")
 MOVEMENT_KINDS = ("receipt", "issue", "waste", "adjustment")
-PLAN_STATUSES = ("draft", "active", "superseded")
 
-# Explicit state machines: any pair not listed is a ConflictError.
+# Explicit state machine: any pair not listed is a ConflictError.
 ITEM_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "active": ("discontinued",),
     "discontinued": (),
 }
-PLAN_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "draft": ("active",),
-    "active": ("superseded",),
-    "superseded": (),
-}
 
 MAX_QTY_X100 = 100_000_000
-MAX_MEALS_PER_DAY = 12
 
 
 def round_half_up_div(numerator: int, denominator: int) -> int:
