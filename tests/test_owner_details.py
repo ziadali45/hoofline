@@ -4,10 +4,20 @@ import pytest
 
 from conftest import make_owner
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.owner_details import add_address, add_contact, add_emergency, add_note
-from hoofline.owner_details import list_addresses, list_contacts, list_emergency, list_notes
-from hoofline.owner_details import remove_address, remove_contact, remove_emergency
-from hoofline.owner_details import set_primary_contact
+from hoofline.owner_details import (
+    add_address,
+    add_contact,
+    add_emergency,
+    list_addresses,
+    list_contacts,
+    list_emergency,
+    remove_address,
+    remove_contact,
+    remove_emergency,
+    set_primary_contact,
+)
+from hoofline.owner_details import add_note as _add_note
+from hoofline.owner_details import list_notes as _list_notes
 from hoofline.owners import transition_owner
 from hoofline.store import Store
 
@@ -159,12 +169,12 @@ def test_emergency_priority_unique_and_ordered(yard_store: Store) -> None:
 
 def test_notes_pinned_first_and_paged(yard_store: Store) -> None:
     ref = str(make_owner(yard_store)["ref"])
-    add_note(yard_store, actor="jo", ref=ref, body="first", pinned=False)
-    add_note(yard_store, actor="jo", ref=ref, body="gate code on file", pinned=True)
-    add_note(yard_store, actor="jo", ref=ref, body="third", pinned=False)
-    page = list_notes(yard_store, ref)
+    _add_note(yard_store, actor="jo", ref=ref, body="first", pinned=False)
+    _add_note(yard_store, actor="jo", ref=ref, body="gate code on file", pinned=True)
+    _add_note(yard_store, actor="jo", ref=ref, body="third", pinned=False)
+    page = _list_notes(yard_store, ref)
     assert page["total"] == 3
     bodies = [n["body"] for n in page["items"]]  # type: ignore[index]
     assert bodies == ["gate code on file", "third", "first"]
     with pytest.raises(ValidationError):
-        add_note(yard_store, actor="jo", ref=ref, body="  ", pinned=False)
+        _add_note(yard_store, actor="jo", ref=ref, body="  ", pinned=False)
