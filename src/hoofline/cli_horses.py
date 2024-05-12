@@ -16,13 +16,12 @@ from hoofline.horse_care import (
     list_measurements,
     list_notes,
 )
-from hoofline.horse_queries import list_horses, show_horse
+from hoofline.horse_queries import horse_stats, list_horses, show_horse
 from hoofline.horse_records import Share, get_passport, set_passport, set_shares
 from hoofline.horses import (
     INITIAL_STATUSES,
     SEXES,
     add_horse,
-    horse_stats,
     transition_horse,
     update_horse,
 )
