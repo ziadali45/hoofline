@@ -61,3 +61,55 @@ def _check_dates(from_date: str, to_date: str | None) -> tuple[str, str | None]:
     if end is not None and end <= start:
         raise ValidationError("to_date must be after from_date", detail=f"{start}..{end}")
     return start, end
+
+
+def assign_box(
+    store: Store,
+    *,
+    actor: str,
+    box_id: int,
+    horse_id: int,
+    from_date: str,
+    to_date: str | None = None,
+    horse_isolation: bool = False,
+) -> dict[str, object]:
+    """Assign one horse to one box for ``[from_date, to_date)``.
+
+    The box must be available; an isolation box requires
+    ``horse_isolation=True``. Overlap checks run inside
+    ``BEGIN IMMEDIATE`` so concurrent assigns cannot race.
+    """
+    who = require_actor(actor)
+    horse = require_horse_id(horse_id)
+    start, end = _check_dates(from_date, to_date)
+    if not isinstance(horse_isolation, bool):
+        raise ValidationError("horse_isolation must be a boolean")
+    with store.transaction() as conn:
+        box = fetch_one(conn, "boxes", require_id(box_id, "box_id"), "box")
+        if box["status"] != "available":
+            raise ConflictError(
+                f"box is {box['status']} and cannot be assigned", detail=str(box["ref"])
+            )
+        if box["kind"] == "isolation" and not horse_isolation:
+            raise ConflictError(
+                "isolation box requires an isolation-flagged horse", detail=str(box["ref"])
+            )
+        for column, value, label in (
+            ("box_id", int(str(box["id"])), "box"),
+            ("horse_id", horse, "horse"),
+        ):
+            clash = _overlap(conn, column, value, start, end)
+            if clash is not None:
+                raise ConflictError(
+                    f"{label} already assigned in that period",
+                    detail=f"assignment {clash}",
+                )
+        assignment_id = insert_row(
+            conn, "box_assignments",
+            {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end,
+             "horse_isolation": int(horse_isolation), "status": "active"},
+            who,
+        )
+        detail = {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end}
+        audit(conn, who, "box.assign", "box_assignment", assignment_id, detail)
+        return fetch_one(conn, "box_assignments", assignment_id, "assignment")
