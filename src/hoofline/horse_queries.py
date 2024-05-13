@@ -68,9 +68,7 @@ def passport_warning(passport: dict[str, object] | None, today: date) -> str | N
     return None
 
 
-def show_horse(
-    store: Store, ref: str, *, today: date | None = None
-) -> dict[str, object]:
+def show_horse(store: Store, ref: str, *, today: date | None = None) -> dict[str, object]:
     """Horse plus owners, passport, active flags, and latest measurement."""
     horse = get_horse(store, ref)
     horse_id = int(str(horse["id"]))
