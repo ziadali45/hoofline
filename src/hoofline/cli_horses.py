@@ -46,8 +46,9 @@ def _page(parser: argparse.ArgumentParser, sort: str) -> None:
     parser.add_argument("--sort", default=sort)
 
 
-def _group(actions: argparse._SubParsersAction[argparse.ArgumentParser],
-           name: str, help_text: str) -> argparse._SubParsersAction[argparse.ArgumentParser]:
+def _group(
+    actions: argparse._SubParsersAction[argparse.ArgumentParser], name: str, help_text: str
+) -> argparse._SubParsersAction[argparse.ArgumentParser]:
     """One nested command group (owner/passport/measure/flag/note)."""
     group = actions.add_parser(name, help=help_text)
     return group.add_subparsers(dest=f"{name}_action", required=True)
@@ -81,11 +82,14 @@ def register_horse_commands(sub: argparse._SubParsersAction[argparse.ArgumentPar
     _register_more(actions)
 
 
-
 def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    for name, target in (("arrive", "resident"), ("away", "away"),
-                         ("return", "resident"), ("retire", "retired"),
-                         ("deceased", "deceased")):
+    for name, target in (
+        ("arrive", "resident"),
+        ("away", "away"),
+        ("return", "resident"),
+        ("retire", "retired"),
+        ("deceased", "deceased"),
+    ):
         parser = actions.add_parser(name, help=f"move horse to {target}")
         _ref_actor(parser)
         parser.set_defaults(to_status=target)
@@ -95,8 +99,12 @@ def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     owner_actions = _group(actions, "owner", "ownership shares")
     shares = owner_actions.add_parser("set-shares", help="replace all shares")
     _ref_actor(shares)
-    shares.add_argument("--share", action="append", required=True,
-                        help="OWNER_ID:SHARE_BP or OWNER_ID:SHARE_BP:primary")
+    shares.add_argument(
+        "--share",
+        action="append",
+        required=True,
+        help="OWNER_ID:SHARE_BP or OWNER_ID:SHARE_BP:primary",
+    )
     passport_actions = _group(actions, "passport", "passport and microchip")
     pset = passport_actions.add_parser("set", help="create or replace passport")
     _ref_actor(pset)
@@ -108,14 +116,17 @@ def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     _register_care(actions)
 
 
-
 def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     m_actions = _group(actions, "measure", "weight and condition")
     m_add = m_actions.add_parser("add", help="record a measurement")
     _ref_actor(m_add)
     m_add.add_argument("--on", required=True, help="measured date YYYY-MM-DD")
-    m_add.add_argument("--weight-kg-x10", required=True, type=int,
-                       help="kilograms times ten, e.g. 5125 means 512.5 kg")
+    m_add.add_argument(
+        "--weight-kg-x10",
+        required=True,
+        type=int,
+        help="kilograms times ten, e.g. 5125 means 512.5 kg",
+    )
     m_add.add_argument("--condition-score", required=True, type=int, help="1-9")
     m_list = m_actions.add_parser("list", help="measurement history")
     m_list.add_argument("ref")
@@ -143,7 +154,6 @@ def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     actions.add_parser("stats", help="horse counts and passport risk")
 
 
-
 def _render(payload: dict[str, object]) -> str:
     """Plain-text mirror of the JSON payload (same fields, no extras)."""
     items = payload.get("items")
@@ -153,12 +163,15 @@ def _render(payload: dict[str, object]) -> str:
             if isinstance(item, dict) and "ref" in item:
                 lines.append(f"{item['ref']} {item.get('name', '')} {item.get('status', '')}")
             elif isinstance(item, dict):
-                lines.append(" ".join(f"{k}={v}" for k, v in item.items()
-                                      if not isinstance(v, (dict, list))))
+                lines.append(
+                    " ".join(f"{k}={v}" for k, v in item.items() if not isinstance(v, (dict, list)))
+                )
             else:
                 lines.append(str(item))
-        lines.append(f"total {payload.get('total')} limit {payload.get('limit')}"
-                     f" offset {payload.get('offset')}")
+        lines.append(
+            f"total {payload.get('total')} limit {payload.get('limit')}"
+            f" offset {payload.get('offset')}"
+        )
         return "\n".join(lines)
     return "\n".join(f"{key}: {value}" for key, value in payload.items())
 
@@ -177,15 +190,13 @@ def _parse_shares(raw: list[str]) -> list[Share]:
         try:
             owner_id, share_bp = int(parts[0]), int(parts[1])
         except ValueError:
-            raise ValidationError("share owner and bp must be integers",
-                                  detail=entry) from None
+            raise ValidationError("share owner and bp must be integers", detail=entry) from None
         shares.append((owner_id, share_bp, len(parts) == 3))
     return shares
 
 
 def _page_args(args: argparse.Namespace) -> Page:
     return Page(limit=args.limit, offset=args.offset)
-
 
 
 class _IdentityKwargs(TypedDict):
@@ -198,45 +209,65 @@ class _IdentityKwargs(TypedDict):
 
 
 def _identity_kwargs(args: argparse.Namespace) -> _IdentityKwargs:
-    return {"name": args.name, "breed": args.breed, "sex": args.sex,
-            "birth_date": args.birth_date, "colour": args.colour,
-            "height_cm": args.height_cm}
+    return {
+        "name": args.name,
+        "breed": args.breed,
+        "sex": args.sex,
+        "birth_date": args.birth_date,
+        "colour": args.colour,
+        "height_cm": args.height_cm,
+    }
 
 
 def run_horse_command(store: Store, args: argparse.Namespace) -> Result:
     """Dispatch one parsed ``horse`` command against an open store."""
     action = args.horse_action
     if action == "add":
-        return _result(add_horse(store, actor=args.actor, status=args.status,
-                                 **_identity_kwargs(args)))
+        return _result(
+            add_horse(store, actor=args.actor, status=args.status, **_identity_kwargs(args))
+        )
     if action == "show":
         return _result(show_horse(store, args.ref))
     if action == "list":
-        return _result(list_horses(store, page=_page_args(args), sort=args.sort,
-                                   status=args.status, search=args.search))
+        return _result(
+            list_horses(
+                store, page=_page_args(args), sort=args.sort, status=args.status, search=args.search
+            )
+        )
     if action == "update":
-        return _result(update_horse(store, args.ref, actor=args.actor,
-                                    **_identity_kwargs(args)))
+        return _result(update_horse(store, args.ref, actor=args.actor, **_identity_kwargs(args)))
     if action in ("arrive", "away", "return", "retire", "deceased"):
-        return _result(transition_horse(
-            store, args.ref, actor=args.actor, to_status=args.to_status,
-            deceased_on=getattr(args, "on", None),
-            deceased_note=getattr(args, "note", None)))
+        return _result(
+            transition_horse(
+                store,
+                args.ref,
+                actor=args.actor,
+                to_status=args.to_status,
+                deceased_on=getattr(args, "on", None),
+                deceased_note=getattr(args, "note", None),
+            )
+        )
     if action == "stats":
         return _result(horse_stats(store))
     if action == "owner":
-        owners = set_shares(store, args.ref, actor=args.actor,
-                            shares=_parse_shares(args.share))
+        owners = set_shares(store, args.ref, actor=args.actor, shares=_parse_shares(args.share))
         return _result({"ref": args.ref, "owners": owners})
     if action == "passport":
         if args.passport_action == "show":
             return _result(get_passport(store, args.ref))
-        return _result(set_passport(
-            store, args.ref, actor=args.actor, number=args.number,
-            issuer=args.issuer, issued_on=args.issued_on,
-            expires_on=args.expires_on, microchip=args.microchip))
+        return _result(
+            set_passport(
+                store,
+                args.ref,
+                actor=args.actor,
+                number=args.number,
+                issuer=args.issuer,
+                issued_on=args.issued_on,
+                expires_on=args.expires_on,
+                microchip=args.microchip,
+            )
+        )
     return _run_care(store, args)
-
 
 
 def _run_care(store: Store, args: argparse.Namespace) -> Result:
@@ -244,25 +275,33 @@ def _run_care(store: Store, args: argparse.Namespace) -> Result:
     action = args.horse_action
     if action == "measure":
         if args.measure_action == "add":
-            return _result(add_measurement(
-                store, args.ref, actor=args.actor, measured_on=args.on,
-                weight_kg_x10=args.weight_kg_x10,
-                condition_score=args.condition_score))
-        return _result(list_measurements(store, args.ref, page=_page_args(args),
-                                         sort=args.sort))
+            return _result(
+                add_measurement(
+                    store,
+                    args.ref,
+                    actor=args.actor,
+                    measured_on=args.on,
+                    weight_kg_x10=args.weight_kg_x10,
+                    condition_score=args.condition_score,
+                )
+            )
+        return _result(list_measurements(store, args.ref, page=_page_args(args), sort=args.sort))
     if action == "flag":
         if args.flag_action == "add":
-            return _result(add_flag(store, args.ref, actor=args.actor,
-                                    kind=args.kind, detail=args.detail))
+            return _result(
+                add_flag(store, args.ref, actor=args.actor, kind=args.kind, detail=args.detail)
+            )
         if args.flag_action == "clear":
-            return _result(clear_flag(store, args.ref, actor=args.actor,
-                                      flag_id=args.flag_id))
-        return _result(list_flags(store, args.ref, page=_page_args(args),
-                                  active_only=args.active_only, sort=args.sort))
+            return _result(clear_flag(store, args.ref, actor=args.actor, flag_id=args.flag_id))
+        return _result(
+            list_flags(
+                store, args.ref, page=_page_args(args), active_only=args.active_only, sort=args.sort
+            )
+        )
     if action == "note":
         if args.note_action == "add":
-            return _result(add_note(store, args.ref, actor=args.actor,
-                                    body=args.body, pinned=args.pinned))
-        return _result(list_notes(store, args.ref, page=_page_args(args),
-                                  sort=args.sort))
+            return _result(
+                add_note(store, args.ref, actor=args.actor, body=args.body, pinned=args.pinned)
+            )
+        return _result(list_notes(store, args.ref, page=_page_args(args), sort=args.sort))
     raise ValidationError("unknown horse command", detail=str(action))
