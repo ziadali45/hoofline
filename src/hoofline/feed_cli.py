@@ -153,9 +153,7 @@ def _add_feed_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[t
     listing.add_argument("--horse-id", type=int)
     listing.add_argument("--status", choices=feed.PLAN_STATUSES)
     _page_args(listing, "horse_id")
-    issue_day = commands.add_parser(
-        "issue-day", help="issue one day of feed from active plans"
-    )
+    issue_day = commands.add_parser("issue-day", help="issue one day of feed from active plans")
     _actor(issue_day)
     issue_day.add_argument("--date", required=True, help="YYYY-MM-DD")
 
@@ -180,15 +178,11 @@ def _parse_plan_items(specs: list[str]) -> list[feed.PlanItemInput]:
     for spec in specs:
         parts = spec.split(":")
         if len(parts) != 3:
-            raise ValidationError(
-                "plan item must be REF:QTY_X100:MEALS", detail=spec
-            )
+            raise ValidationError("plan item must be REF:QTY_X100:MEALS", detail=spec)
         try:
             qty, meals = int(parts[1]), int(parts[2])
         except ValueError:
-            raise ValidationError(
-                "plan item qty and meals must be integers", detail=spec
-            ) from None
+            raise ValidationError("plan item qty and meals must be integers", detail=spec) from None
         items.append((parts[0], qty, meals))
     return items
 
@@ -199,20 +193,30 @@ def _page(args: argparse.Namespace) -> Page:
 
 def _handle_item(store: Store, args: argparse.Namespace) -> Result:
     if args.item_command == "add":
-        return _result(feed.add_item(
-            store, actor=args.actor, name=args.name, kind=args.kind,
-            unit=args.unit, reorder_level_x100=args.reorder_level_x100,
-        ))
+        return _result(
+            feed.add_item(
+                store,
+                actor=args.actor,
+                name=args.name,
+                kind=args.kind,
+                unit=args.unit,
+                reorder_level_x100=args.reorder_level_x100,
+            )
+        )
     if args.item_command == "list":
-        return _result(feed.list_items(
-            store, page=_page(args), sort=args.sort,
-            kind=args.kind, status=args.status,
-        ))
+        return _result(
+            feed.list_items(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                kind=args.kind,
+                status=args.status,
+            )
+        )
     if args.item_command == "show":
         return _result(feed.get_item(store, args.ref))
     if args.item_command == "discontinue":
-        return _result(feed.discontinue_item(
-            store, actor=args.actor, ref=args.ref))
+        return _result(feed.discontinue_item(store, actor=args.actor, ref=args.ref))
     raise ValidationError(f"unknown item command: {args.item_command}")
 
 
@@ -221,41 +225,78 @@ def _handle_stock(store: Store, args: argparse.Namespace) -> Result:
     if command == "item":
         return _handle_item(store, args)
     if command == "receive":
-        return _result(feed.receive(
-            store, actor=args.actor, ref=args.ref, qty_x100=args.qty_x100,
-            unit_cost_cents=args.unit_cost_cents, at=args.at, note=args.note,
-        ))
+        return _result(
+            feed.receive(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                qty_x100=args.qty_x100,
+                unit_cost_cents=args.unit_cost_cents,
+                at=args.at,
+                note=args.note,
+            )
+        )
     if command == "issue":
-        return _result(feed.issue(
-            store, actor=args.actor, ref=args.ref, qty_x100=args.qty_x100,
-            at=args.at, note=args.note, horse_id=args.horse_id,
-        ))
+        return _result(
+            feed.issue(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                qty_x100=args.qty_x100,
+                at=args.at,
+                note=args.note,
+                horse_id=args.horse_id,
+            )
+        )
     if command == "waste":
-        return _result(feed.waste(
-            store, actor=args.actor, ref=args.ref, qty_x100=args.qty_x100,
-            at=args.at, note=args.note,
-        ))
+        return _result(
+            feed.waste(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                qty_x100=args.qty_x100,
+                at=args.at,
+                note=args.note,
+            )
+        )
     if command == "adjust":
-        return _result(feed.adjust(
-            store, actor=args.actor, ref=args.ref, delta_x100=args.delta_x100,
-            note=args.note, at=args.at,
-        ))
+        return _result(
+            feed.adjust(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                delta_x100=args.delta_x100,
+                note=args.note,
+                at=args.at,
+            )
+        )
     if command == "on-hand":
         return _result(feed.on_hand(store, args.ref))
     if command == "reorder":
         return _result(feed.reorder_list(store, page=_page(args), sort=args.sort))
     if command == "movements":
-        return _result(feed.list_movements(
-            store, ref=args.ref, page=_page(args), sort=args.sort, kind=args.kind,
-        ))
+        return _result(
+            feed.list_movements(
+                store,
+                ref=args.ref,
+                page=_page(args),
+                sort=args.sort,
+                kind=args.kind,
+            )
+        )
     if command == "count":
-        return _result(feed.count_stock(
-            store, actor=args.actor, ref=args.ref,
-            counted_qty_x100=args.counted_qty_x100, at=args.at, note=args.note,
-        ))
+        return _result(
+            feed.count_stock(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                counted_qty_x100=args.counted_qty_x100,
+                at=args.at,
+                note=args.note,
+            )
+        )
     if command == "counts":
-        return _result(feed.list_counts(
-            store, ref=args.ref, page=_page(args), sort=args.sort))
+        return _result(feed.list_counts(store, ref=args.ref, page=_page(args), sort=args.sort))
     if command == "metrics":
         return _result(feed.stock_metrics(store))
     raise ValidationError(f"unknown stock command: {command}")
@@ -263,27 +304,34 @@ def _handle_stock(store: Store, args: argparse.Namespace) -> Result:
 
 def _handle_feed(store: Store, args: argparse.Namespace) -> Result:
     if args.feed_command == "issue-day":
-        return _result(feed.issue_day(
-            store, actor=args.actor, date=args.date))
+        return _result(feed.issue_day(store, actor=args.actor, date=args.date))
     if args.feed_command != "plan":
         raise ValidationError(f"unknown feed command: {args.feed_command}")
     if args.plan_command in ("create", "set"):
         create = feed.create_plan if args.plan_command == "create" else feed.set_plan
-        return _result(create(
-            store, actor=args.actor, horse_id=args.horse_id,
-            effective_from=args.effective_from,
-            items=_parse_plan_items(args.item),
-        ))
+        return _result(
+            create(
+                store,
+                actor=args.actor,
+                horse_id=args.horse_id,
+                effective_from=args.effective_from,
+                items=_parse_plan_items(args.item),
+            )
+        )
     if args.plan_command == "activate":
-        return _result(feed.activate_plan(
-            store, actor=args.actor, plan_id=args.plan_id))
+        return _result(feed.activate_plan(store, actor=args.actor, plan_id=args.plan_id))
     if args.plan_command == "show":
         return _result(feed.get_plan(store, args.plan_id))
     if args.plan_command == "list":
-        return _result(feed.list_plans(
-            store, page=_page(args), sort=args.sort,
-            horse_id=args.horse_id, status=args.status,
-        ))
+        return _result(
+            feed.list_plans(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                horse_id=args.horse_id,
+                status=args.status,
+            )
+        )
     raise ValidationError(f"unknown plan command: {args.plan_command}")
 
 
