@@ -48,7 +48,11 @@ def validate_shares(shares: list[Share]) -> list[Share]:
 
 
 def set_shares(
-    store: Store, ref: str, *, actor: str, shares: list[Share],
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    shares: list[Share],
 ) -> list[dict[str, object]]:
     """Replace all ownership shares atomically; the old set is audited."""
     who = require_actor(actor)
@@ -64,8 +68,7 @@ def set_shares(
                 "INSERT INTO horse_owners (horse_id, owner_id, share_bp, is_primary,"
                 " created_at, created_by, updated_at, updated_by)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (horse["id"], owner_id, share_bp, int(is_primary),
-                 stamp, who, stamp, who),
+                (horse["id"], owner_id, share_bp, int(is_primary), stamp, who, stamp, who),
             )
         total = conn.execute(
             "SELECT COALESCE(SUM(share_bp), 0) FROM horse_owners WHERE horse_id = ?",
@@ -73,15 +76,29 @@ def set_shares(
         ).fetchone()
         if total is None or int(total[0]) != 10000:  # pragma: no cover - validated above
             raise ConflictError("shares do not sum to 10000 bp", detail=ref)
-        audit_horse(conn, who, "horse.owners.set", horse,
-                    {"previous": previous,
-                     "shares": [{"owner_id": o, "share_bp": bp, "is_primary": p}
-                                for o, bp, p in cleaned]}, stamp)
+        audit_horse(
+            conn,
+            who,
+            "horse.owners.set",
+            horse,
+            {
+                "previous": previous,
+                "shares": [
+                    {"owner_id": o, "share_bp": bp, "is_primary": p} for o, bp, p in cleaned
+                ],
+            },
+            stamp,
+        )
     return owners_of(store, int(str(horse["id"])))
 
 
 def validate_passport(
-    *, number: str, issuer: str, issued_on: str, expires_on: str, microchip: str,
+    *,
+    number: str,
+    issuer: str,
+    issued_on: str,
+    expires_on: str,
+    microchip: str,
 ) -> dict[str, object]:
     """Passport fields: 15-digit microchip, expiry not before issue."""
     chip = require_text(microchip, "microchip", max_length=15)
@@ -94,7 +111,9 @@ def validate_passport(
     return {
         "number": require_text(number, "passport number", max_length=MAX_NAME),
         "issuer": require_text(issuer, "issuer", max_length=MAX_NAME),
-        "issued_on": issued, "expires_on": expires, "microchip": chip,
+        "issued_on": issued,
+        "expires_on": expires,
+        "microchip": chip,
     }
 
 
@@ -108,13 +127,25 @@ def get_passport(store: Store, ref: str) -> dict[str, object]:
 
 
 def set_passport(
-    store: Store, ref: str, *, actor: str, number: str, issuer: str,
-    issued_on: str, expires_on: str, microchip: str,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    number: str,
+    issuer: str,
+    issued_on: str,
+    expires_on: str,
+    microchip: str,
 ) -> dict[str, object]:
     """Create or replace the horse's passport; conflicts name the holder."""
     who = require_actor(actor)
-    fields = validate_passport(number=number, issuer=issuer, issued_on=issued_on,
-                               expires_on=expires_on, microchip=microchip)
+    fields = validate_passport(
+        number=number,
+        issuer=issuer,
+        issued_on=issued_on,
+        expires_on=expires_on,
+        microchip=microchip,
+    )
     stamp = utc_now_iso()
     with store.transaction() as conn:
         horse = fetch_horse(conn, ref)
@@ -125,8 +156,9 @@ def set_passport(
             (horse["id"], fields["microchip"], fields["issuer"], fields["number"]),
         ).fetchone()
         if clash is not None:
-            raise ConflictError("microchip or passport number already registered",
-                                detail=f"horse_id {clash[0]}")
+            raise ConflictError(
+                "microchip or passport number already registered", detail=f"horse_id {clash[0]}"
+            )
         conn.execute(
             "INSERT INTO passports (horse_id, number, issuer, issued_on, expires_on,"
             " microchip, created_at, created_by, updated_at, updated_by)"
@@ -135,10 +167,25 @@ def set_passport(
             " issuer = excluded.issuer, issued_on = excluded.issued_on,"
             " expires_on = excluded.expires_on, microchip = excluded.microchip,"
             " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
-            (horse["id"], fields["number"], fields["issuer"], fields["issued_on"],
-             fields["expires_on"], fields["microchip"], stamp, who, stamp, who),
+            (
+                horse["id"],
+                fields["number"],
+                fields["issuer"],
+                fields["issued_on"],
+                fields["expires_on"],
+                fields["microchip"],
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
-        audit_horse(conn, who, "horse.passport.set", horse,
-                    {"microchip": fields["microchip"], "expires_on": fields["expires_on"]},
-                    stamp)
+        audit_horse(
+            conn,
+            who,
+            "horse.passport.set",
+            horse,
+            {"microchip": fields["microchip"], "expires_on": fields["expires_on"]},
+            stamp,
+        )
     return get_passport(store, ref)
