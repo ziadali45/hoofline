@@ -12,15 +12,17 @@ from test_horses import TODAY, make
 def test_set_shares_split_and_replace(yard_store: Store) -> None:
     horse = make(yard_store)
     ref = str(horse["ref"])
-    owners = set_shares(yard_store, ref, actor="mgr",
-                        shares=[(11, 6000, True), (12, 4000, False)])
-    assert owners == [{"owner_id": 11, "share_bp": 6000, "is_primary": 1},
-                      {"owner_id": 12, "share_bp": 4000, "is_primary": 0}]
+    owners = set_shares(yard_store, ref, actor="mgr", shares=[(11, 6000, True), (12, 4000, False)])
+    assert owners == [
+        {"owner_id": 11, "share_bp": 6000, "is_primary": 1},
+        {"owner_id": 12, "share_bp": 4000, "is_primary": 0},
+    ]
     replaced = set_shares(yard_store, ref, actor="mgr", shares=[(13, 10000, True)])
     assert replaced == [{"owner_id": 13, "share_bp": 10000, "is_primary": 1}]
     assert show_horse(yard_store, ref, today=TODAY)["owners"] == replaced
-    actions = [row["action"] for row in yard_store.query(
-        "SELECT action FROM audit_log ORDER BY id")]
+    actions = [
+        row["action"] for row in yard_store.query("SELECT action FROM audit_log ORDER BY id")
+    ]
     assert actions.count("horse.owners.set") == 2
 
 
@@ -43,9 +45,14 @@ def test_validate_shares_rejects(shares: list, match: str) -> None:  # type: ign
         validate_shares(shares)
 
 
-PASSPORT = {"actor": "mgr", "number": "GB-12345", "issuer": "Weatherbys",
-            "issued_on": "2021-01-10", "expires_on": "2031-01-09",
-            "microchip": "981020031234567"}
+PASSPORT = {
+    "actor": "mgr",
+    "number": "GB-12345",
+    "issuer": "Weatherbys",
+    "issued_on": "2021-01-10",
+    "expires_on": "2031-01-09",
+    "microchip": "981020031234567",
+}
 
 
 def test_passport_set_show_replace_and_warning(yard_store: Store) -> None:
@@ -69,13 +76,18 @@ def test_passport_conflicts_and_validation(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="already registered"):
         set_passport(yard_store, str(second["ref"]), **PASSPORT)  # type: ignore[arg-type]
     with pytest.raises(ConflictError, match="already registered"):
-        set_passport(yard_store, str(second["ref"]),
-                     **{**PASSPORT, "microchip": "981020031234568"})  # type: ignore[arg-type]
+        set_passport(yard_store, str(second["ref"]), **{**PASSPORT, "microchip": "981020031234568"})  # type: ignore[arg-type]
     other_issuer = set_passport(
-        yard_store, str(second["ref"]),
-        **{**PASSPORT, "issuer": "FEI", "microchip": "981020031234568"})  # type: ignore[arg-type]
+        yard_store,
+        str(second["ref"]),
+        **{**PASSPORT, "issuer": "FEI", "microchip": "981020031234568"},
+    )  # type: ignore[arg-type]
     assert other_issuer["issuer"] == "FEI"
-    for bad in ({"microchip": "123"}, {"microchip": "98102003123456A"},
-                {"expires_on": "2020-01-01"}, {"number": " "}):
+    for bad in (
+        {"microchip": "123"},
+        {"microchip": "98102003123456A"},
+        {"expires_on": "2020-01-01"},
+        {"number": " "},
+    ):
         with pytest.raises(ValidationError):
             set_passport(yard_store, str(first["ref"]), **{**PASSPORT, **bad})  # type: ignore[arg-type]
