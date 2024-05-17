@@ -15,30 +15,30 @@ from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.stock import (
     _ITEM_SELECT,
     _ITEM_SORTS,
+    ITEM_TRANSITIONS,
     MAX_QTY_X100,
+    MOVEMENT_KINDS,
+    _audit,
     _check_transition,
+    _horse_id,
     _item_row_conn,
+    _item_view,
     _on_hand_conn,
+    _qty,
     _stamp,
+    _total,
     get_item,
     round_half_up_div,
 )
-from hoofline.stock import ITEM_TRANSITIONS as ITEM_TRANSITIONS
-from hoofline.stock import MOVEMENT_KINDS as MOVEMENT_KINDS
-from hoofline.stock import _audit as _audit
-from hoofline.stock import _horse_id as _horse_id
-from hoofline.stock import _item_view as _item_view
-from hoofline.stock import _qty as _qty
-from hoofline.stock import _total as _total
 from hoofline.store import Store
-from hoofline.validation import optional_text as optional_text
 from hoofline.validation import (
+    optional_text,
     require_actor,
+    require_choice,
     require_int,
     require_money_cents,
     require_text,
 )
-from hoofline.validation import require_choice as require_choice
 
 
 def _movement_view(row: dict[str, object], item_ref: str) -> dict[str, object]:

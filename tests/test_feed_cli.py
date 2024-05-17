@@ -49,6 +49,25 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, st
     return db, ref
 
 
+def _plan_argv(db: str, item_spec: str) -> list[str]:
+    return [
+        "--db",
+        db,
+        "--json",
+        "feed",
+        "plan",
+        "set",
+        "--actor",
+        "sam",
+        "--horse-id",
+        "7",
+        "--effective-from",
+        "2026-01-01",
+        "--item",
+        item_spec,
+    ]
+
+
 def test_stock_cli_flow_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db, ref = _seeded(capsys, tmp_path)
     balance = _run(capsys, db, "stock", "on-hand", ref)
@@ -66,21 +85,8 @@ def test_stock_cli_flow_json(tmp_path: Path, capsys: pytest.CaptureFixture[str])
 
 def test_feed_plan_and_issue_day_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db, ref = _seeded(capsys, tmp_path)
-    plan = _run(
-        capsys,
-        db,
-        "feed",
-        "plan",
-        "set",
-        "--actor",
-        "sam",
-        "--horse-id",
-        "7",
-        "--effective-from",
-        "2026-01-01",
-        "--item",
-        f"{ref}:250:2",
-    )
+    assert main(_plan_argv(db, f"{ref}:250:2")) == 0
+    plan = json.loads(capsys.readouterr().out)
     assert plan["status"] == "active"
     assert plan["items"][0]["qty_per_day_x100"] == 250
     day = _run(capsys, db, "feed", "issue-day", "--actor", "sam", "--date", "2026-01-02")
@@ -114,23 +120,6 @@ def test_stock_cli_error_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixtur
     code = main(["--db", db, "--json", "stock", "on-hand", "STK-NOPE99"])
     assert code == 3
     capsys.readouterr()
-    code = main(
-        [
-            "--db",
-            db,
-            "--json",
-            "feed",
-            "plan",
-            "set",
-            "--actor",
-            "sam",
-            "--horse-id",
-            "7",
-            "--effective-from",
-            "2026-01-01",
-            "--item",
-            "bogus",
-        ]
-    )
+    code = main(_plan_argv(db, "bogus"))
     assert code == 2
     capsys.readouterr()
