@@ -11,15 +11,8 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable
 
-from hoofline.boxes import (
-    add_box,
-    assign_box,
-    get_box,
-    list_assignments,
-    list_boxes,
-    set_box_status,
-    unassign_box,
-)
+from hoofline.assignments import assign_box, list_assignments, unassign_box
+from hoofline.boxes import add_box, get_box, list_boxes, set_box_status
 from hoofline.paddocks import add_paddock, get_paddock, list_paddocks, set_paddock_status
 from hoofline.records import Page
 from hoofline.store import Store

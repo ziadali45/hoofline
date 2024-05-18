@@ -1,6 +1,7 @@
 """Yard report: occupancy arithmetic, metrics, health invariants."""
 
-from hoofline.boxes import add_box, assign_box, set_box_status
+from hoofline.assignments import assign_box
+from hoofline.boxes import add_box, set_box_status
 from hoofline.paddocks import add_paddock
 from hoofline.store import Store
 from hoofline.turnout import add_horse, create_group

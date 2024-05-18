@@ -77,7 +77,8 @@ src/hoofline/
   schema/           numbered migrations (foundation 1-9, yard 20-24)
   observability.py  structlog logging, metrics, health checks
   yard_common.py    shared yard helpers (paging, transitions, audit)
-  boxes.py          boxes and horse-to-box assignments
+  boxes.py          boxes and derived occupancy
+  assignments.py    horse-to-box assignments, overlap rules
   paddocks.py       paddocks and capacity
   turnout.py        turnout groups and membership
   turnout_sessions.py  turnout out/in sessions
