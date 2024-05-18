@@ -1,12 +1,10 @@
-"""Horses: identity, lifecycle state machine, and ownership shares.
+"""Horses: identity and lifecycle state machine (migration 15).
 
-Ownership shares reference owners by plain integer id: the owners
-block (migrations 10-14) is built in parallel and is not on main yet,
-so ``horse_owners.owner_id`` carries no foreign key (see migration
-16). Shares must sum to exactly 10,000 basis points on every change;
-there is no silent single-owner default. Every mutation names its
-actor, binds SQL parameters, and appends audit in the same
-``BEGIN IMMEDIATE`` transaction.
+Shares and passports live in :mod:`hoofline.horse_records`,
+measurements/flags/notes in :mod:`hoofline.horse_care`, and reads in
+:mod:`hoofline.horse_queries`. Every mutation names its actor, binds
+SQL parameters, and appends audit in the same ``BEGIN IMMEDIATE``
+transaction.
 """
 
 from __future__ import annotations
@@ -58,16 +56,17 @@ def date_not_future(value: str, field: str, today: date) -> str:
 
 
 def validate_identity(
-    *, name: str, breed: str, sex: str, birth_date: str, colour: str,
-    height_cm: int, today: date,
+    *, name: str, breed: str, sex: str, birth_date: str, colour: str, height_cm: int, today: date
 ) -> dict[str, object]:
     """Validate the identity fields shared by add and update."""
-    return {"name": require_text(name, "name", max_length=MAX_NAME),
-            "breed": require_text(breed, "breed", max_length=MAX_NAME),
-            "sex": require_choice(sex, "sex", SEXES),
-            "birth_date": date_not_future(birth_date, "birth_date", today),
-            "colour": require_text(colour, "colour", max_length=MAX_NAME),
-            "height_cm": require_int(height_cm, "height_cm", minimum=80, maximum=220)}
+    return {
+        "name": require_text(name, "name", max_length=MAX_NAME),
+        "breed": require_text(breed, "breed", max_length=MAX_NAME),
+        "sex": require_choice(sex, "sex", SEXES),
+        "birth_date": date_not_future(birth_date, "birth_date", today),
+        "colour": require_text(colour, "colour", max_length=MAX_NAME),
+        "height_cm": require_int(height_cm, "height_cm", minimum=80, maximum=220),
+    }
 
 
 def fetch_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
@@ -85,24 +84,49 @@ def get_horse(store: Store, ref: str) -> dict[str, object]:
 
 
 def audit_horse(
-    conn: sqlite3.Connection, actor: str, action: str,
-    horse: dict[str, object], detail: dict[str, object], stamp: str,
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    horse: dict[str, object],
+    detail: dict[str, object],
+    stamp: str,
 ) -> None:
     """Append the audit entry for one horse mutation."""
-    append_audit(conn, actor=actor, action=action, entity_type="horse",
-                 entity_id=str(horse["ref"]), detail=detail, at=stamp)
+    append_audit(
+        conn,
+        actor=actor,
+        action=action,
+        entity_type="horse",
+        entity_id=str(horse["ref"]),
+        detail=detail,
+        at=stamp,
+    )
 
 
 def add_horse(
-    store: Store, *, actor: str, name: str, breed: str, sex: str,
-    birth_date: str, colour: str, height_cm: int, status: str,
+    store: Store,
+    *,
+    actor: str,
+    name: str,
+    breed: str,
+    sex: str,
+    birth_date: str,
+    colour: str,
+    height_cm: int,
+    status: str,
     today: date | None = None,
 ) -> dict[str, object]:
     """Create a horse as ``expected`` or ``resident``; status is explicit."""
     who = require_actor(actor)
-    fields = validate_identity(name=name, breed=breed, sex=sex, birth_date=birth_date,
-                               colour=colour, height_cm=height_cm,
-                               today=resolve_today(today))
+    fields = validate_identity(
+        name=name,
+        breed=breed,
+        sex=sex,
+        birth_date=birth_date,
+        colour=colour,
+        height_cm=height_cm,
+        today=resolve_today(today),
+    )
     fields["status"] = require_choice(status, "status", INITIAL_STATUSES)
     stamp = utc_now_iso()
     with store.transaction() as conn:
@@ -113,9 +137,20 @@ def add_horse(
                     "INSERT INTO horses (ref, name, breed, sex, birth_date, colour,"
                     " height_cm, status, created_at, created_by, updated_at, updated_by)"
                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (ref, fields["name"], fields["breed"], fields["sex"],
-                     fields["birth_date"], fields["colour"], fields["height_cm"],
-                     fields["status"], stamp, who, stamp, who),
+                    (
+                        ref,
+                        fields["name"],
+                        fields["breed"],
+                        fields["sex"],
+                        fields["birth_date"],
+                        fields["colour"],
+                        fields["height_cm"],
+                        fields["status"],
+                        stamp,
+                        who,
+                        stamp,
+                        who,
+                    ),
                 )
                 break
             except sqlite3.IntegrityError:
@@ -128,15 +163,28 @@ def add_horse(
 
 
 def update_horse(
-    store: Store, ref: str, *, actor: str, name: str | None = None,
-    breed: str | None = None, sex: str | None = None,
-    birth_date: str | None = None, colour: str | None = None,
-    height_cm: int | None = None, today: date | None = None,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    name: str | None = None,
+    breed: str | None = None,
+    sex: str | None = None,
+    birth_date: str | None = None,
+    colour: str | None = None,
+    height_cm: int | None = None,
+    today: date | None = None,
 ) -> dict[str, object]:
     """Update identity fields; at least one must be given, none defaulted."""
     who = require_actor(actor)
-    given = {"name": name, "breed": breed, "sex": sex, "birth_date": birth_date,
-             "colour": colour, "height_cm": height_cm}
+    given = {
+        "name": name,
+        "breed": breed,
+        "sex": sex,
+        "birth_date": birth_date,
+        "colour": colour,
+        "height_cm": height_cm,
+    }
     if all(value is None for value in given.values()):
         raise ValidationError("update needs at least one field")
     stamp = utc_now_iso()
