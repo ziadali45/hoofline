@@ -40,8 +40,14 @@ def present_measurement(row: dict[str, object]) -> dict[str, object]:
 
 
 def add_measurement(
-    store: Store, ref: str, *, actor: str, measured_on: str,
-    weight_kg_x10: int, condition_score: int, today: date | None = None,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    measured_on: str,
+    weight_kg_x10: int,
+    condition_score: int,
+    today: date | None = None,
 ) -> dict[str, object]:
     """Record one weighing; dates before birth or in future are rejected."""
     who = require_actor(actor)
@@ -60,15 +66,28 @@ def add_measurement(
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (horse["id"], measured, weight, score, stamp, who, stamp, who),
         )
-        audit_horse(conn, who, "horse.measure.add", horse,
-                    {"measured_on": measured, "weight_kg_x10": weight, "score": score}, stamp)
+        audit_horse(
+            conn,
+            who,
+            "horse.measure.add",
+            horse,
+            {"measured_on": measured, "weight_kg_x10": weight, "score": score},
+            stamp,
+        )
         row = _row_by_id(conn, "horse_measurements", cursor.lastrowid)
     return present_measurement(row)
 
 
 def scoped_page(
-    store: Store, ref: str, table: str, *, page: Page, sort: str,
-    allowed: tuple[str, ...], extra: str = "", params: tuple[object, ...] = (),
+    store: Store,
+    ref: str,
+    table: str,
+    *,
+    page: Page,
+    sort: str,
+    allowed: tuple[str, ...],
+    extra: str = "",
+    params: tuple[object, ...] = (),
 ) -> dict[str, object]:
     """One page of a horse-scoped table; table/sort are internal allow-lists."""
     if table not in ("horse_measurements", "horse_flags", "horse_notes"):
@@ -76,8 +95,9 @@ def scoped_page(
     field, descending = require_sort(sort, allowed)
     horse = fetch_horse(store.conn, ref)
     where = f"horse_id = ?{extra}"
-    total = store.query_one(f"SELECT COUNT(*) AS n FROM {table} WHERE {where}",
-                            (horse["id"], *params))
+    total = store.query_one(
+        f"SELECT COUNT(*) AS n FROM {table} WHERE {where}", (horse["id"], *params)
+    )
     rows = store.query(
         f"SELECT * FROM {table} WHERE {where} ORDER BY {field}"
         f" {'DESC' if descending else 'ASC'}, id DESC LIMIT ? OFFSET ?",
@@ -87,11 +107,16 @@ def scoped_page(
 
 
 def list_measurements(
-    store: Store, ref: str, *, page: Page, sort: str = "-measured_on",
+    store: Store,
+    ref: str,
+    *,
+    page: Page,
+    sort: str = "-measured_on",
 ) -> dict[str, object]:
     """Measurement history, newest first unless another sort is named."""
-    result = scoped_page(store, ref, "horse_measurements", page=page, sort=sort,
-                         allowed=MEASURE_SORTABLE)
+    result = scoped_page(
+        store, ref, "horse_measurements", page=page, sort=sort, allowed=MEASURE_SORTABLE
+    )
     items = result["items"]
     assert isinstance(items, list)
     result["items"] = [present_measurement(row) for row in items]
