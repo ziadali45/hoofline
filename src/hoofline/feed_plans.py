@@ -1,11 +1,4 @@
-"""Per-horse feed plans and idempotent daily feed issue.
-
-A plan moves ``draft -> active -> superseded`` with at most one
-active plan per horse; activating supersedes the previous plan in
-the same transaction. ``issue_day`` is idempotent per
-(plan, date, item) and atomic for the whole day. ``horse_id`` is a
-plain positive integer reference to the parallel horses domain.
-"""
+"""Per-horse feed plans and idempotent daily feed issue."""
 
 from __future__ import annotations
 
@@ -80,16 +73,22 @@ def _validated_plan_items(
         if str(item["ref"]) in seen:
             raise ValidationError("duplicate item in feed plan", detail=str(item["ref"]))
         seen.add(str(item["ref"]))
-        validated.append((
-            item,
-            _qty(qty, "qty_per_day_x100"),
-            require_int(meals, "meals_per_day", minimum=1, maximum=MAX_MEALS_PER_DAY),
-        ))
+        validated.append(
+            (
+                item,
+                _qty(qty, "qty_per_day_x100"),
+                require_int(meals, "meals_per_day", minimum=1, maximum=MAX_MEALS_PER_DAY),
+            )
+        )
     return validated
 
 
 def create_plan(
-    store: Store, *, actor: str, horse_id: int, effective_from: str,
+    store: Store,
+    *,
+    actor: str,
+    horse_id: int,
+    effective_from: str,
     items: list[PlanItemInput],
 ) -> dict[str, object]:
     """Create a draft feed plan for a horse (plain integer horse ref)."""
@@ -112,9 +111,19 @@ def create_plan(
                 " VALUES (?, ?, ?, ?)",
                 (plan_id, int(str(item["id"])), qty, meals),
             )
-        _audit(conn, who, "feed.plan.create", "feed_plan", ref,
-               {"horse_id": horse, "effective_from": effective,
-                "items": [str(i[0]["ref"]) for i in validated]}, stamp)
+        _audit(
+            conn,
+            who,
+            "feed.plan.create",
+            "feed_plan",
+            ref,
+            {
+                "horse_id": horse,
+                "effective_from": effective,
+                "items": [str(i[0]["ref"]) for i in validated],
+            },
+            stamp,
+        )
         return _plan_view_conn(conn, plan_id)
 
 
@@ -130,17 +139,13 @@ def activate_plan(store: Store, *, actor: str, plan_id: int) -> dict[str, object
     who, stamp = require_actor(actor), utc_now_iso()
     checked = require_int(plan_id, "plan_id", minimum=1)
     with store.transaction() as conn:
-        row = conn.execute(
-            "SELECT * FROM feed_plans WHERE id = ?", (checked,)
-        ).fetchone()
+        row = conn.execute("SELECT * FROM feed_plans WHERE id = ?", (checked,)).fetchone()
         if row is None:
             raise NotFoundError("feed plan not found", detail=str(checked))
         plan = dict(row)
-        _check_transition(PLAN_TRANSITIONS, "feed plan",
-                          str(plan["status"]), "active")
+        _check_transition(PLAN_TRANSITIONS, "feed plan", str(plan["status"]), "active")
         previous = conn.execute(
-            "SELECT id, ref FROM feed_plans"
-            " WHERE horse_id = ? AND status = 'active'",
+            "SELECT id, ref FROM feed_plans WHERE horse_id = ? AND status = 'active'",
             (int(str(plan["horse_id"])),),
         ).fetchall()
         for old in previous:
@@ -150,26 +155,43 @@ def activate_plan(store: Store, *, actor: str, plan_id: int) -> dict[str, object
                 " updated_by = ? WHERE id = ?",
                 (stamp, who, int(old[0])),
             )
-            _audit(conn, who, "feed.plan.supersede", "feed_plan",
-                   str(old[1]), {"superseded_by": str(plan["ref"])}, stamp)
+            _audit(
+                conn,
+                who,
+                "feed.plan.supersede",
+                "feed_plan",
+                str(old[1]),
+                {"superseded_by": str(plan["ref"])},
+                stamp,
+            )
         conn.execute(
-            "UPDATE feed_plans SET status = 'active', updated_at = ?,"
-            " updated_by = ? WHERE id = ?",
+            "UPDATE feed_plans SET status = 'active', updated_at = ?, updated_by = ? WHERE id = ?",
             (stamp, who, checked),
         )
-        _audit(conn, who, "feed.plan.activate", "feed_plan",
-               str(plan["ref"]),
-               {"horse_id": int(str(plan["horse_id"]))}, stamp)
+        _audit(
+            conn,
+            who,
+            "feed.plan.activate",
+            "feed_plan",
+            str(plan["ref"]),
+            {"horse_id": int(str(plan["horse_id"]))},
+            stamp,
+        )
         return _plan_view_conn(conn, checked)
 
 
 def set_plan(
-    store: Store, *, actor: str, horse_id: int, effective_from: str,
+    store: Store,
+    *,
+    actor: str,
+    horse_id: int,
+    effective_from: str,
     items: list[PlanItemInput],
 ) -> dict[str, object]:
     """Create and immediately activate a plan (the CLI ``plan set``)."""
-    draft = create_plan(store, actor=actor, horse_id=horse_id,
-                        effective_from=effective_from, items=items)
+    draft = create_plan(
+        store, actor=actor, horse_id=horse_id, effective_from=effective_from, items=items
+    )
     return activate_plan(store, actor=actor, plan_id=int(str(draft["id"])))
 
 
@@ -182,8 +204,12 @@ _PLAN_SORTS = {
 
 
 def list_plans(
-    store: Store, *, page: Page, sort: str = "horse_id",
-    horse_id: int | None = None, status: str | None = None,
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "horse_id",
+    horse_id: int | None = None,
+    status: str | None = None,
 ) -> dict[str, object]:
     """Paged plans with items; optional horse/status exact filters."""
     field, descending = require_sort(sort, tuple(_PLAN_SORTS))
@@ -207,16 +233,22 @@ def list_plans(
 
 
 def _issue_day_line(
-    conn: sqlite3.Connection, *, plan: sqlite3.Row, item_id: int,
-    qty_x100: int, day: str, actor: str, stamp: str,
+    conn: sqlite3.Connection,
+    *,
+    plan: sqlite3.Row,
+    item_id: int,
+    qty_x100: int,
+    day: str,
+    actor: str,
+    stamp: str,
 ) -> tuple[dict[str, object], bool]:
     """One plan line for a day; returns (entry, was_already_issued)."""
-    item = dict(conn.execute(
-        "SELECT * FROM stock_items WHERE id = ?", (item_id,)
-    ).fetchone())
+    item = dict(conn.execute("SELECT * FROM stock_items WHERE id = ?", (item_id,)).fetchone())
     entry: dict[str, object] = {
-        "plan_id": int(plan[0]), "plan_ref": str(plan[1]),
-        "horse_id": int(plan[2]), "item_ref": str(item["ref"]),
+        "plan_id": int(plan[0]),
+        "plan_ref": str(plan[1]),
+        "horse_id": int(plan[2]),
+        "item_ref": str(item["ref"]),
         "qty_x100": qty_x100,
     }
     existing = conn.execute(
@@ -228,10 +260,17 @@ def _issue_day_line(
         entry["movement_id"] = int(existing[0])
         return entry, True
     view = _insert_movement(
-        conn, item=item, kind="issue", qty_x100=-qty_x100,
-        unit_cost_cents=int(str(item["avg_cost_cents"])), actor=actor,
-        at=stamp, note=f"daily feed {day}", horse_id=int(plan[2]),
-        plan_id=int(plan[0]), issue_date=day,
+        conn,
+        item=item,
+        kind="issue",
+        qty_x100=-qty_x100,
+        unit_cost_cents=int(str(item["avg_cost_cents"])),
+        actor=actor,
+        at=stamp,
+        note=f"daily feed {day}",
+        horse_id=int(plan[2]),
+        plan_id=int(plan[0]),
+        issue_date=day,
     )
     entry["movement_id"] = view["id"]
     entry["value_cents"] = -int(str(view["value_cents"]))
@@ -262,14 +301,29 @@ def issue_day(store: Store, *, actor: str, date: str) -> dict[str, object]:
             ).fetchall()
             for line in lines:
                 entry, was = _issue_day_line(
-                    conn, plan=plan, item_id=int(line[0]),
-                    qty_x100=int(line[1]), day=day, actor=who, stamp=stamp,
+                    conn,
+                    plan=plan,
+                    item_id=int(line[0]),
+                    qty_x100=int(line[1]),
+                    day=day,
+                    actor=who,
+                    stamp=stamp,
                 )
                 (already if was else issued).append(entry)
-        _audit(conn, who, "feed.issue_day", "feed_day", day,
-               {"issued": len(issued), "already_issued": len(already)}, stamp)
+        _audit(
+            conn,
+            who,
+            "feed.issue_day",
+            "feed_day",
+            day,
+            {"issued": len(issued), "already_issued": len(already)},
+            stamp,
+        )
     return {
-        "date": day, "issued": issued, "already_issued": already,
-        "issued_count": len(issued), "already_issued_count": len(already),
+        "date": day,
+        "issued": issued,
+        "already_issued": already,
+        "issued_count": len(issued),
+        "already_issued_count": len(already),
         "total_value_cents": sum(int(str(e["value_cents"])) for e in issued),
     }
