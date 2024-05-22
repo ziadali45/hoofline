@@ -67,12 +67,14 @@ def add_box(
             "SELECT id FROM boxes WHERE barn = ? AND name = ?", (clean_barn, clean_name)
         ).fetchone()
         if clash is not None:
-            raise ConflictError(
-                "box already exists in barn", detail=f"{clean_barn}/{clean_name}"
-            )
+            raise ConflictError("box already exists in barn", detail=f"{clean_barn}/{clean_name}")
         values: dict[str, object] = {
-            "ref": ref, "barn": clean_barn, "name": clean_name,
-            "size_m2_x10": size, "kind": clean_kind, "status": "available",
+            "ref": ref,
+            "barn": clean_barn,
+            "name": clean_name,
+            "size_m2_x10": size,
+            "kind": clean_kind,
+            "status": "available",
         }
         try:
             box_id = insert_row(conn, "boxes", values, who)
@@ -167,12 +169,14 @@ def set_box_status(
                     "box has a current or future assignment",
                     detail=f"assignment {blocker[0]}",
                 )
-        conn.execute(
-            "UPDATE boxes SET status = ? WHERE id = ?", (clean_target, box["id"])
-        )
+        conn.execute("UPDATE boxes SET status = ? WHERE id = ?", (clean_target, box["id"]))
         touch(conn, "boxes", int(str(box["id"])), who)
         audit(
-            conn, who, f"box.{clean_target}", "box", int(str(box["id"])),
+            conn,
+            who,
+            f"box.{clean_target}",
+            "box",
+            int(str(box["id"])),
             {"from": box["status"], "to": clean_target},
         )
         return fetch_one(conn, "boxes", int(str(box["id"])), "box")
