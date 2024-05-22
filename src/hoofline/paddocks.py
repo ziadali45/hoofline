@@ -58,14 +58,16 @@ def add_paddock(
     clean_surface = require_choice(surface, "surface", PADDOCK_SURFACES)
     ref = new_reference("PAD")
     with store.transaction() as conn:
-        clash = conn.execute(
-            "SELECT id FROM paddocks WHERE name = ?", (clean_name,)
-        ).fetchone()
+        clash = conn.execute("SELECT id FROM paddocks WHERE name = ?", (clean_name,)).fetchone()
         if clash is not None:
             raise ConflictError("paddock already exists", detail=clean_name)
         values: dict[str, object] = {
-            "ref": ref, "name": clean_name, "area_m2": area,
-            "capacity_horses": capacity, "surface": clean_surface, "status": "open",
+            "ref": ref,
+            "name": clean_name,
+            "area_m2": area,
+            "capacity_horses": capacity,
+            "surface": clean_surface,
+            "status": "open",
         }
         try:
             paddock_id = insert_row(conn, "paddocks", values, who)
@@ -110,8 +112,13 @@ def list_paddocks(
         " WHERE g.paddock_id = paddocks.id AND g.status = 'active') AS member_horses"
     )
     return list_page(
-        store, "paddocks", page=page, sort=sort,
-        where=" AND ".join(clauses), params=tuple(params), columns=columns,
+        store,
+        "paddocks",
+        page=page,
+        sort=sort,
+        where=" AND ".join(clauses),
+        params=tuple(params),
+        columns=columns,
     )
 
 
@@ -128,25 +135,24 @@ def set_paddock_status(
     clean_target = require_choice(target, "status", PADDOCK_STATUSES)
     with store.transaction() as conn:
         paddock = fetch_one(conn, "paddocks", require_id(paddock_id, "paddock_id"), "paddock")
-        require_transition(
-            "paddock", str(paddock["status"]), clean_target, PADDOCK_TRANSITIONS
-        )
+        require_transition("paddock", str(paddock["status"]), clean_target, PADDOCK_TRANSITIONS)
         if clean_target == "retired":
             blocker = conn.execute(
-                "SELECT id FROM turnout_groups WHERE paddock_id = ?"
-                " AND status = 'active' LIMIT 1",
+                "SELECT id FROM turnout_groups WHERE paddock_id = ? AND status = 'active' LIMIT 1",
                 (paddock["id"],),
             ).fetchone()
             if blocker is not None:
                 raise ConflictError(
                     "paddock has an active turnout group", detail=f"group {blocker[0]}"
                 )
-        conn.execute(
-            "UPDATE paddocks SET status = ? WHERE id = ?", (clean_target, paddock["id"])
-        )
+        conn.execute("UPDATE paddocks SET status = ? WHERE id = ?", (clean_target, paddock["id"]))
         touch(conn, "paddocks", int(str(paddock["id"])), who)
         audit(
-            conn, who, f"paddock.{clean_target}", "paddock", int(str(paddock["id"])),
+            conn,
+            who,
+            f"paddock.{clean_target}",
+            "paddock",
+            int(str(paddock["id"])),
             {"from": paddock["status"], "to": clean_target},
         )
         return fetch_one(conn, "paddocks", int(str(paddock["id"])), "paddock")
