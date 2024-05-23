@@ -36,16 +36,13 @@ GROUP_TRANSITIONS: dict[str, tuple[str, ...]] = {"active": ("archived",), "archi
 
 def _members(conn: sqlite3.Connection, group_id: int) -> list[int]:
     rows = conn.execute(
-        "SELECT horse_id FROM turnout_group_members WHERE group_id = ?"
-        " ORDER BY horse_id",
+        "SELECT horse_id FROM turnout_group_members WHERE group_id = ? ORDER BY horse_id",
         (group_id,),
     ).fetchall()
     return [int(row[0]) for row in rows]
 
 
-def create_group(
-    store: Store, *, actor: str, name: str, paddock_id: int
-) -> dict[str, object]:
+def create_group(store: Store, *, actor: str, name: str, paddock_id: int) -> dict[str, object]:
     """Create an empty active group on an open paddock."""
     who = require_actor(actor)
     clean_name = require_text(name, "name", max_length=120)
@@ -62,11 +59,19 @@ def create_group(
         if clash is not None:
             raise ConflictError("turnout group already exists", detail=clean_name)
         group_id = insert_row(
-            conn, "turnout_groups",
-            {"name": clean_name, "paddock_id": paddock["id"], "status": "active"}, who,
+            conn,
+            "turnout_groups",
+            {"name": clean_name, "paddock_id": paddock["id"], "status": "active"},
+            who,
         )
-        audit(conn, who, "turnout.group_create", "turnout_group", group_id,
-              {"paddock_id": paddock["id"]})
+        audit(
+            conn,
+            who,
+            "turnout.group_create",
+            "turnout_group",
+            group_id,
+            {"paddock_id": paddock["id"]},
+        )
         group = fetch_one(conn, "turnout_groups", group_id, "group")
         group["horse_ids"] = []
         return group
@@ -90,9 +95,7 @@ def _active_group(conn: sqlite3.Connection, group_id: int) -> dict[str, object]:
     return group
 
 
-def add_horse(
-    store: Store, *, actor: str, group_id: int, horse_id: int
-) -> dict[str, object]:
+def add_horse(store: Store, *, actor: str, group_id: int, horse_id: int) -> dict[str, object]:
     """Add one horse to a group, enforcing paddock capacity.
 
     The member count, duplicate check, and insert share one
@@ -118,15 +121,19 @@ def add_horse(
             (group["id"], horse, utc_now_iso(), who),
         )
         touch(conn, "turnout_groups", int(str(group["id"])), who)
-        audit(conn, who, "turnout.add_horse", "turnout_group", int(str(group["id"])),
-              {"horse_id": horse})
+        audit(
+            conn,
+            who,
+            "turnout.add_horse",
+            "turnout_group",
+            int(str(group["id"])),
+            {"horse_id": horse},
+        )
         group["horse_ids"] = sorted([*members, horse])
         return group
 
 
-def remove_horse(
-    store: Store, *, actor: str, group_id: int, horse_id: int
-) -> dict[str, object]:
+def remove_horse(store: Store, *, actor: str, group_id: int, horse_id: int) -> dict[str, object]:
     """Remove one horse from an active group."""
     who = require_actor(actor)
     horse = require_horse_id(horse_id)
@@ -139,8 +146,14 @@ def remove_horse(
         if cursor.rowcount == 0:
             raise NotFoundError("horse is not in group", detail=str(horse))
         touch(conn, "turnout_groups", int(str(group["id"])), who)
-        audit(conn, who, "turnout.remove_horse", "turnout_group", int(str(group["id"])),
-              {"horse_id": horse})
+        audit(
+            conn,
+            who,
+            "turnout.remove_horse",
+            "turnout_group",
+            int(str(group["id"])),
+            {"horse_id": horse},
+        )
         group["horse_ids"] = _members(conn, int(str(group["id"])))
         return group
 
@@ -152,17 +165,14 @@ def archive_group(store: Store, *, actor: str, group_id: int) -> dict[str, objec
         group = fetch_one(conn, "turnout_groups", require_id(group_id, "group_id"), "group")
         require_transition("group", str(group["status"]), "archived", GROUP_TRANSITIONS)
         open_session = conn.execute(
-            "SELECT id FROM turnout_sessions WHERE group_id = ? AND status = 'out'"
-            " LIMIT 1",
+            "SELECT id FROM turnout_sessions WHERE group_id = ? AND status = 'out' LIMIT 1",
             (group["id"],),
         ).fetchone()
         if open_session is not None:
             raise ConflictError(
                 "group has a session still out", detail=f"session {open_session[0]}"
             )
-        conn.execute(
-            "UPDATE turnout_groups SET status = 'archived' WHERE id = ?", (group["id"],)
-        )
+        conn.execute("UPDATE turnout_groups SET status = 'archived' WHERE id = ?", (group["id"],))
         touch(conn, "turnout_groups", int(str(group["id"])), who)
         audit(conn, who, "turnout.group_archive", "turnout_group", int(str(group["id"])), {})
         group = fetch_one(conn, "turnout_groups", int(str(group["id"])), "group")
@@ -192,6 +202,11 @@ def list_groups(
         " WHERE group_id = turnout_groups.id) AS member_count"
     )
     return list_page(
-        store, "turnout_groups", page=page, sort=sort,
-        where=" AND ".join(clauses), params=tuple(params), columns=columns,
+        store,
+        "turnout_groups",
+        page=page,
+        sort=sort,
+        where=" AND ".join(clauses),
+        params=tuple(params),
+        columns=columns,
     )
