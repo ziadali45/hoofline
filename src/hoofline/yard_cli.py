@@ -46,8 +46,9 @@ def _box_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> Non
     _actor(add)
     add.add_argument("--barn", required=True)
     add.add_argument("--name", required=True)
-    add.add_argument("--size-m2-x10", type=int, required=True,
-                     help="floor area in m2 x10 (144 = 14.4 m2)")
+    add.add_argument(
+        "--size-m2-x10", type=int, required=True, help="floor area in m2 x10 (144 = 14.4 m2)"
+    )
     add.add_argument("--kind", choices=BOX_KINDS, required=True)
     listing = actions.add_parser("list", help="list boxes with occupancy")
     _list_args(listing, "barn")
@@ -63,8 +64,9 @@ def _box_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> Non
     assign.add_argument("--horse-id", type=int, required=True)
     assign.add_argument("--from-date", required=True)
     assign.add_argument("--to-date")
-    assign.add_argument("--horse-isolation", action="store_true",
-                        help="assert the horse has the isolation flag")
+    assign.add_argument(
+        "--horse-isolation", action="store_true", help="assert the horse has the isolation flag"
+    )
     unassign = actions.add_parser("unassign", help="end an assignment")
     _actor(unassign)
     unassign.add_argument("--assignment-id", type=int, required=True)
@@ -202,7 +204,8 @@ def render_payload(payload: dict[str, object]) -> str:
     if isinstance(items, list):
         lines = [
             " ".join(f"{key}={_render_value(value)}" for key, value in item.items())
-            if isinstance(item, dict) else str(item)
+            if isinstance(item, dict)
+            else str(item)
             for item in items
         ]
         lines.append(
