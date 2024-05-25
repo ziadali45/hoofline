@@ -36,37 +36,65 @@ def _page(args: argparse.Namespace) -> Page:
 
 BOX_HANDLERS: dict[str, Handler] = {
     "add": lambda store, args: add_box(
-        store, actor=args.actor, barn=args.barn, name=args.name,
-        size_m2_x10=args.size_m2_x10, kind=args.kind,
+        store,
+        actor=args.actor,
+        barn=args.barn,
+        name=args.name,
+        size_m2_x10=args.size_m2_x10,
+        kind=args.kind,
     ),
     "list": lambda store, args: list_boxes(
-        store, page=_page(args), sort=args.sort, status=args.status,
-        barn=args.barn, kind=args.kind, on_date=args.on_date,
+        store,
+        page=_page(args),
+        sort=args.sort,
+        status=args.status,
+        barn=args.barn,
+        kind=args.kind,
+        on_date=args.on_date,
     ),
     "show": lambda store, args: get_box(store, args.id),
     "assign": lambda store, args: assign_box(
-        store, actor=args.actor, box_id=args.box_id, horse_id=args.horse_id,
-        from_date=args.from_date, to_date=args.to_date,
+        store,
+        actor=args.actor,
+        box_id=args.box_id,
+        horse_id=args.horse_id,
+        from_date=args.from_date,
+        to_date=args.to_date,
         horse_isolation=args.horse_isolation,
     ),
     "unassign": lambda store, args: unassign_box(
-        store, actor=args.actor, assignment_id=args.assignment_id,
+        store,
+        actor=args.actor,
+        assignment_id=args.assignment_id,
         to_date=args.to_date,
     ),
     "assignments": lambda store, args: list_assignments(
-        store, page=_page(args), sort=args.sort, box_id=args.box_id,
-        horse_id=args.horse_id, status=args.status,
+        store,
+        page=_page(args),
+        sort=args.sort,
+        box_id=args.box_id,
+        horse_id=args.horse_id,
+        status=args.status,
     ),
     "maintenance": lambda store, args: set_box_status(
-        store, actor=args.actor, box_id=args.id, target="maintenance",
+        store,
+        actor=args.actor,
+        box_id=args.id,
+        target="maintenance",
         on_date=args.on_date,
     ),
     "reopen": lambda store, args: set_box_status(
-        store, actor=args.actor, box_id=args.id, target="available",
+        store,
+        actor=args.actor,
+        box_id=args.id,
+        target="available",
         on_date=args.on_date,
     ),
     "retire": lambda store, args: set_box_status(
-        store, actor=args.actor, box_id=args.id, target="retired",
+        store,
+        actor=args.actor,
+        box_id=args.id,
+        target="retired",
         on_date=args.on_date,
     ),
 }
@@ -74,11 +102,18 @@ BOX_HANDLERS: dict[str, Handler] = {
 
 PADDOCK_HANDLERS: dict[str, Handler] = {
     "add": lambda store, args: add_paddock(
-        store, actor=args.actor, name=args.name, area_m2=args.area_m2,
-        capacity_horses=args.capacity_horses, surface=args.surface,
+        store,
+        actor=args.actor,
+        name=args.name,
+        area_m2=args.area_m2,
+        capacity_horses=args.capacity_horses,
+        surface=args.surface,
     ),
     "list": lambda store, args: list_paddocks(
-        store, page=_page(args), sort=args.sort, status=args.status,
+        store,
+        page=_page(args),
+        sort=args.sort,
+        status=args.status,
         surface=args.surface,
     ),
     "show": lambda store, args: get_paddock(store, args.id),
@@ -98,7 +133,10 @@ GROUP_HANDLERS: dict[str, Handler] = {
         store, actor=args.actor, name=args.name, paddock_id=args.paddock_id
     ),
     "list": lambda store, args: list_groups(
-        store, page=_page(args), sort=args.sort, paddock_id=args.paddock_id,
+        store,
+        page=_page(args),
+        sort=args.sort,
+        paddock_id=args.paddock_id,
         status=args.status,
     ),
     "show": lambda store, args: get_group(store, args.id),
@@ -108,23 +146,28 @@ GROUP_HANDLERS: dict[str, Handler] = {
     "remove-horse": lambda store, args: remove_horse(
         store, actor=args.actor, group_id=args.group_id, horse_id=args.horse_id
     ),
-    "archive": lambda store, args: archive_group(
-        store, actor=args.actor, group_id=args.id
-    ),
+    "archive": lambda store, args: archive_group(store, actor=args.actor, group_id=args.id),
 }
 
 
 SESSION_HANDLERS: dict[str, Handler] = {
     "out": lambda store, args: turnout_out(
-        store, actor=args.actor, group_id=args.group_id,
-        yard_date=args.date, out_at=args.out_at,
+        store,
+        actor=args.actor,
+        group_id=args.group_id,
+        yard_date=args.date,
+        out_at=args.out_at,
     ),
     "in": lambda store, args: turnout_in(
         store, actor=args.actor, session_id=args.session_id, in_at=args.in_at
     ),
     "list": lambda store, args: list_sessions(
-        store, page=_page(args), sort=args.sort, group_id=args.group_id,
-        yard_date=args.date, status=args.status,
+        store,
+        page=_page(args),
+        sort=args.sort,
+        group_id=args.group_id,
+        yard_date=args.date,
+        status=args.status,
     ),
     "show": lambda store, args: get_session(store, args.id),
 }
