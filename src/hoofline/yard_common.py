@@ -151,9 +151,7 @@ def get_by_id(store: Store, table: str, record_id: int, label: str) -> dict[str,
     return row
 
 
-def insert_row(
-    conn: sqlite3.Connection, table: str, values: dict[str, object], actor: str
-) -> int:
+def insert_row(conn: sqlite3.Connection, table: str, values: dict[str, object], actor: str) -> int:
     """Insert one row plus meta columns; returns the new id.
 
     Column names are internal constants from service code; every
