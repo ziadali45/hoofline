@@ -10,9 +10,7 @@ from hoofline.store import Store
 
 
 def _box(store: Store, name: str = "B1", kind: str = "standard") -> dict[str, object]:
-    return add_box(
-        store, actor="sam", barn="North", name=name, size_m2_x10=144, kind=kind
-    )
+    return add_box(store, actor="sam", barn="North", name=name, size_m2_x10=144, kind=kind)
 
 
 def test_add_box_ref_and_defaults(yard_store: Store) -> None:
@@ -44,12 +42,13 @@ def test_add_box_duplicate_barn_name_conflicts(yard_store: Store) -> None:
         ({"kind": "luxury"}, "kind"),
     ],
 )
-def test_add_box_validation(
-    yard_store: Store, kwargs: dict[str, object], match: str
-) -> None:
+def test_add_box_validation(yard_store: Store, kwargs: dict[str, object], match: str) -> None:
     base: dict[str, object] = {
-        "actor": "sam", "barn": "North", "name": "B1",
-        "size_m2_x10": 144, "kind": "standard",
+        "actor": "sam",
+        "barn": "North",
+        "name": "B1",
+        "size_m2_x10": 144,
+        "kind": "standard",
     }
     with pytest.raises(ValidationError, match=match):
         add_box(yard_store, **{**base, **kwargs})  # type: ignore[arg-type]
@@ -74,16 +73,26 @@ def test_maintenance_blocked_by_assignment(yard_store: Store) -> None:
     box = _box(yard_store)
     box_id = int(str(box["id"]))
     assign_box(
-        yard_store, actor="sam", box_id=box_id, horse_id=7,
-        from_date="2027-01-01", to_date="2027-02-01",
+        yard_store,
+        actor="sam",
+        box_id=box_id,
+        horse_id=7,
+        from_date="2027-01-01",
+        to_date="2027-02-01",
     )
     with pytest.raises(ConflictError, match="current or future"):
         set_box_status(
-            yard_store, actor="sam", box_id=box_id, target="maintenance",
+            yard_store,
+            actor="sam",
+            box_id=box_id,
+            target="maintenance",
             on_date="2027-01-15",
         )
     moved = set_box_status(  # after the assignment ends, allowed again
-        yard_store, actor="sam", box_id=box_id, target="maintenance",
+        yard_store,
+        actor="sam",
+        box_id=box_id,
+        target="maintenance",
         on_date="2027-02-01",
     )
     assert moved["status"] == "maintenance"
@@ -92,8 +101,12 @@ def test_maintenance_blocked_by_assignment(yard_store: Store) -> None:
 def test_list_boxes_occupancy_and_filters(yard_store: Store) -> None:
     first, second = _box(yard_store, "B1"), _box(yard_store, "B2")
     assign_box(
-        yard_store, actor="sam", box_id=int(str(first["id"])), horse_id=7,
-        from_date="2027-01-01", to_date="2027-02-01",
+        yard_store,
+        actor="sam",
+        box_id=int(str(first["id"])),
+        horse_id=7,
+        from_date="2027-01-01",
+        to_date="2027-02-01",
     )
     page = list_boxes(yard_store, page=Page(limit=10), on_date="2027-01-15")
     items = page["items"]
