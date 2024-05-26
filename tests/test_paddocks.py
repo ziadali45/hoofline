@@ -10,8 +10,9 @@ from hoofline.turnout import create_group
 
 
 def _paddock(store: Store, name: str = "Top Field", capacity: int = 4) -> dict[str, object]:
-    return add_paddock(store, actor="sam", name=name, area_m2=8000,
-                       capacity_horses=capacity, surface="grass")
+    return add_paddock(
+        store, actor="sam", name=name, area_m2=8000, capacity_horses=capacity, surface="grass"
+    )
 
 
 def test_add_paddock_ref_and_defaults(yard_store: Store) -> None:
@@ -37,12 +38,13 @@ def test_add_paddock_duplicate_name_conflicts(yard_store: Store) -> None:
         ({"surface": "concrete"}, "surface"),
     ],
 )
-def test_add_paddock_validation(
-    yard_store: Store, kwargs: dict[str, object], match: str
-) -> None:
+def test_add_paddock_validation(yard_store: Store, kwargs: dict[str, object], match: str) -> None:
     base: dict[str, object] = {
-        "actor": "sam", "name": "Top", "area_m2": 8000,
-        "capacity_horses": 4, "surface": "grass",
+        "actor": "sam",
+        "name": "Top",
+        "area_m2": 8000,
+        "capacity_horses": 4,
+        "surface": "grass",
     }
     with pytest.raises(ValidationError, match=match):
         add_paddock(yard_store, **{**base, **kwargs})  # type: ignore[arg-type]
@@ -50,14 +52,11 @@ def test_add_paddock_validation(
 
 def test_paddock_rest_reopen_retire(yard_store: Store) -> None:
     paddock_id = int(str(_paddock(yard_store)["id"]))
-    rested = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
-                                target="resting")
+    rested = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="resting")
     assert rested["status"] == "resting"
-    reopened = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
-                                  target="open")
+    reopened = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="open")
     assert reopened["status"] == "open"
-    retired = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
-                                 target="retired")
+    retired = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="retired")
     assert retired["status"] == "retired"
     with pytest.raises(ConflictError, match="retired to open"):
         set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="open")
@@ -67,8 +66,7 @@ def test_retire_blocked_by_active_group(yard_store: Store) -> None:
     paddock_id = int(str(_paddock(yard_store)["id"]))
     create_group(yard_store, actor="sam", name="Morning", paddock_id=paddock_id)
     with pytest.raises(ConflictError, match="active turnout group"):
-        set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
-                           target="retired")
+        set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="retired")
     page = list_paddocks(yard_store, page=Page())
     items = page["items"]
     assert isinstance(items, list)
