@@ -123,3 +123,47 @@ def test_stock_cli_error_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixtur
     code = main(_plan_argv(db, "bogus"))
     assert code == 2
     capsys.readouterr()
+
+
+def test_remaining_stock_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db, ref = _seeded(capsys, tmp_path)
+    shown = _run(capsys, db, "stock", "item", "show", ref)
+    assert shown["name"] == "Oats"
+    wasted = _run(
+        capsys,
+        db,
+        "stock",
+        "waste",
+        ref,
+        "--actor",
+        "sam",
+        "--qty-x100",
+        "100",
+        "--note",
+        "mould",
+    )
+    assert wasted["on_hand_x100"] == 1900
+    adjusted = _run(
+        capsys,
+        db,
+        "stock",
+        "adjust",
+        ref,
+        "--actor",
+        "sam",
+        "--delta-x100",
+        "-400",
+        "--note",
+        "spillage",
+    )
+    assert adjusted["on_hand_x100"] == 1500
+    counted = _run(
+        capsys,
+        db,
+        "stock",
+        "count",
+        ref,
+        "--actor",
+        "sam",
+        "--counted-qty-x100",
+        "500",
