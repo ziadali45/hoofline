@@ -167,3 +167,46 @@ def test_remaining_stock_commands(tmp_path: Path, capsys: pytest.CaptureFixture[
         "sam",
         "--counted-qty-x100",
         "500",
+    )
+    assert counted["variance_x100"] == -1000
+    counts = _run(capsys, db, "stock", "counts", ref)
+    assert counts["total"] == 1
+    reorder = _run(capsys, db, "stock", "reorder")
+    assert [i["ref"] for i in reorder["items"]] == [ref]
+    movements = _run(capsys, db, "stock", "movements", ref, "--kind", "adjustment")
+    assert movements["total"] == 2
+    stopped = _run(capsys, db, "stock", "item", "discontinue", ref, "--actor", "sam")
+    assert stopped["status"] == "discontinued"
+
+
+def test_plan_create_activate_list_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db, ref = _seeded(capsys, tmp_path)
+    draft = _run(
+        capsys,
+        db,
+        "feed",
+        "plan",
+        "create",
+        "--actor",
+        "sam",
+        "--horse-id",
+        "7",
+        "--effective-from",
+        "2026-01-01",
+        "--item",
+        f"{ref}:100:1",
+    )
+    assert draft["status"] == "draft"
+    active = _run(
+        capsys,
+        db,
+        "feed",
+        "plan",
+        "activate",
+        str(draft["id"]),
+        "--actor",
+        "sam",
+    )
+    assert active["status"] == "active"
+    listed = _run(capsys, db, "feed", "plan", "list", "--status", "active")
+    assert listed["total"] == 1
