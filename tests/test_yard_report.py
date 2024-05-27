@@ -10,16 +10,20 @@ from hoofline.yard_report import occupancy, yard_health, yard_metrics
 
 
 def _seed(store: Store) -> None:
-    first = add_box(store, actor="sam", barn="North", name="B1",
-                    size_m2_x10=144, kind="standard")
-    add_box(store, actor="sam", barn="North", name="B2",
-            size_m2_x10=144, kind="standard")
-    third = add_box(store, actor="sam", barn="North", name="B3",
-                    size_m2_x10=144, kind="standard")
-    set_box_status(store, actor="sam", box_id=int(str(third["id"])),
-                   target="maintenance", on_date="2027-01-01")
-    assign_box(store, actor="sam", box_id=int(str(first["id"])), horse_id=7,
-               from_date="2027-01-01", to_date="2027-02-01")
+    first = add_box(store, actor="sam", barn="North", name="B1", size_m2_x10=144, kind="standard")
+    add_box(store, actor="sam", barn="North", name="B2", size_m2_x10=144, kind="standard")
+    third = add_box(store, actor="sam", barn="North", name="B3", size_m2_x10=144, kind="standard")
+    set_box_status(
+        store, actor="sam", box_id=int(str(third["id"])), target="maintenance", on_date="2027-01-01"
+    )
+    assign_box(
+        store,
+        actor="sam",
+        box_id=int(str(first["id"])),
+        horse_id=7,
+        from_date="2027-01-01",
+        to_date="2027-02-01",
+    )
 
 
 def test_occupancy_counts_and_bp(yard_store: Store) -> None:
@@ -42,13 +46,20 @@ def test_occupancy_no_available_boxes_bp_none(yard_store: Store) -> None:
 
 def test_metrics_and_health_ok(yard_store: Store) -> None:
     _seed(yard_store)
-    paddock = add_paddock(yard_store, actor="sam", name="Top", area_m2=8000,
-                          capacity_horses=4, surface="grass")
-    group = create_group(yard_store, actor="sam", name="Morning",
-                         paddock_id=int(str(paddock["id"])))
+    paddock = add_paddock(
+        yard_store, actor="sam", name="Top", area_m2=8000, capacity_horses=4, surface="grass"
+    )
+    group = create_group(
+        yard_store, actor="sam", name="Morning", paddock_id=int(str(paddock["id"]))
+    )
     add_horse(yard_store, actor="sam", group_id=int(str(group["id"])), horse_id=9)
-    turnout_out(yard_store, actor="sam", group_id=int(str(group["id"])),
-                yard_date="2027-01-15", out_at="2027-01-15T08:00:00Z")
+    turnout_out(
+        yard_store,
+        actor="sam",
+        group_id=int(str(group["id"])),
+        yard_date="2027-01-15",
+        out_at="2027-01-15T08:00:00Z",
+    )
     metrics = yard_metrics(yard_store)
     counters = metrics["counters"]
     assert isinstance(counters, dict)
