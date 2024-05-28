@@ -77,7 +77,11 @@ src/hoofline/
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation block 1-9)
   observability.py  structlog logging, metrics, health checks
-  feed.py           feed/hay/bedding stock, plans, counts (35-39)
+  stock.py          stock items and shared helpers (35-39)
+  stock_movements.py  movement ledger, on-hand, reorder
+  feed_plans.py     per-horse plans and daily issue
+  stock_counts.py   stock counts and metrics
+  feed.py           facade re-exporting the stock surface
   feed_cli.py       stock and feed CLI commands
   cli.py            argparse commands and exit-code mapping
 tools/              checks library + duplication/hygiene/secrets CLIs
