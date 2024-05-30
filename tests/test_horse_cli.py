@@ -215,3 +215,41 @@ def test_cli_lists_passport_show_retire_deceased(
     assert run(db, capsys, "horse", "flag", "list", ref, "--active-only")["total"] == 0
     assert run(db, capsys, "horse", "note", "list", ref)["total"] == 0
     assert run(db, capsys, "horse", "retire", ref, "--actor", "mgr")["status"] == "retired"
+
+
+def test_cli_deceased_and_malformed_share(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "yard.db"
+    ref = add_amber(db, capsys)
+    dead = run(
+        db,
+        capsys,
+        "horse",
+        "deceased",
+        ref,
+        "--actor",
+        "mgr",
+        "--on",
+        "2026-12-01",
+        "--note",
+        "colic",
+    )
+    assert dead["status"] == "deceased"
+    code = main(
+        [
+            "--db",
+            str(db),
+            "--json",
+            "horse",
+            "owner",
+            "set-shares",
+            ref,
+            "--actor",
+            "mgr",
+            "--share",
+            "not-a-share",
+        ]
+    )
+    capsys.readouterr()
+    assert code == 2
