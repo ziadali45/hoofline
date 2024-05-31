@@ -41,6 +41,31 @@ def add_amber(db: Path, capsys: pytest.CaptureFixture[str]) -> str:
     return str(horse["ref"])
 
 
+def set_passport_cli(
+    db: Path, capsys: pytest.CaptureFixture[str], ref: str, number: str, chip: str
+) -> dict:
+    return run(
+        db,
+        capsys,
+        "horse",
+        "passport",
+        "set",
+        ref,
+        "--actor",
+        "mgr",
+        "--number",
+        number,
+        "--issuer",
+        "Weatherbys",
+        "--issued-on",
+        "2021-01-10",
+        "--expires-on",
+        "2031-01-09",
+        "--microchip",
+        chip,
+    )
+
+
 def test_cli_add_show_list_owner_passport(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -61,26 +86,7 @@ def test_cli_add_show_list_owner_passport(
         "12:4000",
     )
     assert owners["owners"][0]["share_bp"] == 6000
-    passport = run(
-        db,
-        capsys,
-        "horse",
-        "passport",
-        "set",
-        ref,
-        "--actor",
-        "mgr",
-        "--number",
-        "GB-1",
-        "--issuer",
-        "Weatherbys",
-        "--issued-on",
-        "2021-01-10",
-        "--expires-on",
-        "2031-01-09",
-        "--microchip",
-        "981020031234567",
-    )
+    passport = set_passport_cli(db, capsys, ref, "GB-1", "981020031234567")
     assert passport["microchip"] == "981020031234567"
     shown = run(db, capsys, "horse", "show", ref)
     assert shown["name"] == "Amber"
@@ -190,26 +196,7 @@ def test_cli_lists_passport_show_retire_deceased(
 ) -> None:
     db = tmp_path / "yard.db"
     ref = add_amber(db, capsys)
-    run(
-        db,
-        capsys,
-        "horse",
-        "passport",
-        "set",
-        ref,
-        "--actor",
-        "mgr",
-        "--number",
-        "GB-9",
-        "--issuer",
-        "FEI",
-        "--issued-on",
-        "2021-01-10",
-        "--expires-on",
-        "2031-01-09",
-        "--microchip",
-        "981020031234599",
-    )
+    set_passport_cli(db, capsys, ref, "GB-9", "981020031234599")
     assert run(db, capsys, "horse", "passport", "show", ref)["number"] == "GB-9"
     assert run(db, capsys, "horse", "measure", "list", ref)["total"] == 0
     assert run(db, capsys, "horse", "flag", "list", ref, "--active-only")["total"] == 0
@@ -236,20 +223,19 @@ def test_cli_deceased_and_malformed_share(
         "colic",
     )
     assert dead["status"] == "deceased"
-    code = main(
-        [
-            "--db",
-            str(db),
-            "--json",
-            "horse",
-            "owner",
-            "set-shares",
-            ref,
-            "--actor",
-            "mgr",
-            "--share",
-            "not-a-share",
-        ]
-    )
+    argv = [
+        "--db",
+        str(db),
+        "--json",
+        "horse",
+        "owner",
+        "set-shares",
+        ref,
+        "--share",
+        "bogus-share",
+        "--actor",
+        "office",
+    ]
+    code = main(argv)
     capsys.readouterr()
     assert code == 2
