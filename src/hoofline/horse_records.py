@@ -10,9 +10,6 @@ and a number unique per issuer.
 
 from __future__ import annotations
 
-import sqlite3
-from datetime import date
-
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horses import audit_horse, ensure_not_deceased, fetch_horse, owners_of
 from hoofline.records import utc_now_iso
@@ -30,8 +27,7 @@ def validate_shares(shares: list[Share]) -> list[Share]:
     seen: set[int] = set()
     for entry in shares:
         if not isinstance(entry, tuple) or len(entry) != 3:
-            raise ValidationError("each share is (owner_id, share_bp, is_primary)",
-                                  detail=repr(entry))
+            raise ValidationError("share is (owner_id, share_bp, is_primary)", detail=repr(entry))
         owner_id, share_bp, is_primary = entry
         owner = require_int(owner_id, "owner_id", minimum=1)
         bp = require_int(share_bp, "share_bp", minimum=1, maximum=10000)
@@ -43,8 +39,7 @@ def validate_shares(shares: list[Share]) -> list[Share]:
         cleaned.append((owner, bp, is_primary))
     primaries = sum(1 for _owner, _bp, primary in cleaned if primary)
     if primaries != 1:
-        raise ValidationError("exactly one primary owner is required",
-                              detail=f"{primaries} given")
+        raise ValidationError("exactly one primary owner is required", detail=str(primaries))
     total = sum(bp for _owner, bp, _primary in cleaned)
     if total != 10000:
         raise ValidationError("shares must sum to exactly 10000 bp", detail=str(total))
@@ -82,3 +77,21 @@ def set_shares(
                      "shares": [{"owner_id": o, "share_bp": bp, "is_primary": p}
                                 for o, bp, p in cleaned]}, stamp)
     return owners_of(store, int(str(horse["id"])))
+
+
+def validate_passport(
+    *, number: str, issuer: str, issued_on: str, expires_on: str, microchip: str,
+) -> dict[str, object]:
+    """Passport fields: 15-digit microchip, expiry not before issue."""
+    chip = require_text(microchip, "microchip", max_length=15)
+    if len(chip) != 15 or not chip.isdigit():
+        raise ValidationError("microchip must be exactly 15 digits", detail=chip)
+    issued = parse_iso_date(issued_on, "issued_on")
+    expires = parse_iso_date(expires_on, "expires_on")
+    if expires < issued:
+        raise ValidationError("expires_on is before issued_on", detail=expires)
+    return {
+        "number": require_text(number, "passport number", max_length=MAX_NAME),
+        "issuer": require_text(issuer, "issuer", max_length=MAX_NAME),
+        "issued_on": issued, "expires_on": expires, "microchip": chip,
+    }
