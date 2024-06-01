@@ -125,6 +125,19 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_passports_expiry ON passports (expires_on, horse_id)",
         ),
     ),
+    Migration(
+        18,
+        "horse_measurements",
+        _table(
+            "horse_measurements",
+            "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL REFERENCES horses(id), "
+            "measured_on TEXT NOT NULL, "
+            "weight_kg_x10 INTEGER NOT NULL CHECK (weight_kg_x10 BETWEEN 500 AND 20000), "
+            "condition_score INTEGER NOT NULL CHECK (condition_score BETWEEN 1 AND 9), " + _META,
+            "CREATE INDEX idx_measurements_horse ON horse_measurements "
+            "(horse_id, measured_on DESC, id DESC)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
