@@ -22,11 +22,12 @@ named actor and written to an append-only audit chain.
 
 ## Status
 
-Foundation release `v0.1.0`: package scaffold, typed errors, validated
-configuration, the SQLite store, foundation migrations (users, audit,
-settings), structured logging, metrics, health checks, and the CLI
-skeleton (`init`, `health`, `version`, `healthcheck`). Domain modules
-land in later slices on top of this base.
+Foundation release `v0.1.0` plus owners and contacts (migrations
+10-14): person/business owners with a prospect/active/suspended/
+archived lifecycle, exactly-one-primary contacts per channel,
+addresses, emergency contacts, and pinned notes, all actor-attributed
+and audited. See [docs/owners.md](docs/owners.md). Remaining domain
+modules land in later slices on this base.
 
 ## Quick start
 
@@ -36,8 +37,11 @@ Requires Python 3.10 or newer.
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-hoofline --db yard.db init
+hoofline --db yard.db init --actor jo
 hoofline --db yard.db health
+hoofline --db yard.db owner add --actor jo --kind person \
+  --display-name "Sam Reed" --status active
+hoofline --db yard.db owner list
 hoofline version
 ```
 
@@ -68,14 +72,18 @@ src/hoofline/
   config.py         HOOFLINE_* environment configuration
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
-  schema/           numbered migrations (foundation block 1-9)
+  schema/           numbered migrations (foundation 1-9, owners 10-14)
+  owners.py         owner lifecycle, listing, obligation guard
+  owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
   cli.py            argparse commands and exit-code mapping
+  cli_owners.py     the `owner` command group
 tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
+docs/               per-domain operator guides
 ```
 
-Domain modules (owners, horses, livery, feed, visits, lessons,
+Remaining domain modules (horses, livery, feed, visits, lessons,
 rotas, transport, competitions, tack, billing, reports) land as
 services above this foundation, each with its own migration block.
 
