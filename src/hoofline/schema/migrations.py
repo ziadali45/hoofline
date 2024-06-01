@@ -97,6 +97,21 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_horses_name ON horses (name, id)",
         ),
     ),
+    Migration(
+        16,
+        "horse_owners",
+        _table(
+            "horse_owners",
+            "horse_id INTEGER NOT NULL REFERENCES horses(id), "
+            "owner_id INTEGER NOT NULL CHECK (owner_id > 0), "
+            "share_bp INTEGER NOT NULL CHECK (share_bp BETWEEN 1 AND 10000), "
+            "is_primary INTEGER NOT NULL CHECK (is_primary IN (0, 1)), " + _META + ", "
+            "PRIMARY KEY (horse_id, owner_id)",
+            "CREATE UNIQUE INDEX idx_horse_owners_primary ON horse_owners (horse_id) "
+            "WHERE is_primary = 1",
+            "CREATE INDEX idx_horse_owners_owner ON horse_owners (owner_id, horse_id)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
