@@ -28,6 +28,7 @@ from hoofline.records import utc_now_iso
 from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor
+from hoofline.yard_cli import YARD_COMMANDS, register_yard_commands, run_yard_command
 
 Result = tuple[dict[str, object], str, int]
 
@@ -44,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("version", help="print the Hoofline version")
     add_owner_commands(sub)
     register_horse_commands(sub)
+    register_yard_commands(sub)
     return parser
 
 
@@ -132,6 +134,17 @@ def _cmd_owner(args: argparse.Namespace) -> Result:
     return result
 
 
+def _cmd_yard(args: argparse.Namespace) -> Result:
+    """Yard domain commands; migrations apply idempotently first."""
+    _, store = _configured_store(args, args.command)
+    actor = getattr(args, "actor", None)
+    if actor:
+        bind_context(actor=actor)
+    with store:
+        apply_migrations(store)
+        return run_yard_command(store, args)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
@@ -142,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
         "version": _cmd_version,
         "owner": lambda: _cmd_owner(args),
         "horse": lambda: _cmd_horse(args),
+        **{name: (lambda: _cmd_yard(args)) for name in YARD_COMMANDS},
     }
     try:
         handler = handlers.get(args.command)

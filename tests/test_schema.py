@@ -19,7 +19,7 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
         tables = {
             r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert SCHEMA_VERSION == 19
+        assert SCHEMA_VERSION == 24
         assert {
             "users",
             "audit_log",
@@ -36,6 +36,13 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "horse_measurements",
             "horse_notes",
             "horse_flags",
+            "boxes",
+            "paddocks",
+            "box_assignments",
+            "turnout_groups",
+            "turnout_group_members",
+            "turnout_sessions",
+            "turnout_session_horses",
         } <= tables
 
 

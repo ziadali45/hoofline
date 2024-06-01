@@ -19,9 +19,13 @@ def test_health_ok_after_init(yard_store: Store) -> None:
         "owners",
         "horses",
         "disk",
+        "yard",
     }
-    assert report["metrics"] == {"counters": {}, "durations": {}}
     assert all(check["status"] == "ok" for check in checks)
+    yard = report["yard"]
+    assert isinstance(yard, dict) and yard["status"] == "ok"
+    metrics = report["metrics"]
+    assert isinstance(metrics, dict) and "yard_boxes_total" in metrics["counters"]
 
 
 def test_health_reports_uninitialized_schema(tmp_path: Path) -> None:

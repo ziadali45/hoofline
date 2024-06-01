@@ -1,0 +1,182 @@
+"""Boxes (stables): creation, listing with derived occupancy, status.
+
+Stored box status is ``available | maintenance | retired``;
+``occupied`` is derived from an assignment covering a given date, so
+future and past assignments never corrupt the stored state. The
+design state machine reads: available -> occupied (derived) ->
+available, available -> maintenance -> available, available ->
+retired (terminal). Assignments themselves live in
+:mod:`hoofline.assignments`.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from hoofline.errors import ConflictError
+from hoofline.records import Page, new_reference
+from hoofline.store import Store
+from hoofline.validation import (
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_int,
+    require_text,
+)
+from hoofline.yard_common import (
+    audit,
+    fetch_by_ref,
+    fetch_one,
+    get_by_id,
+    insert_row,
+    list_page,
+    require_id,
+    require_transition,
+    touch,
+    yard_today,
+)
+
+BOX_KINDS = ("standard", "foaling", "isolation")
+BOX_STATUSES = ("available", "maintenance", "retired")
+BOX_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "available": ("maintenance", "retired"),
+    "maintenance": ("available",),
+    "retired": (),
+}
+MIN_SIZE_X10, MAX_SIZE_X10 = 50, 1000
+
+
+def add_box(
+    store: Store,
+    *,
+    actor: str,
+    barn: str,
+    name: str,
+    size_m2_x10: int,
+    kind: str,
+) -> dict[str, object]:
+    """Create an available box; barn+name must be unique."""
+    who = require_actor(actor)
+    clean_barn = require_text(barn, "barn", max_length=120)
+    clean_name = require_text(name, "name", max_length=120)
+    size = require_int(size_m2_x10, "size_m2_x10", minimum=MIN_SIZE_X10, maximum=MAX_SIZE_X10)
+    clean_kind = require_choice(kind, "kind", BOX_KINDS)
+    ref = new_reference("BOX")
+    with store.transaction() as conn:
+        clash = conn.execute(
+            "SELECT id FROM boxes WHERE barn = ? AND name = ?", (clean_barn, clean_name)
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError("box already exists in barn", detail=f"{clean_barn}/{clean_name}")
+        values: dict[str, object] = {
+            "ref": ref,
+            "barn": clean_barn,
+            "name": clean_name,
+            "size_m2_x10": size,
+            "kind": clean_kind,
+            "status": "available",
+        }
+        try:
+            box_id = insert_row(conn, "boxes", values, who)
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("box reference or name clash", detail=str(exc)) from None
+        audit(conn, who, "box.add", "box", box_id, {"ref": ref, "kind": clean_kind})
+        return fetch_one(conn, "boxes", box_id, "box")
+
+
+def get_box(store: Store, box_id: int) -> dict[str, object]:
+    """Fetch one box by id."""
+    return get_by_id(store, "boxes", require_id(box_id, "box_id"), "box")
+
+
+def get_box_by_ref(store: Store, ref: str) -> dict[str, object]:
+    """Fetch one box by its ``BOX-`` reference."""
+    return fetch_by_ref(store, "boxes", require_text(ref, "ref", max_length=20), "box")
+
+
+def list_boxes(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "barn",
+    status: str | None = None,
+    barn: str | None = None,
+    kind: str | None = None,
+    on_date: str | None = None,
+) -> dict[str, object]:
+    """List boxes with the horse occupying each on ``on_date``.
+
+    ``on_date`` defaults to today (UTC); ``occupied_horse_id`` is
+    null when no assignment covers that date.
+    """
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", BOX_STATUSES))
+    if barn is not None:
+        clauses.append("barn = ?")
+        params.append(require_text(barn, "barn", max_length=120))
+    if kind is not None:
+        clauses.append("kind = ?")
+        params.append(require_choice(kind, "kind", BOX_KINDS))
+    columns = (
+        "*, (SELECT horse_id FROM box_assignments WHERE box_id = boxes.id"
+        " AND from_date <= ? AND (to_date IS NULL OR ? < to_date)"
+        " ORDER BY from_date DESC LIMIT 1) AS occupied_horse_id"
+    )
+    return list_page(
+        store,
+        "boxes",
+        page=page,
+        sort=sort,
+        where=" AND ".join(clauses),
+        params=tuple(params),
+        columns=columns,
+        column_params=(day, day),
+    )
+
+
+def set_box_status(
+    store: Store,
+    *,
+    actor: str,
+    box_id: int,
+    target: str,
+    on_date: str | None = None,
+) -> dict[str, object]:
+    """Move a box to maintenance/available/retired.
+
+    Maintenance and retirement are blocked while an assignment
+    covers today or the future (``on_date`` overrides today in
+    tests); the horse must be unassigned first.
+    """
+    who = require_actor(actor)
+    clean_target = require_choice(target, "status", BOX_STATUSES)
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
+    with store.transaction() as conn:
+        box = fetch_one(conn, "boxes", require_id(box_id, "box_id"), "box")
+        require_transition("box", str(box["status"]), clean_target, BOX_TRANSITIONS)
+        if clean_target in ("maintenance", "retired"):
+            blocker = conn.execute(
+                "SELECT id FROM box_assignments WHERE box_id = ?"
+                " AND (to_date IS NULL OR to_date > ?) LIMIT 1",
+                (box["id"], day),
+            ).fetchone()
+            if blocker is not None:
+                raise ConflictError(
+                    "box has a current or future assignment",
+                    detail=f"assignment {blocker[0]}",
+                )
+        conn.execute("UPDATE boxes SET status = ? WHERE id = ?", (clean_target, box["id"]))
+        touch(conn, "boxes", int(str(box["id"])), who)
+        audit(
+            conn,
+            who,
+            f"box.{clean_target}",
+            "box",
+            int(str(box["id"])),
+            {"from": box["status"], "to": clean_target},
+        )
+        return fetch_one(conn, "boxes", int(str(box["id"])), "box")

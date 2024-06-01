@@ -23,7 +23,8 @@ named actor and written to an append-only audit chain.
 ## Status
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
-10-14) and horses and passports (migrations 15-19).
+10-14), horses and passports (migrations 15-19), and stables,
+paddocks, and turnout (migrations 20-24).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -34,8 +35,14 @@ Horses: lifecycle (`expected/resident/away/retired/deceased`),
 ownership shares summing to exactly 10,000 bp, passports with
 15-digit microchips, measurements in kg x10, flags, and notes, under
 `hoofline horse ...`. See [docs/horses.md](docs/horses.md), including
-the plain-integer `owner_id` note (no foreign key yet). Remaining
-domain modules land in later slices on this base.
+the plain-integer `owner_id` note (no foreign key yet).
+
+Yard: boxes with derived occupancy and half-open assignments,
+paddocks with hard horse capacity, turnout groups, and out/in
+sessions with member snapshots, plus occupancy/metrics/health
+reporting. See [docs/yard.md](docs/yard.md); `horse_id` there is a
+plain integer with no foreign key yet. Remaining domain modules land
+in later slices on this base.
 
 ## Quick start
 
@@ -81,7 +88,7 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19)
+                    10-14, horses 15-19, yard 20-24)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -89,6 +96,15 @@ src/hoofline/
   horse_queries.py  horse list/show/stats read paths
   horse_records.py  ownership shares and passports
   horse_care.py     measurements, flags, notes
+  yard_common.py    shared yard helpers (paging, transitions, audit)
+  boxes.py          boxes and derived occupancy
+  assignments.py    horse-to-box assignments, overlap rules
+  paddocks.py       paddocks and capacity
+  turnout.py        turnout groups and membership
+  turnout_sessions.py  turnout out/in sessions
+  yard_report.py    occupancy, metrics, invariant health
+  yard_cli.py       yard argparse wiring and text rendering
+  yard_handlers.py  yard command handlers
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
