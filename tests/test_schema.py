@@ -8,16 +8,18 @@ from hoofline.errors import StorageError
 from hoofline.schema import MIGRATIONS, SCHEMA_VERSION, apply_migrations, current_version
 from hoofline.store import Store
 
+VERSIONS = [migration.version for migration in MIGRATIONS]
+
 
 def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
     with Store(tmp_path / "yard.db") as store:
         assert current_version(store) == 0
-        assert apply_migrations(store) == [m.version for m in MIGRATIONS]
-        assert current_version(store) == MIGRATIONS[-1].version
+        assert apply_migrations(store) == VERSIONS
+        assert current_version(store) == VERSIONS[-1]
         tables = {
             r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert SCHEMA_VERSION == 14
+        assert SCHEMA_VERSION == 19
         assert {
             "users",
             "audit_log",
@@ -28,13 +30,19 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "owner_addresses",
             "emergency_contacts",
             "owner_notes",
+            "horses",
+            "horse_owners",
+            "passports",
+            "horse_measurements",
+            "horse_notes",
+            "horse_flags",
         } <= tables
 
 
 def test_apply_is_idempotent(yard_store: Store) -> None:
     assert apply_migrations(yard_store) == []
     rows = yard_store.query("SELECT version FROM schema_migrations ORDER BY version")
-    assert [row["version"] for row in rows] == [m.version for m in MIGRATIONS]
+    assert [row["version"] for row in rows] == VERSIONS
 
 
 @pytest.mark.parametrize(
