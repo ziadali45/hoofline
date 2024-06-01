@@ -112,6 +112,19 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_horse_owners_owner ON horse_owners (owner_id, horse_id)",
         ),
     ),
+    Migration(
+        17,
+        "passports",
+        _table(
+            "passports",
+            "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL UNIQUE REFERENCES horses(id), "
+            "number TEXT NOT NULL, issuer TEXT NOT NULL, issued_on TEXT NOT NULL, "
+            "expires_on TEXT NOT NULL, "
+            "microchip TEXT NOT NULL UNIQUE CHECK (length(microchip) = 15), " + _META + ", "
+            "UNIQUE (issuer, number), CHECK (expires_on >= issued_on)",
+            "CREATE INDEX idx_passports_expiry ON passports (expires_on, horse_id)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
