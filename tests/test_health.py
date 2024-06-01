@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from hoofline.observability import check_schema, health_report
+from conftest import make_owner
+from hoofline.observability import check_owners, check_schema, health_report
 from hoofline.store import Store
 
 
@@ -12,7 +13,7 @@ def test_health_ok_after_init(yard_store: Store) -> None:
     assert report["version"] == "0.1.0"
     checks = report["checks"]
     assert isinstance(checks, list)
-    assert {check["name"] for check in checks} == {"database", "schema", "disk"}
+    assert {check["name"] for check in checks} == {"database", "schema", "owners", "disk"}
     assert all(check["status"] == "ok" for check in checks)
 
 
@@ -23,3 +24,13 @@ def test_health_reports_uninitialized_schema(tmp_path: Path) -> None:
     assert report["ok"] is False
     assert schema.status == "error"
     assert "not initialized" in schema.detail
+
+
+def test_health_owners_counts_and_unmigrated(yard_store: Store, tmp_path: Path) -> None:
+    assert check_owners(yard_store).detail == "0 owners"
+    make_owner(yard_store)
+    make_owner(yard_store, "Zoe", status="prospect")
+    check = check_owners(yard_store)
+    assert check.status == "ok" and check.detail == "2 owners (active=1, prospect=1)"
+    with Store(tmp_path / "fresh.db") as store:
+        assert check_owners(store).status == "error"

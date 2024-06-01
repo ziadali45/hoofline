@@ -104,3 +104,39 @@ def parse_iso_datetime(value: str, field: str) -> str:
     if not isinstance(parsed, datetime) or parsed.tzinfo is None:
         raise ValidationError(f"{field} must carry a timezone", detail=cleaned)
     return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def require_email(value: str, field: str = "email") -> str:
+    """Normalize an email to lower case, rejecting malformed shapes.
+
+    Exactly one ``@``, non-empty local part, and a dotted domain with
+    no empty labels or spaces. Nothing is repaired silently beyond
+    the documented lower-casing and outer strip.
+    """
+    cleaned = require_text(value, field, max_length=254).lower()
+    if cleaned.count("@") != 1 or any(ch.isspace() for ch in cleaned):
+        raise ValidationError(f"{field} must be a valid email", detail=cleaned)
+    local, domain = cleaned.split("@")
+    labels = domain.split(".")
+    if not local or len(labels) < 2 or any(not label for label in labels):
+        raise ValidationError(f"{field} must be a valid email", detail=cleaned)
+    if local.startswith(".") or local.endswith(".") or ".." in cleaned:
+        raise ValidationError(f"{field} must be a valid email", detail=cleaned)
+    return cleaned
+
+
+def require_phone(value: str, field: str = "phone") -> str:
+    """Validate an E.164-ish phone: ``+`` then 7-15 digits, first non-zero."""
+    cleaned = require_text(value, field, max_length=16)
+    digits = cleaned[1:] if cleaned.startswith("+") else ""
+    if not digits.isdigit() or not 7 <= len(digits) <= 15 or digits.startswith("0"):
+        raise ValidationError(f"{field} must be + followed by 7-15 digits", detail=cleaned)
+    return cleaned
+
+
+def require_country(value: str, field: str = "country") -> str:
+    """Validate an ISO-3166 alpha-2 country code, normalized upper case."""
+    cleaned = require_text(value, field, max_length=2).upper()
+    if len(cleaned) != 2 or not cleaned.isalpha():
+        raise ValidationError(f"{field} must be an ISO-2 code", detail=cleaned)
+    return cleaned

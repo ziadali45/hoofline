@@ -75,7 +75,84 @@ MIGRATIONS: tuple[Migration, ...] = (
             "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL",
         ),
     ),
+    Migration(
+        10,
+        "owners",
+        _table(
+            "owners",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "kind TEXT NOT NULL CHECK (kind IN ('person', 'business')), "
+            "display_name TEXT NOT NULL, legal_name TEXT, email TEXT, phone TEXT, "
+            "status TEXT NOT NULL CHECK (status IN "
+            "('prospect', 'active', 'suspended', 'archived')), " + _META + ", "
+            "CHECK ((kind = 'business' AND legal_name IS NOT NULL) OR "
+            "(kind = 'person' AND legal_name IS NULL))",
+            "CREATE UNIQUE INDEX idx_owners_email ON owners (email) WHERE email IS NOT NULL",
+            "CREATE INDEX idx_owners_status ON owners (status, display_name)",
+            "CREATE INDEX idx_owners_kind ON owners (kind, status)",
+        ),
+    ),
+    Migration(
+        11,
+        "owner_contacts",
+        _table(
+            "owner_contacts",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "channel TEXT NOT NULL CHECK (channel IN ('email', 'phone')), "
+            "value TEXT NOT NULL, label TEXT, "
+            "is_primary INTEGER NOT NULL CHECK (is_primary IN (0, 1)), "
+            "verified_at TEXT, " + _META + ", "
+            "UNIQUE (owner_id, channel, value)",
+            "CREATE UNIQUE INDEX idx_contacts_primary ON owner_contacts "
+            "(owner_id, channel) WHERE is_primary = 1",
+            "CREATE INDEX idx_contacts_owner ON owner_contacts (owner_id, channel)",
+            "CREATE INDEX idx_contacts_value ON owner_contacts (channel, value)",
+        ),
+    ),
+    Migration(
+        12,
+        "owner_addresses",
+        _table(
+            "owner_addresses",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "label TEXT NOT NULL CHECK (label IN ('home', 'billing', 'yard', 'other')), "
+            "line1 TEXT NOT NULL, line2 TEXT, city TEXT NOT NULL, region TEXT, "
+            "postcode TEXT NOT NULL, country TEXT NOT NULL "
+            "CHECK (length(country) = 2), " + _META,
+            "CREATE INDEX idx_addresses_owner ON owner_addresses (owner_id, label)",
+            "CREATE INDEX idx_addresses_postcode ON owner_addresses (country, postcode)",
+        ),
+    ),
+    Migration(
+        13,
+        "emergency_contacts",
+        _table(
+            "emergency_contacts",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "name TEXT NOT NULL, relation TEXT NOT NULL, phone TEXT NOT NULL, "
+            "priority INTEGER NOT NULL CHECK (priority >= 1), " + _META + ", "
+            "UNIQUE (owner_id, priority)",
+            "CREATE INDEX idx_emergency_owner ON emergency_contacts (owner_id, priority)",
+        ),
+    ),
+    Migration(
+        14,
+        "owner_notes",
+        _table(
+            "owner_notes",
+            "id INTEGER PRIMARY KEY, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "body TEXT NOT NULL, "
+            "pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)), " + _META,
+            "CREATE INDEX idx_notes_owner ON owner_notes (owner_id, pinned DESC, id DESC)",
+        ),
+    ),
 )
+
+SCHEMA_VERSION = MIGRATIONS[-1].version
 
 _REGISTRY_DDL = (
     "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, "
