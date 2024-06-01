@@ -57,3 +57,45 @@ def date_not_future(value: str, field: str, today: date) -> str:
     if date.fromisoformat(cleaned) > today:
         raise ValidationError(f"{field} must not be in the future", detail=cleaned)
     return cleaned
+
+
+def validate_identity(
+    *, name: str, breed: str, sex: str, birth_date: str, colour: str,
+    height_cm: int, today: date,
+) -> dict[str, object]:
+    """Validate the identity fields shared by add and update."""
+    return {
+        "name": require_text(name, "name", max_length=MAX_NAME),
+        "breed": require_text(breed, "breed", max_length=MAX_NAME),
+        "sex": require_choice(sex, "sex", SEXES),
+        "birth_date": date_not_future(birth_date, "birth_date", today),
+        "colour": require_text(colour, "colour", max_length=MAX_NAME),
+        "height_cm": require_int(height_cm, "height_cm", minimum=80, maximum=220),
+    }
+
+
+def fetch_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """One horse row by reference inside a transaction, or NotFound."""
+    cleaned = require_text(ref, "horse ref", max_length=20)
+    row = conn.execute("SELECT * FROM horses WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("horse not found", detail=cleaned)
+    return dict(row)
+
+
+def get_horse(store: Store, ref: str) -> dict[str, object]:
+    """One horse row by reference (read path)."""
+    cleaned = require_text(ref, "horse ref", max_length=20)
+    row = store.query_one("SELECT * FROM horses WHERE ref = ?", (cleaned,))
+    if row is None:
+        raise NotFoundError("horse not found", detail=cleaned)
+    return row
+
+
+def audit_horse(
+    conn: sqlite3.Connection, actor: str, action: str,
+    horse: dict[str, object], detail: dict[str, object], stamp: str,
+) -> None:
+    """Append the audit entry for one horse mutation."""
+    append_audit(conn, actor=actor, action=action, entity_type="horse",
+                 entity_id=str(horse["ref"]), detail=detail, at=stamp)
