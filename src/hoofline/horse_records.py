@@ -95,3 +95,49 @@ def validate_passport(
         "issuer": require_text(issuer, "issuer", max_length=MAX_NAME),
         "issued_on": issued, "expires_on": expires, "microchip": chip,
     }
+
+
+def get_passport(store: Store, ref: str) -> dict[str, object]:
+    """The horse's passport, or NotFound naming the horse."""
+    horse = fetch_horse(store.conn, ref)
+    row = store.query_one("SELECT * FROM passports WHERE horse_id = ?", (horse["id"],))
+    if row is None:
+        raise NotFoundError("horse has no passport", detail=ref)
+    return row
+
+
+def set_passport(
+    store: Store, ref: str, *, actor: str, number: str, issuer: str,
+    issued_on: str, expires_on: str, microchip: str,
+) -> dict[str, object]:
+    """Create or replace the horse's passport; conflicts name the holder."""
+    who = require_actor(actor)
+    fields = validate_passport(number=number, issuer=issuer, issued_on=issued_on,
+                               expires_on=expires_on, microchip=microchip)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        ensure_not_deceased(horse, "set a passport")
+        clash = conn.execute(
+            "SELECT horse_id FROM passports WHERE horse_id != ?"
+            " AND (microchip = ? OR (issuer = ? AND number = ?))",
+            (horse["id"], fields["microchip"], fields["issuer"], fields["number"]),
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError("microchip or passport number already registered",
+                                detail=f"horse_id {clash[0]}")
+        conn.execute(
+            "INSERT INTO passports (horse_id, number, issuer, issued_on, expires_on,"
+            " microchip, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(horse_id) DO UPDATE SET number = excluded.number,"
+            " issuer = excluded.issuer, issued_on = excluded.issued_on,"
+            " expires_on = excluded.expires_on, microchip = excluded.microchip,"
+            " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+            (horse["id"], fields["number"], fields["issuer"], fields["issued_on"],
+             fields["expires_on"], fields["microchip"], stamp, who, stamp, who),
+        )
+        audit_horse(conn, who, "horse.passport.set", horse,
+                    {"microchip": fields["microchip"], "expires_on": fields["expires_on"]},
+                    stamp)
+    return get_passport(store, ref)
