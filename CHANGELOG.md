@@ -40,6 +40,18 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   text fields; occupancy snapshot (numerator/denominator/basis
   points), yard metrics counters, and a `yard` health check with
   invariant-violation detection in the top-level health report.
+- Feed, hay, and bedding stock (migrations 35-39): stock items with
+  `STK-` references, a signed movement ledger (receipt, issue, waste,
+  adjustment) that can never drive on-hand negative, weighted average
+  cost in integer USD cents, and reorder lists where equality with
+  the reorder level counts.
+- Per-horse feed plans (`draft -> active -> superseded`, one active
+  per horse) and idempotent `feed issue-day` generation per
+  (plan, date, item) in a single transaction.
+- Stock counts that record expected quantity and variance, creating
+  an adjustment movement instead of editing history.
+- `stock` and `feed` CLI commands with `--json` mirroring text
+  output, stock health check, and `metrics.stock` in health reports.
 
 ## [0.1.0] - 2026-12-28
 

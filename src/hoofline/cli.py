@@ -17,6 +17,7 @@ from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
 from hoofline.errors import HooflineError, StorageError
+from hoofline.feed_cli import add_feed_commands, handle_feed_command
 from hoofline.observability import (
     bind_context,
     clear_context,
@@ -46,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_owner_commands(sub)
     register_horse_commands(sub)
     register_yard_commands(sub)
+    add_feed_commands(sub)
     return parser
 
 
@@ -156,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
         "owner": lambda: _cmd_owner(args),
         "horse": lambda: _cmd_horse(args),
         **{name: (lambda: _cmd_yard(args)) for name in YARD_COMMANDS},
+        "stock": lambda: handle_feed_command(args),
+        "feed": lambda: handle_feed_command(args),
     }
     try:
         handler = handlers.get(args.command)

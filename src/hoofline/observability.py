@@ -21,6 +21,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.errors import ValidationError
+from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -249,6 +250,21 @@ def check_yard(store: Store) -> Check:
     return Check("yard", str(result["status"]), str(result["detail"]))
 
 
+def check_stock(store: Store) -> Check:
+    """Feed stock: negative on-hand is an error, reorder is detail."""
+    metrics = stock_metrics(store)
+    negative = int(str(metrics["negative_on_hand_items"]))
+    if negative:
+        return Check("stock", "error", f"{negative} items with negative on-hand")
+    return Check(
+        "stock",
+        "ok",
+        f"{metrics['items_active']} active items, "
+        f"{metrics['reorder_count']} at/below reorder level, "
+        f"value {metrics['on_hand_value_cents']} USD cents",
+    )
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
@@ -258,17 +274,22 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("horses", lambda: check_horses(store)),
         _run_check("disk", lambda: check_disk(store)),
         _run_check("yard", lambda: check_yard(store)),
+        _run_check("stock", lambda: check_stock(store)),
     ]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
     horse = horse_metrics(store)
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
+    try:
+        stock: dict[str, object] = stock_metrics(store)
+    except Exception as exc:  # uninitialized database: schema check says so
+        stock = {"error": str(exc)}
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"]},
+        "metrics": {"counters": counters, "durations": horse["durations"], "stock": stock},
     }
