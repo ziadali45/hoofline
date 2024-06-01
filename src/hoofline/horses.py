@@ -63,14 +63,12 @@ def validate_identity(
     height_cm: int, today: date,
 ) -> dict[str, object]:
     """Validate the identity fields shared by add and update."""
-    return {
-        "name": require_text(name, "name", max_length=MAX_NAME),
-        "breed": require_text(breed, "breed", max_length=MAX_NAME),
-        "sex": require_choice(sex, "sex", SEXES),
-        "birth_date": date_not_future(birth_date, "birth_date", today),
-        "colour": require_text(colour, "colour", max_length=MAX_NAME),
-        "height_cm": require_int(height_cm, "height_cm", minimum=80, maximum=220),
-    }
+    return {"name": require_text(name, "name", max_length=MAX_NAME),
+            "breed": require_text(breed, "breed", max_length=MAX_NAME),
+            "sex": require_choice(sex, "sex", SEXES),
+            "birth_date": date_not_future(birth_date, "birth_date", today),
+            "colour": require_text(colour, "colour", max_length=MAX_NAME),
+            "height_cm": require_int(height_cm, "height_cm", minimum=80, maximum=220)}
 
 
 def fetch_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
