@@ -76,9 +76,9 @@ def test_maintenance_blocked_by_assignment(yard_store: Store) -> None:
         yard_store,
         actor="sam",
         box_id=box_id,
-        horse_id=7,
-        from_date="2027-01-01",
-        to_date="2027-02-01",
+        horse_id=11,
+        from_date="2027-01-03",
+        to_date="2027-02-03",
     )
     with pytest.raises(ConflictError, match="current or future"):
         set_box_status(
@@ -93,7 +93,7 @@ def test_maintenance_blocked_by_assignment(yard_store: Store) -> None:
         actor="sam",
         box_id=box_id,
         target="maintenance",
-        on_date="2027-02-01",
+        on_date="2027-02-03",
     )
     assert moved["status"] == "maintenance"
 
