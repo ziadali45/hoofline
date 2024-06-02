@@ -360,6 +360,27 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_contracts_starts ON contracts (starts_on, status)",
         ),
     ),
+    Migration(
+        26,
+        "contract_services",
+        _table(
+            "contract_services",
+            "id INTEGER PRIMARY KEY, "
+            "contract_id INTEGER NOT NULL REFERENCES contracts (id), "
+            "code TEXT NOT NULL, description TEXT NOT NULL, "
+            "qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 1000), "
+            "unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0), "
+            "effective_from TEXT NOT NULL, effective_to TEXT, "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'removed')), " + _META + ", "
+            "CHECK (effective_to IS NULL OR effective_to > effective_from), "
+            "CHECK (status != 'removed' OR effective_to IS NOT NULL)",
+            "CREATE UNIQUE INDEX idx_contract_services_code ON contract_services "
+            "(contract_id, code) WHERE status = 'active'",
+            "CREATE INDEX idx_contract_services_contract ON contract_services "
+            "(contract_id, status, code)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
