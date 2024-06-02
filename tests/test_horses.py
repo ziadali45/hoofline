@@ -133,3 +133,27 @@ def test_deceased_requires_date_and_note(yard_store: Store) -> None:
         update_horse(yard_store, ref, actor="mgr", name="Ghost", today=TODAY)
     with pytest.raises(ConflictError, match="not resident"):
         ensure_bookable(dead)
+
+
+def test_stats_counts_status_and_passport_risk(yard_store: Store) -> None:
+    make(yard_store, name="Amber")
+    make(yard_store, name="Basil", status="expected")
+    old = make(yard_store, name="Clover")
+    transition_horse(yard_store, str(old["ref"]), actor="mgr", to_status="retired")
+    stats = horse_stats(yard_store, today=TODAY)
+    assert stats["total"] == 3
+    assert stats["by_status"] == {"expected": 1, "resident": 1, "away": 0,
+                                  "retired": 1, "deceased": 0}
+    assert stats["passport_missing"] == 2  # retired horse is excluded
+    assert stats["passport_expired"] == 0
+    assert stats["active_flags"] == 0
+
+
+def test_passport_warning_window() -> None:
+    from hoofline.horses import passport_warning
+
+    assert passport_warning(None, TODAY) == "missing"
+    assert passport_warning({"expires_on": "2026-12-27"}, TODAY) == "expired"
+    assert passport_warning({"expires_on": "2026-12-28"}, TODAY) == "expires_soon"
+    assert passport_warning({"expires_on": "2027-01-27"}, TODAY) == "expires_soon"
+    assert passport_warning({"expires_on": "2027-01-28"}, TODAY) is None
