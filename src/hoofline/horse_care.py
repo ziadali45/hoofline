@@ -125,3 +125,51 @@ def list_flags(
     extra = " AND is_active = 1" if active_only else ""
     return scoped_page(store, ref, "horse_flags", page=page, sort=sort,
                        allowed=("created_at", "kind", "id"), extra=extra)
+
+
+def clear_flag(
+    store: Store, ref: str, *, actor: str, flag_id: int,
+) -> dict[str, object]:
+    """Clear one active flag, stamping who and when; history stays."""
+    who = require_actor(actor)
+    fid = require_int(flag_id, "flag_id", minimum=1)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        row = conn.execute("SELECT * FROM horse_flags WHERE id = ? AND horse_id = ?",
+                           (fid, horse["id"])).fetchone()
+        if row is None:
+            raise NotFoundError("flag not found for horse", detail=f"{ref} flag {fid}")
+        if not row["is_active"]:
+            raise ConflictError("flag is already cleared", detail=f"flag {fid}")
+        conn.execute(
+            "UPDATE horse_flags SET is_active = 0, cleared_at = ?, cleared_by = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (stamp, who, stamp, who, fid),
+        )
+        audit_horse(conn, who, "horse.flag.clear", horse, {"flag_id": fid}, stamp)
+        cleared = conn.execute("SELECT * FROM horse_flags WHERE id = ?", (fid,)).fetchone()
+    return dict(cleared)
+
+
+def add_note(
+    store: Store, ref: str, *, actor: str, body: str, pinned: bool,
+) -> dict[str, object]:
+    """Append a note; notes remain allowed after retirement or death."""
+    who = require_actor(actor)
+    text = require_text(body, "body", max_length=2000)
+    if not isinstance(pinned, bool):
+        raise ValidationError("pinned must be true or false", detail=repr(pinned))
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, ref)
+        cursor = conn.execute(
+            "INSERT INTO horse_notes (horse_id, body, pinned, created_at, created_by,"
+            " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (horse["id"], text, int(pinned), stamp, who, stamp, who),
+        )
+        audit_horse(conn, who, "horse.note.add", horse,
+                    {"note_id": cursor.lastrowid, "pinned": pinned}, stamp)
+        row = conn.execute("SELECT * FROM horse_notes WHERE id = ?",
+                           (cursor.lastrowid,)).fetchone()
+    return dict(row)
