@@ -17,9 +17,17 @@ from hoofline.records import Page
 from hoofline.store import Store
 
 TODAY = date(2026, 12, 28)
-BASE = {"actor": "yard-manager", "name": "Amber", "breed": "Arabian",
-        "sex": "mare", "birth_date": "2020-05-01", "colour": "bay",
-        "height_cm": 152, "status": "resident", "today": TODAY}
+BASE = {
+    "actor": "yard-manager",
+    "name": "Amber",
+    "breed": "Arabian",
+    "sex": "mare",
+    "birth_date": "2020-05-01",
+    "colour": "bay",
+    "height_cm": 152,
+    "status": "resident",
+    "today": TODAY,
+}
 
 
 def make(store: Store, **overrides: object) -> dict[str, object]:
@@ -83,8 +91,9 @@ def test_list_filter_search_sort_page(yard_store: Store) -> None:
 def test_update_and_not_found(yard_store: Store) -> None:
     horse = make(yard_store)
     ref = str(horse["ref"])
-    updated = update_horse(yard_store, ref, actor="vet", colour="chestnut",
-                           height_cm=153, today=TODAY)
+    updated = update_horse(
+        yard_store, ref, actor="vet", colour="chestnut", height_cm=153, today=TODAY
+    )
     assert updated["colour"] == "chestnut"
     assert updated["name"] == "Amber"
     assert updated["updated_by"] == "vet"
@@ -124,14 +133,26 @@ def test_deceased_requires_date_and_note(yard_store: Store) -> None:
     with pytest.raises(ValidationError, match="deceased_on"):
         transition_horse(yard_store, ref, actor="mgr", to_status="deceased")
     with pytest.raises(ValidationError, match="only apply"):
-        transition_horse(yard_store, ref, actor="mgr", to_status="away",
-                         deceased_note="misplaced")
+        transition_horse(yard_store, ref, actor="mgr", to_status="away", deceased_note="misplaced")
     with pytest.raises(ValidationError, match="before birth"):
-        transition_horse(yard_store, ref, actor="mgr", to_status="deceased",
-                         deceased_on="2019-01-01", deceased_note="colic", today=TODAY)
-    dead = transition_horse(yard_store, ref, actor="mgr", to_status="deceased",
-                            deceased_on="2026-12-01", deceased_note="colic",
-                            today=TODAY)
+        transition_horse(
+            yard_store,
+            ref,
+            actor="mgr",
+            to_status="deceased",
+            deceased_on="2019-01-01",
+            deceased_note="colic",
+            today=TODAY,
+        )
+    dead = transition_horse(
+        yard_store,
+        ref,
+        actor="mgr",
+        to_status="deceased",
+        deceased_on="2026-12-01",
+        deceased_note="colic",
+        today=TODAY,
+    )
     assert dead["deceased_on"] == "2026-12-01"
     with pytest.raises(ConflictError, match="deceased to resident"):
         transition_horse(yard_store, ref, actor="mgr", to_status="resident")
@@ -148,8 +169,13 @@ def test_stats_counts_status_and_passport_risk(yard_store: Store) -> None:
     transition_horse(yard_store, str(old["ref"]), actor="mgr", to_status="retired")
     stats = horse_stats(yard_store, today=TODAY)
     assert stats["total"] == 3
-    assert stats["by_status"] == {"expected": 1, "resident": 1, "away": 0,
-                                  "retired": 1, "deceased": 0}
+    assert stats["by_status"] == {
+        "expected": 1,
+        "resident": 1,
+        "away": 0,
+        "retired": 1,
+        "deceased": 0,
+    }
     assert stats["passport_missing"] == 2  # retired horse is excluded
     assert stats["passport_expired"] == 0
     assert stats["active_flags"] == 0
