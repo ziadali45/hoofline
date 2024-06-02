@@ -41,3 +41,41 @@ def test_set_shares_split_and_replace(yard_store: Store) -> None:
 def test_validate_shares_rejects(shares: list, match: str) -> None:  # type: ignore[type-arg]
     with pytest.raises(ValidationError, match=match):
         validate_shares(shares)
+
+
+PASSPORT = {"actor": "mgr", "number": "GB-12345", "issuer": "Weatherbys",
+            "issued_on": "2021-01-10", "expires_on": "2031-01-09",
+            "microchip": "981020031234567"}
+
+
+def test_passport_set_show_replace_and_warning(yard_store: Store) -> None:
+    horse = make(yard_store)
+    ref = str(horse["ref"])
+    with pytest.raises(NotFoundError, match="no passport"):
+        get_passport(yard_store, ref)
+    saved = set_passport(yard_store, ref, **PASSPORT)  # type: ignore[arg-type]
+    assert saved["microchip"] == "981020031234567"
+    assert get_passport(yard_store, ref)["number"] == "GB-12345"
+    soon = set_passport(yard_store, ref, **{**PASSPORT, "expires_on": "2027-01-15"})  # type: ignore[arg-type]
+    assert soon["expires_on"] == "2027-01-15"
+    shown = show_horse(yard_store, ref, today=TODAY)
+    assert shown["passport_warning"] == "expires_soon"
+
+
+def test_passport_conflicts_and_validation(yard_store: Store) -> None:
+    first = make(yard_store, name="Amber")
+    second = make(yard_store, name="Basil")
+    set_passport(yard_store, str(first["ref"]), **PASSPORT)  # type: ignore[arg-type]
+    with pytest.raises(ConflictError, match="already registered"):
+        set_passport(yard_store, str(second["ref"]), **PASSPORT)  # type: ignore[arg-type]
+    with pytest.raises(ConflictError, match="already registered"):
+        set_passport(yard_store, str(second["ref"]),
+                     **{**PASSPORT, "microchip": "981020031234568"})  # type: ignore[arg-type]
+    other_issuer = set_passport(
+        yard_store, str(second["ref"]),
+        **{**PASSPORT, "issuer": "FEI", "microchip": "981020031234568"})  # type: ignore[arg-type]
+    assert other_issuer["issuer"] == "FEI"
+    for bad in ({"microchip": "123"}, {"microchip": "98102003123456A"},
+                {"expires_on": "2020-01-01"}, {"number": " "}):
+        with pytest.raises(ValidationError):
+            set_passport(yard_store, str(first["ref"]), **{**PASSPORT, **bad})  # type: ignore[arg-type]
