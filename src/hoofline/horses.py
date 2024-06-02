@@ -272,3 +272,30 @@ def transition_horse(
         audit_horse(conn, who, f"horse.{target}", horse,
                     {"from": current, "to": target}, stamp)
         return fetch_horse(conn, ref)
+
+
+def horse_stats(store: Store, *, today: date | None = None) -> dict[str, object]:
+    """Counts for metrics/health: by status, passport risk, active flags."""
+    day = resolve_today(today)
+    by_status = {status: 0 for status in STATUSES}
+    for row in store.query("SELECT status, COUNT(*) AS n FROM horses GROUP BY status"):
+        by_status[str(row["status"])] = int(str(row["n"]))
+    risk = store.query_one(
+        "SELECT"
+        " SUM(CASE WHEN p.id IS NULL THEN 1 ELSE 0 END) AS missing,"
+        " SUM(CASE WHEN p.expires_on < ? THEN 1 ELSE 0 END) AS expired,"
+        " SUM(CASE WHEN p.expires_on BETWEEN ? AND date(?, '+30 days')"
+        " THEN 1 ELSE 0 END) AS expires_soon"
+        " FROM horses h LEFT JOIN passports p ON p.horse_id = h.id"
+        " WHERE h.status IN ('expected', 'resident', 'away')",
+        (day.isoformat(), day.isoformat(), day.isoformat()),
+    )
+    flags = store.query_one(
+        "SELECT COUNT(*) AS n FROM horse_flags WHERE is_active = 1")
+    return {
+        "total": sum(by_status.values()), "by_status": by_status,
+        "passport_missing": int(str(risk["missing"] or 0)) if risk else 0,
+        "passport_expired": int(str(risk["expired"] or 0)) if risk else 0,
+        "passport_expires_soon": int(str(risk["expires_soon"] or 0)) if risk else 0,
+        "active_flags": int(str(flags["n"])) if flags else 0,
+    }
