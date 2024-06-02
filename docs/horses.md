@@ -78,3 +78,30 @@ history survives. An identical active flag is a conflict; the same
 flag may be raised again after clearing. Notes are append-only,
 pinned notes list first, and notes remain allowed after retirement
 or death.
+
+## CLI reference
+
+Global flags come first: `hoofline --db yard.db --json horse ...`.
+List commands accept `--limit/--offset/--sort` (sort fields are
+allow-listed; prefix `-` for descending).
+
+| Command | Purpose |
+| --- | --- |
+| `horse add` | create as `expected` or `resident` |
+| `horse show REF` | horse, owners, passport, flags, latest measurement |
+| `horse list [--status S] [--search TEXT]` | paged list |
+| `horse update REF` | identity fields, at least one |
+| `horse arrive/away/return/retire REF` | lifecycle moves |
+| `horse deceased REF --on DATE --note TEXT` | terminal move |
+| `horse owner set-shares REF --share ID:BP[:primary]...` | replace shares |
+| `horse passport set/show REF` | passport and microchip |
+| `horse measure add/list REF` | weight x10 and condition 1-9 |
+| `horse flag add/clear/list REF` | soft-state flags |
+| `horse note add/list REF` | append-only notes, pinned first |
+| `horse stats` | counts by status, passport risk, active flags |
+
+`horse stats` also feeds the `horses` health check (a warning when
+any expected/resident/away horse has a missing, expired, or
+soon-expiring passport) and the metrics counters in `health --json`.
+Money does not appear in this block; where later blocks charge for
+horse services, amounts are integer USD cents.
