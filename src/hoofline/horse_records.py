@@ -11,7 +11,8 @@ and a number unique per issuer.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.horses import audit_horse, ensure_not_deceased, fetch_horse, owners_of
+from hoofline.horse_queries import owners_of
+from hoofline.horses import audit_horse, ensure_not_deceased, fetch_horse
 from hoofline.records import utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import MAX_NAME, parse_iso_date, require_actor, require_int, require_text

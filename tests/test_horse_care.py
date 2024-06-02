@@ -12,7 +12,8 @@ from hoofline.horse_care import (
     list_measurements,
     list_notes,
 )
-from hoofline.horses import show_horse, transition_horse
+from hoofline.horse_queries import show_horse
+from hoofline.horses import transition_horse
 from hoofline.records import Page
 from hoofline.store import Store
 from test_horses import TODAY, make
