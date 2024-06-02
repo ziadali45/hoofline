@@ -28,6 +28,13 @@ def _page(parser: argparse.ArgumentParser, sort: str) -> None:
     parser.add_argument("--sort", default=sort)
 
 
+def _group(actions: argparse._SubParsersAction[argparse.ArgumentParser],
+           name: str, help_text: str) -> argparse._SubParsersAction[argparse.ArgumentParser]:
+    """One nested command group (owner/passport/measure/flag/note)."""
+    group = actions.add_parser(name, help=help_text)
+    return group.add_subparsers(dest=f"{name}_action", required=True)
+
+
 def _identity(parser: argparse.ArgumentParser, *, required: bool) -> None:
     for flag in ("--name", "--breed", "--colour"):
         parser.add_argument(flag, required=required)
@@ -69,15 +76,13 @@ def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser])
         if name == "deceased":
             parser.add_argument("--on", required=True, help="date of death YYYY-MM-DD")
             parser.add_argument("--note", required=True)
-    owner = actions.add_parser("owner", help="ownership shares")
-    owner_actions = owner.add_subparsers(dest="owner_action", required=True)
+    owner_actions = _group(actions, "owner", "ownership shares")
     shares = owner_actions.add_parser("set-shares", help="replace all shares")
     shares.add_argument("ref")
     _actor(shares)
     shares.add_argument("--share", action="append", required=True,
                         help="OWNER_ID:SHARE_BP or OWNER_ID:SHARE_BP:primary")
-    passport = actions.add_parser("passport", help="passport and microchip")
-    passport_actions = passport.add_subparsers(dest="passport_action", required=True)
+    passport_actions = _group(actions, "passport", "passport and microchip")
     pset = passport_actions.add_parser("set", help="create or replace passport")
     pset.add_argument("ref")
     _actor(pset)
@@ -91,8 +96,7 @@ def _register_more(actions: argparse._SubParsersAction[argparse.ArgumentParser])
 
 
 def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    measure = actions.add_parser("measure", help="weight and condition")
-    m_actions = measure.add_subparsers(dest="measure_action", required=True)
+    m_actions = _group(actions, "measure", "weight and condition")
     m_add = m_actions.add_parser("add", help="record a measurement")
     m_add.add_argument("ref")
     _actor(m_add)
@@ -103,8 +107,7 @@ def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     m_list = m_actions.add_parser("list", help="measurement history")
     m_list.add_argument("ref")
     _page(m_list, "-measured_on")
-    flag = actions.add_parser("flag", help="isolation/medical/behaviour flags")
-    f_actions = flag.add_subparsers(dest="flag_action", required=True)
+    f_actions = _group(actions, "flag", "isolation/medical/behaviour flags")
     f_add = f_actions.add_parser("add", help="raise a flag")
     f_add.add_argument("ref")
     _actor(f_add)
@@ -118,8 +121,7 @@ def _register_care(actions: argparse._SubParsersAction[argparse.ArgumentParser])
     f_list.add_argument("ref")
     f_list.add_argument("--active-only", action="store_true")
     _page(f_list, "-created_at")
-    note = actions.add_parser("note", help="horse notes")
-    n_actions = note.add_subparsers(dest="note_action", required=True)
+    n_actions = _group(actions, "note", "horse notes")
     n_add = n_actions.add_parser("add", help="append a note")
     n_add.add_argument("ref")
     _actor(n_add)
