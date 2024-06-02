@@ -201,10 +201,14 @@ def check_horses(store: Store) -> Check:
     if not _horses_table_exists(store):
         return Check("horses", "warn", "horses table missing; run init")
     stats = horse_stats(store)
-    risk = (int(str(stats["passport_missing"])) + int(str(stats["passport_expired"]))
-            + int(str(stats["passport_expires_soon"])))
-    detail = (f"{stats['total']} horses, {stats['active_flags']} active flags,"
-              f" {risk} passport warnings")
+    risk = (
+        int(str(stats["passport_missing"]))
+        + int(str(stats["passport_expired"]))
+        + int(str(stats["passport_expires_soon"]))
+    )
+    detail = (
+        f"{stats['total']} horses, {stats['active_flags']} active flags, {risk} passport warnings"
+    )
     return Check("horses", "warn" if risk else "ok", detail)
 
 
@@ -219,8 +223,7 @@ def horse_metrics(store: Store) -> dict[str, object]:
         for status, count in by_status.items():
             if int(str(count)):
                 metrics.increment(f"horses_{status}", int(str(count)))
-    for key in ("passport_missing", "passport_expired", "passport_expires_soon",
-                "active_flags"):
+    for key in ("passport_missing", "passport_expired", "passport_expires_soon", "active_flags"):
         if int(str(stats[key])):
             metrics.increment(key, int(str(stats[key])))
     return metrics.snapshot()
