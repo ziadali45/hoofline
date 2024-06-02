@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from typing import TypedDict
 
 from hoofline.errors import ValidationError
 from hoofline.horse_care import add_flag, add_measurement, add_note, clear_flag
@@ -175,24 +176,35 @@ def _page_args(args: argparse.Namespace) -> Page:
 
 
 
+class _IdentityKwargs(TypedDict):
+    name: str
+    breed: str
+    sex: str
+    birth_date: str
+    colour: str
+    height_cm: int
+
+
+def _identity_kwargs(args: argparse.Namespace) -> _IdentityKwargs:
+    return {"name": args.name, "breed": args.breed, "sex": args.sex,
+            "birth_date": args.birth_date, "colour": args.colour,
+            "height_cm": args.height_cm}
+
+
 def run_horse_command(store: Store, args: argparse.Namespace) -> Result:
     """Dispatch one parsed ``horse`` command against an open store."""
     action = args.horse_action
     if action == "add":
-        return _result(add_horse(
-            store, actor=args.actor, name=args.name, breed=args.breed, sex=args.sex,
-            birth_date=args.birth_date, colour=args.colour,
-            height_cm=args.height_cm, status=args.status))
+        return _result(add_horse(store, actor=args.actor, status=args.status,
+                                 **_identity_kwargs(args)))
     if action == "show":
         return _result(show_horse(store, args.ref))
     if action == "list":
         return _result(list_horses(store, page=_page_args(args), sort=args.sort,
                                    status=args.status, search=args.search))
     if action == "update":
-        return _result(update_horse(
-            store, args.ref, actor=args.actor, name=args.name, breed=args.breed,
-            sex=args.sex, birth_date=args.birth_date, colour=args.colour,
-            height_cm=args.height_cm))
+        return _result(update_horse(store, args.ref, actor=args.actor,
+                                    **_identity_kwargs(args)))
     if action in ("arrive", "away", "return", "retire", "deceased"):
         return _result(transition_horse(
             store, args.ref, actor=args.actor, to_status=args.to_status,
@@ -212,3 +224,33 @@ def run_horse_command(store: Store, args: argparse.Namespace) -> Result:
             issuer=args.issuer, issued_on=args.issued_on,
             expires_on=args.expires_on, microchip=args.microchip))
     return _run_care(store, args)
+
+
+
+def _run_care(store: Store, args: argparse.Namespace) -> Result:
+    """Dispatch measure/flag/note subcommands."""
+    action = args.horse_action
+    if action == "measure":
+        if args.measure_action == "add":
+            return _result(add_measurement(
+                store, args.ref, actor=args.actor, measured_on=args.on,
+                weight_kg_x10=args.weight_kg_x10,
+                condition_score=args.condition_score))
+        return _result(list_measurements(store, args.ref, page=_page_args(args),
+                                         sort=args.sort))
+    if action == "flag":
+        if args.flag_action == "add":
+            return _result(add_flag(store, args.ref, actor=args.actor,
+                                    kind=args.kind, detail=args.detail))
+        if args.flag_action == "clear":
+            return _result(clear_flag(store, args.ref, actor=args.actor,
+                                      flag_id=args.flag_id))
+        return _result(list_flags(store, args.ref, page=_page_args(args),
+                                  active_only=args.active_only, sort=args.sort))
+    if action == "note":
+        if args.note_action == "add":
+            return _result(add_note(store, args.ref, actor=args.actor,
+                                    body=args.body, pinned=args.pinned))
+        return _result(list_notes(store, args.ref, page=_page_args(args),
+                                  sort=args.sort))
+    raise ValidationError("unknown horse command", detail=str(action))
