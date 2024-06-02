@@ -52,3 +52,41 @@ def test_add_horse_rejects_bad_input(
     with pytest.raises(ValidationError, match=match):
         make(yard_store, **overrides)
     assert list_horses(yard_store, page=Page())["total"] == 0
+
+
+def test_list_filter_search_sort_page(yard_store: Store) -> None:
+    make(yard_store, name="Amber")
+    make(yard_store, name="Basil", breed="Cob", sex="gelding", status="expected")
+    make(yard_store, name="Clover", height_cm=160)
+    page = list_horses(yard_store, page=Page(limit=2), sort="-height_cm")
+    assert page["total"] == 3
+    assert page["has_more"] is True
+    items = page["items"]
+    assert isinstance(items, list)
+    assert [item["name"] for item in items] == ["Clover", "Amber"]
+    residents = list_horses(yard_store, page=Page(), status="resident")
+    assert residents["total"] == 2
+    found = list_horses(yard_store, page=Page(), search="cob")
+    assert found["total"] == 1
+    with pytest.raises(ValidationError, match="sort"):
+        list_horses(yard_store, page=Page(), sort="ref; DROP TABLE horses")
+    with pytest.raises(ValidationError, match="status"):
+        list_horses(yard_store, page=Page(), status="gone")
+
+
+def test_update_and_not_found(yard_store: Store) -> None:
+    horse = make(yard_store)
+    ref = str(horse["ref"])
+    updated = update_horse(yard_store, ref, actor="vet", colour="chestnut",
+                           height_cm=153, today=TODAY)
+    assert updated["colour"] == "chestnut"
+    assert updated["name"] == "Amber"
+    assert updated["updated_by"] == "vet"
+    with pytest.raises(ValidationError, match="at least one"):
+        update_horse(yard_store, ref, actor="vet")
+    with pytest.raises(ValidationError, match="height_cm"):
+        update_horse(yard_store, ref, actor="vet", height_cm=300)
+    with pytest.raises(NotFoundError):
+        get_horse(yard_store, "HRS-XXXXXX")
+    with pytest.raises(ValidationError, match="actor"):
+        update_horse(yard_store, ref, actor=" ", name="New")
