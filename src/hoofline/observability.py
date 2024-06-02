@@ -21,6 +21,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.errors import ValidationError
+from hoofline.horse_queries import horse_stats
 from hoofline.schema import MIGRATIONS, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
@@ -188,13 +189,16 @@ def check_disk(store: Store) -> Check:
     return Check("disk", "ok", f"{free} bytes free")
 
 
+def _horses_table_exists(store: Store) -> bool:
+    table = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
+    )
+    return table is not None
+
+
 def check_horses(store: Store) -> Check:
     """Passport risk among expected/resident/away horses is a warning."""
-    from hoofline.horses import horse_stats
-
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'")
-    if table is None:
+    if not _horses_table_exists(store):
         return Check("horses", "warn", "horses table missing; run init")
     stats = horse_stats(store)
     risk = (int(str(stats["passport_missing"])) + int(str(stats["passport_expired"]))
@@ -206,11 +210,7 @@ def check_horses(store: Store) -> Check:
 
 def horse_metrics(store: Store) -> dict[str, object]:
     """Horse counters as a Metrics snapshot; empty before migration 15."""
-    from hoofline.horses import horse_stats
-
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'")
-    if table is None:
+    if not _horses_table_exists(store):
         return Metrics().snapshot()
     stats = horse_stats(store)
     metrics = Metrics()
