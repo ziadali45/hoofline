@@ -8,7 +8,6 @@ from hoofline.errors import StorageError
 from hoofline.schema import MIGRATIONS, apply_migrations, current_version
 from hoofline.store import Store
 
-
 VERSIONS = [migration.version for migration in MIGRATIONS]
 
 

@@ -1,14 +1,21 @@
 """Measurements, flags, and notes for horses."""
 
 import pytest
-from test_horses import TODAY, make
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.horse_care import add_flag, add_measurement, add_note, clear_flag
-from hoofline.horse_care import list_flags, list_measurements, list_notes
+from hoofline.horse_care import (
+    add_flag,
+    add_measurement,
+    add_note,
+    clear_flag,
+    list_flags,
+    list_measurements,
+    list_notes,
+)
 from hoofline.horses import show_horse, transition_horse
 from hoofline.records import Page
 from hoofline.store import Store
+from test_horses import TODAY, make
 
 
 def test_measurement_weight_x10_round_trip(yard_store: Store) -> None:

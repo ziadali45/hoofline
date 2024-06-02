@@ -87,7 +87,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "horses",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
-            "breed TEXT NOT NULL, sex TEXT NOT NULL CHECK (sex IN ('mare', 'gelding', 'stallion')), "
+            "breed TEXT NOT NULL, "
+            "sex TEXT NOT NULL CHECK (sex IN ('mare', 'gelding', 'stallion')), "
             "birth_date TEXT NOT NULL, colour TEXT NOT NULL, "
             "height_cm INTEGER NOT NULL CHECK (height_cm BETWEEN 80 AND 220), "
             "status TEXT NOT NULL CHECK (status IN "

@@ -1,12 +1,12 @@
 """Ownership shares and passports: sums, primaries, uniqueness."""
 
 import pytest
-from test_horses import TODAY, make
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horse_records import get_passport, set_passport, set_shares, validate_shares
-from hoofline.horses import owners_of, show_horse, transition_horse
+from hoofline.horses import show_horse
 from hoofline.store import Store
+from test_horses import TODAY, make
 
 
 def test_set_shares_split_and_replace(yard_store: Store) -> None:
