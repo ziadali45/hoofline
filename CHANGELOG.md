@@ -5,6 +5,21 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Horses and passports (migrations 15-19): horses with lifecycle
+  `expected/resident/away/retired/deceased`, ownership shares in
+  basis points summing to exactly 10,000 with one primary owner
+  (`owner_id` is a plain integer until the owners block lands),
+  passports with unique 15-digit microchips and a 30-day expiry
+  warning, measurements in kg x10 with 1-9 condition scores,
+  soft-state flags, and append-only notes.
+- `hoofline horse ...` CLI (add/show/list/update, arrive/away/
+  return/retire/deceased, owner set-shares, passport set/show,
+  measure/flag/note, stats) with `--actor` on mutations and
+  `--json` mirroring text output; horse counts feed the `horses`
+  health check and health metrics. Guide: `docs/horses.md`.
+
 ## [0.1.0] - 2024-12-28
 
 ### Added
