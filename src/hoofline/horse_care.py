@@ -124,7 +124,12 @@ def list_measurements(
 
 
 def add_flag(
-    store: Store, ref: str, *, actor: str, kind: str, detail: str,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    kind: str,
+    detail: str,
 ) -> dict[str, object]:
     """Raise an active flag; an identical active flag is a conflict."""
     who = require_actor(actor)
@@ -140,31 +145,51 @@ def add_flag(
             (horse["id"], flag_kind, text),
         ).fetchone()
         if dupe is not None:
-            raise ConflictError("identical active flag already exists",
-                                detail=f"flag {dupe[0]}")
+            raise ConflictError("identical active flag already exists", detail=f"flag {dupe[0]}")
         cursor = conn.execute(
             "INSERT INTO horse_flags (horse_id, kind, detail, is_active,"
             " created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
             (horse["id"], flag_kind, text, stamp, who, stamp, who),
         )
-        audit_horse(conn, who, "horse.flag.add", horse,
-                    {"flag_id": cursor.lastrowid, "kind": flag_kind}, stamp)
+        audit_horse(
+            conn,
+            who,
+            "horse.flag.add",
+            horse,
+            {"flag_id": cursor.lastrowid, "kind": flag_kind},
+            stamp,
+        )
         return _row_by_id(conn, "horse_flags", cursor.lastrowid)
 
 
 def list_flags(
-    store: Store, ref: str, *, page: Page, active_only: bool,
+    store: Store,
+    ref: str,
+    *,
+    page: Page,
+    active_only: bool,
     sort: str = "-created_at",
 ) -> dict[str, object]:
     """Flags for one horse, optionally only those still active."""
     extra = " AND is_active = 1" if active_only else ""
-    return scoped_page(store, ref, "horse_flags", page=page, sort=sort,
-                       allowed=("created_at", "kind", "id"), extra=extra)
+    return scoped_page(
+        store,
+        ref,
+        "horse_flags",
+        page=page,
+        sort=sort,
+        allowed=("created_at", "kind", "id"),
+        extra=extra,
+    )
 
 
 def clear_flag(
-    store: Store, ref: str, *, actor: str, flag_id: int,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    flag_id: int,
 ) -> dict[str, object]:
     """Clear one active flag, stamping who and when; history stays."""
     who = require_actor(actor)
@@ -172,8 +197,9 @@ def clear_flag(
     stamp = utc_now_iso()
     with store.transaction() as conn:
         horse = fetch_horse(conn, ref)
-        row = conn.execute("SELECT * FROM horse_flags WHERE id = ? AND horse_id = ?",
-                           (fid, horse["id"])).fetchone()
+        row = conn.execute(
+            "SELECT * FROM horse_flags WHERE id = ? AND horse_id = ?", (fid, horse["id"])
+        ).fetchone()
         if row is None:
             raise NotFoundError("flag not found for horse", detail=f"{ref} flag {fid}")
         if not row["is_active"]:
@@ -188,7 +214,12 @@ def clear_flag(
 
 
 def add_note(
-    store: Store, ref: str, *, actor: str, body: str, pinned: bool,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    body: str,
+    pinned: bool,
 ) -> dict[str, object]:
     """Append a note; notes remain allowed after retirement or death."""
     who = require_actor(actor)
@@ -203,14 +234,25 @@ def add_note(
             " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (horse["id"], text, int(pinned), stamp, who, stamp, who),
         )
-        audit_horse(conn, who, "horse.note.add", horse,
-                    {"note_id": cursor.lastrowid, "pinned": pinned}, stamp)
+        audit_horse(
+            conn,
+            who,
+            "horse.note.add",
+            horse,
+            {"note_id": cursor.lastrowid, "pinned": pinned},
+            stamp,
+        )
         return _row_by_id(conn, "horse_notes", cursor.lastrowid)
 
 
 def list_notes(
-    store: Store, ref: str, *, page: Page, sort: str = "-pinned",
+    store: Store,
+    ref: str,
+    *,
+    page: Page,
+    sort: str = "-pinned",
 ) -> dict[str, object]:
     """Notes for one horse, pinned first unless another sort is named."""
-    return scoped_page(store, ref, "horse_notes", page=page, sort=sort,
-                       allowed=("pinned", "created_at", "id"))
+    return scoped_page(
+        store, ref, "horse_notes", page=page, sort=sort, allowed=("pinned", "created_at", "id")
+    )
