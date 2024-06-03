@@ -192,19 +192,31 @@ def update_horse(
         horse = fetch_horse(conn, ref)
         if horse["status"] == "deceased":
             raise ConflictError("a deceased horse cannot be updated", detail=ref)
-        merged = {key: (given[key] if given[key] is not None else horse[key])
-                  for key in given}
+        merged = {key: (given[key] if given[key] is not None else horse[key]) for key in given}
         fields = validate_identity(
-            name=str(merged["name"]), breed=str(merged["breed"]),
-            sex=str(merged["sex"]), birth_date=str(merged["birth_date"]),
+            name=str(merged["name"]),
+            breed=str(merged["breed"]),
+            sex=str(merged["sex"]),
+            birth_date=str(merged["birth_date"]),
             colour=str(merged["colour"]),
-            height_cm=int(str(merged["height_cm"])), today=resolve_today(today))
+            height_cm=int(str(merged["height_cm"])),
+            today=resolve_today(today),
+        )
         changed = sorted(k for k in given if given[k] is not None)
         conn.execute(
             "UPDATE horses SET name = ?, breed = ?, sex = ?, birth_date = ?,"
             " colour = ?, height_cm = ?, updated_at = ?, updated_by = ? WHERE id = ?",
-            (fields["name"], fields["breed"], fields["sex"], fields["birth_date"],
-             fields["colour"], fields["height_cm"], stamp, who, horse["id"]),
+            (
+                fields["name"],
+                fields["breed"],
+                fields["sex"],
+                fields["birth_date"],
+                fields["colour"],
+                fields["height_cm"],
+                stamp,
+                who,
+                horse["id"],
+            ),
         )
         audit_horse(conn, who, "horse.update", horse, {"fields": changed}, stamp)
         return fetch_horse(conn, ref)
@@ -213,20 +225,26 @@ def update_horse(
 def ensure_bookable(horse: dict[str, object]) -> None:
     """Only resident horses take contracts, lessons, or turnout."""
     if horse["status"] != "resident":
-        raise ConflictError("horse is not resident and cannot be booked",
-                            detail=f"{horse['ref']}: {horse['status']}")
+        raise ConflictError(
+            "horse is not resident and cannot be booked",
+            detail=f"{horse['ref']}: {horse['status']}",
+        )
 
 
 def ensure_not_deceased(horse: dict[str, object], action: str) -> None:
     """Deceased horses accept notes only, no new operational records."""
     if horse["status"] == "deceased":
-        raise ConflictError(f"a deceased horse cannot {action}",
-                            detail=str(horse["ref"]))
+        raise ConflictError(f"a deceased horse cannot {action}", detail=str(horse["ref"]))
 
 
 def transition_horse(
-    store: Store, ref: str, *, actor: str, to_status: str,
-    deceased_on: str | None = None, deceased_note: str | None = None,
+    store: Store,
+    ref: str,
+    *,
+    actor: str,
+    to_status: str,
+    deceased_on: str | None = None,
+    deceased_note: str | None = None,
     today: date | None = None,
 ) -> dict[str, object]:
     """Move along TRANSITIONS; deceased requires a date and a note."""
@@ -246,8 +264,9 @@ def transition_horse(
         horse = fetch_horse(conn, ref)
         current = str(horse["status"])
         if target not in TRANSITIONS[current]:
-            raise ConflictError(f"cannot move horse from {current} to {target}",
-                                detail=str(horse["ref"]))
+            raise ConflictError(
+                f"cannot move horse from {current} to {target}", detail=str(horse["ref"])
+            )
         if died is not None and died < str(horse["birth_date"]):
             raise ValidationError("deceased_on is before birth_date", detail=died)
         conn.execute(
@@ -255,7 +274,5 @@ def transition_horse(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (target, died, note, stamp, who, horse["id"]),
         )
-        audit_horse(conn, who, f"horse.{target}", horse,
-                    {"from": current, "to": target}, stamp)
+        audit_horse(conn, who, f"horse.{target}", horse, {"from": current, "to": target}, stamp)
         return fetch_horse(conn, ref)
-
