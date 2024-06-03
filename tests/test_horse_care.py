@@ -6,12 +6,12 @@ from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horse_care import (
     add_flag,
     add_measurement,
-    add_note,
     clear_flag,
     list_flags,
     list_measurements,
     list_notes,
 )
+from hoofline.horse_care import add_note as append_note
 from hoofline.horse_queries import show_horse
 from hoofline.horses import transition_horse
 from hoofline.records import Page
@@ -101,24 +101,24 @@ def test_flag_add_clear_history(yard_store: Store) -> None:
 def test_notes_pinned_first_and_after_death(yard_store: Store) -> None:
     horse = make(yard_store)
     ref = str(horse["ref"])
-    add_note(yard_store, ref, actor="mgr", body="loads well", pinned=False)
-    add_note(yard_store, ref, actor="mgr", body="allergic to penicillin", pinned=True)
+    append_note(yard_store, ref, actor="mgr", body="loads well", pinned=False)
+    append_note(yard_store, ref, actor="mgr", body="allergic to penicillin", pinned=True)
     notes = list_notes(yard_store, ref, page=Page())
     items = notes["items"]
     assert isinstance(items, list)
     assert items[0]["body"] == "allergic to penicillin"
     with pytest.raises(ValidationError, match="body"):
-        add_note(yard_store, ref, actor="mgr", body=" ", pinned=False)
+        append_note(yard_store, ref, actor="mgr", body=" ", pinned=False)
     transition_horse(
         yard_store,
         ref,
-        actor="mgr",
+        actor="yard-manager",
         to_status="deceased",
-        deceased_on="2026-12-01",
-        deceased_note="colic",
+        deceased_on="2026-12-02",
+        deceased_note="colic, vet attended",
         today=TODAY,
     )
-    memorial = add_note(yard_store, ref, actor="mgr", body="much loved", pinned=False)
+    memorial = append_note(yard_store, ref, actor="mgr", body="much loved", pinned=False)
     assert memorial["body"] == "much loved"
     with pytest.raises(ConflictError, match="deceased"):
         add_flag(yard_store, ref, actor="mgr", kind="medical", detail="late")
