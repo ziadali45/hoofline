@@ -46,13 +46,41 @@ def test_cli_add_show_list_owner_passport(
 ) -> None:
     db = tmp_path / "yard.db"
     ref = add_amber(db, capsys)
-    owners = run(db, capsys, "horse", "owner", "set-shares", ref, "--actor",
-                 "mgr", "--share", "11:6000:primary", "--share", "12:4000")
+    owners = run(
+        db,
+        capsys,
+        "horse",
+        "owner",
+        "set-shares",
+        ref,
+        "--actor",
+        "mgr",
+        "--share",
+        "11:6000:primary",
+        "--share",
+        "12:4000",
+    )
     assert owners["owners"][0]["share_bp"] == 6000
-    passport = run(db, capsys, "horse", "passport", "set", ref, "--actor",
-                   "mgr", "--number", "GB-1", "--issuer", "Weatherbys",
-                   "--issued-on", "2021-01-10", "--expires-on", "2031-01-09",
-                   "--microchip", "981020031234567")
+    passport = run(
+        db,
+        capsys,
+        "horse",
+        "passport",
+        "set",
+        ref,
+        "--actor",
+        "mgr",
+        "--number",
+        "GB-1",
+        "--issuer",
+        "Weatherbys",
+        "--issued-on",
+        "2021-01-10",
+        "--expires-on",
+        "2031-01-09",
+        "--microchip",
+        "981020031234567",
+    )
     assert passport["microchip"] == "981020031234567"
     shown = run(db, capsys, "horse", "show", ref)
     assert shown["name"] == "Amber"
