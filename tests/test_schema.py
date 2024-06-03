@@ -12,8 +12,8 @@ from hoofline.store import Store
 def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
     with Store(tmp_path / "yard.db") as store:
         assert current_version(store) == 0
-        assert apply_migrations(store) == [1, 2, 3]
-        assert current_version(store) == 3
+        assert apply_migrations(store) == [m.version for m in MIGRATIONS]
+        assert current_version(store) == MIGRATIONS[-1].version
         tables = {
             r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
         }
@@ -23,7 +23,7 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
 def test_apply_is_idempotent(yard_store: Store) -> None:
     assert apply_migrations(yard_store) == []
     rows = yard_store.query("SELECT version FROM schema_migrations ORDER BY version")
-    assert [row["version"] for row in rows] == [1, 2, 3]
+    assert [row["version"] for row in rows] == [m.version for m in MIGRATIONS]
 
 
 @pytest.mark.parametrize(
