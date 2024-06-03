@@ -23,11 +23,19 @@ named actor and written to an append-only audit chain.
 ## Status
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
-10-14): person/business owners with a prospect/active/suspended/
+10-14) and horses and passports (migrations 15-19).
+
+Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
 addresses, emergency contacts, and pinned notes, all actor-attributed
-and audited. See [docs/owners.md](docs/owners.md). Remaining domain
-modules land in later slices on this base.
+and audited. See [docs/owners.md](docs/owners.md).
+
+Horses: lifecycle (`expected/resident/away/retired/deceased`),
+ownership shares summing to exactly 10,000 bp, passports with
+15-digit microchips, measurements in kg x10, flags, and notes, under
+`hoofline horse ...`. See [docs/horses.md](docs/horses.md), including
+the plain-integer `owner_id` note (no foreign key yet). Remaining
+domain modules land in later slices on this base.
 
 ## Quick start
 
@@ -72,18 +80,24 @@ src/hoofline/
   config.py         HOOFLINE_* environment configuration
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
-  schema/           numbered migrations (foundation 1-9, owners 10-14)
+  schema/           numbered migrations (foundation 1-9, owners
+                    10-14, horses 15-19)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
+  horses.py         horse identity and lifecycle
+  horse_queries.py  horse list/show/stats read paths
+  horse_records.py  ownership shares and passports
+  horse_care.py     measurements, flags, notes
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
+  cli_horses.py     the `horse` command tree
 tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (horses, livery, feed, visits, lessons,
+Remaining domain modules (livery, feed, visits, lessons,
 rotas, transport, competitions, tack, billing, reports) land as
 services above this foundation, each with its own migration block.
 

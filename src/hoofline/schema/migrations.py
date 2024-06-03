@@ -150,6 +150,90 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_notes_owner ON owner_notes (owner_id, pinned DESC, id DESC)",
         ),
     ),
+    # Horses block 15-19. owner_id (migration 16) is a plain integer
+    # with no foreign key to owners(id): the blocks were built in
+    # parallel, and adding that constraint needs a later migration.
+    # Until then the service validates owner ids as positive integers
+    # and never invents an owner row.
+    Migration(
+        15,
+        "horses",
+        _table(
+            "horses",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+            "breed TEXT NOT NULL, "
+            "sex TEXT NOT NULL CHECK (sex IN ('mare', 'gelding', 'stallion')), "
+            "birth_date TEXT NOT NULL, colour TEXT NOT NULL, "
+            "height_cm INTEGER NOT NULL CHECK (height_cm BETWEEN 80 AND 220), "
+            "status TEXT NOT NULL CHECK (status IN "
+            "('expected', 'resident', 'away', 'retired', 'deceased')), "
+            "deceased_on TEXT, deceased_note TEXT, " + _META,
+            "CREATE INDEX idx_horses_status ON horses (status, name)",
+            "CREATE INDEX idx_horses_name ON horses (name, id)",
+        ),
+    ),
+    Migration(
+        16,
+        "horse_owners",
+        _table(
+            "horse_owners",
+            "horse_id INTEGER NOT NULL REFERENCES horses(id), "
+            "owner_id INTEGER NOT NULL CHECK (owner_id > 0), "
+            "share_bp INTEGER NOT NULL CHECK (share_bp BETWEEN 1 AND 10000), "
+            "is_primary INTEGER NOT NULL CHECK (is_primary IN (0, 1)), " + _META + ", "
+            "PRIMARY KEY (horse_id, owner_id)",
+            "CREATE UNIQUE INDEX idx_horse_owners_primary ON horse_owners (horse_id) "
+            "WHERE is_primary = 1",
+            "CREATE INDEX idx_horse_owners_owner ON horse_owners (owner_id, horse_id)",
+        ),
+    ),
+    Migration(
+        17,
+        "passports",
+        _table(
+            "passports",
+            "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL UNIQUE REFERENCES horses(id), "
+            "number TEXT NOT NULL, issuer TEXT NOT NULL, issued_on TEXT NOT NULL, "
+            "expires_on TEXT NOT NULL, "
+            "microchip TEXT NOT NULL UNIQUE CHECK (length(microchip) = 15), " + _META + ", "
+            "UNIQUE (issuer, number), CHECK (expires_on >= issued_on)",
+            "CREATE INDEX idx_passports_expiry ON passports (expires_on, horse_id)",
+        ),
+    ),
+    Migration(
+        18,
+        "horse_measurements",
+        _table(
+            "horse_measurements",
+            "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL REFERENCES horses(id), "
+            "measured_on TEXT NOT NULL, "
+            "weight_kg_x10 INTEGER NOT NULL CHECK (weight_kg_x10 BETWEEN 500 AND 20000), "
+            "condition_score INTEGER NOT NULL CHECK (condition_score BETWEEN 1 AND 9), " + _META,
+            "CREATE INDEX idx_measurements_horse ON horse_measurements "
+            "(horse_id, measured_on DESC, id DESC)",
+        ),
+    ),
+    Migration(
+        19,
+        "horse_notes_flags",
+        (
+            *_table(
+                "horse_notes",
+                "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL REFERENCES horses(id), "
+                "body TEXT NOT NULL, pinned INTEGER NOT NULL CHECK (pinned IN (0, 1)), " + _META,
+                "CREATE INDEX idx_horse_notes ON horse_notes (horse_id, pinned DESC, id DESC)",
+            ),
+            *_table(
+                "horse_flags",
+                "id INTEGER PRIMARY KEY, horse_id INTEGER NOT NULL REFERENCES horses(id), "
+                "kind TEXT NOT NULL CHECK (kind IN "
+                "('isolation', 'medical', 'behaviour', 'feeding', 'other')), "
+                "detail TEXT NOT NULL, is_active INTEGER NOT NULL CHECK (is_active IN (0, 1)), "
+                "cleared_at TEXT, cleared_by TEXT, " + _META,
+                "CREATE INDEX idx_horse_flags ON horse_flags (horse_id, is_active, kind)",
+            ),
+        ),
+    ),
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version

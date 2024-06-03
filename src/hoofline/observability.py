@@ -21,6 +21,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.errors import ValidationError
+from hoofline.horse_queries import horse_stats
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
@@ -201,12 +202,53 @@ def check_disk(store: Store) -> Check:
     return Check("disk", "ok", f"{free} bytes free")
 
 
+def _horses_table_exists(store: Store) -> bool:
+    table = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
+    )
+    return table is not None
+
+
+def check_horses(store: Store) -> Check:
+    """Passport risk among expected/resident/away horses is a warning."""
+    if not _horses_table_exists(store):
+        return Check("horses", "warn", "horses table missing; run init")
+    stats = horse_stats(store)
+    risk = (
+        int(str(stats["passport_missing"]))
+        + int(str(stats["passport_expired"]))
+        + int(str(stats["passport_expires_soon"]))
+    )
+    detail = (
+        f"{stats['total']} horses, {stats['active_flags']} active flags, {risk} passport warnings"
+    )
+    return Check("horses", "warn" if risk else "ok", detail)
+
+
+def horse_metrics(store: Store) -> dict[str, object]:
+    """Horse counters as a Metrics snapshot; empty before migration 15."""
+    if not _horses_table_exists(store):
+        return Metrics().snapshot()
+    stats = horse_stats(store)
+    metrics = Metrics()
+    by_status = stats["by_status"]
+    if isinstance(by_status, dict):
+        for status, count in by_status.items():
+            if int(str(count)):
+                metrics.increment(f"horses_{status}", int(str(count)))
+    for key in ("passport_missing", "passport_expired", "passport_expires_soon", "active_flags"):
+        if int(str(stats[key])):
+            metrics.increment(key, int(str(stats[key])))
+    return metrics.snapshot()
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
         _run_check("database", lambda: check_database(store)),
         _run_check("schema", lambda: check_schema(store)),
         _run_check("owners", lambda: check_owners(store)),
+        _run_check("horses", lambda: check_horses(store)),
         _run_check("disk", lambda: check_disk(store)),
     ]
     return {
@@ -214,4 +256,5 @@ def health_report(store: Store) -> dict[str, object]:
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
+        "metrics": horse_metrics(store),
     }
