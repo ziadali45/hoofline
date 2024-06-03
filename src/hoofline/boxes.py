@@ -145,3 +145,45 @@ def list_boxes(
         columns=columns,
         column_params=(day, day),
     )
+
+
+def set_box_status(
+    store: Store,
+    *,
+    actor: str,
+    box_id: int,
+    target: str,
+    on_date: str | None = None,
+) -> dict[str, object]:
+    """Move a box to maintenance/available/retired.
+
+    Maintenance and retirement are blocked while an assignment
+    covers today or the future (``on_date`` overrides today in
+    tests); the horse must be unassigned first.
+    """
+    who = require_actor(actor)
+    clean_target = require_choice(target, "status", BOX_STATUSES)
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else _today()
+    with store.transaction() as conn:
+        box = fetch_one(conn, "boxes", require_id(box_id, "box_id"), "box")
+        require_transition("box", str(box["status"]), clean_target, BOX_TRANSITIONS)
+        if clean_target in ("maintenance", "retired"):
+            blocker = conn.execute(
+                "SELECT id FROM box_assignments WHERE box_id = ?"
+                " AND (to_date IS NULL OR to_date > ?) LIMIT 1",
+                (box["id"], day),
+            ).fetchone()
+            if blocker is not None:
+                raise ConflictError(
+                    "box has a current or future assignment",
+                    detail=f"assignment {blocker[0]}",
+                )
+        conn.execute(
+            "UPDATE boxes SET status = ? WHERE id = ?", (clean_target, box["id"])
+        )
+        touch(conn, "boxes", int(str(box["id"])), who)
+        audit(
+            conn, who, f"box.{clean_target}", "box", int(str(box["id"])),
+            {"from": box["status"], "to": clean_target},
+        )
+        return fetch_one(conn, "boxes", int(str(box["id"])), "box")
