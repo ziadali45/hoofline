@@ -411,6 +411,36 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_stock_counts_at ON stock_counts (at, actor)",
         ),
     ),
+    # Lessons block 45-49. Owners/horses tables already exist, so
+    # riders/packages carry real foreign keys; lessons.package_id is
+    # a plain integer because packages land in migration 49, after
+    # lessons (47). The service validates it in-transaction.
+    Migration(
+        45,
+        "instructors",
+        _table(
+            "instructors",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+            "qualifications TEXT, "
+            "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'inactive')), " + _META,
+            "CREATE INDEX idx_instructors_status ON instructors (status, name)",
+        ),
+    ),
+    Migration(
+        46,
+        "lesson_types",
+        _table(
+            "lesson_types",
+            "id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+            "duration_min INTEGER NOT NULL CHECK (duration_min BETWEEN 5 AND 480), "
+            "price_cents INTEGER NOT NULL CHECK (price_cents >= 0), "
+            "max_riders INTEGER NOT NULL CHECK (max_riders BETWEEN 1 AND 50), "
+            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), " + _META,
+            "CREATE INDEX idx_lesson_types_name ON lesson_types (name, code)",
+        ),
+    ),
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
