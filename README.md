@@ -76,7 +76,8 @@ src/hoofline/
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, horses 15-19)
   observability.py  structlog logging, metrics, health checks
-  horses.py         horse identity, lifecycle, stats
+  horses.py         horse identity and lifecycle
+  horse_queries.py  horse list/show/stats read paths
   horse_records.py  ownership shares and passports
   horse_care.py     measurements, flags, notes
   cli.py            argparse commands and exit-code mapping
