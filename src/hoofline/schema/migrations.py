@@ -112,6 +112,24 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_paddocks_status ON paddocks (status, name)",
         ),
     ),
+    Migration(
+        22,
+        "box_assignments",
+        _table(
+            "box_assignments",
+            "id INTEGER PRIMARY KEY, "
+            "box_id INTEGER NOT NULL REFERENCES boxes (id), "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "from_date TEXT NOT NULL, to_date TEXT, "
+            "horse_isolation INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (horse_isolation IN (0, 1)), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'ended')), " + _META
+            + ", CHECK (to_date IS NULL OR to_date > from_date)",
+            "CREATE INDEX idx_assign_box ON box_assignments (box_id, from_date, to_date)",
+            "CREATE INDEX idx_assign_horse ON box_assignments (horse_id, from_date, to_date)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
