@@ -16,10 +16,28 @@ def run(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> dict:
 
 
 def add_amber(db: Path, capsys: pytest.CaptureFixture[str]) -> str:
-    horse = run(db, capsys, "horse", "add", "--actor", "mgr", "--name", "Amber",
-                "--breed", "Arabian", "--sex", "mare", "--birth-date",
-                "2020-05-01", "--colour", "bay", "--height-cm", "152",
-                "--status", "resident")
+    horse = run(
+        db,
+        capsys,
+        "horse",
+        "add",
+        "--actor",
+        "mgr",
+        "--name",
+        "Amber",
+        "--breed",
+        "Arabian",
+        "--sex",
+        "mare",
+        "--birth-date",
+        "2020-05-01",
+        "--colour",
+        "bay",
+        "--height-cm",
+        "152",
+        "--status",
+        "resident",
+    )
     return str(horse["ref"])
 
 
