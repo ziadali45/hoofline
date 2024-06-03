@@ -183,3 +183,35 @@ def test_cli_errors_and_text_mode(tmp_path: Path, capsys: pytest.CaptureFixture[
     out, _err = capsys.readouterr()
     assert code == 0
     assert ref in out and "Amber" in out and "total 1" in out
+
+
+def test_cli_lists_passport_show_retire_deceased(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "yard.db"
+    ref = add_amber(db, capsys)
+    run(
+        db,
+        capsys,
+        "horse",
+        "passport",
+        "set",
+        ref,
+        "--actor",
+        "mgr",
+        "--number",
+        "GB-9",
+        "--issuer",
+        "FEI",
+        "--issued-on",
+        "2021-01-10",
+        "--expires-on",
+        "2031-01-09",
+        "--microchip",
+        "981020031234599",
+    )
+    assert run(db, capsys, "horse", "passport", "show", ref)["number"] == "GB-9"
+    assert run(db, capsys, "horse", "measure", "list", ref)["total"] == 0
+    assert run(db, capsys, "horse", "flag", "list", ref, "--active-only")["total"] == 0
+    assert run(db, capsys, "horse", "note", "list", ref)["total"] == 0
+    assert run(db, capsys, "horse", "retire", ref, "--actor", "mgr")["status"] == "retired"
