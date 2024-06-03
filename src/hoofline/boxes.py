@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timezone
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, new_reference
 from hoofline.store import Store
 from hoofline.validation import (
@@ -187,3 +187,36 @@ def set_box_status(
             {"from": box["status"], "to": clean_target},
         )
         return fetch_one(conn, "boxes", int(str(box["id"])), "box")
+
+
+def _overlap(
+    conn: sqlite3.Connection,
+    column: str,
+    value: int,
+    from_date: str,
+    to_date: str | None,
+    *,
+    exclude_id: int | None = None,
+) -> int | None:
+    """Id of an assignment overlapping ``[from_date, to_date)``.
+
+    Half-open: an existing range ending exactly at ``from_date`` (or
+    starting exactly at ``to_date``) does not conflict. ``column`` is
+    an internal constant (``box_id`` or ``horse_id``).
+    """
+    row = conn.execute(
+        f"SELECT id FROM box_assignments WHERE {column} = ?"
+        " AND (? IS NULL OR from_date < ?)"
+        " AND (to_date IS NULL OR ? < to_date)"
+        " AND (? IS NULL OR id != ?) LIMIT 1",
+        (value, to_date, to_date, from_date, exclude_id, exclude_id),
+    ).fetchone()
+    return int(row[0]) if row is not None else None
+
+
+def _check_dates(from_date: str, to_date: str | None) -> tuple[str, str | None]:
+    start = parse_iso_date(from_date, "from_date")
+    end = parse_iso_date(to_date, "to_date") if to_date is not None else None
+    if end is not None and end <= start:
+        raise ValidationError("to_date must be after from_date", detail=f"{start}..{end}")
+    return start, end
