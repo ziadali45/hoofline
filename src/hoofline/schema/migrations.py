@@ -75,6 +75,28 @@ MIGRATIONS: tuple[Migration, ...] = (
             "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL",
         ),
     ),
+    # Yard block 20-24 (group 3). horse_id columns are plain integers
+    # with no foreign key: the horses table lands in a parallel
+    # branch (migrations 15-19), so a FK cannot be declared yet.
+    # Services validate horse_id > 0; a later migration can add FKs
+    # once both blocks are on main. See docs/yard.md.
+    Migration(
+        20,
+        "boxes",
+        _table(
+            "boxes",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, barn TEXT NOT NULL, "
+            "name TEXT NOT NULL, size_m2_x10 INTEGER NOT NULL "
+            "CHECK (size_m2_x10 BETWEEN 50 AND 1000), "
+            "kind TEXT NOT NULL CHECK (kind IN ('standard', 'foaling', 'isolation')), "
+            "status TEXT NOT NULL DEFAULT 'available' "
+            "CHECK (status IN ('available', 'maintenance', 'retired')), "
+            + _META
+            + ", UNIQUE (barn, name)",
+            "CREATE INDEX idx_boxes_status ON boxes (status, kind)",
+            "CREATE INDEX idx_boxes_barn ON boxes (barn, name)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
