@@ -97,3 +97,51 @@ def get_box(store: Store, box_id: int) -> dict[str, object]:
 def get_box_by_ref(store: Store, ref: str) -> dict[str, object]:
     """Fetch one box by its ``BOX-`` reference."""
     return fetch_by_ref(store, "boxes", require_text(ref, "ref", max_length=20), "box")
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def list_boxes(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "barn",
+    status: str | None = None,
+    barn: str | None = None,
+    kind: str | None = None,
+    on_date: str | None = None,
+) -> dict[str, object]:
+    """List boxes with the horse occupying each on ``on_date``.
+
+    ``on_date`` defaults to today (UTC); ``occupied_horse_id`` is
+    null when no assignment covers that date.
+    """
+    day = parse_iso_date(on_date, "on_date") if on_date is not None else _today()
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", BOX_STATUSES))
+    if barn is not None:
+        clauses.append("barn = ?")
+        params.append(require_text(barn, "barn", max_length=120))
+    if kind is not None:
+        clauses.append("kind = ?")
+        params.append(require_choice(kind, "kind", BOX_KINDS))
+    columns = (
+        "*, (SELECT horse_id FROM box_assignments WHERE box_id = boxes.id"
+        " AND from_date <= ? AND (to_date IS NULL OR ? < to_date)"
+        " ORDER BY from_date DESC LIMIT 1) AS occupied_horse_id"
+    )
+    return list_page(
+        store,
+        "boxes",
+        page=page,
+        sort=sort,
+        where=" AND ".join(clauses),
+        params=tuple(params),
+        columns=columns,
+        column_params=(day, day),
+    )
