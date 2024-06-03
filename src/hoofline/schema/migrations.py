@@ -97,6 +97,21 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_boxes_barn ON boxes (barn, name)",
         ),
     ),
+    Migration(
+        21,
+        "paddocks",
+        _table(
+            "paddocks",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, "
+            "area_m2 INTEGER NOT NULL CHECK (area_m2 BETWEEN 100 AND 1000000), "
+            "capacity_horses INTEGER NOT NULL CHECK (capacity_horses BETWEEN 1 AND 100), "
+            "surface TEXT NOT NULL "
+            "CHECK (surface IN ('grass', 'sand', 'woodchip', 'all_weather')), "
+            "status TEXT NOT NULL DEFAULT 'open' "
+            "CHECK (status IN ('open', 'resting', 'retired')), " + _META,
+            "CREATE INDEX idx_paddocks_status ON paddocks (status, name)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
