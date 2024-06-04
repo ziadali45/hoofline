@@ -47,3 +47,29 @@ def test_capacity_overflow_rejected(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="capacity"):
         add_horse(yard_store, actor="sam", group_id=group_id, horse_id=9)
     assert get_group(yard_store, group_id)["horse_ids"] == [7, 8]
+
+
+def test_duplicate_and_remove_horse(yard_store: Store) -> None:
+    group_id = _group(yard_store)
+    add_horse(yard_store, actor="sam", group_id=group_id, horse_id=7)
+    with pytest.raises(ConflictError, match="already in group"):
+        add_horse(yard_store, actor="sam", group_id=group_id, horse_id=7)
+    removed = remove_horse(yard_store, actor="sam", group_id=group_id, horse_id=7)
+    assert removed["horse_ids"] == []
+    with pytest.raises(NotFoundError, match="not in group"):
+        remove_horse(yard_store, actor="sam", group_id=group_id, horse_id=7)
+
+
+def test_archive_group_is_terminal(yard_store: Store) -> None:
+    group_id = _group(yard_store)
+    add_horse(yard_store, actor="sam", group_id=group_id, horse_id=7)
+    archived = archive_group(yard_store, actor="sam", group_id=group_id)
+    assert archived["status"] == "archived" and archived["horse_ids"] == [7]
+    with pytest.raises(ConflictError, match="archived"):
+        add_horse(yard_store, actor="sam", group_id=group_id, horse_id=8)
+    with pytest.raises(ConflictError, match="archived to archived"):
+        archive_group(yard_store, actor="sam", group_id=group_id)
+    page = list_groups(yard_store, page=Page(), status="archived")
+    assert page["total"] == 1
+    items = page["items"]
+    assert isinstance(items, list) and items[0]["member_count"] == 1
