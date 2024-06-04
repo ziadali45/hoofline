@@ -43,3 +43,51 @@ def test_open_ended_assignment_blocks_future(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="already assigned"):
         assign_box(yard_store, actor="sam", box_id=box_id, horse_id=8,
                    from_date="2030-01-01", to_date="2030-02-01")
+
+
+def test_isolation_box_requires_flag(yard_store: Store) -> None:
+    box_id = _box(yard_store, "ISO1", kind="isolation")
+    with pytest.raises(ConflictError, match="isolation"):
+        assign_box(yard_store, actor="sam", box_id=box_id, horse_id=7,
+                   from_date="2027-01-01")
+    ok = assign_box(yard_store, actor="sam", box_id=box_id, horse_id=7,
+                    from_date="2027-01-01", horse_isolation=True)
+    assert ok["horse_isolation"] == 1
+
+
+def test_maintenance_box_cannot_be_assigned(yard_store: Store) -> None:
+    box_id = _box(yard_store, "B1")
+    set_box_status(yard_store, actor="sam", box_id=box_id, target="maintenance")
+    with pytest.raises(ConflictError, match="maintenance"):
+        assign_box(yard_store, actor="sam", box_id=box_id, horse_id=7,
+                   from_date="2027-01-01")
+
+
+def test_assign_validation(yard_store: Store) -> None:
+    box_id = _box(yard_store, "B1")
+    with pytest.raises(ValidationError, match="horse_id"):
+        assign_box(yard_store, actor="sam", box_id=box_id, horse_id=0,
+                   from_date="2027-01-01")
+    with pytest.raises(ValidationError, match="to_date"):
+        assign_box(yard_store, actor="sam", box_id=box_id, horse_id=7,
+                   from_date="2027-02-01", to_date="2027-02-01")
+    with pytest.raises(ValidationError, match="from_date"):
+        assign_box(yard_store, actor="sam", box_id=box_id, horse_id=7,
+                   from_date="01/02/2027")
+
+
+def test_unassign_ends_and_frees_box(yard_store: Store) -> None:
+    box_id = _box(yard_store, "B1")
+    row = assign_box(yard_store, actor="sam", box_id=box_id, horse_id=7,
+                     from_date="2027-01-01")
+    ended = unassign_box(yard_store, actor="jo", assignment_id=int(str(row["id"])),
+                         to_date="2027-01-20")
+    assert ended["status"] == "ended" and ended["to_date"] == "2027-01-20"
+    nxt = assign_box(yard_store, actor="sam", box_id=box_id, horse_id=8,
+                     from_date="2027-01-20")
+    assert nxt["horse_id"] == 8
+    with pytest.raises(ConflictError, match="ended to ended"):
+        unassign_box(yard_store, actor="jo", assignment_id=int(str(row["id"])),
+                     to_date="2027-02-01")
+    page = list_assignments(yard_store, page=Page(), horse_id=7)
+    assert page["total"] == 1
