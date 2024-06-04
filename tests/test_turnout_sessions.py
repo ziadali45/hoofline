@@ -37,3 +37,41 @@ def test_empty_group_cannot_turn_out(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="no horses"):
         turnout_out(yard_store, actor="sam", group_id=group_id,
                     yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+
+
+def test_overlapping_sessions_rejected(yard_store: Store) -> None:
+    first = _group(yard_store, "Morning", "Top", [7])
+    second = _group(yard_store, "Afternoon", "River", [7, 9])
+    turnout_out(yard_store, actor="sam", group_id=first,
+                yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+    with pytest.raises(ConflictError, match="overlapping"):
+        turnout_out(yard_store, actor="sam", group_id=second,
+                    yard_date="2027-01-05", out_at="2027-01-05T09:00:00Z")
+
+
+def test_second_turnout_after_in_allowed(yard_store: Store) -> None:
+    group_id = _group(yard_store, "Morning", "Top", [7])
+    first = turnout_out(yard_store, actor="sam", group_id=group_id,
+                        yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+    turnout_in(yard_store, actor="sam", session_id=int(str(first["id"])),
+               in_at="2027-01-05T10:00:00Z")
+    second = turnout_out(yard_store, actor="sam", group_id=group_id,
+                         yard_date="2027-01-05", out_at="2027-01-05T10:00:00Z")
+    assert second["status"] == "out"
+    page = list_sessions(yard_store, page=Page(), yard_date="2027-01-05")
+    assert page["total"] == 2
+
+
+def test_session_time_validation(yard_store: Store) -> None:
+    group_id = _group(yard_store, "Morning", "Top", [7])
+    with pytest.raises(ValidationError, match="yard date"):
+        turnout_out(yard_store, actor="sam", group_id=group_id,
+                    yard_date="2027-01-05", out_at="2027-01-06T08:00:00Z")
+    session = turnout_out(yard_store, actor="sam", group_id=group_id,
+                          yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+    with pytest.raises(ValidationError, match="after out_at"):
+        turnout_in(yard_store, actor="sam", session_id=int(str(session["id"])),
+                   in_at="2027-01-05T08:00:00Z")
+    with pytest.raises(ValidationError, match="yard date"):
+        turnout_in(yard_store, actor="sam", session_id=int(str(session["id"])),
+                   in_at="2027-01-06T08:00:00Z")
