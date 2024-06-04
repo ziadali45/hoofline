@@ -314,3 +314,30 @@ def unassign_box(
         touch(conn, "box_assignments", int(str(row["id"])), who)
         audit(conn, who, "box.unassign", "box_assignment", int(str(row["id"])), {"to_date": end})
         return fetch_one(conn, "box_assignments", int(str(row["id"])), "assignment")
+
+
+def list_assignments(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "from_date",
+    box_id: int | None = None,
+    horse_id: int | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """List assignments, optionally filtered by box, horse, status."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if box_id is not None:
+        clauses.append("box_id = ?")
+        params.append(require_id(box_id, "box_id"))
+    if horse_id is not None:
+        clauses.append("horse_id = ?")
+        params.append(require_horse_id(horse_id))
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", ("active", "ended")))
+    return list_page(
+        store, "box_assignments", page=page, sort=sort,
+        where=" AND ".join(clauses), params=tuple(params),
+    )
