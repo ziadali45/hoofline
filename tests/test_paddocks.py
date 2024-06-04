@@ -46,3 +46,39 @@ def test_add_paddock_validation(
     }
     with pytest.raises(ValidationError, match=match):
         add_paddock(yard_store, **{**base, **kwargs})  # type: ignore[arg-type]
+
+
+def test_paddock_rest_reopen_retire(yard_store: Store) -> None:
+    paddock_id = int(str(_paddock(yard_store)["id"]))
+    rested = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
+                                target="resting")
+    assert rested["status"] == "resting"
+    reopened = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
+                                  target="open")
+    assert reopened["status"] == "open"
+    retired = set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
+                                 target="retired")
+    assert retired["status"] == "retired"
+    with pytest.raises(ConflictError, match="retired to open"):
+        set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="open")
+
+
+def test_retire_blocked_by_active_group(yard_store: Store) -> None:
+    paddock_id = int(str(_paddock(yard_store)["id"]))
+    create_group(yard_store, actor="sam", name="Morning", paddock_id=paddock_id)
+    with pytest.raises(ConflictError, match="active turnout group"):
+        set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id,
+                           target="retired")
+    page = list_paddocks(yard_store, page=Page())
+    items = page["items"]
+    assert isinstance(items, list)
+    assert items[0]["active_groups"] == 1 and items[0]["member_horses"] == 0
+
+
+def test_list_paddocks_filters_and_sort_guard(yard_store: Store) -> None:
+    _paddock(yard_store, "Top Field")
+    _paddock(yard_store, "River Field")
+    assert list_paddocks(yard_store, page=Page(), status="resting")["total"] == 0
+    assert list_paddocks(yard_store, page=Page(limit=1))["has_more"] is True
+    with pytest.raises(ValidationError, match="sort"):
+        list_paddocks(yard_store, page=Page(), sort="area_m2; DROP TABLE paddocks")
