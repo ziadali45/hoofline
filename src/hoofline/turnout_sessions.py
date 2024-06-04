@@ -46,3 +46,27 @@ def _session_horses(conn: sqlite3.Connection, session_id: int) -> list[int]:
         (session_id,),
     ).fetchall()
     return [int(row[0]) for row in rows]
+
+
+def _check_moment(yard_date: str, moment: str, field: str) -> tuple[str, str]:
+    day = parse_iso_date(yard_date, "yard_date")
+    stamp = parse_iso_datetime(moment, field)
+    if stamp[:10] != day:
+        raise ValidationError(
+            f"{field} must fall on the yard date", detail=f"{stamp} vs {day}"
+        )
+    return day, stamp
+
+
+def _horse_clash(
+    conn: sqlite3.Connection, horse_id: int, out_at: str
+) -> int | None:
+    """Session id overlapping a new open session starting ``out_at``."""
+    row = conn.execute(
+        "SELECT s.id FROM turnout_sessions s"
+        " JOIN turnout_session_horses h ON h.session_id = s.id"
+        " WHERE h.horse_id = ? AND (s.in_at IS NULL OR ? < s.in_at)"
+        " LIMIT 1",
+        (horse_id, out_at),
+    ).fetchone()
+    return int(row[0]) if row is not None else None
