@@ -113,3 +113,40 @@ def list_paddocks(
         store, "paddocks", page=page, sort=sort,
         where=" AND ".join(clauses), params=tuple(params), columns=columns,
     )
+
+
+def set_paddock_status(
+    store: Store, *, actor: str, paddock_id: int, target: str
+) -> dict[str, object]:
+    """Rest, reopen, or retire a paddock (see module state machine).
+
+    Retirement is blocked while an active turnout group uses the
+    paddock; archive the group first. Resting keeps groups recorded
+    but blocks new groups and sessions.
+    """
+    who = require_actor(actor)
+    clean_target = require_choice(target, "status", PADDOCK_STATUSES)
+    with store.transaction() as conn:
+        paddock = fetch_one(conn, "paddocks", require_id(paddock_id, "paddock_id"), "paddock")
+        require_transition(
+            "paddock", str(paddock["status"]), clean_target, PADDOCK_TRANSITIONS
+        )
+        if clean_target == "retired":
+            blocker = conn.execute(
+                "SELECT id FROM turnout_groups WHERE paddock_id = ?"
+                " AND status = 'active' LIMIT 1",
+                (paddock["id"],),
+            ).fetchone()
+            if blocker is not None:
+                raise ConflictError(
+                    "paddock has an active turnout group", detail=f"group {blocker[0]}"
+                )
+        conn.execute(
+            "UPDATE paddocks SET status = ? WHERE id = ?", (clean_target, paddock["id"])
+        )
+        touch(conn, "paddocks", int(str(paddock["id"])), who)
+        audit(
+            conn, who, f"paddock.{clean_target}", "paddock", int(str(paddock["id"])),
+            {"from": paddock["status"], "to": clean_target},
+        )
+        return fetch_one(conn, "paddocks", int(str(paddock["id"])), "paddock")
