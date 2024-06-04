@@ -122,3 +122,49 @@ def add_horse(
               {"horse_id": horse})
         group["horse_ids"] = sorted([*members, horse])
         return group
+
+
+def remove_horse(
+    store: Store, *, actor: str, group_id: int, horse_id: int
+) -> dict[str, object]:
+    """Remove one horse from an active group."""
+    who = require_actor(actor)
+    horse = require_horse_id(horse_id)
+    with store.transaction() as conn:
+        group = _active_group(conn, group_id)
+        cursor = conn.execute(
+            "DELETE FROM turnout_group_members WHERE group_id = ? AND horse_id = ?",
+            (group["id"], horse),
+        )
+        if cursor.rowcount == 0:
+            raise NotFoundError("horse is not in group", detail=str(horse))
+        touch(conn, "turnout_groups", int(str(group["id"])), who)
+        audit(conn, who, "turnout.remove_horse", "turnout_group", int(str(group["id"])),
+              {"horse_id": horse})
+        group["horse_ids"] = _members(conn, int(str(group["id"])))
+        return group
+
+
+def archive_group(store: Store, *, actor: str, group_id: int) -> dict[str, object]:
+    """Archive a group; blocked while a session is still out."""
+    who = require_actor(actor)
+    with store.transaction() as conn:
+        group = fetch_one(conn, "turnout_groups", require_id(group_id, "group_id"), "group")
+        require_transition("group", str(group["status"]), "archived", GROUP_TRANSITIONS)
+        open_session = conn.execute(
+            "SELECT id FROM turnout_sessions WHERE group_id = ? AND status = 'out'"
+            " LIMIT 1",
+            (group["id"],),
+        ).fetchone()
+        if open_session is not None:
+            raise ConflictError(
+                "group has a session still out", detail=f"session {open_session[0]}"
+            )
+        conn.execute(
+            "UPDATE turnout_groups SET status = 'archived' WHERE id = ?", (group["id"],)
+        )
+        touch(conn, "turnout_groups", int(str(group["id"])), who)
+        audit(conn, who, "turnout.group_archive", "turnout_group", int(str(group["id"])), {})
+        group = fetch_one(conn, "turnout_groups", int(str(group["id"])), "group")
+        group["horse_ids"] = _members(conn, int(str(group["id"])))
+        return group
