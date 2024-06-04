@@ -81,3 +81,44 @@ def get_group(store: Store, group_id: int) -> dict[str, object]:
     )
     group["horse_ids"] = [int(str(row["horse_id"])) for row in rows]
     return group
+
+
+def _active_group(conn: sqlite3.Connection, group_id: int) -> dict[str, object]:
+    group = fetch_one(conn, "turnout_groups", require_id(group_id, "group_id"), "group")
+    if group["status"] != "active":
+        raise ConflictError("turnout group is archived", detail=str(group["name"]))
+    return group
+
+
+def add_horse(
+    store: Store, *, actor: str, group_id: int, horse_id: int
+) -> dict[str, object]:
+    """Add one horse to a group, enforcing paddock capacity.
+
+    The member count, duplicate check, and insert share one
+    ``BEGIN IMMEDIATE`` transaction, so capacity cannot be raced.
+    """
+    who = require_actor(actor)
+    horse = require_horse_id(horse_id)
+    with store.transaction() as conn:
+        group = _active_group(conn, group_id)
+        paddock = fetch_one(conn, "paddocks", int(str(group["paddock_id"])), "paddock")
+        members = _members(conn, int(str(group["id"])))
+        if horse in members:
+            raise ConflictError("horse already in group", detail=str(horse))
+        capacity = int(str(paddock["capacity_horses"]))
+        if len(members) >= capacity:
+            raise ConflictError(
+                "paddock capacity reached",
+                detail=f"{len(members)}/{capacity} horses",
+            )
+        conn.execute(
+            "INSERT INTO turnout_group_members (group_id, horse_id, added_at, added_by)"
+            " VALUES (?, ?, ?, ?)",
+            (group["id"], horse, utc_now_iso(), who),
+        )
+        touch(conn, "turnout_groups", int(str(group["id"])), who)
+        audit(conn, who, "turnout.add_horse", "turnout_group", int(str(group["id"])),
+              {"horse_id": horse})
+        group["horse_ids"] = sorted([*members, horse])
+        return group
