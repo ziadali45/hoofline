@@ -37,3 +37,49 @@ PADDOCK_TRANSITIONS: dict[str, tuple[str, ...]] = {
 }
 MIN_AREA_M2, MAX_AREA_M2 = 100, 1_000_000
 MIN_CAPACITY, MAX_CAPACITY = 1, 100
+
+
+def add_paddock(
+    store: Store,
+    *,
+    actor: str,
+    name: str,
+    area_m2: int,
+    capacity_horses: int,
+    surface: str,
+) -> dict[str, object]:
+    """Create an open paddock; the name must be unique yard-wide."""
+    who = require_actor(actor)
+    clean_name = require_text(name, "name", max_length=120)
+    area = require_int(area_m2, "area_m2", minimum=MIN_AREA_M2, maximum=MAX_AREA_M2)
+    capacity = require_int(
+        capacity_horses, "capacity_horses", minimum=MIN_CAPACITY, maximum=MAX_CAPACITY
+    )
+    clean_surface = require_choice(surface, "surface", PADDOCK_SURFACES)
+    ref = new_reference("PAD")
+    with store.transaction() as conn:
+        clash = conn.execute(
+            "SELECT id FROM paddocks WHERE name = ?", (clean_name,)
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError("paddock already exists", detail=clean_name)
+        values: dict[str, object] = {
+            "ref": ref, "name": clean_name, "area_m2": area,
+            "capacity_horses": capacity, "surface": clean_surface, "status": "open",
+        }
+        try:
+            paddock_id = insert_row(conn, "paddocks", values, who)
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("paddock reference or name clash", detail=str(exc)) from None
+        audit(conn, who, "paddock.add", "paddock", paddock_id, {"ref": ref})
+        return fetch_one(conn, "paddocks", paddock_id, "paddock")
+
+
+def get_paddock(store: Store, paddock_id: int) -> dict[str, object]:
+    """Fetch one paddock by id."""
+    return get_by_id(store, "paddocks", require_id(paddock_id, "paddock_id"), "paddock")
+
+
+def get_paddock_by_ref(store: Store, ref: str) -> dict[str, object]:
+    """Fetch one paddock by its ``PAD-`` reference."""
+    return fetch_by_ref(store, "paddocks", require_text(ref, "ref", max_length=20), "paddock")
