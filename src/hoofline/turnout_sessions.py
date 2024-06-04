@@ -70,3 +70,57 @@ def _horse_clash(
         (horse_id, out_at),
     ).fetchone()
     return int(row[0]) if row is not None else None
+
+
+def turnout_out(
+    store: Store, *, actor: str, group_id: int, yard_date: str, out_at: str
+) -> dict[str, object]:
+    """Turn a group out: open a session and snapshot its horses.
+
+    Group active and non-empty, paddock open and within capacity,
+    no member already out in an overlapping session.
+    """
+    who = require_actor(actor)
+    day, stamp = _check_moment(yard_date, out_at, "out_at")
+    with store.transaction() as conn:
+        group = fetch_one(conn, "turnout_groups", require_id(group_id, "group_id"), "group")
+        if group["status"] != "active":
+            raise ConflictError("turnout group is archived", detail=str(group["name"]))
+        paddock = fetch_one(conn, "paddocks", int(str(group["paddock_id"])), "paddock")
+        if paddock["status"] != "open":
+            raise ConflictError(
+                f"paddock is {paddock['status']} and takes no turnout",
+                detail=str(paddock["ref"]),
+            )
+        member_rows = conn.execute(
+            "SELECT horse_id FROM turnout_group_members WHERE group_id = ? ORDER BY horse_id",
+            (group["id"],),
+        ).fetchall()
+        members = [int(row[0]) for row in member_rows]
+        if not members:
+            raise ConflictError("turnout group has no horses", detail=str(group["name"]))
+        capacity = int(str(paddock["capacity_horses"]))
+        if len(members) > capacity:
+            raise ConflictError("paddock capacity exceeded",
+                                detail=f"{len(members)}/{capacity} horses")
+        for horse in members:
+            clash = _horse_clash(conn, horse, stamp)
+            if clash is not None:
+                raise ConflictError("horse already in an overlapping turnout session",
+                                    detail=f"horse {horse}, session {clash}")
+        session_id = insert_row(
+            conn, "turnout_sessions",
+            {"group_id": group["id"], "yard_date": day, "out_at": stamp,
+             "in_at": None, "status": "out"},
+            who,
+        )
+        for horse in members:
+            conn.execute(
+                "INSERT INTO turnout_session_horses (session_id, horse_id) VALUES (?, ?)",
+                (session_id, horse),
+            )
+        audit(conn, who, "turnout.out", "turnout_session", session_id,
+              {"group_id": group["id"], "horse_ids": members, "out_at": stamp})
+        session = fetch_one(conn, "turnout_sessions", session_id, "session")
+        session["horse_ids"] = members
+        return session
