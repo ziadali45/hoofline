@@ -83,3 +83,33 @@ def get_paddock(store: Store, paddock_id: int) -> dict[str, object]:
 def get_paddock_by_ref(store: Store, ref: str) -> dict[str, object]:
     """Fetch one paddock by its ``PAD-`` reference."""
     return fetch_by_ref(store, "paddocks", require_text(ref, "ref", max_length=20), "paddock")
+
+
+def list_paddocks(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    status: str | None = None,
+    surface: str | None = None,
+) -> dict[str, object]:
+    """List paddocks with active group and member counts."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", PADDOCK_STATUSES))
+    if surface is not None:
+        clauses.append("surface = ?")
+        params.append(require_choice(surface, "surface", PADDOCK_SURFACES))
+    columns = (
+        "*, (SELECT COUNT(*) FROM turnout_groups WHERE paddock_id = paddocks.id"
+        " AND status = 'active') AS active_groups,"
+        " (SELECT COUNT(*) FROM turnout_group_members m"
+        " JOIN turnout_groups g ON g.id = m.group_id"
+        " WHERE g.paddock_id = paddocks.id AND g.status = 'active') AS member_horses"
+    )
+    return list_page(
+        store, "paddocks", page=page, sort=sort,
+        where=" AND ".join(clauses), params=tuple(params), columns=columns,
+    )
