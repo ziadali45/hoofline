@@ -75,3 +75,26 @@ def test_session_time_validation(yard_store: Store) -> None:
     with pytest.raises(ValidationError, match="yard date"):
         turnout_in(yard_store, actor="sam", session_id=int(str(session["id"])),
                    in_at="2027-01-06T08:00:00Z")
+
+
+def test_resting_paddock_blocks_turnout(yard_store: Store) -> None:
+    paddock = add_paddock(yard_store, actor="sam", name="Top", area_m2=8000,
+                          capacity_horses=4, surface="grass")
+    paddock_id = int(str(paddock["id"]))
+    group = create_group(yard_store, actor="sam", name="Morning", paddock_id=paddock_id)
+    group_id = int(str(group["id"]))
+    add_horse(yard_store, actor="sam", group_id=group_id, horse_id=7)
+    set_paddock_status(yard_store, actor="sam", paddock_id=paddock_id, target="resting")
+    with pytest.raises(ConflictError, match="resting"):
+        turnout_out(yard_store, actor="sam", group_id=group_id,
+                    yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+
+
+def test_membership_snapshot_survives_edits(yard_store: Store) -> None:
+    group_id = _group(yard_store, "Morning", "Top", [7, 8])
+    session = turnout_out(yard_store, actor="sam", group_id=group_id,
+                          yard_date="2027-01-05", out_at="2027-01-05T08:00:00Z")
+    turnout_in(yard_store, actor="sam", session_id=int(str(session["id"])),
+               in_at="2027-01-05T10:00:00Z")
+    remove_horse(yard_store, actor="sam", group_id=group_id, horse_id=8)
+    assert get_session(yard_store, int(str(session["id"])))["horse_ids"] == [7, 8]
