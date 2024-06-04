@@ -148,3 +148,23 @@ def get_by_id(store: Store, table: str, record_id: int, label: str) -> dict[str,
     if row is None:
         raise NotFoundError(f"{label} not found", detail=str(record_id))
     return row
+
+
+def insert_row(
+    conn: sqlite3.Connection, table: str, values: dict[str, object], actor: str
+) -> int:
+    """Insert one row plus meta columns; returns the new id.
+
+    Column names are internal constants from service code; every
+    value is a bound parameter. Uniqueness stays the caller's check
+    so conflicts can name the business rule, not the constraint.
+    """
+    if table not in TABLE_SORTS:
+        raise ConflictError("unknown yard table", detail=table)
+    columns = [*values, "created_at", "created_by", "updated_at", "updated_by"]
+    marks = ", ".join("?" for _ in columns)
+    cursor = conn.execute(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
+        (*values.values(), *meta_values(actor)),
+    )
+    return int(cursor.lastrowid or 0)
