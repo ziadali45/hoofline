@@ -33,8 +33,8 @@ from hoofline.yard_common import (
     fetch_by_ref,
     fetch_one,
     get_by_id,
+    insert_row,
     list_page,
-    meta_values,
     require_horse_id,
     require_id,
     require_transition,
@@ -75,16 +75,14 @@ def add_box(
             raise ConflictError(
                 "box already exists in barn", detail=f"{clean_barn}/{clean_name}"
             )
+        values: dict[str, object] = {
+            "ref": ref, "barn": clean_barn, "name": clean_name,
+            "size_m2_x10": size, "kind": clean_kind, "status": "available",
+        }
         try:
-            cursor = conn.execute(
-                "INSERT INTO boxes (ref, barn, name, size_m2_x10, kind, status,"
-                " created_at, created_by, updated_at, updated_by)"
-                " VALUES (?, ?, ?, ?, ?, 'available', ?, ?, ?, ?)",
-                (ref, clean_barn, clean_name, size, clean_kind, *meta_values(who)),
-            )
+            box_id = insert_row(conn, "boxes", values, who)
         except sqlite3.IntegrityError as exc:
             raise ConflictError("box reference or name clash", detail=str(exc)) from None
-        box_id = int(cursor.lastrowid or 0)
         audit(conn, who, "box.add", "box", box_id, {"ref": ref, "kind": clean_kind})
         return fetch_one(conn, "boxes", box_id, "box")
 
@@ -264,13 +262,12 @@ def assign_box(
                     f"{label} already assigned in that period",
                     detail=f"assignment {clash}",
                 )
-        cursor = conn.execute(
-            "INSERT INTO box_assignments (box_id, horse_id, from_date, to_date,"
-            " horse_isolation, status, created_at, created_by, updated_at, updated_by)"
-            " VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
-            (box["id"], horse, start, end, int(horse_isolation), *meta_values(who)),
+        assignment_id = insert_row(
+            conn, "box_assignments",
+            {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end,
+             "horse_isolation": int(horse_isolation), "status": "active"},
+            who,
         )
-        assignment_id = int(cursor.lastrowid or 0)
         detail = {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end}
         audit(conn, who, "box.assign", "box_assignment", assignment_id, detail)
         return fetch_one(conn, "box_assignments", assignment_id, "assignment")
