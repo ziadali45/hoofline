@@ -37,3 +37,44 @@ def test_occupancy_counts_and_bp(yard_store: Store) -> None:
 def test_occupancy_no_available_boxes_bp_none(yard_store: Store) -> None:
     report = occupancy(yard_store, on_date="2027-01-15")
     assert report["boxes_available"] == 0 and report["occupancy_bp"] is None
+
+
+def test_metrics_and_health_ok(yard_store: Store) -> None:
+    _seed(yard_store)
+    paddock = add_paddock(yard_store, actor="sam", name="Top", area_m2=8000,
+                          capacity_horses=4, surface="grass")
+    group = create_group(yard_store, actor="sam", name="Morning",
+                         paddock_id=int(str(paddock["id"])))
+    add_horse(yard_store, actor="sam", group_id=int(str(group["id"])), horse_id=9)
+    turnout_out(yard_store, actor="sam", group_id=int(str(group["id"])),
+                yard_date="2027-01-15", out_at="2027-01-15T08:00:00Z")
+    metrics = yard_metrics(yard_store)
+    counters = metrics["counters"]
+    assert isinstance(counters, dict)
+    assert counters["yard_boxes_total"] == 3
+    assert counters["yard_boxes_maintenance"] == 1
+    assert counters["yard_turnout_sessions_out"] == 1
+    assert counters["yard_horses_out"] == 1
+    health = yard_health(yard_store, on_date="2027-01-15")
+    assert health["status"] == "ok" and health["stale_open_sessions"] == 0
+    stale = yard_health(yard_store, on_date="2027-01-16")
+    assert stale["status"] == "warn" and stale["stale_open_sessions"] == 1
+
+
+def test_health_detects_planted_overlap(yard_store: Store) -> None:
+    _seed(yard_store)
+    box = yard_store.query_one("SELECT id FROM boxes WHERE name = 'B1'")
+    assert box is not None
+    with yard_store.transaction() as conn:
+        conn.execute(
+            "INSERT INTO box_assignments (box_id, horse_id, from_date, to_date,"
+            " horse_isolation, status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, 8, '2027-01-10', '2027-01-20', 0, 'active',"
+            " '2027-01-10T00:00:00Z', 'mallory', '2027-01-10T00:00:00Z', 'mallory')",
+            (box["id"],),
+        )
+    health = yard_health(yard_store, on_date="2027-01-15")
+    assert health["status"] == "error"
+    violations = health["violations"]
+    assert isinstance(violations, dict)
+    assert violations["overlapping_assignments"] == 1
