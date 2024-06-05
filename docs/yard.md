@@ -81,3 +81,54 @@ intervals are half-open `[out_at, in_at)` and an open session
 overlaps everything after its `out_at`, so sessions are recorded
 live, out then in. Bringing a group in at the exact moment another
 session starts is allowed (touching endpoints).
+
+## CLI
+
+Global `--db`/`--json` come before the command. Every mutation
+requires `--actor` (blank is a validation error, exit 2); conflicts
+exit 4, missing records exit 3. Every list takes
+`--limit/--offset/--sort` with a per-table sort allow-list, and
+`--json` mirrors the text fields exactly. Yard commands apply
+pending migrations idempotently before running.
+
+```bash
+hoofline --db yard.db box add --actor sam --barn North --name B1 \
+  --size-m2-x10 144 --kind standard
+hoofline --db yard.db box assign --actor sam --box-id 1 --horse-id 7 \
+  --from-date 2027-01-01 --to-date 2027-02-01
+hoofline --db yard.db box list --on-date 2027-01-15
+hoofline --db yard.db box unassign --actor sam --assignment-id 1 \
+  --to-date 2027-01-20
+hoofline --db yard.db box maintenance --actor sam --id 1
+hoofline --db yard.db paddock add --actor sam --name "Top Field" \
+  --area-m2 8000 --capacity-horses 4 --surface grass
+hoofline --db yard.db paddock rest --actor sam --id 1
+hoofline --db yard.db turnout group create --actor sam \
+  --name Morning --paddock-id 1
+hoofline --db yard.db turnout group add-horse --actor sam \
+  --group-id 1 --horse-id 7
+hoofline --db yard.db turnout out --actor sam --group-id 1 \
+  --date 2027-01-05 --out-at 2027-01-05T08:00:00Z
+hoofline --db yard.db turnout in --actor sam --session-id 1 \
+  --in-at 2027-01-05T12:00:00Z
+hoofline --db yard.db yard occupancy --on-date 2027-01-15
+hoofline --db yard.db yard metrics
+hoofline --db yard.db yard health
+```
+
+## Occupancy, metrics, health
+
+`yard occupancy` is a snapshot on one date: occupied boxes over
+boxes in `available` status (maintenance/retired are not sellable
+capacity), reported as numerator, denominator, and integer basis
+points rounded half-up — never a bare percent, and `occupancy_bp`
+is null when the denominator is zero. It also counts paddocks by
+status, open paddock capacity, active groups, sessions out, and
+horses out. `yard metrics` emits plain counters
+(`yard_boxes_total`, `yard_turnout_sessions_out`, …) in the
+observability snapshot shape. The top-level `health` report gains
+a `yard` check plus `yard`/`metrics` payload sections: invariant
+violations (overlapping assignments, over-capacity groups,
+overlapping sessions) are errors, sessions still out from before
+today are a warning. Every mutation appends a hash-chained audit
+entry in the same transaction as the change.
