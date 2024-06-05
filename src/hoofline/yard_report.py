@@ -83,3 +83,21 @@ def occupancy(store: Store, *, on_date: str | None = None) -> dict[str, object]:
             " JOIN turnout_sessions s ON s.id = h.session_id WHERE s.status = 'out'",
         ),
     }
+
+
+def yard_metrics(store: Store) -> dict[str, object]:
+    """Plain counters for the yard domain, observability-shaped."""
+    counters: dict[str, int] = {}
+    for table in ("boxes", "paddocks", "box_assignments",
+                  "turnout_groups", "turnout_sessions"):
+        counters[f"yard_{table}_total"] = _count(
+            store, f"SELECT COUNT(*) AS n FROM {table}"
+        )
+        for status, amount in sorted(_by_status(store, table).items()):
+            counters[f"yard_{table}_{status}"] = amount
+    counters["yard_horses_out"] = _count(
+        store,
+        "SELECT COUNT(DISTINCT h.horse_id) AS n FROM turnout_session_horses h"
+        " JOIN turnout_sessions s ON s.id = h.session_id WHERE s.status = 'out'",
+    )
+    return {"counters": counters, "durations": {}}
