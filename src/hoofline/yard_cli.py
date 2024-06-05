@@ -79,3 +79,34 @@ def _box_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> Non
         _actor(action)
         action.add_argument("--id", type=int, required=True)
         action.add_argument("--on-date")
+
+
+def _paddock_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    paddock = sub.add_parser("paddock", help="turnout paddocks")
+    actions = paddock.add_subparsers(dest="paddock_command", required=True)
+    add = actions.add_parser("add", help="create a paddock")
+    _actor(add)
+    add.add_argument("--name", required=True)
+    add.add_argument("--area-m2", type=int, required=True)
+    add.add_argument("--capacity-horses", type=int, required=True)
+    add.add_argument("--surface", choices=PADDOCK_SURFACES, required=True)
+    listing = actions.add_parser("list", help="list paddocks")
+    _list_args(listing, "name")
+    listing.add_argument("--status", choices=PADDOCK_STATUSES)
+    listing.add_argument("--surface", choices=PADDOCK_SURFACES)
+    show = actions.add_parser("show", help="show one paddock")
+    show.add_argument("--id", type=int, required=True)
+    for name in ("rest", "reopen", "retire"):
+        action = actions.add_parser(name, help=f"move a paddock: {name}")
+        _actor(action)
+        action.add_argument("--id", type=int, required=True)
+
+
+def _yard_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    yard = sub.add_parser("yard", help="yard occupancy, metrics, health")
+    actions = yard.add_subparsers(dest="yard_command", required=True)
+    occupancy = actions.add_parser("occupancy", help="occupancy snapshot")
+    occupancy.add_argument("--on-date")
+    actions.add_parser("metrics", help="yard counters")
+    health = actions.add_parser("health", help="yard invariant health")
+    health.add_argument("--on-date")
