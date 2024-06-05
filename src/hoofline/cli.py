@@ -25,6 +25,7 @@ from hoofline.records import utc_now_iso
 from hoofline.schema import apply_migrations, current_version
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor
+from hoofline.yard_cli import YARD_COMMANDS, register_yard_commands, run_yard_command
 
 Result = tuple[dict[str, object], str, int]
 
@@ -39,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("health", help="report database, schema, and disk health")
     sub.add_parser("healthcheck", help="exit 0 only when health is fully ok")
     sub.add_parser("version", help="print the Hoofline version")
+    register_yard_commands(sub)
     return parser
 
 
@@ -108,6 +110,17 @@ def _cmd_version() -> Result:
     return {"version": __version__}, f"hoofline {__version__}", 0
 
 
+def _cmd_yard(args: argparse.Namespace) -> Result:
+    """Yard domain commands; migrations apply idempotently first."""
+    _, store = _configured_store(args, args.command)
+    actor = getattr(args, "actor", None)
+    if actor:
+        bind_context(actor=actor)
+    with store:
+        apply_migrations(store)
+        return run_yard_command(store, args)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
@@ -116,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         "health": lambda: _cmd_health(args, strict=False),
         "healthcheck": lambda: _cmd_health(args, strict=True),
         "version": _cmd_version,
+        **{name: (lambda: _cmd_yard(args)) for name in YARD_COMMANDS},
     }
     try:
         handler = handlers.get(args.command)
