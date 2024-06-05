@@ -25,8 +25,14 @@ named actor and written to an append-only audit chain.
 Foundation release `v0.1.0`: package scaffold, typed errors, validated
 configuration, the SQLite store, foundation migrations (users, audit,
 settings), structured logging, metrics, health checks, and the CLI
-skeleton (`init`, `health`, `version`, `healthcheck`). Domain modules
-land in later slices on top of this base.
+skeleton (`init`, `health`, `version`, `healthcheck`).
+
+Stables, paddocks, and turnout (migrations 20–24) are built on top:
+boxes with derived occupancy and half-open assignments, paddocks
+with hard horse capacity, turnout groups, and out/in sessions with
+member snapshots, plus occupancy/metrics/health reporting. See
+[docs/yard.md](docs/yard.md). `horse_id` is a plain integer until
+the horses domain lands; the convention is documented there.
 
 ## Quick start
 
@@ -68,16 +74,26 @@ src/hoofline/
   config.py         HOOFLINE_* environment configuration
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
-  schema/           numbered migrations (foundation block 1-9)
+  schema/           numbered migrations (foundation 1-9, yard 20-24)
   observability.py  structlog logging, metrics, health checks
+  yard_common.py    shared yard helpers (paging, transitions, audit)
+  boxes.py          boxes and horse-to-box assignments
+  paddocks.py       paddocks and capacity
+  turnout.py        turnout groups and membership
+  turnout_sessions.py  turnout out/in sessions
+  yard_report.py    occupancy, metrics, invariant health
+  yard_cli.py       yard argparse wiring and text rendering
+  yard_handlers.py  yard command handlers
   cli.py            argparse commands and exit-code mapping
 tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
+docs/yard.md        stables/paddocks/turnout design and CLI
 ```
 
-Domain modules (owners, horses, livery, feed, visits, lessons,
-rotas, transport, competitions, tack, billing, reports) land as
-services above this foundation, each with its own migration block.
+Further domain modules (owners, horses, livery, feed, visits,
+lessons, rotas, transport, competitions, tack, billing, reports)
+land as services above this foundation, each with its own
+migration block.
 
 ## Development
 
