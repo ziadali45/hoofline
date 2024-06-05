@@ -119,3 +119,25 @@ GROUP_HANDLERS: dict[str, Handler] = {
         store, actor=args.actor, group_id=args.id
     ),
 }
+
+
+SESSION_HANDLERS: dict[str, Handler] = {
+    "out": lambda store, args: turnout_out(
+        store, actor=args.actor, group_id=args.group_id,
+        yard_date=args.date, out_at=args.out_at,
+    ),
+    "in": lambda store, args: turnout_in(
+        store, actor=args.actor, session_id=args.session_id, in_at=args.in_at
+    ),
+    "list": lambda store, args: list_sessions(
+        store, page=_page(args), sort=args.sort, group_id=args.group_id,
+        yard_date=args.date, status=args.status,
+    ),
+    "show": lambda store, args: get_session(store, args.id),
+}
+
+YARD_HANDLERS: dict[str, Handler] = {
+    "occupancy": lambda store, args: occupancy(store, on_date=args.on_date),
+    "metrics": lambda store, _args: yard_metrics(store),
+    "health": lambda store, args: yard_health(store, on_date=args.on_date),
+}
