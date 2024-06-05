@@ -24,6 +24,7 @@ from hoofline.errors import ValidationError
 from hoofline.schema import MIGRATIONS, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
+from hoofline.yard_report import yard_health, yard_metrics, yard_tables_present
 
 _configured = False
 
@@ -188,16 +189,27 @@ def check_disk(store: Store) -> Check:
     return Check("disk", "ok", f"{free} bytes free")
 
 
+def check_yard(store: Store) -> Check:
+    """Yard invariants (boxes/paddocks/turnout) as a health check."""
+    result = yard_health(store)
+    return Check("yard", str(result["status"]), str(result["detail"]))
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
         _run_check("database", lambda: check_database(store)),
         _run_check("schema", lambda: check_schema(store)),
         _run_check("disk", lambda: check_disk(store)),
+        _run_check("yard", lambda: check_yard(store)),
     ]
+    yard = yard_health(store)
+    metrics = yard_metrics(store) if yard_tables_present(store) else {"counters": {}}
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
+        "yard": yard,
+        "metrics": metrics,
     }
