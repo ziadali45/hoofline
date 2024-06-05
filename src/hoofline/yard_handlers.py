@@ -39,3 +39,41 @@ Handler = Callable[[Store, argparse.Namespace], dict[str, object]]
 
 def _page(args: argparse.Namespace) -> Page:
     return Page(limit=args.limit, offset=args.offset)
+
+
+BOX_HANDLERS: dict[str, Handler] = {
+    "add": lambda store, args: add_box(
+        store, actor=args.actor, barn=args.barn, name=args.name,
+        size_m2_x10=args.size_m2_x10, kind=args.kind,
+    ),
+    "list": lambda store, args: list_boxes(
+        store, page=_page(args), sort=args.sort, status=args.status,
+        barn=args.barn, kind=args.kind, on_date=args.on_date,
+    ),
+    "show": lambda store, args: get_box(store, args.id),
+    "assign": lambda store, args: assign_box(
+        store, actor=args.actor, box_id=args.box_id, horse_id=args.horse_id,
+        from_date=args.from_date, to_date=args.to_date,
+        horse_isolation=args.horse_isolation,
+    ),
+    "unassign": lambda store, args: unassign_box(
+        store, actor=args.actor, assignment_id=args.assignment_id,
+        to_date=args.to_date,
+    ),
+    "assignments": lambda store, args: list_assignments(
+        store, page=_page(args), sort=args.sort, box_id=args.box_id,
+        horse_id=args.horse_id, status=args.status,
+    ),
+    "maintenance": lambda store, args: set_box_status(
+        store, actor=args.actor, box_id=args.id, target="maintenance",
+        on_date=args.on_date,
+    ),
+    "reopen": lambda store, args: set_box_status(
+        store, actor=args.actor, box_id=args.id, target="available",
+        on_date=args.on_date,
+    ),
+    "retire": lambda store, args: set_box_status(
+        store, actor=args.actor, box_id=args.id, target="retired",
+        on_date=args.on_date,
+    ),
+}
