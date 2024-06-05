@@ -5,6 +5,20 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Stables, paddocks, and turnout (migrations 20–24): boxes with
+  derived occupancy, half-open box assignments with overlap checks
+  both ways and the isolation-flag rule, paddocks with hard horse
+  capacity, turnout groups, and out/in sessions with member
+  snapshots and per-horse overlap checks. `horse_id` is a plain
+  integer until the horses domain lands (see `docs/yard.md`).
+- Yard CLI (`box`, `paddock`, `turnout`, `yard`) with `--actor` on
+  mutations, `--limit/--offset/--sort` lists, and `--json` mirroring
+  text fields; occupancy snapshot (numerator/denominator/basis
+  points), yard metrics counters, and a `yard` health check with
+  invariant-violation detection in the top-level health report.
+
 ## [0.1.0] - 2024-12-28
 
 ### Added
