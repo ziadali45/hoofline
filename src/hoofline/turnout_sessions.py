@@ -41,8 +41,7 @@ SESSION_TRANSITIONS: dict[str, tuple[str, ...]] = {"out": ("in",), "in": ()}
 
 def _session_horses(conn: sqlite3.Connection, session_id: int) -> list[int]:
     rows = conn.execute(
-        "SELECT horse_id FROM turnout_session_horses WHERE session_id = ?"
-        " ORDER BY horse_id",
+        "SELECT horse_id FROM turnout_session_horses WHERE session_id = ? ORDER BY horse_id",
         (session_id,),
     ).fetchall()
     return [int(row[0]) for row in rows]
@@ -52,15 +51,11 @@ def _check_moment(yard_date: str, moment: str, field: str) -> tuple[str, str]:
     day = parse_iso_date(yard_date, "yard_date")
     stamp = parse_iso_datetime(moment, field)
     if stamp[:10] != day:
-        raise ValidationError(
-            f"{field} must fall on the yard date", detail=f"{stamp} vs {day}"
-        )
+        raise ValidationError(f"{field} must fall on the yard date", detail=f"{stamp} vs {day}")
     return day, stamp
 
 
-def _horse_clash(
-    conn: sqlite3.Connection, horse_id: int, out_at: str
-) -> int | None:
+def _horse_clash(conn: sqlite3.Connection, horse_id: int, out_at: str) -> int | None:
     """Session id overlapping a new open session starting ``out_at``."""
     row = conn.execute(
         "SELECT s.id FROM turnout_sessions s"
@@ -101,17 +96,26 @@ def turnout_out(
             raise ConflictError("turnout group has no horses", detail=str(group["name"]))
         capacity = int(str(paddock["capacity_horses"]))
         if len(members) > capacity:
-            raise ConflictError("paddock capacity exceeded",
-                                detail=f"{len(members)}/{capacity} horses")
+            raise ConflictError(
+                "paddock capacity exceeded", detail=f"{len(members)}/{capacity} horses"
+            )
         for horse in members:
             clash = _horse_clash(conn, horse, stamp)
             if clash is not None:
-                raise ConflictError("horse already in an overlapping turnout session",
-                                    detail=f"horse {horse}, session {clash}")
+                raise ConflictError(
+                    "horse already in an overlapping turnout session",
+                    detail=f"horse {horse}, session {clash}",
+                )
         session_id = insert_row(
-            conn, "turnout_sessions",
-            {"group_id": group["id"], "yard_date": day, "out_at": stamp,
-             "in_at": None, "status": "out"},
+            conn,
+            "turnout_sessions",
+            {
+                "group_id": group["id"],
+                "yard_date": day,
+                "out_at": stamp,
+                "in_at": None,
+                "status": "out",
+            },
             who,
         )
         for horse in members:
@@ -119,16 +123,20 @@ def turnout_out(
                 "INSERT INTO turnout_session_horses (session_id, horse_id) VALUES (?, ?)",
                 (session_id, horse),
             )
-        audit(conn, who, "turnout.out", "turnout_session", session_id,
-              {"group_id": group["id"], "horse_ids": members, "out_at": stamp})
+        audit(
+            conn,
+            who,
+            "turnout.out",
+            "turnout_session",
+            session_id,
+            {"group_id": group["id"], "horse_ids": members, "out_at": stamp},
+        )
         session = fetch_one(conn, "turnout_sessions", session_id, "session")
         session["horse_ids"] = members
         return session
 
 
-def turnout_in(
-    store: Store, *, actor: str, session_id: int, in_at: str
-) -> dict[str, object]:
+def turnout_in(store: Store, *, actor: str, session_id: int, in_at: str) -> dict[str, object]:
     """Bring a session in: ``in_at`` after ``out_at``, same yard date."""
     who = require_actor(actor)
     stamp = parse_iso_datetime(in_at, "in_at")
@@ -151,8 +159,7 @@ def turnout_in(
             (stamp, session["id"]),
         )
         touch(conn, "turnout_sessions", int(str(session["id"])), who)
-        audit(conn, who, "turnout.in", "turnout_session", int(str(session["id"])),
-              {"in_at": stamp})
+        audit(conn, who, "turnout.in", "turnout_session", int(str(session["id"])), {"in_at": stamp})
         session = fetch_one(conn, "turnout_sessions", int(str(session["id"])), "session")
         session["horse_ids"] = _session_horses(conn, int(str(session["id"])))
         return session
@@ -160,12 +167,9 @@ def turnout_in(
 
 def get_session(store: Store, session_id: int) -> dict[str, object]:
     """Fetch one session with its snapshotted horse ids."""
-    session = get_by_id(
-        store, "turnout_sessions", require_id(session_id, "session_id"), "session"
-    )
+    session = get_by_id(store, "turnout_sessions", require_id(session_id, "session_id"), "session")
     rows = store.query(
-        "SELECT horse_id FROM turnout_session_horses WHERE session_id = ?"
-        " ORDER BY horse_id",
+        "SELECT horse_id FROM turnout_session_horses WHERE session_id = ? ORDER BY horse_id",
         (session["id"],),
     )
     session["horse_ids"] = [int(str(row["horse_id"])) for row in rows]
@@ -198,6 +202,11 @@ def list_sessions(
         " WHERE session_id = turnout_sessions.id) AS horse_count"
     )
     return list_page(
-        store, "turnout_sessions", page=page, sort=sort,
-        where=" AND ".join(clauses), params=tuple(params), columns=columns,
+        store,
+        "turnout_sessions",
+        page=page,
+        sort=sort,
+        where=" AND ".join(clauses),
+        params=tuple(params),
+        columns=columns,
     )
