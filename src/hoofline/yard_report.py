@@ -17,8 +17,12 @@ from hoofline.validation import parse_iso_date
 from hoofline.yard_common import yard_today
 
 YARD_TABLES = (
-    "boxes", "paddocks", "box_assignments",
-    "turnout_groups", "turnout_group_members", "turnout_sessions",
+    "boxes",
+    "paddocks",
+    "box_assignments",
+    "turnout_groups",
+    "turnout_group_members",
+    "turnout_sessions",
 )
 
 
@@ -34,9 +38,7 @@ def _by_status(store: Store, table: str) -> dict[str, int]:
 
 def yard_tables_present(store: Store) -> bool:
     """True when every yard table exists (migrations 20-24 applied)."""
-    rows = store.query(
-        "SELECT name FROM sqlite_master WHERE type = 'table'"
-    )
+    rows = store.query("SELECT name FROM sqlite_master WHERE type = 'table'")
     present = {str(row["name"]) for row in rows}
     return all(table in present for table in YARD_TABLES)
 
@@ -50,9 +52,7 @@ def occupancy(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         " WHERE from_date <= ? AND (to_date IS NULL OR ? < to_date)",
         (day, day),
     )
-    available = _count(
-        store, "SELECT COUNT(*) AS n FROM boxes WHERE status = 'available'"
-    )
+    available = _count(store, "SELECT COUNT(*) AS n FROM boxes WHERE status = 'available'")
     bp = (2 * occupied * 10000 + available) // (2 * available) if available else None
     return {
         "on_date": day,
@@ -66,8 +66,7 @@ def occupancy(store: Store, *, on_date: str | None = None) -> dict[str, object]:
         "paddocks_by_status": _by_status(store, "paddocks"),
         "paddock_capacity_open": _count(
             store,
-            "SELECT COALESCE(SUM(capacity_horses), 0) AS n FROM paddocks"
-            " WHERE status = 'open'",
+            "SELECT COALESCE(SUM(capacity_horses), 0) AS n FROM paddocks WHERE status = 'open'",
         ),
         "groups_active": _count(
             store,
@@ -88,11 +87,8 @@ def occupancy(store: Store, *, on_date: str | None = None) -> dict[str, object]:
 def yard_metrics(store: Store) -> dict[str, object]:
     """Plain counters for the yard domain, observability-shaped."""
     counters: dict[str, int] = {}
-    for table in ("boxes", "paddocks", "box_assignments",
-                  "turnout_groups", "turnout_sessions"):
-        counters[f"yard_{table}_total"] = _count(
-            store, f"SELECT COUNT(*) AS n FROM {table}"
-        )
+    for table in ("boxes", "paddocks", "box_assignments", "turnout_groups", "turnout_sessions"):
+        counters[f"yard_{table}_total"] = _count(store, f"SELECT COUNT(*) AS n FROM {table}")
         for status, amount in sorted(_by_status(store, table).items()):
             counters[f"yard_{table}_{status}"] = amount
     counters["yard_horses_out"] = _count(
@@ -142,23 +138,37 @@ def yard_health(store: Store, *, on_date: str | None = None) -> dict[str, object
     """Health status/detail for the yard domain plus its metrics."""
     day = parse_iso_date(on_date, "on_date") if on_date is not None else yard_today()
     if not yard_tables_present(store):
-        return {"status": "error", "detail": "yard tables missing; run init",
-                "violations": {}, "stale_open_sessions": 0}
+        return {
+            "status": "error",
+            "detail": "yard tables missing; run init",
+            "violations": {},
+            "stale_open_sessions": 0,
+        }
     violations = _violations(store)
     stale = _count(
         store,
-        "SELECT COUNT(*) AS n FROM turnout_sessions"
-        " WHERE status = 'out' AND yard_date < ?",
+        "SELECT COUNT(*) AS n FROM turnout_sessions WHERE status = 'out' AND yard_date < ?",
         (day,),
     )
     broken = {name: amount for name, amount in violations.items() if amount}
     if broken:
         detail = ", ".join(f"{name}={amount}" for name, amount in sorted(broken.items()))
-        return {"status": "error", "detail": f"invariant violations: {detail}",
-                "violations": violations, "stale_open_sessions": stale}
+        return {
+            "status": "error",
+            "detail": f"invariant violations: {detail}",
+            "violations": violations,
+            "stale_open_sessions": stale,
+        }
     if stale:
-        return {"status": "warn",
-                "detail": f"{stale} turnout session(s) still out from before {day}",
-                "violations": violations, "stale_open_sessions": stale}
-    return {"status": "ok", "detail": "yard invariants hold, no stale sessions",
-            "violations": violations, "stale_open_sessions": stale}
+        return {
+            "status": "warn",
+            "detail": f"{stale} turnout session(s) still out from before {day}",
+            "violations": violations,
+            "stale_open_sessions": stale,
+        }
+    return {
+        "status": "ok",
+        "detail": "yard invariants hold, no stale sessions",
+        "violations": violations,
+        "stale_open_sessions": stale,
+    }
