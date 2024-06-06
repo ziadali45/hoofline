@@ -113,6 +113,21 @@ MIGRATIONS: tuple[Migration, ...] = (
             "WHERE kind = 'issue' AND plan_id IS NOT NULL AND issue_date IS NOT NULL",
         ),
     ),
+    Migration(
+        37,
+        "feed_plans",
+        _table(
+            "feed_plans",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "effective_from TEXT NOT NULL, "
+            "status TEXT NOT NULL DEFAULT 'draft' "
+            "CHECK (status IN ('draft', 'active', 'superseded')), " + _META,
+            "CREATE UNIQUE INDEX idx_feed_plans_one_active "
+            "ON feed_plans (horse_id) WHERE status = 'active'",
+            "CREATE INDEX idx_feed_plans_horse ON feed_plans (horse_id, status, effective_from)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
