@@ -12,21 +12,11 @@ from __future__ import annotations
 
 import sqlite3
 
+from hoofline import yard_common as yc
 from hoofline.errors import ConflictError
 from hoofline.records import Page, new_reference
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_int, require_text
-from hoofline.yard_common import (
-    audit,
-    fetch_by_ref,
-    fetch_one,
-    get_by_id,
-    insert_row,
-    list_page,
-    require_id,
-    require_transition,
-    touch,
-)
 
 PADDOCK_SURFACES = ("grass", "sand", "woodchip", "all_weather")
 PADDOCK_STATUSES = ("open", "resting", "retired")
@@ -70,21 +60,21 @@ def add_paddock(
             "status": "open",
         }
         try:
-            paddock_id = insert_row(conn, "paddocks", values, who)
+            paddock_id = yc.insert_row(conn, "paddocks", values, who)
         except sqlite3.IntegrityError as exc:
             raise ConflictError("paddock reference or name clash", detail=str(exc)) from None
-        audit(conn, who, "paddock.add", "paddock", paddock_id, {"ref": ref})
-        return fetch_one(conn, "paddocks", paddock_id, "paddock")
+        yc.audit(conn, who, "paddock.add", "paddock", paddock_id, {"ref": ref})
+        return yc.fetch_one(conn, "paddocks", paddock_id, "paddock")
 
 
 def get_paddock(store: Store, paddock_id: int) -> dict[str, object]:
     """Fetch one paddock by id."""
-    return get_by_id(store, "paddocks", require_id(paddock_id, "paddock_id"), "paddock")
+    return yc.get_by_id(store, "paddocks", yc.require_id(paddock_id, "paddock_id"), "paddock")
 
 
 def get_paddock_by_ref(store: Store, ref: str) -> dict[str, object]:
     """Fetch one paddock by its ``PAD-`` reference."""
-    return fetch_by_ref(store, "paddocks", require_text(ref, "ref", max_length=20), "paddock")
+    return yc.fetch_by_ref(store, "paddocks", require_text(ref, "ref", max_length=20), "paddock")
 
 
 def list_paddocks(
@@ -111,7 +101,7 @@ def list_paddocks(
         " JOIN turnout_groups g ON g.id = m.group_id"
         " WHERE g.paddock_id = paddocks.id AND g.status = 'active') AS member_horses"
     )
-    return list_page(
+    return yc.list_page(
         store,
         "paddocks",
         page=page,
@@ -134,8 +124,8 @@ def set_paddock_status(
     who = require_actor(actor)
     clean_target = require_choice(target, "status", PADDOCK_STATUSES)
     with store.transaction() as conn:
-        paddock = fetch_one(conn, "paddocks", require_id(paddock_id, "paddock_id"), "paddock")
-        require_transition("paddock", str(paddock["status"]), clean_target, PADDOCK_TRANSITIONS)
+        paddock = yc.fetch_one(conn, "paddocks", yc.require_id(paddock_id, "paddock_id"), "paddock")
+        yc.require_transition("paddock", str(paddock["status"]), clean_target, PADDOCK_TRANSITIONS)
         if clean_target == "retired":
             blocker = conn.execute(
                 "SELECT id FROM turnout_groups WHERE paddock_id = ? AND status = 'active' LIMIT 1",
@@ -146,8 +136,8 @@ def set_paddock_status(
                     "paddock has an active turnout group", detail=f"group {blocker[0]}"
                 )
         conn.execute("UPDATE paddocks SET status = ? WHERE id = ?", (clean_target, paddock["id"]))
-        touch(conn, "paddocks", int(str(paddock["id"])), who)
-        audit(
+        yc.touch(conn, "paddocks", int(str(paddock["id"])), who)
+        yc.audit(
             conn,
             who,
             f"paddock.{clean_target}",
@@ -155,4 +145,4 @@ def set_paddock_status(
             int(str(paddock["id"])),
             {"from": paddock["status"], "to": clean_target},
         )
-        return fetch_one(conn, "paddocks", int(str(paddock["id"])), "paddock")
+        return yc.fetch_one(conn, "paddocks", int(str(paddock["id"])), "paddock")
