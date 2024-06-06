@@ -70,4 +70,21 @@ HEALTH_MIGRATION_SPECS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
             "CREATE INDEX idx_visits_due ON visits (next_due_on, status)",
         ),
     ),
+    (
+        42,
+        "health_events",
+        _table(
+            "health_events",
+            "id INTEGER PRIMARY KEY, "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "visit_id INTEGER REFERENCES visits (id), at TEXT NOT NULL, "
+            "kind TEXT NOT NULL "
+            "CHECK (kind IN ('illness', 'injury', 'treatment', 'observation')), "
+            "detail TEXT NOT NULL, "
+            "severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 5), " + _META,
+            "CREATE INDEX idx_health_events_horse ON health_events (horse_id, at, id)",
+            "CREATE INDEX idx_health_events_kind ON health_events (kind, severity, at)",
+            "CREATE INDEX idx_health_events_visit ON health_events (visit_id, id)",
+        ),
+    ),
 )
