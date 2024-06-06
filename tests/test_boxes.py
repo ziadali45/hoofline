@@ -2,7 +2,8 @@
 
 import pytest
 
-from hoofline.boxes import add_box, assign_box, get_box, list_boxes, set_box_status
+from hoofline.assignments import assign_box
+from hoofline.boxes import add_box, get_box, list_boxes, set_box_status
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
