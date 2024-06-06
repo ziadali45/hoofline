@@ -113,3 +113,43 @@ def assign_box(
         detail = {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end}
         audit(conn, who, "box.assign", "box_assignment", assignment_id, detail)
         return fetch_one(conn, "box_assignments", assignment_id, "assignment")
+
+
+def unassign_box(
+    store: Store, *, actor: str, assignment_id: int, to_date: str
+) -> dict[str, object]:
+    """End an active assignment at ``to_date`` (exclusive).
+
+    Ending later than a planned ``to_date`` is allowed only when the
+    extended range still overlaps nothing for box or horse.
+    """
+    who = require_actor(actor)
+    end = parse_iso_date(to_date, "to_date")
+    with store.transaction() as conn:
+        row = fetch_one(
+            conn, "box_assignments", require_id(assignment_id, "assignment_id"), "assignment"
+        )
+        require_transition(
+            "assignment", str(row["status"]), "ended", {"active": ("ended",), "ended": ()}
+        )
+        if end <= str(row["from_date"]):
+            raise ValidationError(
+                "to_date must be after from_date", detail=f"{row['from_date']}..{end}"
+            )
+        for column in ("box_id", "horse_id"):
+            clash = _overlap(
+                conn, column, int(str(row[column])), str(row["from_date"]), end,
+                exclude_id=int(str(row["id"])),
+            )
+            if clash is not None:
+                raise ConflictError(
+                    "ending then would overlap another assignment",
+                    detail=f"assignment {clash}",
+                )
+        conn.execute(
+            "UPDATE box_assignments SET to_date = ?, status = 'ended' WHERE id = ?",
+            (end, row["id"]),
+        )
+        touch(conn, "box_assignments", int(str(row["id"])), who)
+        audit(conn, who, "box.unassign", "box_assignment", int(str(row["id"])), {"to_date": end})
+        return fetch_one(conn, "box_assignments", int(str(row["id"])), "assignment")
