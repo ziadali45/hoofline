@@ -124,7 +124,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             "horse_isolation INTEGER NOT NULL DEFAULT 0 "
             "CHECK (horse_isolation IN (0, 1)), "
             "status TEXT NOT NULL DEFAULT 'active' "
-            "CHECK (status IN ('active', 'ended')), " + _META
+            "CHECK (status IN ('active', 'ended')), "
+            + _META
             + ", CHECK (to_date IS NULL OR to_date > from_date)",
             "CREATE INDEX idx_assign_box ON box_assignments (box_id, from_date, to_date)",
             "CREATE INDEX idx_assign_horse ON box_assignments (horse_id, from_date, to_date)",
@@ -156,7 +157,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             "group_id INTEGER NOT NULL REFERENCES turnout_groups (id), "
             "yard_date TEXT NOT NULL, out_at TEXT NOT NULL, in_at TEXT, "
             "status TEXT NOT NULL DEFAULT 'out' "
-            "CHECK (status IN ('out', 'in')), " + _META
+            "CHECK (status IN ('out', 'in')), "
+            + _META
             + ", CHECK (in_at IS NULL OR in_at > out_at))",
             "CREATE TABLE turnout_session_horses ("
             "session_id INTEGER NOT NULL REFERENCES turnout_sessions (id), "
