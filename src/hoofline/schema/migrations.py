@@ -410,6 +410,38 @@ MIGRATIONS: tuple[Migration, ...] = (
             "(status, effective_on)",
         ),
     ),
+    Migration(
+        28,
+        "deposits",
+        (
+            *_table(
+                "deposits",
+                "id INTEGER PRIMARY KEY, "
+                "contract_id INTEGER NOT NULL REFERENCES contracts (id), "
+                "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
+                "held_on TEXT NOT NULL, "
+                "returned_cents INTEGER NOT NULL DEFAULT 0 "
+                "CHECK (returned_cents >= 0), returned_on TEXT, "
+                "status TEXT NOT NULL DEFAULT 'held' "
+                + _in("status", ("held", "part_returned", "returned"))
+                + ", " + _META + ", "
+                "CHECK (returned_cents <= amount_cents), "
+                "CHECK (returned_on IS NULL OR returned_on >= held_on), "
+                "CHECK (status = 'held' OR returned_on IS NOT NULL)",
+                "CREATE INDEX idx_deposits_contract ON deposits (contract_id, status)",
+            ),
+            *_table(
+                "deposit_deductions",
+                "id INTEGER PRIMARY KEY, "
+                "deposit_id INTEGER NOT NULL REFERENCES deposits (id), "
+                "code TEXT NOT NULL, description TEXT NOT NULL, "
+                "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
+                "deducted_on TEXT NOT NULL, " + _META,
+                "CREATE INDEX idx_deposit_deductions_deposit ON deposit_deductions "
+                "(deposit_id, id)",
+            ),
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
