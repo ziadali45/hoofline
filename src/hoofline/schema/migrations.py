@@ -141,6 +141,21 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_feed_plan_items_item ON feed_plan_items (item_id, plan_id)",
         ),
     ),
+    Migration(
+        39,
+        "stock_counts",
+        _table(
+            "stock_counts",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
+            "counted_qty_x100 INTEGER NOT NULL CHECK (counted_qty_x100 >= 0), "
+            "expected_qty_x100 INTEGER NOT NULL CHECK (expected_qty_x100 >= 0), "
+            "variance_x100 INTEGER NOT NULL, at TEXT NOT NULL, "
+            "actor TEXT NOT NULL, note TEXT",
+            "CREATE INDEX idx_stock_counts_item ON stock_counts (item_id, id)",
+            "CREATE INDEX idx_stock_counts_at ON stock_counts (at, actor)",
+        ),
+    ),
 )
 
 _REGISTRY_DDL = (
