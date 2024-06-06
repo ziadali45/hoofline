@@ -25,6 +25,7 @@ from hoofline.horse_queries import horse_stats
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
+from hoofline.yard_report import yard_health, yard_metrics, yard_tables_present
 
 _configured = False
 
@@ -242,6 +243,12 @@ def horse_metrics(store: Store) -> dict[str, object]:
     return metrics.snapshot()
 
 
+def check_yard(store: Store) -> Check:
+    """Yard invariants (boxes/paddocks/turnout) as a health check."""
+    result = yard_health(store)
+    return Check("yard", str(result["status"]), str(result["detail"]))
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
@@ -250,11 +257,18 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("owners", lambda: check_owners(store)),
         _run_check("horses", lambda: check_horses(store)),
         _run_check("disk", lambda: check_disk(store)),
+        _run_check("yard", lambda: check_yard(store)),
     ]
+    yard = yard_health(store)
+    yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
+    horse = horse_metrics(store)
+    horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
+    counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
-        "metrics": horse_metrics(store),
+        "yard": yard,
+        "metrics": {"counters": counters, "durations": horse["durations"]},
     }

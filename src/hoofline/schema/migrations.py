@@ -234,6 +234,99 @@ MIGRATIONS: tuple[Migration, ...] = (
             ),
         ),
     ),
+    # Yard block 20-24. horse_id columns are plain integers with no
+    # foreign key: the horses block (15-19) was built in parallel, so
+    # no FK was declared. Services validate horse_id > 0; a later
+    # migration can add FKs. See docs/yard.md.
+    Migration(
+        20,
+        "boxes",
+        _table(
+            "boxes",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, barn TEXT NOT NULL, "
+            "name TEXT NOT NULL, size_m2_x10 INTEGER NOT NULL "
+            "CHECK (size_m2_x10 BETWEEN 50 AND 1000), "
+            "kind TEXT NOT NULL CHECK (kind IN ('standard', 'foaling', 'isolation')), "
+            "status TEXT NOT NULL DEFAULT 'available' "
+            "CHECK (status IN ('available', 'maintenance', 'retired')), "
+            + _META
+            + ", UNIQUE (barn, name)",
+            "CREATE INDEX idx_boxes_status ON boxes (status, kind)",
+            "CREATE INDEX idx_boxes_barn ON boxes (barn, name)",
+        ),
+    ),
+    Migration(
+        21,
+        "paddocks",
+        _table(
+            "paddocks",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, "
+            "area_m2 INTEGER NOT NULL CHECK (area_m2 BETWEEN 100 AND 1000000), "
+            "capacity_horses INTEGER NOT NULL CHECK (capacity_horses BETWEEN 1 AND 100), "
+            "surface TEXT NOT NULL "
+            "CHECK (surface IN ('grass', 'sand', 'woodchip', 'all_weather')), "
+            "status TEXT NOT NULL DEFAULT 'open' "
+            "CHECK (status IN ('open', 'resting', 'retired')), " + _META,
+            "CREATE INDEX idx_paddocks_status ON paddocks (status, name)",
+        ),
+    ),
+    Migration(
+        22,
+        "box_assignments",
+        _table(
+            "box_assignments",
+            "id INTEGER PRIMARY KEY, "
+            "box_id INTEGER NOT NULL REFERENCES boxes (id), "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "from_date TEXT NOT NULL, to_date TEXT, "
+            "horse_isolation INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (horse_isolation IN (0, 1)), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'ended')), "
+            + _META
+            + ", CHECK (to_date IS NULL OR to_date > from_date)",
+            "CREATE INDEX idx_assign_box ON box_assignments (box_id, from_date, to_date)",
+            "CREATE INDEX idx_assign_horse ON box_assignments (horse_id, from_date, to_date)",
+        ),
+    ),
+    Migration(
+        23,
+        "turnout_groups",
+        (
+            "CREATE TABLE turnout_groups (id INTEGER PRIMARY KEY, "
+            "name TEXT NOT NULL UNIQUE, "
+            "paddock_id INTEGER NOT NULL REFERENCES paddocks (id), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'archived')), " + _META + ")",
+            "CREATE TABLE turnout_group_members ("
+            "group_id INTEGER NOT NULL REFERENCES turnout_groups (id), "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "added_at TEXT NOT NULL, added_by TEXT NOT NULL, "
+            "PRIMARY KEY (group_id, horse_id))",
+            "CREATE INDEX idx_groups_paddock ON turnout_groups (paddock_id, status)",
+            "CREATE INDEX idx_members_horse ON turnout_group_members (horse_id, group_id)",
+        ),
+    ),
+    Migration(
+        24,
+        "turnout_sessions",
+        (
+            "CREATE TABLE turnout_sessions (id INTEGER PRIMARY KEY, "
+            "group_id INTEGER NOT NULL REFERENCES turnout_groups (id), "
+            "yard_date TEXT NOT NULL, out_at TEXT NOT NULL, in_at TEXT, "
+            "status TEXT NOT NULL DEFAULT 'out' "
+            "CHECK (status IN ('out', 'in')), "
+            + _META
+            + ", CHECK (in_at IS NULL OR in_at > out_at))",
+            "CREATE TABLE turnout_session_horses ("
+            "session_id INTEGER NOT NULL REFERENCES turnout_sessions (id), "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "PRIMARY KEY (session_id, horse_id))",
+            "CREATE INDEX idx_sessions_group ON turnout_sessions (group_id, yard_date)",
+            "CREATE INDEX idx_sessions_date ON turnout_sessions (yard_date, status)",
+            "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
+        ),
+    ),
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version

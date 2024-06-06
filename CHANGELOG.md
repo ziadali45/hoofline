@@ -29,6 +29,17 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   measure/flag/note, stats) with `--actor` on mutations and
   `--json` mirroring text output; horse counts feed the `horses`
   health check and health metrics. Guide: `docs/horses.md`.
+- Stables, paddocks, and turnout (migrations 20-24): boxes with
+  derived occupancy, half-open box assignments with overlap checks
+  both ways and the isolation-flag rule, paddocks with hard horse
+  capacity, turnout groups, and out/in sessions with member
+  snapshots and per-horse overlap checks. `horse_id` is a plain
+  integer, no foreign key yet (see `docs/yard.md`).
+- Yard CLI (`box`, `paddock`, `turnout`, `yard`) with `--actor` on
+  mutations, `--limit/--offset/--sort` lists, and `--json` mirroring
+  text fields; occupancy snapshot (numerator/denominator/basis
+  points), yard metrics counters, and a `yard` health check with
+  invariant-violation detection in the top-level health report.
 
 ## [0.1.0] - 2024-12-28
 
