@@ -105,9 +105,16 @@ def assign_box(
                     detail=f"assignment {clash}",
                 )
         assignment_id = insert_row(
-            conn, "box_assignments",
-            {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end,
-             "horse_isolation": int(horse_isolation), "status": "active"},
+            conn,
+            "box_assignments",
+            {
+                "box_id": box["id"],
+                "horse_id": horse,
+                "from_date": start,
+                "to_date": end,
+                "horse_isolation": int(horse_isolation),
+                "status": "active",
+            },
             who,
         )
         detail = {"box_id": box["id"], "horse_id": horse, "from_date": start, "to_date": end}
@@ -138,7 +145,11 @@ def unassign_box(
             )
         for column in ("box_id", "horse_id"):
             clash = _overlap(
-                conn, column, int(str(row[column])), str(row["from_date"]), end,
+                conn,
+                column,
+                int(str(row[column])),
+                str(row["from_date"]),
+                end,
                 exclude_id=int(str(row["id"])),
             )
             if clash is not None:
@@ -177,6 +188,10 @@ def list_assignments(
         clauses.append("status = ?")
         params.append(require_choice(status, "status", ASSIGNMENT_STATUSES))
     return list_page(
-        store, "box_assignments", page=page, sort=sort,
-        where=" AND ".join(clauses), params=tuple(params),
+        store,
+        "box_assignments",
+        page=page,
+        sort=sort,
+        where=" AND ".join(clauses),
+        params=tuple(params),
     )
