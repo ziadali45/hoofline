@@ -21,6 +21,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.errors import ValidationError
+from hoofline.feed import stock_metrics
 from hoofline.schema import MIGRATIONS, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
@@ -188,16 +189,37 @@ def check_disk(store: Store) -> Check:
     return Check("disk", "ok", f"{free} bytes free")
 
 
+def check_stock(store: Store) -> Check:
+    """Feed stock: negative on-hand is an error, reorder is detail."""
+    metrics = stock_metrics(store)
+    negative = int(str(metrics["negative_on_hand_items"]))
+    if negative:
+        return Check("stock", "error", f"{negative} items with negative on-hand")
+    return Check(
+        "stock",
+        "ok",
+        f"{metrics['items_active']} active items, "
+        f"{metrics['reorder_count']} at/below reorder level, "
+        f"value {metrics['on_hand_value_cents']} USD cents",
+    )
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
         _run_check("database", lambda: check_database(store)),
         _run_check("schema", lambda: check_schema(store)),
         _run_check("disk", lambda: check_disk(store)),
+        _run_check("stock", lambda: check_stock(store)),
     ]
+    try:
+        metrics: dict[str, object] = {"stock": stock_metrics(store)}
+    except Exception as exc:  # uninitialized database: schema check says so
+        metrics = {"stock": {"error": str(exc)}}
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
+        "metrics": metrics,
     }
