@@ -427,3 +427,43 @@ def discontinue_item(store: Store, *, actor: str, ref: str) -> dict[str, object]
         row = _item_row_conn(conn, str(item["ref"]))
         on_hand = _on_hand_conn(conn, int(str(item["id"])))
     return _item_view(row, on_hand)
+
+
+def on_hand(store: Store, ref: str) -> dict[str, object]:
+    """Current balance for one item: qty, average cost, USD value."""
+    item = get_item(store, ref)
+    return {
+        "ref": item["ref"],
+        "name": item["name"],
+        "unit": item["unit"],
+        "status": item["status"],
+        "on_hand_x100": item["on_hand_x100"],
+        "reorder_level_x100": item["reorder_level_x100"],
+        "avg_cost_cents": item["avg_cost_cents"],
+        "value_cents": item["value_cents"],
+        "needs_reorder": item["needs_reorder"],
+    }
+
+
+def reorder_list(
+    store: Store, *, page: Page, sort: str = "name"
+) -> dict[str, object]:
+    """Active items at or below reorder level (equality counts)."""
+    field, descending = require_sort(sort, tuple(_ITEM_SORTS))
+    direction = "DESC" if descending else "ASC"
+    where = (
+        " WHERE i.status = 'active'"
+        " AND COALESCE((SELECT SUM(m.qty_x100) FROM stock_movements m"
+        " WHERE m.item_id = i.id), 0) <= i.reorder_level_x100"
+    )
+    total_row = store.query_one(
+        f"SELECT COUNT(*) AS n FROM stock_items i{where}"
+    )
+    rows = store.query(
+        _ITEM_SELECT + where
+        + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"
+        " LIMIT ? OFFSET ?",
+        (page.limit, page.offset),
+    )
+    views = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
+    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
