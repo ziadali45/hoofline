@@ -51,3 +51,54 @@ PLAN_TRANSITIONS: dict[str, tuple[str, ...]] = {
 
 MAX_QTY_X100 = 100_000_000
 MAX_MEALS_PER_DAY = 12
+
+
+def round_half_up_div(numerator: int, denominator: int) -> int:
+    """Integer ``round(numerator / denominator)`` with halves up.
+
+    Sign-symmetric so a credit of the same magnitude rounds the same
+    way as the charge it reverses.
+    """
+    require_int(numerator, "numerator")
+    require_int(denominator, "denominator", minimum=1)
+    if numerator >= 0:
+        return (2 * numerator + denominator) // (2 * denominator)
+    return -round_half_up_div(-numerator, denominator)
+
+
+def _qty(value: int, field: str, *, minimum: int = 1) -> int:
+    return require_int(value, field, minimum=minimum, maximum=MAX_QTY_X100)
+
+
+def _horse_id(value: int) -> int:
+    return require_int(value, "horse_id", minimum=1)
+
+
+def _stamp(at: str | None) -> str:
+    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
+
+
+def _check_transition(
+    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
+) -> None:
+    if target not in table.get(current, ()):
+        raise ConflictError(
+            f"{entity} cannot move from {current} to {target}",
+            detail=f"{current} -> {target}",
+        )
+
+
+def _on_hand_conn(conn: sqlite3.Connection, item_id: int) -> int:
+    row = conn.execute(
+        "SELECT COALESCE(SUM(qty_x100), 0) FROM stock_movements WHERE item_id = ?",
+        (item_id,),
+    ).fetchone()
+    return int(row[0])
+
+
+def _item_row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "item ref", max_length=20)
+    row = conn.execute("SELECT * FROM stock_items WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("stock item not found", detail=cleaned)
+    return dict(row)
