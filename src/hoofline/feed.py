@@ -804,3 +804,48 @@ def count_stock(
     result["movement_id"] = movement_id
     result["on_hand_x100"] = counted
     return result
+
+
+def list_counts(
+    store: Store, *, ref: str, page: Page, sort: str = "-id"
+) -> dict[str, object]:
+    """Paged stock-count history for one item."""
+    item = get_item(store, ref)
+    field, descending = require_sort(sort, ("id", "at", "variance"))
+    columns = {"id": "id", "at": "at", "variance": "variance_x100"}
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT * FROM stock_counts WHERE item_id = ?"
+        f" ORDER BY {columns[field]} {direction}, id DESC LIMIT ? OFFSET ?",
+        (item["id"], page.limit, page.offset),
+    )
+    views = [_count_view(r, str(item["ref"])) for r in rows]
+    total = _total(store, "stock_counts WHERE item_id = ?", (item["id"],))
+    return page_of(views, total, page)
+
+
+def stock_metrics(store: Store) -> dict[str, object]:
+    """Aggregate stock counters for health/metrics reporting."""
+    rows = store.query(_ITEM_SELECT + " GROUP BY i.id")
+    items = [_item_view(r, int(str(r["on_hand_x100"]))) for r in rows]
+    return {
+        "items_total": _total(store, "stock_items"),
+        "items_active": _total(store, "stock_items WHERE status = 'active'"),
+        "items_discontinued": _total(
+            store, "stock_items WHERE status = 'discontinued'"),
+        "reorder_count": _total(
+            store,
+            "stock_items i WHERE i.status = 'active' AND COALESCE("
+            "(SELECT SUM(m.qty_x100) FROM stock_movements m"
+            " WHERE m.item_id = i.id), 0) <= i.reorder_level_x100",
+        ),
+        "movements_total": _total(store, "stock_movements"),
+        "plans_active": _total(store, "feed_plans WHERE status = 'active'"),
+        "counts_total": _total(store, "stock_counts"),
+        "on_hand_value_cents": sum(int(str(i["value_cents"])) for i in items),
+        "negative_on_hand_items": _total(
+            store,
+            "stock_items i WHERE COALESCE((SELECT SUM(m.qty_x100)"
+            " FROM stock_movements m WHERE m.item_id = i.id), 0) < 0",
+        ),
+    }
