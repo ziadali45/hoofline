@@ -707,3 +707,44 @@ def _issue_day_line(
     entry["movement_id"] = view["id"]
     entry["value_cents"] = -int(str(view["value_cents"]))
     return entry, False
+
+
+def issue_day(store: Store, *, actor: str, date: str) -> dict[str, object]:
+    """Issue one day of feed for every active plan effective by ``date``.
+
+    Idempotent per (plan, date, item): a re-run reports lines already
+    issued instead of issuing twice or staying silent. One transaction
+    for the whole day: insufficient stock anywhere rolls back all.
+    """
+    who, day, stamp = require_actor(actor), parse_iso_date(date, "date"), utc_now_iso()
+    issued: list[dict[str, object]] = []
+    already: list[dict[str, object]] = []
+    with store.transaction() as conn:
+        plans = conn.execute(
+            "SELECT id, ref, horse_id FROM feed_plans"
+            " WHERE status = 'active' AND effective_from <= ? ORDER BY id",
+            (day,),
+        ).fetchall()
+        for plan in plans:
+            lines = conn.execute(
+                "SELECT item_id, qty_per_day_x100 FROM feed_plan_items"
+                " WHERE plan_id = ? ORDER BY item_id",
+                (int(plan[0]),),
+            ).fetchall()
+            for line in lines:
+                entry, was = _issue_day_line(
+                    conn, plan=plan, item_id=int(line[0]),
+                    qty_x100=int(line[1]), day=day, actor=who, stamp=stamp,
+                )
+                (already if was else issued).append(entry)
+        append_audit(
+            conn, actor=who, action="feed.issue_day", entity_type="feed_day",
+            entity_id=day,
+            detail={"issued": len(issued), "already_issued": len(already)},
+            at=stamp,
+        )
+    return {
+        "date": day, "issued": issued, "already_issued": already,
+        "issued_count": len(issued), "already_issued_count": len(already),
+        "total_value_cents": sum(int(str(e["value_cents"])) for e in issued),
+    }
