@@ -122,3 +122,45 @@ def _add_stock_queries(commands: argparse._SubParsersAction) -> None:  # type: i
     counts.add_argument("ref")
     _page_args(counts, "-id")
     commands.add_parser("metrics", help="aggregate stock metrics")
+
+
+def _plan_item_args(parser: argparse.ArgumentParser) -> None:
+    _actor(parser)
+    parser.add_argument("--horse-id", type=int, required=True)
+    parser.add_argument("--effective-from", required=True, help="YYYY-MM-DD")
+    parser.add_argument(
+        "--item",
+        action="append",
+        required=True,
+        metavar="REF:QTY_X100:MEALS",
+        help="repeatable, e.g. STK-ABC123:250:2",
+    )
+
+
+def _add_feed_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    feed_parser = sub.add_parser("feed", help="per-horse feed plans")
+    commands = feed_parser.add_subparsers(dest="feed_command", required=True)
+    plan = commands.add_parser("plan", help="feed plans")
+    plan_commands = plan.add_subparsers(dest="plan_command", required=True)
+    _plan_item_args(plan_commands.add_parser("create", help="create a draft plan"))
+    _plan_item_args(plan_commands.add_parser("set", help="create and activate"))
+    activate = plan_commands.add_parser("activate", help="activate a draft plan")
+    _actor(activate)
+    activate.add_argument("plan_id", type=int)
+    show = plan_commands.add_parser("show", help="show one plan")
+    show.add_argument("plan_id", type=int)
+    listing = plan_commands.add_parser("list", help="list plans")
+    listing.add_argument("--horse-id", type=int)
+    listing.add_argument("--status", choices=feed.PLAN_STATUSES)
+    _page_args(listing, "horse_id")
+    issue_day = commands.add_parser(
+        "issue-day", help="issue one day of feed from active plans"
+    )
+    _actor(issue_day)
+    issue_day.add_argument("--date", required=True, help="YYYY-MM-DD")
+
+
+def add_feed_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``stock`` and ``feed`` on the foundation parser."""
+    _add_stock_parser(sub)
+    _add_feed_parser(sub)
