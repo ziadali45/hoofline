@@ -546,3 +546,45 @@ def _validated_plan_items(
             require_int(meals, "meals_per_day", minimum=1, maximum=MAX_MEALS_PER_DAY),
         ))
     return validated
+
+
+def create_plan(
+    store: Store, *, actor: str, horse_id: int, effective_from: str,
+    items: list[PlanItemInput],
+) -> dict[str, object]:
+    """Create a draft feed plan for a horse (plain integer horse ref)."""
+    who, horse = require_actor(actor), _horse_id(horse_id)
+    effective, stamp = parse_iso_date(effective_from, "effective_from"), utc_now_iso()
+    with store.transaction() as conn:
+        validated = _validated_plan_items(conn, items)
+        ref = new_reference("FDP")
+        cur = conn.execute(
+            "INSERT INTO feed_plans (ref, horse_id, effective_from, status,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, 'draft', ?, ?, ?, ?)",
+            (ref, horse, effective, stamp, who, stamp, who),
+        )
+        plan_id = int(cur.lastrowid or 0)
+        for item, qty, meals in validated:
+            conn.execute(
+                "INSERT INTO feed_plan_items"
+                " (plan_id, item_id, qty_per_day_x100, meals_per_day)"
+                " VALUES (?, ?, ?, ?)",
+                (plan_id, int(str(item["id"])), qty, meals),
+            )
+        append_audit(
+            conn, actor=who, action="feed.plan.create", entity_type="feed_plan",
+            entity_id=ref,
+            detail={"horse_id": horse, "effective_from": effective,
+                    "items": [str(i[0]["ref"]) for i in validated]},
+            at=stamp,
+        )
+        view = _plan_view_conn(conn, plan_id)
+    return view
+
+
+def get_plan(store: Store, plan_id: int) -> dict[str, object]:
+    """One feed plan with its items, by numeric id."""
+    checked = require_int(plan_id, "plan_id", minimum=1)
+    with store.transaction() as conn:
+        return _plan_view_conn(conn, checked)
