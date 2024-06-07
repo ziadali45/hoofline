@@ -497,3 +497,52 @@ def list_movements(
     views = [_movement_view(r, str(item["ref"])) for r in rows]
     total = _total(store, f"stock_movements m{where}", tuple(params))
     return page_of(views, total, page)
+
+
+PlanItemInput = tuple[str, int, int]
+
+
+def _plan_view_conn(conn: sqlite3.Connection, plan_id: int) -> dict[str, object]:
+    row = conn.execute("SELECT * FROM feed_plans WHERE id = ?", (plan_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("feed plan not found", detail=str(plan_id))
+    plan = dict(row)
+    items = conn.execute(
+        "SELECT i.ref AS item_ref, i.name, i.unit, p.qty_per_day_x100,"
+        " p.meals_per_day FROM feed_plan_items p"
+        " JOIN stock_items i ON i.id = p.item_id"
+        " WHERE p.plan_id = ? ORDER BY i.name",
+        (plan_id,),
+    ).fetchall()
+    return {
+        "id": int(str(plan["id"])),
+        "ref": str(plan["ref"]),
+        "horse_id": int(str(plan["horse_id"])),
+        "effective_from": str(plan["effective_from"]),
+        "status": str(plan["status"]),
+        "items": [dict(item) for item in items],
+        "created_at": str(plan["created_at"]),
+        "created_by": str(plan["created_by"]),
+        "updated_at": str(plan["updated_at"]),
+        "updated_by": str(plan["updated_by"]),
+    }
+
+
+def _validated_plan_items(
+    conn: sqlite3.Connection, items: list[PlanItemInput]
+) -> list[tuple[dict[str, object], int, int]]:
+    if not items:
+        raise ValidationError("feed plan needs at least one item")
+    seen: set[str] = set()
+    validated: list[tuple[dict[str, object], int, int]] = []
+    for ref, qty, meals in items:
+        item = _item_row_conn(conn, ref)
+        if str(item["ref"]) in seen:
+            raise ValidationError("duplicate item in feed plan", detail=str(item["ref"]))
+        seen.add(str(item["ref"]))
+        validated.append((
+            item,
+            _qty(qty, "qty_per_day_x100"),
+            require_int(meals, "meals_per_day", minimum=1, maximum=MAX_MEALS_PER_DAY),
+        ))
+    return validated
