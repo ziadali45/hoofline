@@ -104,6 +104,14 @@ def _item_row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return dict(row)
 
 
+def _audit(
+    conn: sqlite3.Connection, actor: str, action: str, entity_type: str,
+    entity_id: str, detail: dict[str, object], stamp: str,
+) -> None:
+    append_audit(conn, actor=actor, action=action, entity_type=entity_type,
+                 entity_id=entity_id, detail=detail, at=stamp)
+
+
 def _item_view(row: dict[str, object], on_hand_x100: int) -> dict[str, object]:
     avg = int(str(row["avg_cost_cents"]))
     reorder = int(str(row["reorder_level_x100"]))
@@ -159,15 +167,8 @@ def add_item(
             " VALUES (?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?)",
             (ref, clean_name, clean_kind, clean_unit, reorder, stamp, who, stamp, who),
         )
-        append_audit(
-            conn,
-            actor=who,
-            action="stock.item.add",
-            entity_type="stock_item",
-            entity_id=ref,
-            detail={"name": clean_name, "kind": clean_kind, "unit": clean_unit},
-            at=stamp,
-        )
+        _audit(conn, who, "stock.item.add", "stock_item", ref,
+               {"name": clean_name, "kind": clean_kind, "unit": clean_unit}, stamp)
         row = _item_row_conn(conn, ref)
         assert cur.lastrowid is not None
     return _item_view(row, 0)
@@ -325,12 +326,9 @@ def receive(
             " updated_by = ? WHERE id = ?",
             (new_avg, stamp, who, int(str(item["id"]))),
         )
-        append_audit(
-            conn, actor=who, action="stock.receive", entity_type="stock_item",
-            entity_id=str(item["ref"]),
-            detail={"qty_x100": qty, "unit_cost_cents": cost, "avg_cost_cents": new_avg},
-            at=stamp,
-        )
+        _audit(conn, who, "stock.receive", "stock_item", str(item["ref"]),
+               {"qty_x100": qty, "unit_cost_cents": cost,
+                "avg_cost_cents": new_avg}, stamp)
     view["avg_cost_cents"] = new_avg
     return view
 
@@ -356,11 +354,8 @@ def _outbound(
             unit_cost_cents=int(str(item["avg_cost_cents"])),
             actor=who, at=stamp, note=clean_note, horse_id=horse,
         )
-        append_audit(
-            conn, actor=who, action=f"stock.{kind}", entity_type="stock_item",
-            entity_id=str(item["ref"]),
-            detail={"qty_x100": -qty, "horse_id": horse}, at=stamp,
-        )
+        _audit(conn, who, f"stock.{kind}", "stock_item", str(item["ref"]),
+               {"qty_x100": -qty, "horse_id": horse}, stamp)
     return view
 
 
@@ -402,10 +397,8 @@ def adjust(
             unit_cost_cents=int(str(item["avg_cost_cents"])),
             actor=who, at=stamp, note=clean_note,
         )
-        append_audit(
-            conn, actor=who, action="stock.adjust", entity_type="stock_item",
-            entity_id=str(item["ref"]), detail={"delta_x100": delta}, at=stamp,
-        )
+        _audit(conn, who, "stock.adjust", "stock_item", str(item["ref"]),
+               {"delta_x100": delta}, stamp)
     return view
 
 
@@ -421,11 +414,9 @@ def discontinue_item(store: Store, *, actor: str, ref: str) -> dict[str, object]
             " updated_by = ? WHERE id = ?",
             (stamp, who, int(str(item["id"]))),
         )
-        append_audit(
-            conn, actor=who, action="stock.item.discontinue",
-            entity_type="stock_item", entity_id=str(item["ref"]),
-            detail={"from": str(item["status"]), "to": "discontinued"}, at=stamp,
-        )
+        _audit(conn, who, "stock.item.discontinue", "stock_item",
+               str(item["ref"]),
+               {"from": str(item["status"]), "to": "discontinued"}, stamp)
         row = _item_row_conn(conn, str(item["ref"]))
         on_hand = _on_hand_conn(conn, int(str(item["id"])))
     return _item_view(row, on_hand)
