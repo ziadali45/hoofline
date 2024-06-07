@@ -247,3 +247,44 @@ def _movement_view(row: dict[str, object], item_ref: str) -> dict[str, object]:
         "issue_date": row["issue_date"],
     }
 
+
+def _insert_movement(
+    conn: sqlite3.Connection,
+    *,
+    item: dict[str, object],
+    kind: str,
+    qty_x100: int,
+    unit_cost_cents: int,
+    actor: str,
+    at: str,
+    note: str | None,
+    horse_id: int | None = None,
+    plan_id: int | None = None,
+    issue_date: str | None = None,
+) -> dict[str, object]:
+    """Insert one signed movement; caller holds BEGIN IMMEDIATE.
+
+    Rejects any movement that would drive on-hand below zero, using
+    the on-hand read inside this same transaction.
+    """
+    item_id = int(str(item["id"]))
+    before = _on_hand_conn(conn, item_id)
+    after = before + qty_x100
+    if after < 0:
+        raise ConflictError(
+            "stock movement would drive on-hand negative",
+            detail=f"{item['ref']}: on-hand {before} x100, movement {qty_x100} x100",
+        )
+    cur = conn.execute(
+        "INSERT INTO stock_movements (item_id, kind, qty_x100, unit_cost_cents,"
+        " at, actor, note, horse_id, plan_id, issue_date)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (item_id, kind, qty_x100, unit_cost_cents, at, actor, note,
+         horse_id, plan_id, issue_date),
+    )
+    row = conn.execute(
+        "SELECT * FROM stock_movements WHERE id = ?", (cur.lastrowid,)
+    ).fetchone()
+    view = _movement_view(dict(row), str(item["ref"]))
+    view["on_hand_x100"] = after
+    return view
