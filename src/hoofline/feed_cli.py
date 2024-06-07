@@ -53,3 +53,44 @@ def _render(payload: dict[str, object], indent: int = 0) -> str:
 
 def _result(payload: dict[str, object]) -> Result:
     return payload, _render(payload), 0
+
+
+def _add_stock_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    stock = sub.add_parser("stock", help="feed, hay, and bedding stock")
+    commands = stock.add_subparsers(dest="stock_command", required=True)
+    item = commands.add_parser("item", help="stock items")
+    item_commands = item.add_subparsers(dest="item_command", required=True)
+    add = item_commands.add_parser("add", help="add a stock item")
+    _actor(add)
+    add.add_argument("--name", required=True)
+    add.add_argument("--kind", required=True, choices=feed.ITEM_KINDS)
+    add.add_argument("--unit", required=True, choices=feed.ITEM_UNITS)
+    add.add_argument("--reorder-level-x100", type=int, required=True)
+    listing = item_commands.add_parser("list", help="list stock items")
+    listing.add_argument("--kind", choices=feed.ITEM_KINDS)
+    listing.add_argument("--status", choices=feed.ITEM_STATUSES)
+    _page_args(listing, "name")
+    show = item_commands.add_parser("show", help="show one stock item")
+    show.add_argument("ref")
+    stop = item_commands.add_parser("discontinue", help="discontinue an item")
+    _actor(stop)
+    stop.add_argument("ref")
+    receive = commands.add_parser("receive", help="receive stock in")
+    _actor(receive)
+    receive.add_argument("ref")
+    receive.add_argument("--qty-x100", type=int, required=True)
+    receive.add_argument("--unit-cost-cents", type=int, required=True)
+    receive.add_argument("--at")
+    receive.add_argument("--note")
+    for name, help_text in (
+        ("issue", "issue stock out"),
+        ("waste", "record waste/spoilage out"),
+    ):
+        move = commands.add_parser(name, help=help_text)
+        _actor(move)
+        move.add_argument("ref")
+        move.add_argument("--qty-x100", type=int, required=True)
+        move.add_argument("--at")
+        move.add_argument("--note", required=(name == "waste"))
+        if name == "issue":
+            move.add_argument("--horse-id", type=int)
