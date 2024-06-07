@@ -380,3 +380,50 @@ def waste(
         raise ValidationError("waste requires a note explaining the loss")
     return _outbound(store, kind="waste", actor=actor, ref=ref,
                      qty_x100=qty_x100, at=at, note=note, horse_id=None)
+
+
+def adjust(
+    store: Store, *, actor: str, ref: str, delta_x100: int,
+    note: str, at: str | None = None,
+) -> dict[str, object]:
+    """Signed correction movement; zero and unexplained are rejected."""
+    who = require_actor(actor)
+    delta = require_int(delta_x100, "delta_x100",
+                        minimum=-MAX_QTY_X100, maximum=MAX_QTY_X100)
+    if delta == 0:
+        raise ValidationError("delta_x100 must not be zero")
+    stamp, clean_note = _stamp(at), require_text(note, "note")
+    with store.transaction() as conn:
+        item = _item_row_conn(conn, ref)
+        view = _insert_movement(
+            conn, item=item, kind="adjustment", qty_x100=delta,
+            unit_cost_cents=int(str(item["avg_cost_cents"])),
+            actor=who, at=stamp, note=clean_note,
+        )
+        append_audit(
+            conn, actor=who, action="stock.adjust", entity_type="stock_item",
+            entity_id=str(item["ref"]), detail={"delta_x100": delta}, at=stamp,
+        )
+    return view
+
+
+def discontinue_item(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    """Move an item active -> discontinued; receipts then conflict."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    with store.transaction() as conn:
+        item = _item_row_conn(conn, ref)
+        _check_transition(ITEM_TRANSITIONS, "stock item",
+                          str(item["status"]), "discontinued")
+        conn.execute(
+            "UPDATE stock_items SET status = 'discontinued', updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (stamp, who, int(str(item["id"]))),
+        )
+        append_audit(
+            conn, actor=who, action="stock.item.discontinue",
+            entity_type="stock_item", entity_id=str(item["ref"]),
+            detail={"from": str(item["status"]), "to": "discontinued"}, at=stamp,
+        )
+        row = _item_row_conn(conn, str(item["ref"]))
+        on_hand = _on_hand_conn(conn, int(str(item["id"])))
+    return _item_view(row, on_hand)
