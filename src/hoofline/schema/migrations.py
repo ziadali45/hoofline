@@ -346,6 +346,35 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_price_active ON price_list (active, code)",
         ),
     ),
+    Migration(
+        31,
+        "invoices",
+        _table(
+            "invoices",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "contract_id INTEGER CHECK (contract_id IS NULL OR contract_id > 0), "
+            "kind TEXT NOT NULL CHECK (kind IN ('livery', 'manual', 'late_fee')), "
+            "period_start TEXT NOT NULL, period_end TEXT NOT NULL, "
+            "issued_on TEXT, due_on TEXT, terms_days INTEGER "
+            "CHECK (terms_days IS NULL OR terms_days BETWEEN 0 AND 365), "
+            "status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN "
+            "('draft', 'issued', 'part_paid', 'paid', 'overdue', 'void')), "
+            "subtotal_cents INTEGER NOT NULL DEFAULT 0, "
+            "tax_cents INTEGER NOT NULL DEFAULT 0, "
+            "total_cents INTEGER NOT NULL DEFAULT 0, "
+            "paid_cents INTEGER NOT NULL DEFAULT 0 CHECK (paid_cents >= 0), "
+            "credited_cents INTEGER NOT NULL DEFAULT 0 CHECK (credited_cents >= 0), "
+            "generation_key TEXT UNIQUE, "
+            "source_invoice_id INTEGER REFERENCES invoices (id), "
+            "void_reason TEXT, " + _META + ", CHECK (period_end > period_start), "
+            "CHECK (total_cents = subtotal_cents + tax_cents), "
+            "CHECK (paid_cents + credited_cents <= total_cents OR total_cents < 0)",
+            "CREATE INDEX idx_invoices_owner ON invoices (owner_id, status, due_on)",
+            "CREATE INDEX idx_invoices_status_due ON invoices (status, due_on)",
+            "CREATE INDEX idx_invoices_contract ON invoices (contract_id, period_start)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
