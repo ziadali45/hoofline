@@ -102,3 +102,29 @@ def _item_row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if row is None:
         raise NotFoundError("stock item not found", detail=cleaned)
     return dict(row)
+
+
+def _item_view(row: dict[str, object], on_hand_x100: int) -> dict[str, object]:
+    avg = int(str(row["avg_cost_cents"]))
+    reorder = int(str(row["reorder_level_x100"]))
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "kind": str(row["kind"]),
+        "unit": str(row["unit"]),
+        "status": str(row["status"]),
+        "reorder_level_x100": reorder,
+        "on_hand_x100": on_hand_x100,
+        "avg_cost_cents": avg,
+        "value_cents": round_half_up_div(on_hand_x100 * avg, 100),
+        "needs_reorder": row["status"] == "active" and on_hand_x100 <= reorder,
+        "created_at": str(row["created_at"]),
+        "created_by": str(row["created_by"]),
+        "updated_at": str(row["updated_at"]),
+        "updated_by": str(row["updated_by"]),
+    }
+
+
+def add_item(
+    store: Store,
