@@ -1,10 +1,4 @@
-"""Stock movement ledger: receipts, issues, waste, adjustments.
-
-Every movement runs inside ``BEGIN IMMEDIATE`` (via
-:meth:`Store.transaction`), re-reads on-hand in that transaction,
-rejects any movement that would drive on-hand negative, and appends
-its audit entry in the same commit. History is never edited.
-"""
+"""Stock movement ledger: receipts, issues, waste, adjustments."""
 
 from __future__ import annotations
 
@@ -91,12 +85,9 @@ def _insert_movement(
         "INSERT INTO stock_movements (item_id, kind, qty_x100, unit_cost_cents,"
         " at, actor, note, horse_id, plan_id, issue_date)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (item_id, kind, qty_x100, unit_cost_cents, at, actor, note,
-         horse_id, plan_id, issue_date),
+        (item_id, kind, qty_x100, unit_cost_cents, at, actor, note, horse_id, plan_id, issue_date),
     )
-    row = conn.execute(
-        "SELECT * FROM stock_movements WHERE id = ?", (cur.lastrowid,)
-    ).fetchone()
+    row = conn.execute("SELECT * FROM stock_movements WHERE id = ?", (cur.lastrowid,)).fetchone()
     view = _movement_view(dict(row), str(item["ref"]))
     view["on_hand_x100"] = after
     return view
@@ -127,17 +118,29 @@ def receive(
         old_avg = int(str(item["avg_cost_cents"]))
         new_avg = round_half_up_div(old_qty * old_avg + qty * cost, old_qty + qty)
         view = _insert_movement(
-            conn, item=item, kind="receipt", qty_x100=qty,
-            unit_cost_cents=cost, actor=who, at=stamp, note=clean_note,
+            conn,
+            item=item,
+            kind="receipt",
+            qty_x100=qty,
+            unit_cost_cents=cost,
+            actor=who,
+            at=stamp,
+            note=clean_note,
         )
         conn.execute(
             "UPDATE stock_items SET avg_cost_cents = ?, updated_at = ?,"
             " updated_by = ? WHERE id = ?",
             (new_avg, stamp, who, int(str(item["id"]))),
         )
-        _audit(conn, who, "stock.receive", "stock_item", str(item["ref"]),
-               {"qty_x100": qty, "unit_cost_cents": cost,
-                "avg_cost_cents": new_avg}, stamp)
+        _audit(
+            conn,
+            who,
+            "stock.receive",
+            "stock_item",
+            str(item["ref"]),
+            {"qty_x100": qty, "unit_cost_cents": cost, "avg_cost_cents": new_avg},
+            stamp,
+        )
     view["avg_cost_cents"] = new_avg
     return view
 
@@ -159,55 +162,105 @@ def _outbound(
     with store.transaction() as conn:
         item = _item_row_conn(conn, ref)
         view = _insert_movement(
-            conn, item=item, kind=kind, qty_x100=-qty,
+            conn,
+            item=item,
+            kind=kind,
+            qty_x100=-qty,
             unit_cost_cents=int(str(item["avg_cost_cents"])),
-            actor=who, at=stamp, note=clean_note, horse_id=horse,
+            actor=who,
+            at=stamp,
+            note=clean_note,
+            horse_id=horse,
         )
-        _audit(conn, who, f"stock.{kind}", "stock_item", str(item["ref"]),
-               {"qty_x100": -qty, "horse_id": horse}, stamp)
+        _audit(
+            conn,
+            who,
+            f"stock.{kind}",
+            "stock_item",
+            str(item["ref"]),
+            {"qty_x100": -qty, "horse_id": horse},
+            stamp,
+        )
     return view
 
 
 def issue(
-    store: Store, *, actor: str, ref: str, qty_x100: int,
-    at: str | None = None, note: str | None = None, horse_id: int | None = None,
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    qty_x100: int,
+    at: str | None = None,
+    note: str | None = None,
+    horse_id: int | None = None,
 ) -> dict[str, object]:
     """Issue stock out (feeding); valued at current average cost."""
-    return _outbound(store, kind="issue", actor=actor, ref=ref,
-                     qty_x100=qty_x100, at=at, note=note, horse_id=horse_id)
+    return _outbound(
+        store,
+        kind="issue",
+        actor=actor,
+        ref=ref,
+        qty_x100=qty_x100,
+        at=at,
+        note=note,
+        horse_id=horse_id,
+    )
 
 
 def waste(
-    store: Store, *, actor: str, ref: str, qty_x100: int,
-    at: str | None = None, note: str | None = None,
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    qty_x100: int,
+    at: str | None = None,
+    note: str | None = None,
 ) -> dict[str, object]:
     """Record spoilage/waste out of stock; a note is required."""
     if note is None:
         raise ValidationError("waste requires a note explaining the loss")
-    return _outbound(store, kind="waste", actor=actor, ref=ref,
-                     qty_x100=qty_x100, at=at, note=note, horse_id=None)
+    return _outbound(
+        store,
+        kind="waste",
+        actor=actor,
+        ref=ref,
+        qty_x100=qty_x100,
+        at=at,
+        note=note,
+        horse_id=None,
+    )
 
 
 def adjust(
-    store: Store, *, actor: str, ref: str, delta_x100: int,
-    note: str, at: str | None = None,
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    delta_x100: int,
+    note: str,
+    at: str | None = None,
 ) -> dict[str, object]:
     """Signed correction movement; zero and unexplained are rejected."""
     who = require_actor(actor)
-    delta = require_int(delta_x100, "delta_x100",
-                        minimum=-MAX_QTY_X100, maximum=MAX_QTY_X100)
+    delta = require_int(delta_x100, "delta_x100", minimum=-MAX_QTY_X100, maximum=MAX_QTY_X100)
     if delta == 0:
         raise ValidationError("delta_x100 must not be zero")
     stamp, clean_note = _stamp(at), require_text(note, "note")
     with store.transaction() as conn:
         item = _item_row_conn(conn, ref)
         view = _insert_movement(
-            conn, item=item, kind="adjustment", qty_x100=delta,
+            conn,
+            item=item,
+            kind="adjustment",
+            qty_x100=delta,
             unit_cost_cents=int(str(item["avg_cost_cents"])),
-            actor=who, at=stamp, note=clean_note,
+            actor=who,
+            at=stamp,
+            note=clean_note,
         )
-        _audit(conn, who, "stock.adjust", "stock_item", str(item["ref"]),
-               {"delta_x100": delta}, stamp)
+        _audit(
+            conn, who, "stock.adjust", "stock_item", str(item["ref"]), {"delta_x100": delta}, stamp
+        )
     return view
 
 
@@ -216,16 +269,21 @@ def discontinue_item(store: Store, *, actor: str, ref: str) -> dict[str, object]
     who, stamp = require_actor(actor), utc_now_iso()
     with store.transaction() as conn:
         item = _item_row_conn(conn, ref)
-        _check_transition(ITEM_TRANSITIONS, "stock item",
-                          str(item["status"]), "discontinued")
+        _check_transition(ITEM_TRANSITIONS, "stock item", str(item["status"]), "discontinued")
         conn.execute(
             "UPDATE stock_items SET status = 'discontinued', updated_at = ?,"
             " updated_by = ? WHERE id = ?",
             (stamp, who, int(str(item["id"]))),
         )
-        _audit(conn, who, "stock.item.discontinue", "stock_item",
-               str(item["ref"]),
-               {"from": str(item["status"]), "to": "discontinued"}, stamp)
+        _audit(
+            conn,
+            who,
+            "stock.item.discontinue",
+            "stock_item",
+            str(item["ref"]),
+            {"from": str(item["status"]), "to": "discontinued"},
+            stamp,
+        )
         row = _item_row_conn(conn, str(item["ref"]))
         on_hand = _on_hand_conn(conn, int(str(item["id"])))
     return _item_view(row, on_hand)
@@ -247,9 +305,7 @@ def on_hand(store: Store, ref: str) -> dict[str, object]:
     }
 
 
-def reorder_list(
-    store: Store, *, page: Page, sort: str = "name"
-) -> dict[str, object]:
+def reorder_list(store: Store, *, page: Page, sort: str = "name") -> dict[str, object]:
     """Active items at or below reorder level (equality counts)."""
     field, descending = require_sort(sort, tuple(_ITEM_SORTS))
     direction = "DESC" if descending else "ASC"
@@ -259,8 +315,7 @@ def reorder_list(
         " WHERE m.item_id = i.id), 0) <= i.reorder_level_x100"
     )
     rows = store.query(
-        _ITEM_SELECT + where
-        + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"
+        _ITEM_SELECT + where + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"
         " LIMIT ? OFFSET ?",
         (page.limit, page.offset),
     )
