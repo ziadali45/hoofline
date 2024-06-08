@@ -136,3 +136,39 @@ def test_reorder_boundary_equality_counts(yard_store: Store) -> None:
     feed.receive(yard_store, actor="sam", ref=ref,
                  qty_x100=1, unit_cost_cents=250)
     assert feed.reorder_list(yard_store, page=Page())["total"] == 0
+
+
+def test_list_items_filters_sort_and_pagination(yard_store: Store) -> None:
+    _item(yard_store, "Barley")
+    _item(yard_store, "Alfalfa")
+    feed.add_item(yard_store, actor="sam", name="Straw", kind="bedding",
+                  unit="bale", reorder_level_x100=0)
+    page = feed.list_items(yard_store, page=Page(limit=2), sort="name")
+    assert page["total"] == 3
+    assert page["has_more"] is True
+    assert [i["name"] for i in page["items"]] == ["Alfalfa", "Barley"]
+    bedding = feed.list_items(yard_store, page=Page(), kind="bedding")
+    assert [i["name"] for i in bedding["items"]] == ["Straw"]
+    with pytest.raises(ValidationError):
+        feed.list_items(yard_store, page=Page(), sort="price")
+    with pytest.raises(ValidationError):
+        feed.list_items(yard_store, page=Page(), kind="grain")
+
+
+def test_plan_lifecycle_supersedes_previous(yard_store: Store) -> None:
+    ref = _stocked(yard_store)
+    first = feed.set_plan(yard_store, actor="sam", horse_id=7,
+                          effective_from="2026-01-01",
+                          items=[(ref, 250, 2)])
+    assert first["status"] == "active"
+    draft = feed.create_plan(yard_store, actor="sam", horse_id=7,
+                             effective_from="2026-02-01",
+                             items=[(ref, 300, 3)])
+    assert draft["status"] == "draft"
+    second = feed.activate_plan(yard_store, actor="sam",
+                                plan_id=int(str(draft["id"])))
+    assert second["status"] == "active"
+    assert feed.get_plan(yard_store, int(str(first["id"])))["status"] == "superseded"
+    with pytest.raises(ConflictError, match="active to active"):
+        feed.activate_plan(yard_store, actor="sam",
+                           plan_id=int(str(second["id"])))
