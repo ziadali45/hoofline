@@ -246,3 +246,47 @@ def test_count_variance_creates_adjustment(yard_store: Store) -> None:
     adjustments = feed.list_movements(
         yard_store, ref=ref, page=Page(), kind="adjustment")
     assert adjustments["total"] == 1
+
+
+def test_metrics_and_audit_trail(yard_store: Store) -> None:
+    ref = _stocked(yard_store, qty=500, cost=200)
+    feed.set_plan(yard_store, actor="sam", horse_id=7,
+                  effective_from="2026-01-01", items=[(ref, 100, 1)])
+    metrics = feed.stock_metrics(yard_store)
+    assert metrics["items_total"] == 1
+    assert metrics["items_active"] == 1
+    assert metrics["reorder_count"] == 1
+    assert metrics["plans_active"] == 1
+    assert metrics["on_hand_value_cents"] == 1000
+    assert metrics["negative_on_hand_items"] == 0
+    actions = [
+        row["action"]
+        for row in yard_store.query(
+            "SELECT action FROM audit_log ORDER BY id")
+    ]
+    assert actions == [
+        "stock.item.add", "stock.receive",
+        "feed.plan.create", "feed.plan.activate",
+    ]
+
+
+def test_round_half_up_div_sign_symmetric() -> None:
+    assert feed.round_half_up_div(150, 100) == 2
+    assert feed.round_half_up_div(-150, 100) == -2
+    assert feed.round_half_up_div(149, 100) == 1
+    assert feed.round_half_up_div(0, 100) == 0
+    with pytest.raises(ValidationError):
+        feed.round_half_up_div(1, 0)
+
+
+def test_list_plans_filters(yard_store: Store) -> None:
+    ref = _stocked(yard_store)
+    feed.set_plan(yard_store, actor="sam", horse_id=7,
+                  effective_from="2026-01-01", items=[(ref, 100, 1)])
+    feed.create_plan(yard_store, actor="sam", horse_id=8,
+                     effective_from="2026-01-01", items=[(ref, 100, 1)])
+    active = feed.list_plans(yard_store, page=Page(), status="active")
+    assert active["total"] == 1
+    assert active["items"][0]["horse_id"] == 7
+    by_horse = feed.list_plans(yard_store, page=Page(), horse_id=8)
+    assert by_horse["items"][0]["status"] == "draft"
