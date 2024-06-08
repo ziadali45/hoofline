@@ -14,9 +14,7 @@ import sqlite3
 from hoofline.errors import NotFoundError, ValidationError
 from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
 from hoofline.stock import (
-    _audit as _audit,
-)
-from hoofline.stock import (
+    _audit,
     _check_transition,
     _horse_id,
     _item_row_conn,
@@ -25,8 +23,12 @@ from hoofline.stock import (
 )
 from hoofline.stock_movements import _insert_movement
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, require_actor, require_int
-from hoofline.validation import require_choice as require_choice
+from hoofline.validation import (
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_int,
+)
 
 PLAN_STATUSES = ("draft", "active", "superseded")
 PLAN_TRANSITIONS: dict[str, tuple[str, ...]] = {
