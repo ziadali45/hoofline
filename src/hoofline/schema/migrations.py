@@ -375,6 +375,27 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_invoices_contract ON invoices (contract_id, period_start)",
         ),
     ),
+    Migration(
+        32,
+        "invoice_lines",
+        _table(
+            "invoice_lines",
+            "id INTEGER PRIMARY KEY, "
+            "invoice_id INTEGER NOT NULL REFERENCES invoices (id), "
+            "code TEXT NOT NULL, description TEXT NOT NULL, "
+            "qty_x100 INTEGER NOT NULL CHECK (qty_x100 != 0), "
+            "unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0), "
+            "discount_bp INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (discount_bp BETWEEN 0 AND 10000), "
+            "discount_cents INTEGER NOT NULL DEFAULT 0, "
+            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
+            "amount_cents INTEGER NOT NULL, tax_cents INTEGER NOT NULL, "
+            "contract_id INTEGER CHECK (contract_id IS NULL OR contract_id > 0), "
+            + _META,
+            "CREATE INDEX idx_invoice_lines_invoice ON invoice_lines (invoice_id, id)",
+            "CREATE INDEX idx_invoice_lines_code ON invoice_lines (code, invoice_id)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
