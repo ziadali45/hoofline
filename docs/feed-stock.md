@@ -41,3 +41,54 @@ not exist yet.
   equality counts as needing reorder.
 - Waste and adjustments require an explanatory note; a zero
   adjustment is rejected.
+
+## Feed plans and daily issue
+
+A plan belongs to one horse, takes effect from a yard-local date,
+and holds one line per item (duplicate items are rejected). At most
+one plan per horse is `active`: activating a draft supersedes the
+previous active plan in the same transaction, with audit entries
+for both. `feed plan set` creates and activates in one step.
+
+`feed issue-day --date YYYY-MM-DD` issues one day of feed for every
+active plan effective on or before that date. It is idempotent per
+(plan, date, item), backed by a partial unique index: a re-run
+reports the lines it found in `already_issued` instead of issuing
+twice or staying silent. The whole day is one transaction, so
+insufficient stock for any line rolls back every line and raises a
+conflict naming the item. The result reports each issued line, its
+movement id, and `total_value_cents` at average cost.
+
+## Stock counts
+
+`stock count` records a physical count with the expected quantity
+(on-hand at count time) and the variance. A non-zero variance
+creates an `adjustment` movement; history is never edited. An exact
+count records the count with no movement.
+
+## CLI
+
+Global flags come before the subcommand. Every command supports
+`--json`; text output mirrors the JSON fields exactly, with
+quantities in x100 and money in USD cents in both. Mutations
+require a non-blank `--actor`. List commands take
+`--limit/--offset/--sort` with an allow-list of sort fields.
+
+```bash
+hoofline --db yard.db stock item add --actor sam --name Oats \
+  --kind feed --unit kg --reorder-level-x100 500
+hoofline --db yard.db stock receive STK-ABC123 --actor sam \
+  --qty-x100 2000 --unit-cost-cents 250
+hoofline --db yard.db --json stock on-hand STK-ABC123
+hoofline --db yard.db stock reorder
+hoofline --db yard.db feed plan set --actor sam --horse-id 7 \
+  --effective-from 2026-01-01 --item STK-ABC123:250:2
+hoofline --db yard.db feed issue-day --actor sam --date 2026-01-02
+hoofline --db yard.db stock count STK-ABC123 --actor sam \
+  --counted-qty-x100 1700 --note "weekly count"
+hoofline --db yard.db stock metrics
+```
+
+Health reporting includes a `stock` check (negative on-hand is an
+error; reorder count and on-hand value in USD cents are reported as
+detail) and a `metrics.stock` block in the JSON health report.
