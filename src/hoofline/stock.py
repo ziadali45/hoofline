@@ -90,11 +90,23 @@ def _item_row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 
 
 def _audit(
-    conn: sqlite3.Connection, actor: str, action: str, entity_type: str,
-    entity_id: str, detail: dict[str, object], stamp: str,
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
 ) -> None:
-    append_audit(conn, actor=actor, action=action, entity_type=entity_type,
-                 entity_id=entity_id, detail=detail, at=stamp)
+    append_audit(
+        conn,
+        actor=actor,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        detail=detail,
+        at=stamp,
+    )
 
 
 def _item_view(row: dict[str, object], on_hand_x100: int) -> dict[str, object]:
@@ -152,8 +164,15 @@ def add_item(
             " VALUES (?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?)",
             (ref, clean_name, clean_kind, clean_unit, reorder, stamp, who, stamp, who),
         )
-        _audit(conn, who, "stock.item.add", "stock_item", ref,
-               {"name": clean_name, "kind": clean_kind, "unit": clean_unit}, stamp)
+        _audit(
+            conn,
+            who,
+            "stock.item.add",
+            "stock_item",
+            ref,
+            {"name": clean_name, "kind": clean_kind, "unit": clean_unit},
+            stamp,
+        )
         row = _item_row_conn(conn, ref)
         assert cur.lastrowid is not None
     return _item_view(row, 0)
