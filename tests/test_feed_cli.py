@@ -16,25 +16,47 @@ def _run(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
 def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, str]:
     db = str(tmp_path / "yard.db")
     item = _run(
-        capsys, db, "stock", "item", "add", "--actor", "sam",
-        "--name", "Oats", "--kind", "feed", "--unit", "kg",
-        "--reorder-level-x100", "500",
+        capsys,
+        db,
+        "stock",
+        "item",
+        "add",
+        "--actor",
+        "sam",
+        "--name",
+        "Oats",
+        "--kind",
+        "feed",
+        "--unit",
+        "kg",
+        "--reorder-level-x100",
+        "500",
     )
     ref = str(item["ref"])
-    _run(capsys, db, "stock", "receive", ref, "--actor", "sam",
-         "--qty-x100", "2000", "--unit-cost-cents", "250")
+    _run(
+        capsys,
+        db,
+        "stock",
+        "receive",
+        ref,
+        "--actor",
+        "sam",
+        "--qty-x100",
+        "2000",
+        "--unit-cost-cents",
+        "250",
+    )
     return db, ref
 
 
-def test_stock_cli_flow_json(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_stock_cli_flow_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db, ref = _seeded(capsys, tmp_path)
     balance = _run(capsys, db, "stock", "on-hand", ref)
     assert balance["on_hand_x100"] == 2000
     assert balance["value_cents"] == 5000
-    issued = _run(capsys, db, "stock", "issue", ref, "--actor", "sam",
-                  "--qty-x100", "250", "--horse-id", "7")
+    issued = _run(
+        capsys, db, "stock", "issue", ref, "--actor", "sam", "--qty-x100", "250", "--horse-id", "7"
+    )
     assert issued["on_hand_x100"] == 1750
     listing = _run(capsys, db, "stock", "item", "list", "--sort", "name")
     assert listing["total"] == 1
@@ -42,22 +64,28 @@ def test_stock_cli_flow_json(
     assert metrics["movements_total"] == 2
 
 
-def test_feed_plan_and_issue_day_cli(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_feed_plan_and_issue_day_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db, ref = _seeded(capsys, tmp_path)
     plan = _run(
-        capsys, db, "feed", "plan", "set", "--actor", "sam",
-        "--horse-id", "7", "--effective-from", "2026-01-01",
-        "--item", f"{ref}:250:2",
+        capsys,
+        db,
+        "feed",
+        "plan",
+        "set",
+        "--actor",
+        "sam",
+        "--horse-id",
+        "7",
+        "--effective-from",
+        "2026-01-01",
+        "--item",
+        f"{ref}:250:2",
     )
     assert plan["status"] == "active"
     assert plan["items"][0]["qty_per_day_x100"] == 250
-    day = _run(capsys, db, "feed", "issue-day", "--actor", "sam",
-               "--date", "2026-01-02")
+    day = _run(capsys, db, "feed", "issue-day", "--actor", "sam", "--date", "2026-01-02")
     assert day["issued_count"] == 1
-    again = _run(capsys, db, "feed", "issue-day", "--actor", "sam",
-                 "--date", "2026-01-02")
+    again = _run(capsys, db, "feed", "issue-day", "--actor", "sam", "--date", "2026-01-02")
     assert again["already_issued_count"] == 1
     shown = _run(capsys, db, "feed", "plan", "show", str(plan["id"]))
     assert shown["ref"] == plan["ref"]
@@ -75,20 +103,34 @@ def test_stock_cli_text_mirrors_json_fields(
     assert "needs_reorder: False" in text
 
 
-def test_stock_cli_error_exit_codes(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_stock_cli_error_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db, ref = _seeded(capsys, tmp_path)
-    code = main(["--db", db, "--json", "stock", "issue", ref,
-                 "--actor", "sam", "--qty-x100", "99999"])
+    code = main(
+        ["--db", db, "--json", "stock", "issue", ref, "--actor", "sam", "--qty-x100", "99999"]
+    )
     assert code == 4
     error = json.loads(capsys.readouterr().err)
     assert error["error"] == "conflict"
     code = main(["--db", db, "--json", "stock", "on-hand", "STK-NOPE99"])
     assert code == 3
     capsys.readouterr()
-    code = main(["--db", db, "--json", "feed", "plan", "set",
-                 "--actor", "sam", "--horse-id", "7",
-                 "--effective-from", "2026-01-01", "--item", "bogus"])
+    code = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "feed",
+            "plan",
+            "set",
+            "--actor",
+            "sam",
+            "--horse-id",
+            "7",
+            "--effective-from",
+            "2026-01-01",
+            "--item",
+            "bogus",
+        ]
+    )
     assert code == 2
     capsys.readouterr()
