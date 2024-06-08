@@ -52,3 +52,55 @@ MAX_RIDERS_LIMIT = 50
 MAX_CREDITS = 1000
 CANCEL_REFUND_HOURS = 24
 _CODE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,30}$")
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    append_audit(
+        conn,
+        actor=actor,
+        action=action,
+        entity_type="lesson",
+        entity_id=entity_id,
+        detail=detail,
+        at=stamp,
+    )
+
+
+def check_transition(
+    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
+) -> None:
+    if target not in table.get(current, ()):
+        raise ConflictError(
+            f"{entity} cannot move from {current} to {target}",
+            detail=f"{current} -> {target}",
+        )
+
+
+def stamp(at: str | None) -> str:
+    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
+
+
+def parse_stamp(value: str, field: str) -> datetime:
+    return datetime.fromisoformat(parse_iso_datetime(value, field).replace("Z", "+00:00"))
+
+
+def format_stamp(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def ends_at(starts_at: str, duration_min: int) -> str:
+    return format_stamp(parse_stamp(starts_at, "starts_at") + timedelta(minutes=duration_min))
+
+
+def type_code(value: str) -> str:
+    cleaned = require_text(value, "code", max_length=31).upper()
+    if not _CODE.match(cleaned):
+        raise ValidationError("code must be letters, digits, and dashes", detail=cleaned)
+    return cleaned
