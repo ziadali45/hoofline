@@ -25,8 +25,15 @@ named actor and written to an append-only audit chain.
 Foundation release `v0.1.0`: package scaffold, typed errors, validated
 configuration, the SQLite store, foundation migrations (users, audit,
 settings), structured logging, metrics, health checks, and the CLI
-skeleton (`init`, `health`, `version`, `healthcheck`). Domain modules
-land in later slices on top of this base.
+skeleton (`init`, `health`, `version`, `healthcheck`).
+
+Feed, hay, and bedding stock (migrations 35-39) is implemented:
+stock items and a signed movement ledger that can never go negative,
+weighted average cost in USD cents, per-horse feed plans with
+idempotent daily issue, stock counts with variance adjustments,
+reorder lists, and stock health/metrics. See
+[docs/feed-stock.md](docs/feed-stock.md). Other domain modules land
+in later slices on top of this base.
 
 ## Quick start
 
@@ -70,14 +77,17 @@ src/hoofline/
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation block 1-9)
   observability.py  structlog logging, metrics, health checks
+  feed.py           feed/hay/bedding stock, plans, counts (35-39)
+  feed_cli.py       stock and feed CLI commands
   cli.py            argparse commands and exit-code mapping
 tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
+docs/               per-domain design and usage notes
 ```
 
-Domain modules (owners, horses, livery, feed, visits, lessons,
-rotas, transport, competitions, tack, billing, reports) land as
-services above this foundation, each with its own migration block.
+Domain modules (owners, horses, livery, visits, lessons, rotas,
+transport, competitions, tack, billing, reports) land as services
+above this foundation, each with its own migration block.
 
 ## Development
 
