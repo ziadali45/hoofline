@@ -40,3 +40,55 @@ def test_stock_cli_flow_json(
     assert listing["total"] == 1
     metrics = _run(capsys, db, "stock", "metrics")
     assert metrics["movements_total"] == 2
+
+
+def test_feed_plan_and_issue_day_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, ref = _seeded(capsys, tmp_path)
+    plan = _run(
+        capsys, db, "feed", "plan", "set", "--actor", "sam",
+        "--horse-id", "7", "--effective-from", "2026-01-01",
+        "--item", f"{ref}:250:2",
+    )
+    assert plan["status"] == "active"
+    assert plan["items"][0]["qty_per_day_x100"] == 250
+    day = _run(capsys, db, "feed", "issue-day", "--actor", "sam",
+               "--date", "2026-01-02")
+    assert day["issued_count"] == 1
+    again = _run(capsys, db, "feed", "issue-day", "--actor", "sam",
+                 "--date", "2026-01-02")
+    assert again["already_issued_count"] == 1
+    shown = _run(capsys, db, "feed", "plan", "show", str(plan["id"]))
+    assert shown["ref"] == plan["ref"]
+
+
+def test_stock_cli_text_mirrors_json_fields(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, ref = _seeded(capsys, tmp_path)
+    assert main(["--db", db, "stock", "on-hand", ref]) == 0
+    text = capsys.readouterr().out
+    assert f"ref: {ref}" in text
+    assert "on_hand_x100: 2000" in text
+    assert "value_cents: 5000" in text
+    assert "needs_reorder: False" in text
+
+
+def test_stock_cli_error_exit_codes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, ref = _seeded(capsys, tmp_path)
+    code = main(["--db", db, "--json", "stock", "issue", ref,
+                 "--actor", "sam", "--qty-x100", "99999"])
+    assert code == 4
+    error = json.loads(capsys.readouterr().err)
+    assert error["error"] == "conflict"
+    code = main(["--db", db, "--json", "stock", "on-hand", "STK-NOPE99"])
+    assert code == 3
+    capsys.readouterr()
+    code = main(["--db", db, "--json", "feed", "plan", "set",
+                 "--actor", "sam", "--horse-id", "7",
+                 "--effective-from", "2026-01-01", "--item", "bogus"])
+    assert code == 2
+    capsys.readouterr()
