@@ -1,7 +1,9 @@
 # Feed, hay, and bedding stock
 
-Group 6 of the Hoofline build: migrations 35-39, the
-`hoofline.feed` service, and the `stock` / `feed` CLI commands.
+Group 6 of the Hoofline build: migrations 35-39, the stock service
+modules (`hoofline.stock`, `hoofline.stock_movements`,
+`hoofline.feed_plans`, `hoofline.stock_counts`, re-exported by the
+`hoofline.feed` facade), and the `stock` / `feed` CLI commands.
 
 ## Model
 
