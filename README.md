@@ -23,8 +23,8 @@ named actor and written to an append-only audit chain.
 ## Status
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
-10-14), horses and passports (migrations 15-19), and stables,
-paddocks, and turnout (migrations 20-24).
+10-14), horses and passports (migrations 15-19), stables, paddocks,
+and turnout (migrations 20-24), and feed stock (migrations 35-39).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -41,8 +41,14 @@ Yard: boxes with derived occupancy and half-open assignments,
 paddocks with hard horse capacity, turnout groups, and out/in
 sessions with member snapshots, plus occupancy/metrics/health
 reporting. See [docs/yard.md](docs/yard.md); `horse_id` there is a
-plain integer with no foreign key yet. Remaining domain modules land
-in later slices on this base.
+plain integer with no foreign key yet.
+
+Feed: stock items and a signed movement ledger that can never go
+negative, weighted average cost in USD cents, per-horse feed plans
+with idempotent daily issue, stock counts with variance adjustments,
+reorder lists, and stock health/metrics. See
+[docs/feed-stock.md](docs/feed-stock.md). Remaining domain modules
+land in later slices on this base.
 
 ## Quick start
 
@@ -88,7 +94,7 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19, yard 20-24)
+                    10-14, horses 15-19, yard 20-24, feed 35-39)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -105,6 +111,12 @@ src/hoofline/
   yard_report.py    occupancy, metrics, invariant health
   yard_cli.py       yard argparse wiring and text rendering
   yard_handlers.py  yard command handlers
+  stock.py          stock items and shared helpers (35-39)
+  stock_movements.py  movement ledger, on-hand, reorder
+  feed_plans.py     per-horse plans and daily issue
+  stock_counts.py   stock counts and metrics
+  feed.py           facade re-exporting the stock surface
+  feed_cli.py       stock and feed CLI commands
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -113,9 +125,9 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (livery, feed, visits, lessons,
-rotas, transport, competitions, tack, billing, reports) land as
-services above this foundation, each with its own migration block.
+Remaining domain modules (livery, visits, lessons, rotas,
+transport, competitions, tack, billing, reports) land as services
+above this foundation, each with its own migration block.
 
 ## Development
 

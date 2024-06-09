@@ -327,6 +327,90 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
         ),
     ),
+    # Feed stock block 35-39. horse_id/plan_id columns are plain
+    # integers with no foreign key: the horses block (15-19) was
+    # built in parallel. A later migration can add FKs.
+    Migration(
+        35,
+        "stock_items",
+        _table(
+            "stock_items",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+            "kind TEXT NOT NULL CHECK (kind IN ('feed', 'hay', 'bedding', 'supplement')), "
+            "unit TEXT NOT NULL CHECK (unit IN ('kg', 'bale', 'bag', 'scoop')), "
+            "reorder_level_x100 INTEGER NOT NULL CHECK (reorder_level_x100 >= 0), "
+            "avg_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (avg_cost_cents >= 0), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'discontinued')), " + _META,
+            "CREATE UNIQUE INDEX idx_stock_items_name_kind ON stock_items (name, kind)",
+            "CREATE INDEX idx_stock_items_status ON stock_items (status, kind, name)",
+        ),
+    ),
+    Migration(
+        36,
+        "stock_movements",
+        _table(
+            "stock_movements",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
+            "kind TEXT NOT NULL "
+            "CHECK (kind IN ('receipt', 'issue', 'waste', 'adjustment')), "
+            "qty_x100 INTEGER NOT NULL CHECK (qty_x100 != 0), "
+            "unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0), "
+            "at TEXT NOT NULL, actor TEXT NOT NULL, note TEXT, "
+            "horse_id INTEGER CHECK (horse_id IS NULL OR horse_id > 0), "
+            "plan_id INTEGER CHECK (plan_id IS NULL OR plan_id > 0), "
+            "issue_date TEXT",
+            "CREATE INDEX idx_stock_movements_item ON stock_movements (item_id, id)",
+            "CREATE INDEX idx_stock_movements_at ON stock_movements (at, kind)",
+            "CREATE UNIQUE INDEX idx_stock_movements_daily_issue "
+            "ON stock_movements (plan_id, issue_date, item_id) "
+            "WHERE kind = 'issue' AND plan_id IS NOT NULL AND issue_date IS NOT NULL",
+        ),
+    ),
+    Migration(
+        37,
+        "feed_plans",
+        _table(
+            "feed_plans",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
+            "effective_from TEXT NOT NULL, "
+            "status TEXT NOT NULL DEFAULT 'draft' "
+            "CHECK (status IN ('draft', 'active', 'superseded')), " + _META,
+            "CREATE UNIQUE INDEX idx_feed_plans_one_active "
+            "ON feed_plans (horse_id) WHERE status = 'active'",
+            "CREATE INDEX idx_feed_plans_horse ON feed_plans (horse_id, status, effective_from)",
+        ),
+    ),
+    Migration(
+        38,
+        "feed_plan_items",
+        _table(
+            "feed_plan_items",
+            "plan_id INTEGER NOT NULL REFERENCES feed_plans (id), "
+            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
+            "qty_per_day_x100 INTEGER NOT NULL CHECK (qty_per_day_x100 > 0), "
+            "meals_per_day INTEGER NOT NULL CHECK (meals_per_day BETWEEN 1 AND 12), "
+            "PRIMARY KEY (plan_id, item_id)",
+            "CREATE INDEX idx_feed_plan_items_item ON feed_plan_items (item_id, plan_id)",
+        ),
+    ),
+    Migration(
+        39,
+        "stock_counts",
+        _table(
+            "stock_counts",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
+            "counted_qty_x100 INTEGER NOT NULL CHECK (counted_qty_x100 >= 0), "
+            "expected_qty_x100 INTEGER NOT NULL CHECK (expected_qty_x100 >= 0), "
+            "variance_x100 INTEGER NOT NULL, at TEXT NOT NULL, "
+            "actor TEXT NOT NULL, note TEXT",
+            "CREATE INDEX idx_stock_counts_item ON stock_counts (item_id, id)",
+            "CREATE INDEX idx_stock_counts_at ON stock_counts (at, actor)",
+        ),
+    ),
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
