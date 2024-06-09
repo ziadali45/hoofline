@@ -120,4 +120,24 @@ HEALTH_MIGRATION_SPECS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
             "CREATE INDEX idx_health_events_visit ON health_events (visit_id, id)",
         ),
     ),
+    (
+        43,
+        "vaccination_programmes_records",
+        _programme_tables(
+            "vaccination",
+            "vaccine",
+            "batch TEXT NOT NULL, given_by TEXT NOT NULL",
+        ),
+    ),
+    (
+        44,
+        "worming_programmes_records",
+        _programme_tables(
+            "worming",
+            "product",
+            "dose_mg INTEGER NOT NULL CHECK (dose_mg > 0), "
+            "weight_kg_x10 INTEGER NOT NULL "
+            "CHECK (weight_kg_x10 BETWEEN 500 AND 20000)",
+        ),
+    ),
 )
