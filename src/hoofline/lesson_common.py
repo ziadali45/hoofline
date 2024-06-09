@@ -104,3 +104,51 @@ def type_code(value: str) -> str:
     if not _CODE.match(cleaned):
         raise ValidationError("code must be letters, digits, and dashes", detail=cleaned)
     return cleaned
+
+
+_TABLES = {
+    "instructor": "instructors",
+    "lesson": "lessons",
+    "owner": "owners",
+    "horse": "horses",
+    "package": "lesson_packages",
+}
+
+
+def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def fetch_type(conn: sqlite3.Connection, code: str) -> dict[str, object]:
+    cleaned = type_code(code)
+    row = conn.execute("SELECT * FROM lesson_types WHERE code = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("lesson type not found", detail=cleaned)
+    return dict(row)
+
+
+def usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    owner = fetch_ref(conn, "owner", ref)
+    if owner["status"] == "archived":
+        raise ConflictError("archived owner cannot book lessons", detail=str(owner["ref"]))
+    return owner
+
+
+def usable_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    horse = fetch_ref(conn, "horse", ref)
+    if horse["status"] in ("retired", "deceased"):
+        raise ConflictError(
+            f"{horse['status']} horse cannot take lessons", detail=str(horse["ref"])
+        )
+    return horse
+
+
+def active_instructor(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    instructor = fetch_ref(conn, "instructor", ref)
+    if instructor["status"] != "active":
+        raise ConflictError("instructor is not active", detail=str(instructor["ref"]))
+    return instructor
