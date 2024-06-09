@@ -47,6 +47,11 @@ def _in(column: str, values: tuple[str, ...]) -> str:
     return f"CHECK ({column} IN ({listed}))"
 
 
+def _fk(column: str, table: str) -> str:
+    """A non-null foreign-key column definition, written once."""
+    return f"{column} INTEGER NOT NULL REFERENCES {table} (id), "
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         1,
@@ -343,8 +348,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "contracts",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "horse_id INTEGER NOT NULL REFERENCES horses (id), "
-            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            + _fk("horse_id", "horses")
+            + _fk("owner_id", "owners")
             "package TEXT NOT NULL "
             + _in("package", ("full", "part", "grass", "retirement", "rehab"))
             + ", monthly_cents INTEGER NOT NULL CHECK (monthly_cents > 0), "
@@ -372,8 +377,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         "contract_services",
         _table(
             "contract_services",
-            "id INTEGER PRIMARY KEY, "
-            "contract_id INTEGER NOT NULL REFERENCES contracts (id), "
+            "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
             "code TEXT NOT NULL, description TEXT NOT NULL, "
             "qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 1000), "
             "unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0), "
@@ -394,8 +398,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         "contract_changes",
         _table(
             "contract_changes",
-            "id INTEGER PRIMARY KEY, "
-            "contract_id INTEGER NOT NULL REFERENCES contracts (id), "
+            "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
             "effective_on TEXT NOT NULL, field TEXT NOT NULL "
             + _in("field", ("package", "monthly_cents", "notice_days", "ends_on"))
             + ", old_value TEXT, new_value TEXT, reason TEXT NOT NULL, "
@@ -416,8 +419,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         (
             *_table(
                 "deposits",
-                "id INTEGER PRIMARY KEY, "
-                "contract_id INTEGER NOT NULL REFERENCES contracts (id), "
+                "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
                 "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
                 "held_on TEXT NOT NULL, "
                 "returned_cents INTEGER NOT NULL DEFAULT 0 "
@@ -432,8 +434,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             ),
             *_table(
                 "deposit_deductions",
-                "id INTEGER PRIMARY KEY, "
-                "deposit_id INTEGER NOT NULL REFERENCES deposits (id), "
+                "id INTEGER PRIMARY KEY, " + _fk("deposit_id", "deposits")
                 "code TEXT NOT NULL, description TEXT NOT NULL, "
                 "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
                 "deducted_on TEXT NOT NULL, " + _META,
