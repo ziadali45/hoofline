@@ -26,7 +26,7 @@ def test_init_then_health_json(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert main(["--db", db, "--json", "init", "--actor", "sam"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
-    assert payload["schema_version"] == 39
+    assert payload["schema_version"] == 44
     assert payload["schema_version"] == MIGRATIONS[-1].version
     assert payload["migrations_applied"] == [migration.version for migration in MIGRATIONS]
     assert main(["--db", db, "--json", "health"]) == 0
