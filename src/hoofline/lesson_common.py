@@ -152,3 +152,60 @@ def active_instructor(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if instructor["status"] != "active":
         raise ConflictError("instructor is not active", detail=str(instructor["ref"]))
     return instructor
+
+
+def meta(row: dict[str, object]) -> dict[str, object]:
+    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+
+
+def instructor_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "qualifications": row["qualifications"],
+        "hourly_cents": int(str(row["hourly_cents"])),
+        "status": str(row["status"]),
+        **meta(row),
+    }
+
+
+def type_view(row: dict[str, object]) -> dict[str, object]:
+    price, tax_bp = int(str(row["price_cents"])), int(str(row["tax_bp"]))
+    return {
+        "id": int(str(row["id"])),
+        "code": str(row["code"]),
+        "name": str(row["name"]),
+        "duration_min": int(str(row["duration_min"])),
+        "price_cents": price,
+        "max_riders": int(str(row["max_riders"])),
+        "tax_bp": tax_bp,
+        "tax_cents": round_half_up_div(price * tax_bp, 10000),
+        "total_cents": price + round_half_up_div(price * tax_bp, 10000),
+        **meta(row),
+    }
+
+
+def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int:
+    row = store.query_one(f"SELECT COUNT(*) AS n FROM {from_where}", params)
+    return int(str(row["n"])) if row else 0
+
+
+def paged(
+    store: Store,
+    *,
+    select: str,
+    from_where: str,
+    params: tuple[object, ...],
+    order: str,
+    page: Page,
+    sort: str,
+    sorts: dict[str, str],
+) -> list[dict[str, object]]:
+    field, descending = require_sort(sort, tuple(sorts))
+    direction = "DESC" if descending else "ASC"
+    return store.query(
+        f"{select} FROM {from_where} ORDER BY {sorts[field]} {direction}, {order}"
+        " LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
