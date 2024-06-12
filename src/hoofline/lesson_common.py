@@ -209,3 +209,30 @@ def paged(
         " LIMIT ? OFFSET ?",
         (*params, page.limit, page.offset),
     )
+
+
+_LIVE = "status IN ('booked', 'completed') AND starts_at < ? AND ends_at > ?"
+
+
+def check_instructor_free(
+    conn: sqlite3.Connection, instructor_id: int, starts: str, ends: str
+) -> None:
+    row = conn.execute(
+        f"SELECT ref FROM lessons WHERE instructor_id = ? AND {_LIVE}",
+        (instructor_id, ends, starts),
+    ).fetchone()
+    if row is not None:
+        raise ConflictError("instructor already has a lesson then", detail=str(row[0]))
+
+
+def check_horse_free(conn: sqlite3.Connection, horse_id: int, starts: str, ends: str) -> None:
+    row = conn.execute(
+        "SELECT ref FROM lessons WHERE horse_id = ?"
+        f" AND {_LIVE}"
+        " UNION SELECT l.ref FROM lessons l JOIN lesson_riders r ON r.lesson_id = l.id"
+        " WHERE r.horse_id = ? AND l.status IN ('booked', 'completed')"
+        " AND l.starts_at < ? AND l.ends_at > ? LIMIT 1",
+        (horse_id, ends, starts, horse_id, ends, starts),
+    ).fetchone()
+    if row is not None:
+        raise ConflictError("horse already has a lesson then", detail=str(row[0]))
