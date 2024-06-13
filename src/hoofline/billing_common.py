@@ -52,3 +52,41 @@ CREDIT_TRANSITIONS: dict[str, tuple[str, ...]] = {
 MAX_CENTS = 100_000_000_00
 MAX_QTY_X100 = 100_000_000
 SETTING_KEYS = ("billing_terms_days", "billing_late_fee_bp", "billing_late_fee_cap_cents")
+
+
+def round_half_up_div(numerator: int, denominator: int) -> int:
+    """Integer ``round(numerator / denominator)``, halves up.
+
+    Sign-symmetric: a credit of the same magnitude rounds the same
+    way as the charge it reverses. Exact integer arithmetic only.
+    """
+    require_int(numerator, "numerator")
+    require_int(denominator, "denominator", minimum=1)
+    if numerator >= 0:
+        return (2 * numerator + denominator) // (2 * denominator)
+    return -round_half_up_div(-numerator, denominator)
+
+
+def bp_of(amount_cents: int, bp: int) -> int:
+    """``round_half_up(amount_cents * bp / 10000)`` for tax/discount."""
+    require_int(amount_cents, "amount_cents")
+    require_int(bp, "bp", minimum=0, maximum=10000)
+    return round_half_up_div(amount_cents * bp, 10000)
+
+
+def line_amounts(
+    qty_x100: int, unit_cents: int, discount_bp: int, tax_bp: int
+) -> tuple[int, int, int]:
+    """(amount, discount, tax) cents for one invoice line.
+
+    Gross is ``round_half_up(qty_x100 * unit_cents / 100)``; the
+    discount is bp of gross; the stored amount is gross minus
+    discount; tax is bp of the discounted amount. Each step rounds
+    half-up exactly once, in this order, and is shown on the line.
+    """
+    gross = round_half_up_div(qty_x100 * unit_cents, 100)
+    discount = bp_of(gross, discount_bp)
+    amount = gross - discount
+    return amount, discount, bp_of(amount, tax_bp)
+
+
