@@ -52,3 +52,52 @@ def add_instructor(
         audit(conn, who, "instructor.add", ref, {"name": clean_name}, stamp)
         row = fetch_ref(conn, "instructor", ref)
     return instructor_view(row)
+
+
+def get_instructor(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return instructor_view(fetch_ref(conn, "instructor", ref))
+
+
+_SORTS = {"ref": "ref", "name": "name", "status": "status", "hourly_cents": "hourly_cents"}
+
+
+def list_instructors(
+    store: Store, *, page: Page, sort: str = "name", status: str | None = None
+) -> dict[str, object]:
+    """Paged instructors; optional exact status filter, allow-list sort."""
+    where, params = "", ()
+    if status is not None:
+        where = " WHERE status = ?"
+        params = (require_choice(status, "status", INSTRUCTOR_STATUSES),)
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where=f"instructors{where}",
+        params=params,
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    count = total(store, f"instructors{where}", params)
+    return page_of([instructor_view(r) for r in rows], count, page)
+
+
+def set_instructor_status(
+    store: Store, *, actor: str, ref: str, status: str
+) -> dict[str, object]:
+    """Move active <-> inactive; booked lessons are left untouched."""
+    who = require_actor(actor)
+    target = require_choice(status, "status", INSTRUCTOR_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "instructor", ref)
+        check_transition(INSTRUCTOR_TRANSITIONS, "instructor", str(row["status"]), target)
+        conn.execute(
+            "UPDATE instructors SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"instructor.{target}", str(row["ref"]), {}, stamp)
+        updated = fetch_ref(conn, "instructor", str(row["ref"]))
+    return instructor_view(updated)
