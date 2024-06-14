@@ -117,3 +117,55 @@ def late_fee_cents(balance_cents: int, bp: int, periods: int, cap_cents: int | N
         require_int(cap_cents, "cap_cents", minimum=0, maximum=MAX_CENTS)
         fee = min(fee, cap_cents)
     return fee
+
+
+def check_transition(
+    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
+) -> None:
+    """Raise ConflictError naming from/to for any unlisted pair."""
+    if target not in table.get(current, ()):
+        raise ConflictError(
+            f"{entity} cannot move from {current} to {target}",
+            detail=f"{current} -> {target}",
+        )
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    """Append the audit entry inside the mutation's transaction."""
+    append_audit(
+        conn, actor=actor, action=action, entity_type=entity_type,
+        entity_id=entity_id, detail=detail, at=stamp,
+    )
+
+
+def clean_code(value: str, field: str = "code") -> str:
+    """Price/line code: upper-case letters, digits, and dashes."""
+    cleaned = require_text(value, field, max_length=40).upper()
+    if not all(ch.isalnum() or ch == "-" for ch in cleaned) or cleaned.startswith("-"):
+        raise ValidationError(f"{field} must be letters, digits, dashes", detail=cleaned)
+    return cleaned
+
+
+def clean_contract_id(value: int | None) -> int | None:
+    """Plain positive contract reference; no FK exists yet (see header)."""
+    if value is None:
+        return None
+    return require_int(value, "contract_id", minimum=1)
+
+
+def clean_period(start: str, end: str) -> tuple[str, str, date, date]:
+    """Validate a half-open [start, end) yard-date period."""
+    first = parse_iso_date(start, "period_start")
+    last = parse_iso_date(end, "period_end")
+    first_day, last_day = date.fromisoformat(first), date.fromisoformat(last)
+    if last_day <= first_day:
+        raise ValidationError("period_end must be after period_start", detail=f"{first}..{last}")
+    return first, last, first_day, last_day
