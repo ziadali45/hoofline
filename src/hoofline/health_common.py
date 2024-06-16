@@ -78,3 +78,47 @@ def interval_days(value: int) -> int:
 def window_days(value: int) -> int:
     return require_int(value, "window_days", minimum=0, maximum=MAX_WINDOW_DAYS)
 
+
+
+def check_transition(
+    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
+) -> None:
+    if target not in table.get(current, ()):
+        raise ConflictError(
+            f"{entity} cannot move from {current} to {target}",
+            detail=f"{current} -> {target}",
+        )
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    detail: dict[str, object],
+    at: str,
+) -> None:
+    append_audit(
+        conn,
+        actor=require_actor(actor),
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        detail=detail,
+        at=at,
+    )
+
+
+def meta_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "created_at": str(row["created_at"]),
+        "created_by": str(row["created_by"]),
+        "updated_at": str(row["updated_at"]),
+        "updated_by": str(row["updated_by"]),
+    }
+
+
+def total(store: Store, where: str, params: tuple[object, ...] = ()) -> int:
+    row = store.query_one(f"SELECT COUNT(*) AS n FROM {where}", params)
+    return int(str(row["n"])) if row else 0
