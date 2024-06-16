@@ -169,3 +169,44 @@ def clean_period(start: str, end: str) -> tuple[str, str, date, date]:
     if last_day <= first_day:
         raise ValidationError("period_end must be after period_start", detail=f"{first}..{last}")
     return first, last, first_day, last_day
+
+
+def owner_row(conn: sqlite3.Connection, owner_id: int) -> dict[str, object]:
+    """Fetch an owner or raise NotFound; archived owners cannot bill."""
+    require_int(owner_id, "owner_id", minimum=1)
+    row = conn.execute("SELECT * FROM owners WHERE id = ?", (owner_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("owner not found", detail=str(owner_id))
+    owner = dict(row)
+    if owner["status"] == "archived":
+        raise ConflictError("archived owner cannot be billed", detail=str(owner["ref"]))
+    return owner
+
+
+def setting_int(conn: sqlite3.Connection, key: str) -> int | None:
+    """Read an integer billing setting; malformed values fail loudly."""
+    if key not in SETTING_KEYS:
+        raise ValidationError("unknown billing setting", detail=key)
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    if row is None:
+        return None
+    try:
+        return int(str(row[0]))
+    except ValueError:
+        raise ValidationError(f"setting {key} must be an integer", detail=str(row[0])) from None
+
+
+def resolve_terms_days(conn: sqlite3.Connection, terms_days: int | None) -> int:
+    """Explicit terms win; else the settings table; else fail loudly.
+
+    There is no built-in default: ``due_on = issued_on + terms_days``
+    only ever uses a value someone actually configured or passed.
+    """
+    if terms_days is not None:
+        return require_int(terms_days, "terms_days", minimum=0, maximum=365)
+    configured = setting_int(conn, "billing_terms_days")
+    if configured is None:
+        raise ValidationError(
+            "terms_days not given and billing_terms_days setting is not configured"
+        )
+    return require_int(configured, "billing_terms_days", minimum=0, maximum=365)
