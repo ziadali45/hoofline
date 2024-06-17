@@ -210,3 +210,26 @@ def resolve_terms_days(conn: sqlite3.Connection, terms_days: int | None) -> int:
             "terms_days not given and billing_terms_days setting is not configured"
         )
     return require_int(configured, "billing_terms_days", minimum=0, maximum=365)
+
+
+def balance_of(row: dict[str, object]) -> int:
+    """Outstanding cents: total - paid - credited, never recomputed."""
+    return (
+        int(str(row["total_cents"]))
+        - int(str(row["paid_cents"]))
+        - int(str(row["credited_cents"]))
+    )
+
+
+def status_for_balance(row: dict[str, object], as_of: date) -> str:
+    """Issued-family status implied by the current balance and due date."""
+    if balance_of(row) <= 0:
+        return "paid"
+    if int(str(row["paid_cents"])) + int(str(row["credited_cents"])) > 0:
+        settled = "part_paid"
+    else:
+        settled = "issued"
+    due = row["due_on"]
+    if due is not None and date.fromisoformat(str(due)) < as_of:
+        return "overdue"
+    return settled
