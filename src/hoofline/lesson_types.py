@@ -63,3 +63,32 @@ def set_lesson_type(
         audit(conn, who, "lesson_type.set", clean_code, {"price_cents": price}, stamp)
         row = fetch_type(conn, clean_code)
     return type_view(row)
+
+
+def get_lesson_type(store: Store, code: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return type_view(fetch_type(conn, code))
+
+
+_SORTS = {
+    "code": "code",
+    "name": "name",
+    "duration_min": "duration_min",
+    "price_cents": "price_cents",
+}
+
+
+def list_lesson_types(
+    store: Store, *, page: Page, sort: str = "code"
+) -> dict[str, object]:
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where="lesson_types",
+        params=(),
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    return page_of([type_view(r) for r in rows], total(store, "lesson_types"), page)
