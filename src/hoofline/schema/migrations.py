@@ -52,6 +52,13 @@ def _fk(column: str, table: str) -> str:
     return f"{column} INTEGER NOT NULL REFERENCES {table} (id), "
 
 
+def _index(name: str, table: str, columns: str, *, unique: bool = False, where: str = "") -> str:
+    """One CREATE INDEX statement; ``where`` adds a partial predicate."""
+    kind = "UNIQUE INDEX" if unique else "INDEX"
+    tail = f" WHERE {where}" if where else ""
+    return f"CREATE {kind} {name} ON {table} ({columns}){tail}"
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         1,
@@ -364,11 +371,16 @@ MIGRATIONS: tuple[Migration, ...] = (
             + ", CHECK (ends_on IS NULL OR ends_on > starts_on), "
             "CHECK (termination_on IS NULL OR notice_given_on IS NOT NULL), "
             "CHECK (status != 'ended' OR ended_on IS NOT NULL)",
-            "CREATE UNIQUE INDEX idx_contracts_one_live ON contracts (horse_id) "
-            "WHERE status IN ('active', 'suspended', 'notice')",
-            "CREATE INDEX idx_contracts_owner ON contracts (owner_id, status)",
-            "CREATE INDEX idx_contracts_horse ON contracts (horse_id, status)",
-            "CREATE INDEX idx_contracts_starts ON contracts (starts_on, status)",
+            _index(
+                "idx_contracts_one_live",
+                "contracts",
+                "horse_id",
+                unique=True,
+                where="status IN ('active', 'suspended', 'notice')",
+            ),
+            _index("idx_contracts_owner", "contracts", "owner_id, status"),
+            _index("idx_contracts_horse", "contracts", "horse_id, status"),
+            _index("idx_contracts_starts", "contracts", "starts_on, status"),
         ),
     ),
     Migration(
@@ -386,10 +398,14 @@ MIGRATIONS: tuple[Migration, ...] = (
             + ", " + _META
             + ", CHECK (effective_to IS NULL OR effective_to > effective_from), "
             "CHECK (status != 'removed' OR effective_to IS NOT NULL)",
-            "CREATE UNIQUE INDEX idx_contract_services_code ON contract_services "
-            "(contract_id, code) WHERE status = 'active'",
-            "CREATE INDEX idx_contract_services_contract ON contract_services "
-            "(contract_id, status, code)",
+            _index(
+                "idx_contract_services_code",
+                "contract_services",
+                "contract_id, code",
+                unique=True,
+                where="status = 'active'",
+            ),
+            _index("idx_contract_services_contract", "contract_services", "contract_id, status, code"),
         ),
     ),
     Migration(
@@ -406,10 +422,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             + ", applied_at TEXT, " + _META
             + ", CHECK (status != 'applied' OR applied_at IS NOT NULL), "
             "CHECK (old_value IS NOT NULL OR new_value IS NOT NULL)",
-            "CREATE INDEX idx_contract_changes_contract ON contract_changes "
-            "(contract_id, effective_on, id)",
-            "CREATE INDEX idx_contract_changes_pending ON contract_changes "
-            "(status, effective_on)",
+            _index("idx_contract_changes_contract", "contract_changes", "contract_id, effective_on, id"),
+            _index("idx_contract_changes_pending", "contract_changes", "status, effective_on"),
         ),
     ),
     Migration(
@@ -429,7 +443,7 @@ MIGRATIONS: tuple[Migration, ...] = (
                 + ", CHECK (returned_cents <= amount_cents), "
                 "CHECK (returned_on IS NULL OR returned_on >= held_on), "
                 "CHECK (status = 'held' OR returned_on IS NOT NULL)",
-                "CREATE INDEX idx_deposits_contract ON deposits (contract_id, status)",
+                _index("idx_deposits_contract", "deposits", "contract_id, status"),
             ),
             *_table(
                 "deposit_deductions",
@@ -437,8 +451,7 @@ MIGRATIONS: tuple[Migration, ...] = (
                 + "code TEXT NOT NULL, description TEXT NOT NULL, "
                 "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
                 "deducted_on TEXT NOT NULL, " + _META,
-                "CREATE INDEX idx_deposit_deductions_deposit ON deposit_deductions "
-                "(deposit_id, id)",
+                _index("idx_deposit_deductions_deposit", "deposit_deductions", "deposit_id, id"),
             ),
         ),
     ),
@@ -456,8 +469,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             + _in("status", ("recorded", "void"))
             + ", void_reason TEXT, " + _META
             + ", CHECK (status != 'void' OR void_reason IS NOT NULL)",
-            "CREATE INDEX idx_contract_documents_contract ON contract_documents "
-            "(contract_id, status, kind)",
+            _index("idx_contract_documents_contract", "contract_documents", "contract_id, status, kind"),
         ),
     ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
