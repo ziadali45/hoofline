@@ -56,3 +56,45 @@ def package_view(row: dict[str, object], *, today: str | None = None) -> dict[st
         "price_cents": int(str(row["price_cents"])),
         **meta(row),
     }
+
+
+def _row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "package ref", max_length=20)
+    row = conn.execute(_SELECT + " WHERE p.ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("lesson package not found", detail=cleaned)
+    return dict(row)
+
+
+def sell_package(
+    store: Store,
+    *,
+    actor: str,
+    owner_ref: str,
+    type_code: str,
+    credits_total: int,
+    expires_on: str,
+    price_cents: int,
+    today: str | None = None,
+) -> dict[str, object]:
+    """Sell a prepaid package; an already-expired package is rejected."""
+    who = require_actor(actor)
+    credits = require_int(credits_total, "credits_total", minimum=1, maximum=MAX_CREDITS)
+    expires = parse_iso_date(expires_on, "expires_on")
+    if expires < (parse_iso_date(today, "today") if today else _today()):
+        raise ConflictError("package expiry is already in the past", detail=expires)
+    price = require_money_cents(price_cents, "price_cents")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        owner = usable_owner(conn, owner_ref)
+        lesson_type = fetch_type(conn, type_code)
+        ref = new_reference("PKG")
+        conn.execute(
+            "INSERT INTO lesson_packages (ref, owner_id, type_id, credits_total,"
+            " credits_used, expires_on, price_cents, created_at, created_by,"
+            " updated_at, updated_by) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)",
+            (ref, owner["id"], lesson_type["id"], credits, expires, price, stamp, who, stamp, who),
+        )
+        audit(conn, who, "lesson_package.sell", ref, {"credits_total": credits}, stamp)
+        row = _row_conn(conn, ref)
+    return package_view(row, today=today)
