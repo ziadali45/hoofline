@@ -98,3 +98,49 @@ def sell_package(
         audit(conn, who, "lesson_package.sell", ref, {"credits_total": credits}, stamp)
         row = _row_conn(conn, ref)
     return package_view(row, today=today)
+
+
+def package_balance(
+    store: Store, ref: str, *, today: str | None = None
+) -> dict[str, object]:
+    if today is not None:
+        parse_iso_date(today, "today")
+    with store.transaction() as conn:
+        return package_view(_row_conn(conn, ref), today=today)
+
+
+_SORTS = {"ref": "p.ref", "expires_on": "p.expires_on", "credits_remaining": "remaining"}
+
+
+def list_packages(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "expires_on",
+    owner_ref: str | None = None,
+) -> dict[str, object]:
+    """Paged packages, optionally for one owner (by ``OWN-`` ref)."""
+    where, params = "", ()
+    if owner_ref is not None:
+        where, params = " WHERE o.ref = ?", (require_text(owner_ref, "owner ref", max_length=20),)
+    select = (
+        "SELECT p.*, o.ref AS owner_ref, t.code AS type_code,"
+        " p.credits_total - p.credits_used AS remaining"
+    )
+    rows = paged(
+        store,
+        select=select,
+        from_where=f"lesson_packages p JOIN owners o ON o.id = p.owner_id"
+        f" JOIN lesson_types t ON t.id = p.type_id{where}",
+        params=params,
+        order="p.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    count = total(
+        store,
+        f"lesson_packages p JOIN owners o ON o.id = p.owner_id{where}",
+        params,
+    )
+    return page_of([package_view(r) for r in rows], count, page)
