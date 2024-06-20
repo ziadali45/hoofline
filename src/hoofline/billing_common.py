@@ -21,7 +21,13 @@ from datetime import date, timedelta
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import utc_now_iso
 from hoofline.store import append_audit
-from hoofline.validation import parse_iso_date, require_actor, require_int, require_text
+from hoofline.validation import (
+    parse_iso_date,
+    require_actor,
+    require_int,
+    require_text,
+    round_half_up_div,
+)
 
 INVOICE_KINDS = ("livery", "manual", "late_fee")
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "overdue", "void")
@@ -52,19 +58,6 @@ CREDIT_TRANSITIONS: dict[str, tuple[str, ...]] = {
 MAX_CENTS = 100_000_000_00
 MAX_QTY_X100 = 100_000_000
 SETTING_KEYS = ("billing_terms_days", "billing_late_fee_bp", "billing_late_fee_cap_cents")
-
-
-def round_half_up_div(numerator: int, denominator: int) -> int:
-    """Integer ``round(numerator / denominator)``, halves up.
-
-    Sign-symmetric: a credit of the same magnitude rounds the same
-    way as the charge it reverses. Exact integer arithmetic only.
-    """
-    require_int(numerator, "numerator")
-    require_int(denominator, "denominator", minimum=1)
-    if numerator >= 0:
-        return (2 * numerator + denominator) // (2 * denominator)
-    return -round_half_up_div(-numerator, denominator)
 
 
 def bp_of(amount_cents: int, bp: int) -> int:

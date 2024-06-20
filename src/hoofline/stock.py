@@ -20,6 +20,7 @@ from hoofline.validation import (
     require_actor,
     require_int,
     require_text,
+    round_half_up_div,
 )
 from hoofline.validation import require_choice as _choice
 
@@ -35,19 +36,6 @@ ITEM_TRANSITIONS: dict[str, tuple[str, ...]] = {
 }
 
 MAX_QTY_X100 = 100_000_000
-
-
-def round_half_up_div(numerator: int, denominator: int) -> int:
-    """Integer ``round(numerator / denominator)`` with halves up.
-
-    Sign-symmetric so a credit of the same magnitude rounds the same
-    way as the charge it reverses.
-    """
-    require_int(numerator, "numerator")
-    require_int(denominator, "denominator", minimum=1)
-    if numerator >= 0:
-        return (2 * numerator + denominator) // (2 * denominator)
-    return -round_half_up_div(-numerator, denominator)
 
 
 def _qty(value: int, field: str, *, minimum: int = 1) -> int:
