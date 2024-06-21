@@ -38,3 +38,51 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
 
 MAX_MONTHLY_CENTS = 100_000_000
 MAX_NOTICE_DAYS = 365
+
+
+def resolve_today(today: date | None) -> date:
+    """Yard-local today; an injected date must be a plain date."""
+    if today is None:
+        return date.today()
+    if isinstance(today, datetime) or not isinstance(today, date):
+        raise ValidationError("today must be a date", detail=repr(today))
+    return today
+
+
+def fetch_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """One contract row by ``CON-`` reference, or NotFoundError."""
+    cleaned = require_text(ref, "contract ref", max_length=20)
+    row = conn.execute("SELECT * FROM contracts WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("contract not found", detail=cleaned)
+    return dict(row)
+
+
+def audit_contract(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    contract: dict[str, object],
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    """Append the audit entry for one contract mutation."""
+    append_audit(
+        conn,
+        actor=require_actor(actor),
+        action=action,
+        entity_type="contract",
+        entity_id=str(contract["ref"]),
+        detail=detail,
+        at=stamp,
+    )
+
+
+def require_transition(contract: dict[str, object], target: str) -> None:
+    """Raise ConflictError naming from/to for unlisted transitions."""
+    current = str(contract["status"])
+    if target not in TRANSITIONS.get(current, ()):
+        raise ConflictError(
+            f"contract cannot move from {current} to {target}",
+            detail=f"{contract['ref']}: {current} -> {target}",
+        )
