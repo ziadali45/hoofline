@@ -144,3 +144,48 @@ def list_packages(
         params,
     )
     return page_of([package_view(r) for r in rows], count, page)
+
+
+def reserve_credit(
+    conn: sqlite3.Connection,
+    *,
+    package_ref: str,
+    owner_ids: set[int],
+    type_id: int,
+    lesson_date: str,
+    stamp: str,
+    actor: str,
+) -> dict[str, object]:
+    """Reserve one credit inside the booking transaction, or conflict.
+
+    The package owner must be one of the riders, the type must
+    match, the package must not expire before the lesson date,
+    and a credit must remain. Nothing is clamped or skipped.
+    """
+    package = fetch_ref(conn, "package", package_ref)
+    if int(str(package["owner_id"])) not in owner_ids:
+        raise ConflictError("package owner is not a rider", detail=str(package["ref"]))
+    if int(str(package["type_id"])) != type_id:
+        raise ConflictError("package is for a different lesson type", detail=str(package["ref"]))
+    if str(package["expires_on"]) < lesson_date:
+        raise ConflictError("package credits expired before the lesson", detail=str(package["ref"]))
+    if int(str(package["credits_used"])) >= int(str(package["credits_total"])):
+        raise ConflictError("package has no credits remaining", detail=str(package["ref"]))
+    conn.execute(
+        "UPDATE lesson_packages SET credits_used = credits_used + 1,"
+        " updated_at = ?, updated_by = ? WHERE id = ?",
+        (stamp, actor, package["id"]),
+    )
+    return package
+
+
+def refund_credit(
+    conn: sqlite3.Connection, package_id: int, *, stamp: str, actor: str
+) -> None:
+    cur = conn.execute(
+        "UPDATE lesson_packages SET credits_used = credits_used - 1,"
+        " updated_at = ?, updated_by = ? WHERE id = ? AND credits_used > 0",
+        (stamp, actor, package_id),
+    )
+    if cur.rowcount != 1:
+        raise ConflictError("package credit cannot be refunded", detail=str(package_id))
