@@ -40,3 +40,46 @@ def _price_row(conn: sqlite3.Connection, price_id: int) -> dict[str, object]:
     if row is None:
         raise NotFoundError("price not found", detail=str(price_id))
     return dict(row)
+
+
+def set_price(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    description: str,
+    unit_cents: int,
+    tax_bp: int,
+    effective_from: str,
+) -> dict[str, object]:
+    """Add a price version; same code+date again is a conflict."""
+    who = require_actor(actor)
+    clean = clean_code(code)
+    desc = require_text(description, "description", max_length=200)
+    unit = require_int(unit_cents, "unit_cents", minimum=0, maximum=MAX_CENTS)
+    tax = require_int(tax_bp, "tax_bp", minimum=0, maximum=10000)
+    effective = parse_iso_date(effective_from, "effective_from")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        clash = conn.execute(
+            "SELECT id FROM price_list WHERE code = ? AND effective_from = ?",
+            (clean, effective),
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError(
+                "price already set for code on effective date",
+                detail=f"{clean}@{effective}",
+            )
+        cur = conn.execute(
+            "INSERT INTO price_list (code, description, unit_cents, tax_bp, active,"
+            " effective_from, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)",
+            (clean, desc, unit, tax, effective, stamp, who, stamp, who),
+        )
+        assert cur.lastrowid is not None
+        audit(
+            conn, who, "price.set", "price", clean,
+            {"unit_cents": unit, "tax_bp": tax, "effective_from": effective}, stamp,
+        )
+        row = _price_row(conn, int(cur.lastrowid))
+    return price_view(row)
