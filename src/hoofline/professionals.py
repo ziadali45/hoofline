@@ -118,5 +118,48 @@ def add_professional(
 
 
 def get_professional(store: Store, ref: str) -> dict[str, object]:
+    return pro_view(row_by_ref(store.conn, "professionals", ref, "professional"))
+
+
+def list_professionals(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    kind: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    filters: list[tuple[str, object]] = []
+    if kind is not None:
+        filters.append(("kind", require_choice(kind, "kind", PRO_KINDS)))
+    if status is not None:
+        filters.append(("status", require_choice(status, "status", PRO_STATUSES)))
+    columns = {"name": "name", "kind": "kind", "status": "status", "id": "id"}
+    return paged(store, table="professionals", filters=filters, sort=sort,
+                 columns=columns, page=page, view=pro_view)
+
+
+def archive_professional(
+    store: Store, *, actor: str, ref: str
+) -> dict[str, object]:
+    """Archive a professional; open visits block it (no silent orphan)."""
+    who, at = require_actor(actor), utc_now_iso()
     with store.transaction() as conn:
+        row = row_by_ref(conn, "professionals", ref, "professional")
+        check_transition(PRO_TRANSITIONS, "professional", str(row["status"]), "archived")
+        open_visits = conn.execute(
+            "SELECT COUNT(*) FROM visits WHERE professional_id = ?"
+            " AND status IN ('scheduled', 'confirmed')",
+            (row["id"],),
+        ).fetchone()
+        if int(open_visits[0]):
+            raise ConflictError(
+                "professional has open visits", detail=f"{open_visits[0]} open"
+            )
+        conn.execute(
+            "UPDATE professionals SET status = 'archived', updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (at, who, row["id"]),
+        )
+        audit(conn, who, "professional.archive", "professional", str(row["ref"]), {}, at)
         return pro_view(row_by_ref(conn, "professionals", ref, "professional"))
