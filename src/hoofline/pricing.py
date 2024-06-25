@@ -113,3 +113,30 @@ def get_price(store: Store, code: str, *, on_date: str) -> dict[str, object]:
     if row is None:
         raise NotFoundError("no active price for code on date", detail=f"{clean}@{day}")
     return price_view(row)
+
+
+def deactivate_price(
+    store: Store, *, actor: str, code: str, effective_from: str
+) -> dict[str, object]:
+    """Retire one price version; it stays queryable in list output."""
+    who = require_actor(actor)
+    clean = clean_code(code)
+    effective = parse_iso_date(effective_from, "effective_from")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = conn.execute(
+            "SELECT * FROM price_list WHERE code = ? AND effective_from = ?",
+            (clean, effective),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError("price not found", detail=f"{clean}@{effective}")
+        if int(row["active"]) == 0:
+            raise ConflictError("price already inactive", detail=f"{clean}@{effective}")
+        conn.execute(
+            "UPDATE price_list SET active = 0, updated_at = ?, updated_by = ? WHERE id = ?",
+            (stamp, who, int(row["id"])),
+        )
+        audit(conn, who, "price.deactivate", "price", clean,
+              {"effective_from": effective}, stamp)
+        updated = _price_row(conn, int(row["id"]))
+    return price_view(updated)
