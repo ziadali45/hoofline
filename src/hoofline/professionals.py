@@ -163,3 +163,48 @@ def archive_professional(
         )
         audit(conn, who, "professional.archive", "professional", str(row["ref"]), {}, at)
         return pro_view(row_by_ref(conn, "professionals", ref, "professional"))
+
+
+def update_professional(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    name: str | None = None,
+    practice: str | None = None,
+    phone: str | None = None,
+    email: str | None = None,
+) -> dict[str, object]:
+    """Update named fields only; at least one is required, none blank."""
+    who, at = require_actor(actor), utc_now_iso()
+    if name is None and practice is None and phone is None and email is None:
+        raise ConflictError("update needs at least one field", detail=ref)
+    with store.transaction() as conn:
+        row = row_by_ref(conn, "professionals", ref, "professional")
+        if row["status"] != "active":
+            raise ConflictError(
+                "archived professional cannot be updated", detail=str(row["ref"])
+            )
+        new_name = require_text(name, "name", max_length=120) if name else str(row["name"])
+        old_practice = row["practice"] if isinstance(row["practice"], str) else None
+        old_phone = row["phone"] if isinstance(row["phone"], str) else None
+        old_email = row["email"] if isinstance(row["email"], str) else None
+        new_practice, new_phone, new_email = _clean_contact(
+            practice if practice is not None else old_practice,
+            phone if phone is not None else old_phone,
+            email if email is not None else old_email,
+        )
+        _check_clash(
+            conn, kind=str(row["kind"]), name=new_name, practice=new_practice,
+            email=new_email, exclude_ref=str(row["ref"]),
+        )
+        conn.execute(
+            "UPDATE professionals SET name = ?, practice = ?, phone = ?,"
+            " email = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (new_name, new_practice, new_phone, new_email, at, who, row["id"]),
+        )
+        changed = [f for f, v in (("name", name), ("practice", practice),
+                                  ("phone", phone), ("email", email)) if v is not None]
+        audit(conn, who, "professional.update", "professional", str(row["ref"]),
+              {"fields": changed}, at)
+        return pro_view(row_by_ref(conn, "professionals", ref, "professional"))
