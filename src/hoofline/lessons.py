@@ -100,3 +100,34 @@ def _view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]
         "cancel_reason": row["cancel_reason"],
         **meta(row),
     }
+
+
+def _row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "lesson ref", max_length=20)
+    row = conn.execute(_SELECT + " WHERE l.ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("lesson not found", detail=cleaned)
+    return dict(row)
+
+
+def get_lesson(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return _view(conn, _row_conn(conn, ref))
+
+
+def _clean_riders(riders: Sequence[RiderInput]) -> list[RiderInput]:
+    if isinstance(riders, (str, bytes)) or not riders:
+        raise ValidationError("at least one rider is required")
+    cleaned: list[RiderInput] = []
+    seen: set[tuple[str, str]] = set()
+    for owner_ref, rider_name, horse_ref in riders:
+        owner = require_text(owner_ref, "owner ref", max_length=20)
+        name = require_text(rider_name, "rider_name", max_length=120)
+        horse = (
+            require_text(horse_ref, "horse ref", max_length=20) if horse_ref is not None else None
+        )
+        if (owner, name) in seen:
+            raise ConflictError("duplicate rider on lesson", detail=f"{owner}:{name}")
+        seen.add((owner, name))
+        cleaned.append((owner, name, horse))
+    return cleaned
