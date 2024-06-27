@@ -82,3 +82,49 @@ def require_transition(contract: dict[str, object], target: str) -> None:
             f"contract cannot move from {current} to {target}",
             detail=f"{contract['ref']}: {current} -> {target}",
         )
+
+
+_VIEW_SELECT = (
+    "SELECT c.*, h.ref AS horse_ref, h.name AS horse_name, "
+    "o.ref AS owner_ref, o.display_name AS owner_name "
+    "FROM contracts c JOIN horses h ON h.id = c.horse_id "
+    "JOIN owners o ON o.id = c.owner_id"
+)
+
+
+def contract_view(row: dict[str, object]) -> dict[str, object]:
+    """Public contract shape; JSON and text render these fields."""
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "horse_id": int(str(row["horse_id"])),
+        "horse_ref": str(row["horse_ref"]),
+        "horse_name": str(row["horse_name"]),
+        "owner_id": int(str(row["owner_id"])),
+        "owner_ref": str(row["owner_ref"]),
+        "owner_name": str(row["owner_name"]),
+        "package": str(row["package"]),
+        "monthly_cents": int(str(row["monthly_cents"])),
+        "starts_on": str(row["starts_on"]),
+        "ends_on": row["ends_on"],
+        "notice_days": int(str(row["notice_days"])),
+        "status": str(row["status"]),
+        "billable": str(row["status"]) in BILLABLE_STATUSES,
+        "notice_given_on": row["notice_given_on"],
+        "termination_on": row["termination_on"],
+        "ended_on": row["ended_on"],
+        "notice_waived": bool(row["notice_waived"]),
+        "created_at": str(row["created_at"]),
+        "created_by": str(row["created_by"]),
+        "updated_at": str(row["updated_at"]),
+        "updated_by": str(row["updated_by"]),
+    }
+
+
+def fetch_view(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """One contract view by reference inside a transaction."""
+    cleaned = require_text(ref, "contract ref", max_length=20)
+    row = conn.execute(_VIEW_SELECT + " WHERE c.ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("contract not found", detail=cleaned)
+    return contract_view(dict(row))
