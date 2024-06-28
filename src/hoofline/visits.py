@@ -1,0 +1,44 @@
+"""Professional visits to a horse (migration 41).
+
+Lifecycle: ``scheduled -> confirmed -> completed``, with
+``scheduled|confirmed -> cancelled`` and ``scheduled -> no_show``;
+terminal states never move again. Rescheduling cancels the old visit
+and creates a new one linked by ``rescheduled_from_id``. A horse and
+a professional each have at most one open visit at a time: overlap
+uses half-open intervals ``[scheduled_at, ends_at)``, so touching
+visits do not conflict. Cost is integer USD cents, recorded at
+completion; ``--bill`` with an explicit owner records a
+``pending_invoice`` amount until billing (group 5) merges.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.health_common import (
+    MAX_DURATION_MIN,
+    VISIT_KINDS,
+    VISIT_STATUSES,
+    VISIT_TRANSITIONS,
+    add_days,
+    audit,
+    check_transition,
+    horse_id,
+    interval_days,
+    meta_view,
+    paged,
+    row_by_ref,
+)
+from hoofline.records import Page, new_reference, utc_now_iso
+from hoofline.store import Store
+from hoofline.validation import (
+    optional_text,
+    parse_iso_datetime,
+    require_actor,
+    require_choice,
+    require_int,
+    require_money_cents,
+    require_text,
+)
