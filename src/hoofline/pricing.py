@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.billing_common import MAX_CENTS, audit, clean_code
-from hoofline.errors import ConflictError, NotFoundError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int, require_text
@@ -103,16 +103,7 @@ def price_at_conn(
 
 def get_price(store: Store, code: str, *, on_date: str) -> dict[str, object]:
     """Price in force for ``code`` on ``on_date`` (explicit, no today)."""
-    clean = clean_code(code)
-    day = parse_iso_date(on_date, "on_date")
-    row = store.query_one(
-        "SELECT * FROM price_list WHERE code = ? AND active = 1"
-        " AND effective_from <= ? ORDER BY effective_from DESC, id DESC LIMIT 1",
-        (clean, day),
-    )
-    if row is None:
-        raise NotFoundError("no active price for code on date", detail=f"{clean}@{day}")
-    return price_view(row)
+    return price_view(price_at_conn(store.conn, code, on_date))
 
 
 def deactivate_price(
@@ -168,7 +159,7 @@ def list_prices(
         params.append(clean_code(code))
     if active is not None:
         if not isinstance(active, bool):
-            raise ConflictError("active filter must be boolean", detail=repr(active))
+            raise ValidationError("active filter must be boolean", detail=repr(active))
         clauses.append("active = ?")
         params.append(1 if active else 0)
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
