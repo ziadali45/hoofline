@@ -42,3 +42,35 @@ from hoofline.validation import (
     require_money_cents,
     require_text,
 )
+
+
+def visit_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "horse_id": int(str(row["horse_id"])),
+        "professional_id": int(str(row["professional_id"])),
+        "scheduled_at": str(row["scheduled_at"]),
+        "ends_at": str(row["ends_at"]),
+        "duration_min": int(str(row["duration_min"])),
+        "kind": str(row["kind"]),
+        "status": str(row["status"]),
+        "findings": row["findings"],
+        "cost_cents": row["cost_cents"],
+        "completed_at": row["completed_at"],
+        "next_due_on": row["next_due_on"],
+        "interval_days": row["interval_days"],
+        "bill_requested": bool(int(str(row["bill_requested"]))),
+        "bill_owner_id": row["bill_owner_id"],
+        "billed_cents": row["billed_cents"],
+        "billing_status": str(row["billing_status"]),
+        "rescheduled_from_id": row["rescheduled_from_id"],
+        "cancellation_reason": row["cancellation_reason"],
+        **meta_view(row),
+    }
+
+
+def _ends_at(scheduled_at: str, duration_min: int) -> str:
+    start = datetime.fromisoformat(scheduled_at.replace("Z", "+00:00"))
+    end = start + timedelta(minutes=duration_min)
+    return end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
