@@ -74,3 +74,35 @@ def _ends_at(scheduled_at: str, duration_min: int) -> str:
     start = datetime.fromisoformat(scheduled_at.replace("Z", "+00:00"))
     end = start + timedelta(minutes=duration_min)
     return end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _check_overlap(
+    conn: sqlite3.Connection,
+    *,
+    horse: int,
+    professional_id: int,
+    scheduled_at: str,
+    ends_at: str,
+    exclude_id: int | None = None,
+) -> None:
+    """Half-open overlap for the horse or the professional, loudly."""
+    rows = conn.execute(
+        "SELECT ref, horse_id, professional_id FROM visits"
+        " WHERE status IN ('scheduled', 'confirmed')"
+        " AND scheduled_at < ? AND ends_at > ?"
+        " AND (horse_id = ? OR professional_id = ?)"
+        " AND (? IS NULL OR id != ?)",
+        (ends_at, scheduled_at, horse, professional_id, exclude_id, exclude_id),
+    ).fetchall()
+    for row in rows:
+        who = "horse" if int(row[1]) == horse else "professional"
+        raise ConflictError(
+            f"{who} already has a visit overlapping this time", detail=str(row[0])
+        )
+
+
+def _professional_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    row = row_by_ref(conn, "professionals", ref, "professional")
+    if row["status"] != "active":
+        raise ConflictError("professional is archived", detail=str(row["ref"]))
+    return row
