@@ -131,3 +131,44 @@ def _clean_riders(riders: Sequence[RiderInput]) -> list[RiderInput]:
         seen.add((owner, name))
         cleaned.append((owner, name, horse))
     return cleaned
+
+
+ResolvedRider = tuple[dict[str, object], str, dict[str, object] | None]
+
+
+def _resolve_riders(
+    conn: sqlite3.Connection, riders: list[RiderInput]
+) -> tuple[list[ResolvedRider], set[int]]:
+    resolved: list[ResolvedRider] = []
+    horse_ids: set[int] = set()
+    for owner_ref, rider_name, horse_ref in riders:
+        owner = usable_owner(conn, owner_ref)
+        horse = usable_horse(conn, horse_ref) if horse_ref is not None else None
+        if horse:
+            horse_ids.add(int(str(horse["id"])))
+        resolved.append((owner, rider_name, horse))
+    return resolved, horse_ids
+
+
+def _insert_riders(
+    conn: sqlite3.Connection,
+    lesson_id: int,
+    resolved: list[ResolvedRider],
+    stamp_now: str,
+    who: str,
+) -> None:
+    for owner, rider_name, horse in resolved:
+        conn.execute(
+            "INSERT INTO lesson_riders (lesson_id, owner_id, rider_name, horse_id,"
+            " created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                lesson_id,
+                owner["id"],
+                rider_name,
+                horse["id"] if horse else None,
+                stamp_now,
+                who,
+                stamp_now,
+                who,
+            ),
+        )
