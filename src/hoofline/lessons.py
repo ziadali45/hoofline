@@ -172,3 +172,55 @@ def _insert_riders(
                 who,
             ),
         )
+
+
+def book_lesson(
+    store: Store, *, actor: str, type_code: str, instructor_ref: str,
+    starts_at: str, riders: Sequence[RiderInput], horse_ref: str | None = None,
+    package_ref: str | None = None, notes: str | None = None,
+) -> dict[str, object]:
+    """Book a lesson, snapshotting price/tax/duration from the type."""
+    who, starts = require_actor(actor), parse_iso_datetime(starts_at, "starts_at")
+    clean_riders, clean_notes = _clean_riders(riders), optional_text(notes, "notes")
+    stamp_now = utc_now_iso()
+    with store.transaction() as conn:
+        lesson_type = fetch_type(conn, type_code)
+        instructor = active_instructor(conn, instructor_ref)
+        if len(clean_riders) > int(str(lesson_type["max_riders"])):
+            raise ConflictError(
+                "riders exceed lesson type capacity",
+                detail=f"{len(clean_riders)} > {lesson_type['max_riders']}",
+            )
+        ends = ends_at(starts, int(str(lesson_type["duration_min"])))
+        check_instructor_free(conn, int(str(instructor["id"])), starts, ends)
+        horse = usable_horse(conn, horse_ref) if horse_ref is not None else None
+        resolved, horse_ids = _resolve_riders(conn, clean_riders)
+        if horse:
+            horse_ids.add(int(str(horse["id"])))
+        for horse_id in sorted(horse_ids):
+            check_horse_free(conn, horse_id, starts, ends)
+        package = None
+        if package_ref is not None:
+            package = reserve_credit(
+                conn, package_ref=package_ref,
+                owner_ids={int(str(o["id"])) for o, _, _ in resolved},
+                type_id=int(str(lesson_type["id"])), lesson_date=starts[:10],
+                stamp=stamp_now, actor=who,
+            )
+        price, tax_bp = int(str(lesson_type["price_cents"])), int(str(lesson_type["tax_bp"]))
+        ref = new_reference("LES")
+        cur = conn.execute(
+            "INSERT INTO lessons (ref, type_id, instructor_id, horse_id, package_id,"
+            " starts_at, ends_at, duration_min, status, price_cents, tax_bp, tax_cents,"
+            " credit_state, notes, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ref, lesson_type["id"], instructor["id"], horse["id"] if horse else None,
+             package["id"] if package else None, starts, ends, lesson_type["duration_min"],
+             price, tax_bp, round_half_up_div(price * tax_bp, 10000),
+             "reserved" if package else "none", clean_notes, stamp_now, who, stamp_now, who),
+        )
+        assert cur.lastrowid is not None
+        _insert_riders(conn, cur.lastrowid, resolved, stamp_now, who)
+        audit(conn, who, "lesson.book", ref, {"riders": len(resolved)}, stamp_now)
+        result = _view(conn, _row_conn(conn, ref))
+    return result
