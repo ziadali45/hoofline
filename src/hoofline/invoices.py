@@ -149,3 +149,14 @@ def recompute_totals_conn(conn: sqlite3.Connection, invoice_id: int) -> None:
         " FROM invoice_lines WHERE invoice_id = ?) WHERE id = ?",
         (invoice_id, invoice_id, invoice_id, invoice_id),
     )
+
+
+def lines_conn(conn: sqlite3.Connection, invoice_id: int) -> list[dict[str, object]]:
+    rows = conn.execute(
+        "SELECT * FROM invoice_lines WHERE invoice_id = ? ORDER BY id", (invoice_id,)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def view_conn(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
+    return invoice_view(row, lines_conn(conn, int(str(row["id"]))))
