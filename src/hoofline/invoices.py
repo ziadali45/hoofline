@@ -98,3 +98,54 @@ def invoice_view(row: dict[str, object], lines: list[dict[str, object]]) -> dict
         "updated_at": str(row["updated_at"]),
         "updated_by": str(row["updated_by"]),
     }
+
+
+def _clean_line(line: LineInput) -> LineInput:
+    qty = require_int(line.qty_x100, "qty_x100", minimum=-MAX_QTY_X100, maximum=MAX_QTY_X100)
+    if qty == 0:
+        raise ValidationError("qty_x100 must not be zero")
+    return LineInput(
+        code=clean_code(line.code),
+        description=require_text(line.description, "description", max_length=200),
+        qty_x100=qty,
+        unit_cents=require_int(line.unit_cents, "unit_cents", minimum=0, maximum=MAX_CENTS),
+        tax_bp=require_int(line.tax_bp, "tax_bp", minimum=0, maximum=10000),
+        discount_bp=require_int(line.discount_bp, "discount_bp", minimum=0, maximum=10000),
+        contract_id=clean_contract_id(line.contract_id),
+    )
+
+
+def insert_line_conn(
+    conn: sqlite3.Connection, invoice_id: int, line: LineInput, actor: str, stamp: str
+) -> int:
+    """Insert one validated line with derived amounts; returns line id."""
+    clean = _clean_line(line)
+    amount, discount, tax = line_amounts(
+        clean.qty_x100, clean.unit_cents, clean.discount_bp, clean.tax_bp
+    )
+    cur = conn.execute(
+        "INSERT INTO invoice_lines (invoice_id, code, description, qty_x100, unit_cents,"
+        " discount_bp, discount_cents, tax_bp, amount_cents, tax_cents, contract_id,"
+        " created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            invoice_id, clean.code, clean.description, clean.qty_x100, clean.unit_cents,
+            clean.discount_bp, discount, clean.tax_bp, amount, tax, clean.contract_id,
+            stamp, actor, stamp, actor,
+        ),
+    )
+    assert cur.lastrowid is not None
+    return int(cur.lastrowid)
+
+
+def recompute_totals_conn(conn: sqlite3.Connection, invoice_id: int) -> None:
+    """Totals are sums of line amounts/taxes, in the same transaction."""
+    conn.execute(
+        "UPDATE invoices SET subtotal_cents = (SELECT COALESCE(SUM(amount_cents), 0)"
+        " FROM invoice_lines WHERE invoice_id = ?),"
+        " tax_cents = (SELECT COALESCE(SUM(tax_cents), 0)"
+        " FROM invoice_lines WHERE invoice_id = ?),"
+        " total_cents = (SELECT COALESCE(SUM(amount_cents + tax_cents), 0)"
+        " FROM invoice_lines WHERE invoice_id = ?) WHERE id = ?",
+        (invoice_id, invoice_id, invoice_id, invoice_id),
+    )
