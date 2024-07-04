@@ -25,12 +25,12 @@ from hoofline.health_common import (
     add_days,
     audit,
     check_transition,
-    horse_id,
     interval_days,
     meta_view,
     paged,
     row_by_ref,
 )
+from hoofline.health_common import horse_id as _horse_id
 from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
@@ -146,7 +146,7 @@ def schedule_visit(
     store: Store,
     *,
     actor: str,
-    horse_id_value: int,
+    horse_id: int,
     professional_ref: str,
     scheduled_at: str,
     duration_min: int,
@@ -154,7 +154,7 @@ def schedule_visit(
 ) -> dict[str, object]:
     """Schedule a visit; duration is explicit, never assumed."""
     who = require_actor(actor)
-    horse = horse_id(horse_id_value)
+    horse = _horse_id(horse_id)
     start = parse_iso_datetime(scheduled_at, "scheduled_at")
     duration = require_int(
         duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN
