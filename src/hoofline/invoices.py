@@ -250,3 +250,47 @@ def add_line(
               {"code": clean_code(line.code)}, stamp)
         view = view_conn(conn, invoice_row(conn, invoice_ref))
     return view
+
+
+def add_price_line(
+    store: Store,
+    *,
+    actor: str,
+    invoice_ref: str,
+    code: str,
+    qty_x100: int,
+    on_date: str,
+    discount_bp: int = 0,
+    description: str | None = None,
+) -> dict[str, object]:
+    """Add a line priced from the price list in force on ``on_date``.
+
+    Unit cents and tax bp are copied from the price row onto the
+    line, so later price changes never move an existing invoice.
+    """
+    who = require_actor(actor)
+    day = parse_iso_date(on_date, "on_date")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = invoice_row(conn, invoice_ref)
+        if row["status"] != "draft":
+            raise ConflictError(
+                "lines can only be added to a draft invoice",
+                detail=f"{invoice_ref} is {row['status']}",
+            )
+        price = price_at_conn(conn, code, day)
+        line = LineInput(
+            code=str(price["code"]),
+            description=description if description is not None else str(price["description"]),
+            qty_x100=qty_x100,
+            unit_cents=int(str(price["unit_cents"])),
+            tax_bp=int(str(price["tax_bp"])),
+            discount_bp=discount_bp,
+            contract_id=row["contract_id"] if isinstance(row["contract_id"], int) else None,
+        )
+        insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
+        recompute_totals_conn(conn, int(str(row["id"])))
+        audit(conn, who, "invoice.line.add_price", "invoice", invoice_ref,
+              {"code": line.code, "on_date": day}, stamp)
+        view = view_conn(conn, invoice_row(conn, invoice_ref))
+    return view
