@@ -224,3 +224,40 @@ def book_lesson(
         audit(conn, who, "lesson.book", ref, {"riders": len(resolved)}, stamp_now)
         result = _view(conn, _row_conn(conn, ref))
     return result
+
+
+def add_rider(
+    store: Store, *, actor: str, ref: str, owner_ref: str,
+    rider_name: str, horse_ref: str | None = None,
+) -> dict[str, object]:
+    """Add one rider to a booked lesson; capacity checked in-transaction."""
+    who = require_actor(actor)
+    clean = _clean_riders([(owner_ref, rider_name, horse_ref)])
+    stamp_now = utc_now_iso()
+    with store.transaction() as conn:
+        lesson = _row_conn(conn, ref)
+        if lesson["status"] != "booked":
+            raise ConflictError(
+                f"cannot add rider to {lesson['status']} lesson", detail=str(lesson["ref"])
+            )
+        lesson_type = fetch_type(conn, str(lesson["type_code"]))
+        count = conn.execute(
+            "SELECT COUNT(*) FROM lesson_riders WHERE lesson_id = ?", (lesson["id"],)
+        ).fetchone()[0]
+        if int(count) >= int(str(lesson_type["max_riders"])):
+            raise ConflictError(
+                "lesson is at rider capacity", detail=f"{count} >= {lesson_type['max_riders']}"
+            )
+        resolved, horse_ids = _resolve_riders(conn, clean)
+        for horse_id in sorted(horse_ids):
+            check_horse_free(
+                conn, horse_id, str(lesson["starts_at"]), str(lesson["ends_at"]),
+                exclude_lesson_id=int(str(lesson["id"])),
+            )
+        try:
+            _insert_riders(conn, int(str(lesson["id"])), resolved, stamp_now, who)
+        except sqlite3.IntegrityError:
+            raise ConflictError("duplicate rider on lesson", detail=clean[0][1]) from None
+        audit(conn, who, "lesson.add_rider", str(lesson["ref"]), {"rider": clean[0][1]}, stamp_now)
+        result = _view(conn, _row_conn(conn, ref))
+    return result
