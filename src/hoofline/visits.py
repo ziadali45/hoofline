@@ -211,3 +211,37 @@ def cancel_visit(
 
 def no_show_visit(store: Store, *, actor: str, ref: str) -> dict[str, object]:
     return _transition(store, actor=actor, ref=ref, target="no_show")
+
+
+def _completion_plan(
+    *,
+    completed_at: str,
+    interval: int | None,
+    next_due_on: str | None,
+    bill: bool,
+    bill_owner_id: int | None,
+) -> tuple[str | None, int | None]:
+    """Resolve next-due and billing owner; contradictions fail loudly."""
+    if bill and bill_owner_id is None:
+        raise ValidationError("billing a visit needs --bill-owner-id")
+    if not bill and bill_owner_id is not None:
+        raise ValidationError("--bill-owner-id needs --bill")
+    owner = require_int(bill_owner_id, "bill_owner_id", minimum=1) if bill else None
+    clean_interval = interval_days(interval) if interval is not None else None
+    completed_date = datetime.fromisoformat(
+        completed_at.replace("Z", "+00:00")
+    ).date()
+    computed = add_days(completed_date, clean_interval) if clean_interval else None
+    if next_due_on is not None:
+        from hoofline.health_common import yard_date
+
+        explicit = yard_date(next_due_on, "next_due_on").isoformat()
+        if explicit <= completed_date.isoformat():
+            raise ValidationError("next_due_on must be after completion")
+        if computed is not None and computed != explicit:
+            raise ValidationError(
+                "next_due_on disagrees with interval_days",
+                detail=f"{explicit} != {computed}",
+            )
+        return explicit, owner
+    return computed, owner
