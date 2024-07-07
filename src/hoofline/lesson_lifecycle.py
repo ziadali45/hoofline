@@ -58,3 +58,44 @@ def no_show_lesson(
 ) -> dict[str, object]:
     """No-show keeps the package credit consumed."""
     return _finish(store, actor=actor, ref=ref, target="no_show", at=at)
+
+
+def cancel_lesson(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    at: str | None = None,
+    reason: str | None = None,
+    waive: bool = False,
+) -> dict[str, object]:
+    """Cancel a booked lesson under the 24h package-credit rule."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    clean_reason = optional_text(reason, "reason")
+    if waive and clean_reason is None:
+        raise ValidationError("--waive requires a reason")
+    with store.transaction() as conn:
+        lesson = _row_conn(conn, ref)
+        check_transition(LESSON_TRANSITIONS, "lesson", str(lesson["status"]), "cancelled")
+        starts = parse_stamp(str(lesson["starts_at"]), "starts_at")
+        cancelled_at = parse_stamp(stamp_now, "at")
+        refundable = cancelled_at <= starts - timedelta(hours=CANCEL_REFUND_HOURS)
+        credit = str(lesson["credit_state"])
+        if waive and (credit != "reserved" or refundable):
+            raise ValidationError("--waive only applies to a forfeited package credit")
+        if credit == "reserved":
+            if refundable or waive:
+                refund_credit(
+                    conn, int(str(lesson["package_id"])), stamp=stamp_now, actor=who
+                )
+                credit = "refunded"
+            else:
+                credit = "forfeited"
+        conn.execute(
+            "UPDATE lessons SET status = 'cancelled', credit_state = ?,"
+            " cancel_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (credit, clean_reason, stamp_now, who, lesson["id"]),
+        )
+        detail = {"credit_state": credit, "waived": waive, "reason": clean_reason}
+        audit(conn, who, "lesson.cancelled", str(lesson["ref"]), detail, stamp_now)
+        return _view(conn, _row_conn(conn, ref))
