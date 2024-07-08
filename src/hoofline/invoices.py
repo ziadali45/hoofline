@@ -12,29 +12,23 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import date
 
 from hoofline.billing_common import (
-    INVOICE_STATUSES,
-    INVOICE_TRANSITIONS,
     MAX_CENTS,
     MAX_QTY_X100,
     audit,
     balance_of,
-    check_transition,
     clean_code,
     clean_contract_id,
     clean_period,
-    due_date,
     invoice_row,
     line_amounts,
     owner_row,
-    prorate_monthly,
     resolve_terms_days,
 )
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.pricing import price_at_conn
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import new_reference, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int, require_text
 
@@ -227,8 +221,7 @@ def create_invoice(
             period_start=period_start, period_end=period_end, lines=lines,
             terms_days=terms_days,
         )
-        view = view_conn(conn, row)
-    return view
+        return view_conn(conn, row)
 
 
 def add_line(
@@ -248,8 +241,7 @@ def add_line(
         recompute_totals_conn(conn, int(str(row["id"])))
         audit(conn, who, "invoice.line.add", "invoice", invoice_ref,
               {"code": clean_code(line.code)}, stamp)
-        view = view_conn(conn, invoice_row(conn, invoice_ref))
-    return view
+        return view_conn(conn, invoice_row(conn, invoice_ref))
 
 
 def add_price_line(
@@ -292,5 +284,4 @@ def add_price_line(
         recompute_totals_conn(conn, int(str(row["id"])))
         audit(conn, who, "invoice.line.add_price", "invoice", invoice_ref,
               {"code": line.code, "on_date": day}, stamp)
-        view = view_conn(conn, invoice_row(conn, invoice_ref))
-    return view
+        return view_conn(conn, invoice_row(conn, invoice_ref))
