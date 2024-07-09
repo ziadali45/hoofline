@@ -99,3 +99,61 @@ def cancel_lesson(
         detail = {"credit_state": credit, "waived": waive, "reason": clean_reason}
         audit(conn, who, "lesson.cancelled", str(lesson["ref"]), detail, stamp_now)
         return _view(conn, _row_conn(conn, ref))
+
+
+def note_lesson(
+    store: Store, *, actor: str, ref: str, notes: str
+) -> dict[str, object]:
+    """Set notes; the one mutation allowed on terminal lessons."""
+    who, clean = require_actor(actor), require_text(notes, "notes")
+    stamp_now = stamp(None)
+    with store.transaction() as conn:
+        lesson = _row_conn(conn, ref)
+        conn.execute(
+            "UPDATE lessons SET notes = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean, stamp_now, who, lesson["id"]),
+        )
+        audit(conn, who, "lesson.note", str(lesson["ref"]), {}, stamp_now)
+        return _view(conn, _row_conn(conn, ref))
+
+
+_SORTS = {"ref": "l.ref", "starts_at": "l.starts_at", "status": "l.status"}
+
+
+def list_lessons(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "starts_at",
+    status: str | None = None,
+    instructor_ref: str | None = None,
+) -> dict[str, object]:
+    """Paged lessons with optional status/instructor filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("l.status = ?")
+        params.append(require_choice(status, "status", LESSON_STATUSES))
+    if instructor_ref is not None:
+        clauses.append("i.ref = ?")
+        params.append(require_text(instructor_ref, "instructor ref", max_length=20))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = (
+        "lessons l JOIN lesson_types t ON t.id = l.type_id"
+        " JOIN instructors i ON i.id = l.instructor_id"
+        " LEFT JOIN horses h ON h.id = l.horse_id"
+        f" LEFT JOIN lesson_packages p ON p.id = l.package_id{where}"
+    )
+    rows = paged(
+        store,
+        select=_SELECT.split(" FROM ")[0],
+        from_where=from_where,
+        params=tuple(params),
+        order="l.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    with store.transaction() as conn:
+        views = [_view(conn, row) for row in rows]
+    return page_of(views, total(store, from_where, tuple(params)), page)
