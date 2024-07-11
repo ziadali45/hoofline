@@ -332,3 +332,32 @@ def reschedule_visit(
     result = visit_view(row)
     result["rescheduled_from_ref"] = str(old["ref"])
     return result
+
+
+def list_visits(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "scheduled_at",
+    horse_id: int | None = None,
+    professional_ref: str | None = None,
+    status: str | None = None,
+    kind: str | None = None,
+) -> dict[str, object]:
+    filters: list[tuple[str, object]] = []
+    if horse_id is not None:
+        filters.append(("horse_id", _horse_id(horse_id)))
+    if professional_ref is not None:
+        pro = row_by_ref(store.conn, "professionals", professional_ref, "professional")
+        filters.append(("professional_id", int(str(pro["id"]))))
+    if status is not None:
+        filters.append(("status", require_choice(status, "status", VISIT_STATUSES)))
+    if kind is not None:
+        filters.append(("kind", require_choice(kind, "kind", VISIT_KINDS)))
+    columns = {
+        "scheduled_at": "scheduled_at", "horse_id": "horse_id",
+        "status": "status", "kind": "kind", "cost_cents": "cost_cents",
+        "next_due_on": "next_due_on", "id": "id",
+    }
+    return paged(store, table="visits", filters=filters, sort=sort,
+                 columns=columns, page=page, view=visit_view)
