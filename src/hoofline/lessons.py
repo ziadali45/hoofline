@@ -46,14 +46,17 @@ from hoofline.validation import (
 
 RiderInput = tuple[str, str, str | None]
 
-_SELECT = (
+_COLUMNS = (
     "SELECT l.*, t.code AS type_code, i.ref AS instructor_ref, i.name AS instructor_name,"
-    " h.ref AS horse_ref, p.ref AS package_ref FROM lessons l"
-    " JOIN lesson_types t ON t.id = l.type_id"
+    " h.ref AS horse_ref, p.ref AS package_ref"
+)
+_FROM = (
+    "lessons l JOIN lesson_types t ON t.id = l.type_id"
     " JOIN instructors i ON i.id = l.instructor_id"
     " LEFT JOIN horses h ON h.id = l.horse_id"
     " LEFT JOIN lesson_packages p ON p.id = l.package_id"
 )
+_SELECT = f"{_COLUMNS} FROM {_FROM}"
 
 
 def _riders(conn: sqlite3.Connection, lesson_id: int) -> list[dict[str, object]]:

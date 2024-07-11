@@ -24,7 +24,7 @@ from hoofline.lesson_common import (
     total,
 )
 from hoofline.lesson_packages import refund_credit
-from hoofline.lessons import _SELECT, _row_conn, _view
+from hoofline.lessons import _COLUMNS, _FROM, _row_conn, _view
 from hoofline.records import Page, page_of
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_choice, require_text
@@ -138,15 +138,10 @@ def list_lessons(
         clauses.append("i.ref = ?")
         params.append(require_text(instructor_ref, "instructor ref", max_length=20))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    from_where = (
-        "lessons l JOIN lesson_types t ON t.id = l.type_id"
-        " JOIN instructors i ON i.id = l.instructor_id"
-        " LEFT JOIN horses h ON h.id = l.horse_id"
-        f" LEFT JOIN lesson_packages p ON p.id = l.package_id{where}"
-    )
+    from_where = f"{_FROM}{where}"
     rows = paged(
         store,
-        select=_SELECT.split(" FROM ")[0],
+        select=_COLUMNS,
         from_where=from_where,
         params=tuple(params),
         order="l.id",
