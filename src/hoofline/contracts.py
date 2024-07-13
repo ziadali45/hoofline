@@ -11,7 +11,6 @@ changes are dated rows (see :mod:`hoofline.contract_changes`).
 from __future__ import annotations
 
 from hoofline import contract_common as cc
-from hoofline.contract_common import MAX_MONTHLY_CENTS, MAX_NOTICE_DAYS, PACKAGES
 from hoofline.errors import ValidationError
 from hoofline.horses import fetch_horse
 from hoofline.owners import fetch_owner
@@ -35,16 +34,18 @@ def validate_terms(
     if ends is not None and ends <= starts:
         raise ValidationError("ends_on must be after starts_on", detail=f"{starts}..{ends}")
     monthly = require_money_cents(monthly_cents, "monthly_cents")
-    if monthly == 0 or monthly > MAX_MONTHLY_CENTS:
+    if monthly == 0 or monthly > cc.MAX_MONTHLY_CENTS:
         raise ValidationError(
-            "monthly_cents must be positive", detail=f"{monthly} (max {MAX_MONTHLY_CENTS})"
+            "monthly_cents must be positive", detail=f"{monthly} (max {cc.MAX_MONTHLY_CENTS})"
         )
     return {
-        "package": require_choice(package, "package", PACKAGES),
+        "package": require_choice(package, "package", cc.PACKAGES),
         "monthly_cents": monthly,
         "starts_on": starts,
         "ends_on": ends,
-        "notice_days": require_int(notice_days, "notice_days", minimum=0, maximum=MAX_NOTICE_DAYS),
+        "notice_days": require_int(
+            notice_days, "notice_days", minimum=0, maximum=cc.MAX_NOTICE_DAYS
+        ),
     }
 
 
