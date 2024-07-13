@@ -86,3 +86,44 @@ def insert_credit_conn(
         {"owner_id": owner_id, "amount_cents": amount, "invoice_id": invoice_id}, stamp,
     )
     return credit_row(conn, ref)
+
+
+def apply_credit_conn(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    credit: dict[str, object],
+    invoice: dict[str, object],
+    amount_cents: int,
+    applied_on: str,
+    stamp: str,
+) -> dict[str, object]:
+    """Allocate credit to an open invoice; both balances move together.
+
+    The caller holds ``BEGIN IMMEDIATE`` and passes freshly read
+    rows, so the remainder/balance checks cannot race a payment.
+    """
+    amount = require_int(amount_cents, "amount_cents", minimum=1, maximum=MAX_CENTS)
+    applied_day = parse_iso_date(applied_on, "applied_on")
+    if credit["owner_id"] != invoice["owner_id"]:
+        raise ConflictError(
+            "credit owner does not match invoice owner",
+            detail=f"{credit['ref']} vs {invoice['ref']}",
+        )
+    if invoice["status"] not in ("issued", "part_paid", "overdue"):
+        raise ConflictError(
+            "credit can only apply to an open invoice",
+            detail=f"{invoice['ref']} is {invoice['status']}",
+        )
+    remaining = int(str(credit["amount_cents"])) - int(str(credit["applied_cents"]))
+    if amount > remaining:
+        raise ConflictError(
+            "credit amount exceeds remaining credit",
+            detail=f"{amount} > {remaining} cents",
+        )
+    if amount > balance_of(invoice):
+        raise ConflictError(
+            "credit amount exceeds invoice balance",
+            detail=f"{amount} > {balance_of(invoice)} cents",
+        )
+    return credit  # placeholder replaced next slice
