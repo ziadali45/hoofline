@@ -96,6 +96,7 @@ def _view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]
         "tax_bp": int(str(row["tax_bp"])),
         "tax_cents": tax,
         "total_cents": price + tax,
+        "instructor_hourly_cents": int(str(row["instructor_hourly_cents"])),
         "credit_state": str(row["credit_state"]),
         "rider_count": len(riders),
         "riders": riders,
@@ -215,11 +216,13 @@ def book_lesson(
         cur = conn.execute(
             "INSERT INTO lessons (ref, type_id, instructor_id, horse_id, package_id,"
             " starts_at, ends_at, duration_min, status, price_cents, tax_bp, tax_cents,"
-            " credit_state, notes, created_at, created_by, updated_at, updated_by)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " instructor_hourly_cents, credit_state, notes, created_at, created_by,"
+            " updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (ref, lesson_type["id"], instructor["id"], horse["id"] if horse else None,
              package["id"] if package else None, starts, ends, lesson_type["duration_min"],
              price, tax_bp, round_half_up_div(price * tax_bp, 10000),
+             instructor["hourly_cents"],
              "reserved" if package else "none", clean_notes, stamp_now, who, stamp_now, who),
         )
         assert cur.lastrowid is not None
