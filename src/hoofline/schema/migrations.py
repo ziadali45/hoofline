@@ -458,6 +458,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             "price_cents INTEGER NOT NULL CHECK (price_cents >= 0), "
             "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
             "tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0), "
+            "instructor_hourly_cents INTEGER NOT NULL "
+            "CHECK (instructor_hourly_cents >= 0), "
             "credit_state TEXT NOT NULL DEFAULT 'none' CHECK (credit_state IN "
             "('none', 'reserved', 'consumed', 'refunded', 'forfeited')), "
             "notes TEXT, cancel_reason TEXT, " + _META + ", "
