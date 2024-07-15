@@ -50,3 +50,50 @@ def instructor_pay(
         "pay_cents": sum(int(str(lesson["pay_cents"])) for lesson in lessons),
         "lessons": lessons,
     }
+
+
+def _sum(store: Store, sql: str) -> int:
+    row = store.query_one(sql)
+    return int(str(row["n"])) if row and row["n"] is not None else 0
+
+
+def lesson_metrics(store: Store) -> dict[str, object]:
+    """Aggregate lesson counters for health/metrics reporting."""
+    by_status = {
+        str(row["status"]): int(str(row["n"]))
+        for row in store.query("SELECT status, COUNT(*) AS n FROM lessons GROUP BY status")
+    }
+    return {
+        "instructors_active": total(store, "instructors WHERE status = 'active'"),
+        "instructors_inactive": total(store, "instructors WHERE status = 'inactive'"),
+        "lesson_types": total(store, "lesson_types"),
+        "lessons_total": total(store, "lessons"),
+        "lessons_by_status": by_status,
+        "riders_total": total(store, "lesson_riders"),
+        "packages_total": total(store, "lesson_packages"),
+        "credits_remaining": _sum(
+            store, "SELECT SUM(credits_total - credits_used) AS n FROM lesson_packages"
+        ),
+        "credits_reserved": total(
+            store, "lessons WHERE credit_state = 'reserved'"
+        ),
+        "completed_total_cents": _sum(
+            store,
+            "SELECT SUM(price_cents + tax_cents) AS n FROM lessons"
+            " WHERE status = 'completed'",
+        ),
+        "overlapping_live_lessons": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM lessons a JOIN lessons b"
+            " ON a.id < b.id AND a.instructor_id = b.instructor_id"
+            " AND a.status IN ('booked', 'completed')"
+            " AND b.status IN ('booked', 'completed')"
+            " AND a.starts_at < b.ends_at AND b.starts_at < a.ends_at",
+        ),
+        "over_capacity_lessons": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM lessons l JOIN lesson_types t ON t.id = l.type_id"
+            " WHERE (SELECT COUNT(*) FROM lesson_riders r WHERE r.lesson_id = l.id)"
+            " > t.max_riders",
+        ),
+    }
