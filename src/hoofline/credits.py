@@ -202,3 +202,36 @@ def apply_credit(
             applied_on=applied_on, stamp=stamp,
         )
         return credit_view(row)
+
+
+def get_credit(store: Store, ref: str) -> dict[str, object]:
+    """One credit note by reference, with its allocations."""
+    row = credit_row(store.conn, ref)
+    view = credit_view(row)
+    allocations = store.query(
+        "SELECT a.id, a.invoice_id, i.ref AS invoice_ref, a.amount_cents,"
+        " a.applied_on, a.actor FROM credit_allocations a"
+        " JOIN invoices i ON i.id = a.invoice_id WHERE a.credit_id = ? ORDER BY a.id",
+        (row["id"],),
+    )
+    view["allocations"] = [
+        {
+            "id": int(str(item["id"])),
+            "invoice_id": int(str(item["invoice_id"])),
+            "invoice_ref": str(item["invoice_ref"]),
+            "amount_cents": int(str(item["amount_cents"])),
+            "applied_on": str(item["applied_on"]),
+            "actor": str(item["actor"]),
+        }
+        for item in allocations
+    ]
+    return view
+
+
+_CREDIT_SORTS = {
+    "ref": "ref",
+    "issued_on": "issued_on",
+    "amount_cents": "amount_cents",
+    "status": "status",
+    "created_at": "created_at",
+}
