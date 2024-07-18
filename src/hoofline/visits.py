@@ -22,16 +22,13 @@ from hoofline.health_common import (
     VISIT_KINDS,
     VISIT_STATUSES,
     VISIT_TRANSITIONS,
-    add_days,
     audit,
     check_transition,
     meta_view,
     paged,
     row_by_ref,
-    yard_date,
 )
 from hoofline.health_common import horse_id as _horse_id
-from hoofline.health_common import interval_days as _interval_days
 from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
@@ -40,7 +37,6 @@ from hoofline.validation import (
     require_actor,
     require_choice,
     require_int,
-    require_money_cents,
     require_text,
 )
 
