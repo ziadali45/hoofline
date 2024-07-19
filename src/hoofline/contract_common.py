@@ -84,7 +84,7 @@ def require_transition(contract: dict[str, object], target: str) -> None:
         )
 
 
-_VIEW_SELECT = (
+VIEW_SELECT = (
     "SELECT c.*, h.ref AS horse_ref, h.name AS horse_name, "
     "o.ref AS owner_ref, o.display_name AS owner_name "
     "FROM contracts c JOIN horses h ON h.id = c.horse_id "
@@ -124,7 +124,7 @@ def contract_view(row: dict[str, object]) -> dict[str, object]:
 def fetch_view(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """One contract view by reference inside a transaction."""
     cleaned = require_text(ref, "contract ref", max_length=20)
-    row = conn.execute(_VIEW_SELECT + " WHERE c.ref = ?", (cleaned,)).fetchone()
+    row = conn.execute(VIEW_SELECT + " WHERE c.ref = ?", (cleaned,)).fetchone()
     if row is None:
         raise NotFoundError("contract not found", detail=cleaned)
     return contract_view(dict(row))
