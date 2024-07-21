@@ -78,3 +78,63 @@ def _add_package_parser(commands: argparse._SubParsersAction) -> None:  # type: 
     listing = package_commands.add_parser("list", help="list packages")
     listing.add_argument("--owner", help="owner ref filter")
     _page_args(listing, "expires_on")
+
+
+def _add_lesson_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    lesson_parser = sub.add_parser("lesson", help="lessons, types, and packages")
+    commands = lesson_parser.add_subparsers(dest="lesson_command", required=True)
+    _add_type_parser(commands)
+    _add_package_parser(commands)
+    book = commands.add_parser("book", help="book a lesson")
+    _actor(book)
+    book.add_argument("--type", required=True, help="lesson type code")
+    book.add_argument("--instructor", required=True, help="instructor ref")
+    book.add_argument("--starts-at", required=True, help="ISO datetime with timezone")
+    book.add_argument(
+        "--rider",
+        action="append",
+        required=True,
+        metavar="OWNER_REF:NAME[:HORSE_REF]",
+        help="repeatable rider spec",
+    )
+    book.add_argument("--horse", help="lesson horse ref")
+    book.add_argument("--package", help="prepaid package ref")
+    book.add_argument("--notes")
+    listing = commands.add_parser("list", help="list lessons")
+    listing.add_argument("--status", choices=lesson.LESSON_STATUSES)
+    listing.add_argument("--instructor", help="instructor ref filter")
+    _page_args(listing, "starts_at")
+    show = commands.add_parser("show", help="show one lesson")
+    show.add_argument("ref")
+    commands.add_parser("metrics", help="aggregate lesson metrics")
+    _add_lesson_actions(commands)
+
+
+def _add_lesson_actions(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    add_rider = commands.add_parser("add-rider", help="add a rider to a booked lesson")
+    _actor(add_rider)
+    add_rider.add_argument("ref")
+    add_rider.add_argument("--owner", required=True)
+    add_rider.add_argument("--rider-name", required=True)
+    add_rider.add_argument("--horse")
+    for name in ("complete", "no-show"):
+        action = commands.add_parser(name, help=f"mark a lesson {name}")
+        _actor(action)
+        action.add_argument("ref")
+        action.add_argument("--at", help="ISO datetime with timezone")
+    cancel = commands.add_parser("cancel", help="cancel a booked lesson")
+    _actor(cancel)
+    cancel.add_argument("ref")
+    cancel.add_argument("--at", help="ISO datetime with timezone")
+    cancel.add_argument("--reason")
+    cancel.add_argument("--waive", action="store_true", help="refund forfeited credit")
+    note = commands.add_parser("note", help="set lesson notes")
+    _actor(note)
+    note.add_argument("ref")
+    note.add_argument("--notes", required=True)
+
+
+def add_lesson_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``instructor`` and ``lesson`` on the foundation parser."""
+    _add_instructor_parser(sub)
+    _add_lesson_parser(sub)
