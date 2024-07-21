@@ -34,3 +34,46 @@ def event_view(row: dict[str, object]) -> dict[str, object]:
         "severity": int(str(row["severity"])),
         **meta_view(row),
     }
+
+
+def add_event(
+    store: Store,
+    *,
+    actor: str,
+    horse_id: int,
+    kind: str,
+    detail: str,
+    severity: int,
+    at: str | None = None,
+    visit_ref: str | None = None,
+) -> dict[str, object]:
+    """Append one event; a linked visit must belong to the same horse."""
+    who = require_actor(actor)
+    horse = _horse_id(horse_id)
+    clean_kind = require_choice(kind, "kind", EVENT_KINDS)
+    clean_detail = require_text(detail, "detail", max_length=2000)
+    clean_severity = require_int(severity, "severity", minimum=1, maximum=5)
+    when = stamp(at)
+    with store.transaction() as conn:
+        visit_id: int | None = None
+        if visit_ref is not None:
+            visit = row_by_ref(conn, "visits", visit_ref, "visit")
+            if int(str(visit["horse_id"])) != horse:
+                raise ValidationError(
+                    "visit belongs to a different horse", detail=visit_ref
+                )
+            visit_id = int(str(visit["id"]))
+        cur = conn.execute(
+            "INSERT INTO health_events (horse_id, visit_id, at, kind, detail,"
+            " severity, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (horse, visit_id, when, clean_kind, clean_detail,
+             clean_severity, when, who, when, who),
+        )
+        audit(conn, who, "health.event.add", "health_event", str(cur.lastrowid),
+              {"horse_id": horse, "kind": clean_kind,
+               "severity": clean_severity, "visit_id": visit_id}, when)
+        row = dict(conn.execute(
+            "SELECT * FROM health_events WHERE id = ?", (cur.lastrowid,)
+        ).fetchone())
+    return event_view(row)
