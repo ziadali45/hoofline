@@ -144,12 +144,20 @@ def paged(
     columns: dict[str, str],
     page: Page,
     view: Callable[[dict[str, object]], dict[str, object]],
+    conditions: list[tuple[str, tuple[object, ...]]] | None = None,
 ) -> dict[str, object]:
-    """One allow-listed, bound-parameter page; filters are ``col = ?``."""
+    """One allow-listed, bound-parameter page; filters are ``col = ?``.
+
+    ``conditions`` are fixed SQL fragments with bound parameters
+    (e.g. ``("severity >= ?", (3,))``), never caller text.
+    """
     field, descending = require_sort(sort, tuple(columns))
-    where = " AND ".join(f"{column} = ?" for column, _ in filters)
-    clause = f" WHERE {where}" if where else ""
-    params = tuple(value for _, value in filters)
+    parts = [f"{column} = ?" for column, _ in filters]
+    params: tuple[object, ...] = tuple(value for _, value in filters)
+    for fragment, values in conditions or []:
+        parts.append(fragment)
+        params += values
+    clause = f" WHERE {' AND '.join(parts)}" if parts else ""
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT * FROM {table}{clause} ORDER BY {columns[field]} {direction},"

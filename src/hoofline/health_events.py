@@ -97,21 +97,9 @@ def list_events(
     if kind is not None:
         filters.append(("kind", require_choice(kind, "kind", EVENT_KINDS)))
     columns = {"at": "at", "severity": "severity", "kind": "kind", "id": "id"}
-    if min_severity is None:
-        return paged(store, table="health_events", filters=filters, sort=sort,
-                     columns=columns, page=page, view=event_view)
-    from hoofline.records import page_of, require_sort
-    from hoofline.health_common import total
-
-    field, descending = require_sort(sort, tuple(columns))
-    where = " AND ".join(f"{c} = ?" for c, _ in filters)
-    clause = f" WHERE {where} AND severity >= ?" if where else " WHERE severity >= ?"
-    params = tuple(v for _, v in filters) + (min_severity,)
-    direction = "DESC" if descending else "ASC"
-    rows = store.query(
-        f"SELECT * FROM health_events{clause}"
-        f" ORDER BY {columns[field]} {direction}, id DESC LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset),
+    conditions = (
+        [("severity >= ?", (min_severity,))] if min_severity is not None else None
     )
-    return page_of([event_view(r) for r in rows],
-                   total(store, "health_events" + clause, params), page)
+    return paged(store, table="health_events", filters=filters, sort=sort,
+                 columns=columns, page=page, view=event_view,
+                 conditions=conditions)
