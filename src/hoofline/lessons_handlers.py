@@ -71,3 +71,48 @@ def _handle_instructor(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     raise ValidationError(f"unknown instructor command: {command}")
+
+
+def _handle_type(store: Store, args: argparse.Namespace) -> Result:
+    if args.type_command == "set":
+        return _result(
+            lesson.set_lesson_type(
+                store,
+                actor=args.actor,
+                code=args.code,
+                name=args.name,
+                duration_min=args.duration_min,
+                price_cents=args.price_cents,
+                max_riders=args.max_riders,
+                tax_bp=args.tax_bp,
+            )
+        )
+    if args.type_command == "list":
+        return _result(lesson.list_lesson_types(store, page=_page(args), sort=args.sort))
+    if args.type_command == "show":
+        return _result(lesson.get_lesson_type(store, args.code))
+    raise ValidationError(f"unknown lesson type command: {args.type_command}")
+
+
+def _handle_package(store: Store, args: argparse.Namespace) -> Result:
+    if args.package_command == "sell":
+        return _result(
+            lesson.sell_package(
+                store,
+                actor=args.actor,
+                owner_ref=args.owner,
+                type_code=args.type,
+                credits_total=args.credits,
+                expires_on=args.expires_on,
+                price_cents=args.price_cents,
+            )
+        )
+    if args.package_command == "balance":
+        return _result(lesson.package_balance(store, args.ref))
+    if args.package_command == "list":
+        return _result(
+            lesson.list_packages(
+                store, page=_page(args), sort=args.sort, owner_ref=args.owner
+            )
+        )
+    raise ValidationError(f"unknown lesson package command: {args.package_command}")
