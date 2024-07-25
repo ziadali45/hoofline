@@ -116,3 +116,90 @@ def _handle_package(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     raise ValidationError(f"unknown lesson package command: {args.package_command}")
+
+
+def _handle_lesson(store: Store, args: argparse.Namespace) -> Result:
+    command = args.lesson_command
+    if command == "type":
+        return _handle_type(store, args)
+    if command == "package":
+        return _handle_package(store, args)
+    if command == "book":
+        return _result(
+            lesson.book_lesson(
+                store,
+                actor=args.actor,
+                type_code=args.type,
+                instructor_ref=args.instructor,
+                starts_at=args.starts_at,
+                riders=_parse_riders(args.rider),
+                horse_ref=args.horse,
+                package_ref=args.package,
+                notes=args.notes,
+            )
+        )
+    if command == "list":
+        return _result(
+            lesson.list_lessons(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                instructor_ref=args.instructor,
+            )
+        )
+    if command == "show":
+        return _result(lesson.get_lesson(store, args.ref))
+    if command == "metrics":
+        return _result(lesson.lesson_metrics(store))
+    return _handle_lesson_action(store, args)
+
+
+def _handle_lesson_action(store: Store, args: argparse.Namespace) -> Result:
+    command = args.lesson_command
+    if command == "add-rider":
+        return _result(
+            lesson.add_rider(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                owner_ref=args.owner,
+                rider_name=args.rider_name,
+                horse_ref=args.horse,
+            )
+        )
+    if command == "complete":
+        return _result(lesson.complete_lesson(store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "no-show":
+        return _result(lesson.no_show_lesson(store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "cancel":
+        return _result(
+            lesson.cancel_lesson(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                at=args.at,
+                reason=args.reason,
+                waive=args.waive,
+            )
+        )
+    if command == "note":
+        return _result(
+            lesson.note_lesson(store, actor=args.actor, ref=args.ref, notes=args.notes)
+        )
+    raise ValidationError(f"unknown lesson command: {command}")
+
+
+def handle_lesson_command(args: argparse.Namespace) -> Result:
+    """Dispatch an ``instructor``/``lesson`` invocation."""
+    config = from_env(db_override=args.db)
+    configure_logging(config.log_level)
+    bind_context(command=args.command)
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        if args.command == "instructor":
+            return _handle_instructor(store, args)
+        return _handle_lesson(store, args)
+    finally:
+        store.close()
