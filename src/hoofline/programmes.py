@@ -90,3 +90,52 @@ def _resolve_due(
     if computed is None or last is None:
         raise ValidationError("programme needs last_on or next_due_on")
     return last.isoformat(), computed
+
+
+def set_programme(
+    store: Store,
+    kind: ProgrammeKind,
+    *,
+    actor: str,
+    horse_id: int,
+    label_value: str,
+    interval_days_value: int,
+    last_on: str | None = None,
+    next_due_on: str | None = None,
+) -> dict[str, object]:
+    """Create or explicitly update one programme; reports ``created``."""
+    who = require_actor(actor)
+    horse = _horse_id(horse_id)
+    label = require_text(label_value, kind.label, max_length=120)
+    interval = interval_days(interval_days_value)
+    last, due = _resolve_due(interval, last_on, next_due_on)
+    at = utc_now_iso()
+    with store.transaction() as conn:
+        existing = _find(conn, kind, horse, label)
+        if existing is not None and existing["status"] != "active":
+            raise ConflictError(
+                "programme is archived; it cannot be reset", detail=label
+            )
+        if existing is None:
+            conn.execute(
+                f"INSERT INTO {kind.programmes} (horse_id, {kind.label},"
+                " interval_days, last_on, next_due_on, status, created_at,"
+                " created_by, updated_at, updated_by)"
+                " VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+                (horse, label, interval, last, due, at, who, at, who),
+            )
+        else:
+            conn.execute(
+                f"UPDATE {kind.programmes} SET interval_days = ?, last_on = ?,"
+                " next_due_on = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+                (interval, last, due, at, who, existing["id"]),
+            )
+        row = _find(conn, kind, horse, label)
+        assert row is not None  # just written in this transaction
+        audit(conn, who, f"{kind.stem}.programme.set", f"{kind.stem}_programme",
+              str(row["id"]), {"horse_id": horse, kind.label: label,
+                               "interval_days": interval, "next_due_on": due,
+                               "created": existing is None}, at)
+    result = programme_view(kind, row)
+    result["created"] = existing is None
+    return result
