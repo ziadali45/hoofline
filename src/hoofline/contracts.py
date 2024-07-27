@@ -90,9 +90,13 @@ def get_contract(store: Store, ref: str) -> dict[str, object]:
 
 
 _SORTS = {
-    "ref": "c.ref", "starts_on": "c.starts_on", "ends_on": "c.ends_on",
-    "monthly_cents": "c.monthly_cents", "status": "c.status",
-    "package": "c.package", "created_at": "c.created_at",
+    "ref": "c.ref",
+    "starts_on": "c.starts_on",
+    "ends_on": "c.ends_on",
+    "monthly_cents": "c.monthly_cents",
+    "status": "c.status",
+    "package": "c.package",
+    "created_at": "c.created_at",
 }
 
 
@@ -152,6 +156,8 @@ def transition_contract(
             f"use the dedicated command to reach {clean_target}", detail=clean_target
         )
     clean_reason = optional_text(reason, "reason")
+    if clean_target in ("suspended", "cancelled") and clean_reason is None:
+        raise ValidationError(f"reason is required to reach {clean_target}")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         contract = cc.fetch_contract(conn, ref)
@@ -185,16 +191,12 @@ def activate_contract(store: Store, *, actor: str, ref: str) -> dict[str, object
     return transition_contract(store, actor=actor, ref=ref, target="active")
 
 
-def suspend_contract(
-    store: Store, *, actor: str, ref: str, reason: str
-) -> dict[str, object]:
+def suspend_contract(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Active to suspended; a reason is required and audited.
 
     A suspended contract is not billable (see BILLABLE_STATUSES).
     """
-    return transition_contract(
-        store, actor=actor, ref=ref, target="suspended", reason=reason
-    )
+    return transition_contract(store, actor=actor, ref=ref, target="suspended", reason=reason)
 
 
 def resume_contract(store: Store, *, actor: str, ref: str) -> dict[str, object]:
@@ -202,10 +204,6 @@ def resume_contract(store: Store, *, actor: str, ref: str) -> dict[str, object]:
     return transition_contract(store, actor=actor, ref=ref, target="active")
 
 
-def cancel_contract(
-    store: Store, *, actor: str, ref: str, reason: str
-) -> dict[str, object]:
+def cancel_contract(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Draft to cancelled (terminal); live contracts give notice."""
-    return transition_contract(
-        store, actor=actor, ref=ref, target="cancelled", reason=reason
-    )
+    return transition_contract(store, actor=actor, ref=ref, target="cancelled", reason=reason)

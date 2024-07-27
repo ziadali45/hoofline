@@ -388,14 +388,16 @@ MIGRATIONS: tuple[Migration, ...] = (
         "contract_services",
         _table(
             "contract_services",
-            "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
+            "id INTEGER PRIMARY KEY, "
+            + _fk("contract_id", "contracts")
             + "code TEXT NOT NULL, description TEXT NOT NULL, "
             "qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 1000), "
             "unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0), "
             "effective_from TEXT NOT NULL, effective_to TEXT, "
             "status TEXT NOT NULL DEFAULT 'active' "
             + _in("status", ("active", "removed"))
-            + ", " + _META
+            + ", "
+            + _META
             + ", CHECK (effective_to IS NULL OR effective_to > effective_from), "
             "CHECK (status != 'removed' OR effective_to IS NOT NULL)",
             _index(
@@ -405,7 +407,9 @@ MIGRATIONS: tuple[Migration, ...] = (
                 unique=True,
                 where="status = 'active'",
             ),
-            _index("idx_contract_services_contract", "contract_services", "contract_id, status, code"),
+            _index(
+                "idx_contract_services_contract", "contract_services", "contract_id, status, code"
+            ),
         ),
     ),
     Migration(
@@ -413,16 +417,20 @@ MIGRATIONS: tuple[Migration, ...] = (
         "contract_changes",
         _table(
             "contract_changes",
-            "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
+            "id INTEGER PRIMARY KEY, "
+            + _fk("contract_id", "contracts")
             + "effective_on TEXT NOT NULL, field TEXT NOT NULL "
             + _in("field", ("package", "monthly_cents", "notice_days", "ends_on"))
             + ", old_value TEXT, new_value TEXT, reason TEXT NOT NULL, "
             "status TEXT NOT NULL DEFAULT 'pending' "
             + _in("status", ("pending", "applied", "superseded"))
-            + ", applied_at TEXT, " + _META
+            + ", applied_at TEXT, "
+            + _META
             + ", CHECK (status != 'applied' OR applied_at IS NOT NULL), "
             "CHECK (old_value IS NOT NULL OR new_value IS NOT NULL)",
-            _index("idx_contract_changes_contract", "contract_changes", "contract_id, effective_on, id"),
+            _index(
+                "idx_contract_changes_contract", "contract_changes", "contract_id, effective_on, id"
+            ),
             _index("idx_contract_changes_pending", "contract_changes", "status, effective_on"),
         ),
     ),
@@ -432,14 +440,16 @@ MIGRATIONS: tuple[Migration, ...] = (
         (
             *_table(
                 "deposits",
-                "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
+                "id INTEGER PRIMARY KEY, "
+                + _fk("contract_id", "contracts")
                 + "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
                 "held_on TEXT NOT NULL, "
                 "returned_cents INTEGER NOT NULL DEFAULT 0 "
                 "CHECK (returned_cents >= 0), returned_on TEXT, "
                 "status TEXT NOT NULL DEFAULT 'held' "
                 + _in("status", ("held", "part_returned", "returned"))
-                + ", " + _META
+                + ", "
+                + _META
                 + ", CHECK (returned_cents <= amount_cents), "
                 "CHECK (returned_on IS NULL OR returned_on >= held_on), "
                 "CHECK (status = 'held' OR returned_on IS NOT NULL)",
@@ -447,7 +457,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             ),
             *_table(
                 "deposit_deductions",
-                "id INTEGER PRIMARY KEY, " + _fk("deposit_id", "deposits")
+                "id INTEGER PRIMARY KEY, "
+                + _fk("deposit_id", "deposits")
                 + "code TEXT NOT NULL, description TEXT NOT NULL, "
                 "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
                 "deducted_on TEXT NOT NULL, " + _META,
@@ -460,16 +471,20 @@ MIGRATIONS: tuple[Migration, ...] = (
         "contract_documents",
         _table(
             "contract_documents",
-            "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
+            "id INTEGER PRIMARY KEY, "
+            + _fk("contract_id", "contracts")
             + "kind TEXT NOT NULL "
             + _in("kind", ("signed_contract", "id_proof", "insurance", "other"))
             + ", title TEXT NOT NULL, location TEXT NOT NULL, "
             "sha256 TEXT CHECK (sha256 IS NULL OR length(sha256) = 64), "
             "signed_on TEXT, status TEXT NOT NULL DEFAULT 'recorded' "
             + _in("status", ("recorded", "void"))
-            + ", void_reason TEXT, " + _META
+            + ", void_reason TEXT, "
+            + _META
             + ", CHECK (status != 'void' OR void_reason IS NOT NULL)",
-            _index("idx_contract_documents_contract", "contract_documents", "contract_id, status, kind"),
+            _index(
+                "idx_contract_documents_contract", "contract_documents", "contract_id, status, kind"
+            ),
         ),
     ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
