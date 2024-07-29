@@ -177,3 +177,38 @@ def clear_payment(
         audit(conn, who, "payment.clear", "payment", payment_ref,
               {"cleared_on": cleared}, stamp)
         return payment_view(_payment_row(conn, payment_ref))
+
+
+def bounce_payment(
+    store: Store, *, actor: str, payment_ref: str, bounced_on: str, reason: str
+) -> dict[str, object]:
+    """Move cleared -> bounced and reopen the settled balance."""
+    who = require_actor(actor)
+    bounced = parse_iso_date(bounced_on, "bounced_on")
+    clean_reason = require_text(reason, "reason", max_length=300)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = _payment_row(conn, payment_ref)
+        check_transition(PAYMENT_TRANSITIONS, "payment", str(row["status"]), "bounced")
+        if row["cleared_on"] is not None and bounced < str(row["cleared_on"]):
+            raise ConflictError(
+                "bounced_on precedes cleared_on",
+                detail=f"{bounced} < {row['cleared_on']}",
+            )
+        conn.execute(
+            "UPDATE payments SET status = 'bounced', bounced_on = ?, bounce_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (bounced, clean_reason, stamp, who, row["id"]),
+        )
+        conn.execute(
+            "UPDATE invoices SET paid_cents = paid_cents - ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (row["amount_cents"], stamp, who, row["invoice_id"]),
+        )
+        audit(conn, who, "payment.bounce", "payment", payment_ref,
+              {"bounced_on": bounced, "reason": clean_reason,
+               "amount_cents": row["amount_cents"]}, stamp)
+        refresh_invoice_status(
+            conn, int(str(row["invoice_id"])), who, date.fromisoformat(bounced)
+        )
+        return payment_view(_payment_row(conn, payment_ref))
