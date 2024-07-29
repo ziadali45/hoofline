@@ -23,6 +23,7 @@ from hoofline import __version__
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
+from hoofline.lesson_report import lesson_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
@@ -265,6 +266,23 @@ def check_stock(store: Store) -> Check:
     )
 
 
+def check_lessons(store: Store) -> Check:
+    """Lessons: overlapping live lessons or over-capacity is an error."""
+    metrics = lesson_metrics(store)
+    broken = int(str(metrics["overlapping_live_lessons"])) + int(
+        str(metrics["over_capacity_lessons"])
+    )
+    if broken:
+        return Check("lessons", "error", f"{broken} lesson invariant violations")
+    return Check(
+        "lessons",
+        "ok",
+        f"{metrics['instructors_active']} active instructors, "
+        f"{metrics['lessons_total']} lessons, "
+        f"{metrics['credits_remaining']} package credits remaining",
+    )
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
@@ -275,6 +293,7 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("disk", lambda: check_disk(store)),
         _run_check("yard", lambda: check_yard(store)),
         _run_check("stock", lambda: check_stock(store)),
+        _run_check("lessons", lambda: check_lessons(store)),
     ]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
@@ -285,11 +304,20 @@ def health_report(store: Store) -> dict[str, object]:
         stock: dict[str, object] = stock_metrics(store)
     except Exception as exc:  # uninitialized database: schema check says so
         stock = {"error": str(exc)}
+    try:
+        lessons: dict[str, object] = lesson_metrics(store)
+    except Exception as exc:  # uninitialized database: schema check says so
+        lessons = {"error": str(exc)}
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"], "stock": stock},
+        "metrics": {
+            "counters": counters,
+            "durations": horse["durations"],
+            "stock": stock,
+            "lessons": lessons,
+        },
     }
