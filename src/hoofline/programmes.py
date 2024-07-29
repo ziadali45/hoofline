@@ -140,3 +140,56 @@ def set_programme(
     result = programme_view(kind, row)
     result["created"] = existing is None
     return result
+
+
+def record_dose(
+    store: Store,
+    kind: ProgrammeKind,
+    *,
+    actor: str,
+    horse_id: int,
+    label_value: str,
+    given_on: str,
+    extra: dict[str, object],
+) -> dict[str, object]:
+    """Record a dose and advance next due from ``given_on`` (no drift)."""
+    who = require_actor(actor)
+    horse = _horse_id(horse_id)
+    label = require_text(label_value, kind.label, max_length=120)
+    given = yard_date(given_on, "given_on")
+    at = utc_now_iso()
+    with store.transaction() as conn:
+        programme = _find(conn, kind, horse, label)
+        if programme is None:
+            raise NotFoundError(
+                f"no {kind.stem} programme for this horse and {kind.label}", detail=label
+            )
+        if programme["status"] != "active":
+            raise ConflictError("programme is archived", detail=label)
+        last_on = programme["last_on"]
+        if isinstance(last_on, str) and given.isoformat() < last_on:
+            raise ConflictError("given_on is before the last dose", detail=last_on)
+        columns = ", ".join(extra)
+        marks = ", ".join("?" for _ in extra)
+        cur = conn.execute(
+            f"INSERT INTO {kind.records} (programme_id, horse_id, {kind.label},"
+            f" given_on, {columns}, created_at, created_by, updated_at, updated_by)"
+            f" VALUES (?, ?, ?, ?, {marks}, ?, ?, ?, ?)",
+            (programme["id"], horse, label, given.isoformat(),
+             *extra.values(), at, who, at, who),
+        )
+        due = add_days(given, int(str(programme["interval_days"])))
+        conn.execute(
+            f"UPDATE {kind.programmes} SET last_on = ?, next_due_on = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (given.isoformat(), due, at, who, programme["id"]),
+        )
+        audit(conn, who, f"{kind.stem}.record", f"{kind.stem}_record",
+              str(cur.lastrowid),
+              {"horse_id": horse, kind.label: label,
+               "given_on": given.isoformat(), "next_due_on": due, **extra}, at)
+        record = dict(conn.execute(
+            f"SELECT * FROM {kind.records} WHERE id = ?", (cur.lastrowid,)
+        ).fetchone())
+        updated = _find(conn, kind, horse, label)
+    return {"record": record, "programme": programme_view(kind, updated or {})}
