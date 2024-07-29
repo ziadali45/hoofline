@@ -212,3 +212,52 @@ def bounce_payment(
             conn, int(str(row["invoice_id"])), who, date.fromisoformat(bounced)
         )
         return payment_view(_payment_row(conn, payment_ref))
+
+
+def get_payment(store: Store, ref: str) -> dict[str, object]:
+    """One payment by reference."""
+    return payment_view(_payment_row(store.conn, ref))
+
+
+_PAYMENT_SORTS = {
+    "ref": "p.ref",
+    "received_on": "p.received_on",
+    "amount_cents": "p.amount_cents",
+    "status": "p.status",
+    "created_at": "p.created_at",
+}
+
+
+def list_payments(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "received_on",
+    invoice_ref: str | None = None,
+    status: str | None = None,
+    method: str | None = None,
+) -> dict[str, object]:
+    """Paged payments; exact invoice/status/method filters."""
+    field, descending = require_sort(sort, tuple(_PAYMENT_SORTS))
+    clauses: list[str] = []
+    params: list[object] = []
+    if invoice_ref is not None:
+        clauses.append("i.ref = ?")
+        params.append(require_text(invoice_ref, "invoice ref", max_length=20))
+    if status is not None:
+        clauses.append("p.status = ?")
+        params.append(require_choice(status, "status", ("recorded", "cleared", "bounced")))
+    if method is not None:
+        clauses.append("p.method = ?")
+        params.append(require_choice(method, "method", PAYMENT_METHODS))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    direction = "DESC" if descending else "ASC"
+    base = "payments p JOIN invoices i ON i.id = p.invoice_id"
+    rows = store.query(
+        f"SELECT p.* FROM {base}{where}"
+        f" ORDER BY {_PAYMENT_SORTS[field]} {direction}, p.id LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    total_row = store.query_one(f"SELECT COUNT(*) AS n FROM {base}{where}", tuple(params))
+    total = int(str(total_row["n"])) if total_row else 0
+    return page_of([payment_view(row) for row in rows], total, page)
