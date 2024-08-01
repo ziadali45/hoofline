@@ -23,7 +23,7 @@ from hoofline import __version__
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
-from hoofline.lesson_report import lesson_metrics
+from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
@@ -268,19 +268,17 @@ def check_stock(store: Store) -> Check:
 
 def check_lessons(store: Store) -> Check:
     """Lessons: overlapping live lessons or over-capacity is an error."""
-    metrics = lesson_metrics(store)
-    broken = int(str(metrics["overlapping_live_lessons"])) + int(
-        str(metrics["over_capacity_lessons"])
-    )
-    if broken:
-        return Check("lessons", "error", f"{broken} lesson invariant violations")
-    return Check(
-        "lessons",
-        "ok",
-        f"{metrics['instructors_active']} active instructors, "
-        f"{metrics['lessons_total']} lessons, "
-        f"{metrics['credits_remaining']} package credits remaining",
-    )
+    result = lesson_health(store)
+    return Check("lessons", str(result["status"]), str(result["detail"]))
+
+
+def _safe_metrics(
+    fn: Callable[[Store], dict[str, object]], store: Store
+) -> dict[str, object]:
+    try:
+        return fn(store)
+    except Exception as exc:  # uninitialized database: schema check says so
+        return {"error": str(exc)}
 
 
 def health_report(store: Store) -> dict[str, object]:
@@ -300,14 +298,8 @@ def health_report(store: Store) -> dict[str, object]:
     horse = horse_metrics(store)
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
-    try:
-        stock: dict[str, object] = stock_metrics(store)
-    except Exception as exc:  # uninitialized database: schema check says so
-        stock = {"error": str(exc)}
-    try:
-        lessons: dict[str, object] = lesson_metrics(store)
-    except Exception as exc:  # uninitialized database: schema check says so
-        lessons = {"error": str(exc)}
+    stock = _safe_metrics(stock_metrics, store)
+    lessons = _safe_metrics(lesson_metrics, store)
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,

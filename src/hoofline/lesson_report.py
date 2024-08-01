@@ -97,3 +97,21 @@ def lesson_metrics(store: Store) -> dict[str, object]:
             " > t.max_riders",
         ),
     }
+
+
+def lesson_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    metrics = lesson_metrics(store)
+    broken = int(str(metrics["overlapping_live_lessons"])) + int(
+        str(metrics["over_capacity_lessons"])
+    )
+    if broken:
+        return {"status": "error", "detail": f"{broken} lesson invariant violations"}
+    return {
+        "status": "ok",
+        "detail": (
+            f"{metrics['instructors_active']} active instructors, "
+            f"{metrics['lessons_total']} lessons, "
+            f"{metrics['credits_remaining']} package credits remaining"
+        ),
+    }
