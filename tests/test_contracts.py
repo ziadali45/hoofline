@@ -1,6 +1,9 @@
 """Livery contracts: creation rules, lifecycle, one-live rule."""
 
+import pytest
+
 from hoofline.contracts import create_contract, get_contract
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horse_records import set_shares
 from hoofline.horses import add_horse
 from hoofline.store import Store
@@ -50,3 +53,41 @@ def test_create_draft_contract(yard_store: Store) -> None:
     assert contract["horse_ref"] == horse_ref
     assert contract["owner_ref"] == owner_ref
     assert get_contract(yard_store, str(contract["ref"]))["monthly_cents"] == 65000
+
+
+def test_non_owner_contract_rejected(yard_store: Store) -> None:
+    horse_ref, _, _ = seed(yard_store)
+    stranger = make_owner(yard_store, name="Pat Vale")
+    with pytest.raises(ConflictError, match="not a \\(co-\\)owner"):
+        draft(yard_store, horse_ref, str(stranger["ref"]))
+
+
+def test_unknown_horse_or_owner_not_found(yard_store: Store) -> None:
+    horse_ref, owner_ref, _ = seed(yard_store)
+    with pytest.raises(NotFoundError):
+        draft(yard_store, "HRS-NOPE99", owner_ref)
+    with pytest.raises(NotFoundError):
+        draft(yard_store, horse_ref, "OWN-NOPE99")
+    with pytest.raises(NotFoundError):
+        get_contract(yard_store, "CON-NOPE99")
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"monthly_cents": 0},
+        {"monthly_cents": -100},
+        {"monthly_cents": 10.5},
+        {"package": "luxury"},
+        {"ends_on": "2026-01-01"},
+        {"ends_on": "2025-12-31"},
+        {"notice_days": -1},
+        {"notice_days": 366},
+        {"starts_on": "01/01/2026"},
+        {"actor": "  "},
+    ],
+)
+def test_invalid_terms_rejected(yard_store: Store, over: dict) -> None:
+    horse_ref, owner_ref, _ = seed(yard_store)
+    with pytest.raises(ValidationError):
+        draft(yard_store, horse_ref, owner_ref, **over)
