@@ -62,3 +62,50 @@ def statement(store: Store, *, owner_id: int) -> dict[str, object]:
         "credit_remaining_cents": credit_remaining,
         "net_balance_cents": balance - credit_remaining,
     }
+
+
+def overdue_sweep(
+    store: Store, *, actor: str, as_of: str
+) -> dict[str, object]:
+    """Store ``overdue`` on open invoices past due with a balance.
+
+    Idempotent: invoices already overdue are reported separately
+    and never re-audited. ``as_of`` is explicit; no hidden today.
+    """
+    who = require_actor(actor)
+    day = parse_iso_date(as_of, "as_of")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        rows = conn.execute(
+            "SELECT * FROM invoices WHERE status IN ('issued', 'part_paid')"
+            " AND due_on IS NOT NULL AND due_on < ? ORDER BY due_on, id",
+            (day,),
+        ).fetchall()
+        moved: list[str] = []
+        for raw in rows:
+            row = dict(raw)
+            if balance_of(row) <= 0:
+                continue
+            conn.execute(
+                "UPDATE invoices SET status = 'overdue', updated_at = ?,"
+                " updated_by = ? WHERE id = ?",
+                (stamp, who, row["id"]),
+            )
+            audit(
+                conn, who, "invoice.overdue", "invoice", str(row["ref"]),
+                {"as_of": day, "due_on": row["due_on"],
+                 "balance_cents": balance_of(row)},
+                stamp,
+            )
+            moved.append(str(row["ref"]))
+        already = conn.execute(
+            "SELECT ref FROM invoices WHERE status = 'overdue' AND due_on < ?"
+            " ORDER BY due_on, id",
+            (day,),
+        ).fetchall()
+        return {
+            "as_of": day,
+            "moved_to_overdue": moved,
+            "overdue_refs": [str(row[0]) for row in already],
+            "overdue_count": len(already),
+        }
