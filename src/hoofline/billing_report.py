@@ -109,3 +109,25 @@ def overdue_sweep(
             "overdue_refs": [str(row[0]) for row in already],
             "overdue_count": len(already),
         }
+
+
+def _resolve_late_fee_terms(
+    store: Store, bp: int | None, cap_cents: int | None
+) -> tuple[int, int | None]:
+    """Explicit arguments win; else settings; bp has no silent default."""
+    with store.transaction() as conn:
+        resolved_bp = bp if bp is not None else setting_int(conn, "billing_late_fee_bp")
+        resolved_cap = (
+            cap_cents if cap_cents is not None
+            else setting_int(conn, "billing_late_fee_cap_cents")
+        )
+    if resolved_bp is None:
+        raise ValidationError(
+            "late fee bp not given and billing_late_fee_bp setting is not configured"
+        )
+    return (
+        require_int(resolved_bp, "late_fee_bp", minimum=0, maximum=10000),
+        None if resolved_cap is None else require_int(
+            resolved_cap, "late_fee_cap_cents", minimum=0
+        ),
+    )
