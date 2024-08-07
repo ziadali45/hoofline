@@ -9,6 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from hoofline import lesson
+from hoofline.horses import add_horse
 from hoofline.owners import add_owner
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
@@ -27,6 +29,46 @@ def make_owner(store: Store, name: str = "Sam Reed", **over: object) -> dict[str
     }
     args.update(over)
     return add_owner(store, **args)  # type: ignore[arg-type]
+
+
+def make_horse(store: Store, name: str = "Amber", **over: object) -> dict[str, object]:
+    args: dict[str, object] = {
+        "actor": "jo",
+        "name": name,
+        "breed": "Arabian",
+        "sex": "mare",
+        "birth_date": "2020-05-01",
+        "colour": "bay",
+        "height_cm": 152,
+        "status": "resident",
+    }
+    args.update(over)
+    return add_horse(store, **args)  # type: ignore[arg-type]
+
+
+def lesson_setup(store: Store) -> dict[str, str]:
+    """Owner, horse, instructor, and a 60-min type capped at 2 riders."""
+    owner = make_owner(store)
+    horse = make_horse(store)
+    instructor = lesson.add_instructor(
+        store, actor="jo", name="Pat Lane", qualifications="BHS Stage 3", hourly_cents=4500
+    )
+    lesson.set_lesson_type(
+        store,
+        actor="jo",
+        code="PRIVATE",
+        name="Private lesson",
+        duration_min=60,
+        price_cents=6000,
+        max_riders=2,
+        tax_bp=1000,
+    )
+    return {
+        "owner": str(owner["ref"]),
+        "horse": str(horse["ref"]),
+        "instructor": str(instructor["ref"]),
+        "type": "PRIVATE",
+    }
 
 
 @pytest.fixture()
