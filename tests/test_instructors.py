@@ -106,3 +106,28 @@ def test_set_lesson_type_normalizes_code_and_tax(yard_store: Store) -> None:
     assert updated["price_cents"] == 7000
     assert lesson.list_lesson_types(yard_store, page=Page())["total"] == 1
     assert lesson.get_lesson_type(yard_store, "private")["price_cents"] == 7000
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"code": "bad code!"},
+        {"code": "X"},
+        {"duration_min": 4},
+        {"duration_min": 481},
+        {"price_cents": -1},
+        {"max_riders": 0},
+        {"max_riders": 51},
+        {"tax_bp": -1},
+        {"tax_bp": 10001},
+        {"actor": ""},
+    ],
+)
+def test_set_lesson_type_rejects_bad_input(
+    yard_store: Store, over: dict[str, object]
+) -> None:
+    with pytest.raises(ValidationError):
+        set_type(yard_store, **over)
+    assert lesson.list_lesson_types(yard_store, page=Page())["total"] == 0
+    with pytest.raises(NotFoundError):
+        lesson.get_lesson_type(yard_store, "NOPE")
