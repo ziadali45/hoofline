@@ -47,3 +47,56 @@ def test_book_lesson_snapshots_price_tax_duration(yard_store: Store) -> None:
     assert (shown["price_cents"], shown["duration_min"]) == (6000, 60)
     actions = [r["action"] for r in yard_store.query("SELECT action FROM audit_log")]
     assert "lesson.book" in actions
+
+
+def test_instructor_overlap_half_open(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    book(yard_store, setup)
+    with pytest.raises(ConflictError, match="instructor"):
+        book(yard_store, setup, starts_at="2027-01-10T10:59:00Z")
+    # Touching endpoints do not conflict.
+    later = book(yard_store, setup, starts_at="2027-01-10T11:00:00Z")
+    assert later["starts_at"] == "2027-01-10T11:00:00Z"
+    earlier = book(yard_store, setup, starts_at="2027-01-10T09:00:00Z")
+    assert earlier["ends_at"] == START
+
+
+def test_horse_overlap_via_rider_and_lesson_horse(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    other_instructor = lesson.add_instructor(
+        yard_store, actor="jo", name="Alex Kim", qualifications=None, hourly_cents=3000
+    )
+    book(yard_store, setup)
+    with pytest.raises(ConflictError, match="horse"):
+        book(
+            yard_store,
+            setup,
+            instructor_ref=str(other_instructor["ref"]),
+            starts_at="2027-01-10T10:30:00Z",
+        )
+    # A cancelled lesson frees both instructor and horse.
+    booked = lesson.list_lessons(yard_store, page=Page())["items"]
+    assert isinstance(booked, list)
+    lesson.cancel_lesson(
+        yard_store, actor="jo", ref=str(booked[0]["ref"]), at="2027-01-01T10:00:00Z"
+    )
+    rebooked = book(yard_store, setup)
+    assert rebooked["status"] == "booked"
+
+
+def test_rider_capacity_and_duplicates(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    owner2 = make_owner(yard_store, "Alex Kim")
+    owner3 = make_owner(yard_store, "Sam Ortiz")
+    riders = [
+        (setup["owner"], "Sam Reed", None),
+        (str(owner2["ref"]), "Alex Kim", None),
+        (str(owner3["ref"]), "Sam Ortiz", None),
+    ]
+    with pytest.raises(ConflictError, match="capacity"):
+        book(yard_store, setup, riders=riders)
+    with pytest.raises(ConflictError, match="duplicate rider"):
+        book(yard_store, setup, riders=[riders[0], riders[0]])
+    with pytest.raises(ValidationError, match="at least one rider"):
+        book(yard_store, setup, riders=[])
+    assert lesson.list_lessons(yard_store, page=Page())["total"] == 0
