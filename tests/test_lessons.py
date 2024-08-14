@@ -100,3 +100,48 @@ def test_rider_capacity_and_duplicates(yard_store: Store) -> None:
     with pytest.raises(ValidationError, match="at least one rider"):
         book(yard_store, setup, riders=[])
     assert lesson.list_lessons(yard_store, page=Page())["total"] == 0
+
+
+def test_add_rider_capacity_in_transaction(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    booked = book(yard_store, setup)
+    owner2 = make_owner(yard_store, "Alex Kim")
+    owner3 = make_owner(yard_store, "Sam Ortiz")
+    updated = lesson.add_rider(
+        yard_store, actor="jo", ref=str(booked["ref"]),
+        owner_ref=str(owner2["ref"]), rider_name="Alex Kim",
+    )
+    assert updated["rider_count"] == 2
+    with pytest.raises(ConflictError, match="capacity"):
+        lesson.add_rider(
+            yard_store, actor="jo", ref=str(booked["ref"]),
+            owner_ref=str(owner3["ref"]), rider_name="Sam Ortiz",
+        )
+    with pytest.raises(ConflictError, match="duplicate rider"):
+        lesson.add_rider(
+            yard_store, actor="jo", ref=str(booked["ref"]),
+            owner_ref=setup["owner"], rider_name="Sam Reed",
+        )
+    lesson.complete_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
+    with pytest.raises(ConflictError, match="completed"):
+        lesson.add_rider(
+            yard_store, actor="jo", ref=str(booked["ref"]),
+            owner_ref=str(owner3["ref"]), rider_name="Sam Ortiz",
+        )
+
+
+def test_booking_guards(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    with pytest.raises(ValidationError, match="actor"):
+        book(yard_store, setup, actor=" ")
+    with pytest.raises(ValidationError, match="timezone"):
+        book(yard_store, setup, starts_at="2027-01-10T10:00:00")
+    with pytest.raises(NotFoundError, match="instructor"):
+        book(yard_store, setup, instructor_ref="INS-XXXXXX")
+    with pytest.raises(NotFoundError, match="owner"):
+        book(yard_store, setup, riders=[("OWN-XXXXXX", "Ghost", None)])
+    lesson.set_instructor_status(
+        yard_store, actor="jo", ref=setup["instructor"], status="inactive"
+    )
+    with pytest.raises(ConflictError, match="not active"):
+        book(yard_store, setup)
