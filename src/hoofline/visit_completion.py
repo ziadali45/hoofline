@@ -31,7 +31,7 @@ from hoofline.validation import (
     require_money_cents,
     require_text,
 )
-from hoofline.visits import _insert_visit, visit_view
+from hoofline.visits import visit_view
 
 
 def _completion_plan(
@@ -47,7 +47,11 @@ def _completion_plan(
         raise ValidationError("billing a visit needs --bill-owner-id")
     if not bill and bill_owner_id is not None:
         raise ValidationError("--bill-owner-id needs --bill")
-    owner = require_int(bill_owner_id, "bill_owner_id", minimum=1) if bill else None
+    owner = (
+        require_int(bill_owner_id, "bill_owner_id", minimum=1)
+        if bill and bill_owner_id is not None
+        else None
+    )
     clean_interval = _interval_days(interval) if interval is not None else None
     completed_date = datetime.fromisoformat(
         completed_at.replace("Z", "+00:00")

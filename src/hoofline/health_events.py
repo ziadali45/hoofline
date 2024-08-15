@@ -97,7 +97,7 @@ def list_events(
     if kind is not None:
         filters.append(("kind", require_choice(kind, "kind", EVENT_KINDS)))
     columns = {"at": "at", "severity": "severity", "kind": "kind", "id": "id"}
-    conditions = (
+    conditions: list[tuple[str, tuple[object, ...]]] | None = (
         [("severity >= ?", (min_severity,))] if min_severity is not None else None
     )
     return paged(store, table="health_events", filters=filters, sort=sort,

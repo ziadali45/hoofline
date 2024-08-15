@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from hoofline.health_common import total, yard_date
 from hoofline.health_common import horse_id as _horse_id
+from hoofline.health_common import total, yard_date
 from hoofline.health_common import window_days as _window_days
 from hoofline.store import Store
 from hoofline.vaccinations import vacc_due, worm_due
