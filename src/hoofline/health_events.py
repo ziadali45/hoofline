@@ -59,23 +59,31 @@ def add_event(
         if visit_ref is not None:
             visit = row_by_ref(conn, "visits", visit_ref, "visit")
             if int(str(visit["horse_id"])) != horse:
-                raise ValidationError(
-                    "visit belongs to a different horse", detail=visit_ref
-                )
+                raise ValidationError("visit belongs to a different horse", detail=visit_ref)
             visit_id = int(str(visit["id"]))
         cur = conn.execute(
             "INSERT INTO health_events (horse_id, visit_id, at, kind, detail,"
             " severity, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (horse, visit_id, when, clean_kind, clean_detail,
-             clean_severity, when, who, when, who),
+            (horse, visit_id, when, clean_kind, clean_detail, clean_severity, when, who, when, who),
         )
-        audit(conn, who, "health.event.add", "health_event", str(cur.lastrowid),
-              {"horse_id": horse, "kind": clean_kind,
-               "severity": clean_severity, "visit_id": visit_id}, when)
-        row = dict(conn.execute(
-            "SELECT * FROM health_events WHERE id = ?", (cur.lastrowid,)
-        ).fetchone())
+        audit(
+            conn,
+            who,
+            "health.event.add",
+            "health_event",
+            str(cur.lastrowid),
+            {
+                "horse_id": horse,
+                "kind": clean_kind,
+                "severity": clean_severity,
+                "visit_id": visit_id,
+            },
+            when,
+        )
+        row = dict(
+            conn.execute("SELECT * FROM health_events WHERE id = ?", (cur.lastrowid,)).fetchone()
+        )
     return event_view(row)
 
 
@@ -100,6 +108,13 @@ def list_events(
     conditions: list[tuple[str, tuple[object, ...]]] | None = (
         [("severity >= ?", (min_severity,))] if min_severity is not None else None
     )
-    return paged(store, table="health_events", filters=filters, sort=sort,
-                 columns=columns, page=page, view=event_view,
-                 conditions=conditions)
+    return paged(
+        store,
+        table="health_events",
+        filters=filters,
+        sort=sort,
+        columns=columns,
+        page=page,
+        view=event_view,
+        conditions=conditions,
+    )
