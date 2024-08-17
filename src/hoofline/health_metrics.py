@@ -27,23 +27,27 @@ def health_due(
     items = vacc_due(store, today=today, window_days=window, horse_id=horse_id)
     items += worm_due(store, today=today, window_days=window, horse_id=horse_id)
     horizon = (day + timedelta(days=window)).isoformat()
-    sql = ("SELECT * FROM visits WHERE status = 'completed'"
-           " AND next_due_on IS NOT NULL AND next_due_on <= ?")
+    sql = (
+        "SELECT * FROM visits WHERE status = 'completed'"
+        " AND next_due_on IS NOT NULL AND next_due_on <= ?"
+    )
     params: tuple[object, ...] = (horizon,)
     if horse_id is not None:
         sql += " AND horse_id = ?"
         params += (_horse_id(horse_id),)
     for row in store.query(sql, params):
         due = yard_date(str(row["next_due_on"]), "next_due_on")
-        items.append({
-            "programme_kind": "visit",
-            "horse_id": int(str(row["horse_id"])),
-            "visit_ref": str(row["ref"]),
-            "kind": str(row["kind"]),
-            "next_due_on": str(row["next_due_on"]),
-            "days_until_due": (due - day).days,
-            "overdue": due < day,
-        })
+        items.append(
+            {
+                "programme_kind": "visit",
+                "horse_id": int(str(row["horse_id"])),
+                "visit_ref": str(row["ref"]),
+                "kind": str(row["kind"]),
+                "next_due_on": str(row["next_due_on"]),
+                "days_until_due": (due - day).days,
+                "overdue": due < day,
+            }
+        )
     items.sort(key=lambda item: (str(item["next_due_on"]), int(str(item["horse_id"]))))
     return {
         "today": today,
@@ -55,21 +59,16 @@ def health_due(
 
 
 def _overdue(store: Store, table: str, today: str) -> int:
-    return total(
-        store, f"{table} WHERE status = 'active' AND next_due_on < ?", (today,)
-    )
+    return total(store, f"{table} WHERE status = 'active' AND next_due_on < ?", (today,))
 
 
 def health_metrics(store: Store, *, today: str) -> dict[str, object]:
     """Aggregate counters for the health report and ``health metrics``."""
     yard_date(today, "today")
-    visit_rows = store.query(
-        "SELECT status, COUNT(*) AS n FROM visits GROUP BY status"
-    )
+    visit_rows = store.query("SELECT status, COUNT(*) AS n FROM visits GROUP BY status")
     by_status = {str(r["status"]): int(str(r["n"])) for r in visit_rows}
     cost_row = store.query_one(
-        "SELECT COALESCE(SUM(cost_cents), 0) AS s FROM visits"
-        " WHERE status = 'completed'"
+        "SELECT COALESCE(SUM(cost_cents), 0) AS s FROM visits WHERE status = 'completed'"
     )
     pending_row = store.query_one(
         "SELECT COALESCE(SUM(billed_cents), 0) AS s FROM visits"
@@ -77,23 +76,15 @@ def health_metrics(store: Store, *, today: str) -> dict[str, object]:
     )
     return {
         "today": today,
-        "professionals_active": total(
-            store, "professionals WHERE status = 'active'"
-        ),
-        "professionals_archived": total(
-            store, "professionals WHERE status = 'archived'"
-        ),
+        "professionals_active": total(store, "professionals WHERE status = 'active'"),
+        "professionals_archived": total(store, "professionals WHERE status = 'archived'"),
         "visits_by_status": by_status,
         "visits_total": sum(by_status.values()),
         "completed_cost_cents": int(str(cost_row["s"])) if cost_row else 0,
         "pending_invoice_cents": int(str(pending_row["s"])) if pending_row else 0,
         "health_events_total": total(store, "health_events"),
-        "vacc_programmes_active": total(
-            store, "vaccination_programmes WHERE status = 'active'"
-        ),
-        "worm_programmes_active": total(
-            store, "worming_programmes WHERE status = 'active'"
-        ),
+        "vacc_programmes_active": total(store, "vaccination_programmes WHERE status = 'active'"),
+        "worm_programmes_active": total(store, "worming_programmes WHERE status = 'active'"),
         "vacc_overdue": _overdue(store, "vaccination_programmes", today),
         "worm_overdue": _overdue(store, "worming_programmes", today),
         "vacc_records_total": total(store, "vaccination_records"),
