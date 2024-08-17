@@ -21,9 +21,7 @@ def _table(name: str, columns: str, *indexes: str) -> tuple[str, ...]:
     return (f"CREATE TABLE {name} ({columns})", *indexes)
 
 
-def _programme_tables(
-    stem: str, label: str, record_columns: str
-) -> tuple[str, ...]:
+def _programme_tables(stem: str, label: str, record_columns: str) -> tuple[str, ...]:
     """Programme + dose-record tables for vaccination or worming."""
     programmes = _table(
         f"{stem}_programmes",
@@ -32,24 +30,17 @@ def _programme_tables(
         "interval_days INTEGER NOT NULL CHECK (interval_days BETWEEN 1 AND 3650), "
         "last_on TEXT, next_due_on TEXT NOT NULL, "
         "status TEXT NOT NULL DEFAULT 'active' "
-        "CHECK (status IN ('active', 'archived')), " + _META
-        + f", UNIQUE (horse_id, {label})",
-        f"CREATE INDEX idx_{stem}_prog_due ON {stem}_programmes "
-        "(status, next_due_on, horse_id)",
+        "CHECK (status IN ('active', 'archived')), " + _META + f", UNIQUE (horse_id, {label})",
+        f"CREATE INDEX idx_{stem}_prog_due ON {stem}_programmes (status, next_due_on, horse_id)",
     )
     records = _table(
         f"{stem}_records",
         f"id INTEGER PRIMARY KEY, programme_id INTEGER NOT NULL "
         f"REFERENCES {stem}_programmes (id), "
         "horse_id INTEGER NOT NULL CHECK (horse_id > 0), "
-        f"{label} TEXT NOT NULL, given_on TEXT NOT NULL, "
-        + record_columns
-        + ", "
-        + _META,
-        f"CREATE INDEX idx_{stem}_records_horse ON {stem}_records "
-        "(horse_id, given_on, id)",
-        f"CREATE INDEX idx_{stem}_records_prog ON {stem}_records "
-        "(programme_id, given_on, id)",
+        f"{label} TEXT NOT NULL, given_on TEXT NOT NULL, " + record_columns + ", " + _META,
+        f"CREATE INDEX idx_{stem}_records_horse ON {stem}_records (horse_id, given_on, id)",
+        f"CREATE INDEX idx_{stem}_records_prog ON {stem}_records (programme_id, given_on, id)",
     )
     return programmes + records
 
