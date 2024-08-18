@@ -145,3 +145,41 @@ def test_booking_guards(yard_store: Store) -> None:
     )
     with pytest.raises(ConflictError, match="not active"):
         book(yard_store, setup)
+
+
+def test_retired_horse_and_archived_owner_blocked(yard_store: Store) -> None:
+    from hoofline.horses import transition_horse
+    from hoofline.owners import transition_owner
+
+    setup = lesson_setup(yard_store)
+    transition_horse(yard_store, setup["horse"], actor="jo", to_status="retired")
+    with pytest.raises(ConflictError, match="retired horse"):
+        book(yard_store, setup)
+    other_horse = make_horse(yard_store, "Basil")
+    transition_owner(yard_store, actor="jo", ref=setup["owner"], to_status="archived")
+    with pytest.raises(ConflictError, match="archived owner"):
+        book(
+            yard_store,
+            setup,
+            riders=[(setup["owner"], "Sam Reed", str(other_horse["ref"]))],
+        )
+
+
+def test_lifecycle_terminal_and_notes(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    booked = book(yard_store, setup)
+    completed = lesson.complete_lesson(
+        yard_store, actor="jo", ref=str(booked["ref"]), at="2027-01-10T11:05:00Z"
+    )
+    assert completed["status"] == "completed"
+    with pytest.raises(ConflictError, match="completed to cancelled"):
+        lesson.cancel_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
+    with pytest.raises(ConflictError, match="completed to no_show"):
+        lesson.no_show_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
+    noted = lesson.note_lesson(
+        yard_store, actor="jo", ref=str(booked["ref"]), notes="Worked on canter."
+    )
+    assert noted["notes"] == "Worked on canter."
+    assert noted["status"] == "completed"
+    with pytest.raises(ValidationError, match="notes"):
+        lesson.note_lesson(yard_store, actor="jo", ref=str(booked["ref"]), notes=" ")
