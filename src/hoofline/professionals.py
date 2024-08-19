@@ -46,7 +46,6 @@ def pro_view(row: dict[str, object]) -> dict[str, object]:
     }
 
 
-
 def _clean_contact(
     practice: str | None, phone: str | None, email: str | None
 ) -> tuple[str | None, str | None, str | None]:
@@ -77,9 +76,7 @@ def _check_clash(
         if exclude_ref is not None and str(row[0]) == exclude_ref:
             continue
         field = "email" if email is not None and row[4] == email else "name and practice"
-        raise ConflictError(
-            f"professional with this {field} already exists", detail=str(row[0])
-        )
+        raise ConflictError(f"professional with this {field} already exists", detail=str(row[0]))
 
 
 def add_professional(
@@ -100,19 +97,39 @@ def add_professional(
     at = utc_now_iso()
     with store.transaction() as conn:
         _check_clash(
-            conn, kind=clean_kind, name=clean_name,
-            practice=clean_practice, email=clean_email,
+            conn,
+            kind=clean_kind,
+            name=clean_name,
+            practice=clean_practice,
+            email=clean_email,
         )
         ref = new_reference("PRO")
         conn.execute(
             "INSERT INTO professionals (ref, kind, name, practice, phone, email,"
             " status, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
-            (ref, clean_kind, clean_name, clean_practice, clean_phone,
-             clean_email, at, who, at, who),
+            (
+                ref,
+                clean_kind,
+                clean_name,
+                clean_practice,
+                clean_phone,
+                clean_email,
+                at,
+                who,
+                at,
+                who,
+            ),
         )
-        audit(conn, who, "professional.add", "professional", ref,
-              {"kind": clean_kind, "name": clean_name}, at)
+        audit(
+            conn,
+            who,
+            "professional.add",
+            "professional",
+            ref,
+            {"kind": clean_kind, "name": clean_name},
+            at,
+        )
         row = row_by_ref(conn, "professionals", ref, "professional")
     return pro_view(row)
 
@@ -135,13 +152,18 @@ def list_professionals(
     if status is not None:
         filters.append(("status", require_choice(status, "status", PRO_STATUSES)))
     columns = {"name": "name", "kind": "kind", "status": "status", "id": "id"}
-    return paged(store, table="professionals", filters=filters, sort=sort,
-                 columns=columns, page=page, view=pro_view)
+    return paged(
+        store,
+        table="professionals",
+        filters=filters,
+        sort=sort,
+        columns=columns,
+        page=page,
+        view=pro_view,
+    )
 
 
-def archive_professional(
-    store: Store, *, actor: str, ref: str
-) -> dict[str, object]:
+def archive_professional(store: Store, *, actor: str, ref: str) -> dict[str, object]:
     """Archive a professional; open visits block it (no silent orphan)."""
     who, at = require_actor(actor), utc_now_iso()
     with store.transaction() as conn:
@@ -153,9 +175,7 @@ def archive_professional(
             (row["id"],),
         ).fetchone()
         if int(open_visits[0]):
-            raise ConflictError(
-                "professional has open visits", detail=f"{open_visits[0]} open"
-            )
+            raise ConflictError("professional has open visits", detail=f"{open_visits[0]} open")
         conn.execute(
             "UPDATE professionals SET status = 'archived', updated_at = ?,"
             " updated_by = ? WHERE id = ?",
@@ -182,13 +202,9 @@ def update_professional(
     with store.transaction() as conn:
         row = row_by_ref(conn, "professionals", ref, "professional")
         if row["status"] != "active":
-            raise ConflictError(
-                "archived professional cannot be updated", detail=str(row["ref"])
-            )
+            raise ConflictError("archived professional cannot be updated", detail=str(row["ref"]))
         new_name = (
-            require_text(name, "name", max_length=120)
-            if name is not None
-            else str(row["name"])
+            require_text(name, "name", max_length=120) if name is not None else str(row["name"])
         )
         old_practice = row["practice"] if isinstance(row["practice"], str) else None
         old_phone = row["phone"] if isinstance(row["phone"], str) else None
@@ -199,16 +215,30 @@ def update_professional(
             email if email is not None else old_email,
         )
         _check_clash(
-            conn, kind=str(row["kind"]), name=new_name, practice=new_practice,
-            email=new_email, exclude_ref=str(row["ref"]),
+            conn,
+            kind=str(row["kind"]),
+            name=new_name,
+            practice=new_practice,
+            email=new_email,
+            exclude_ref=str(row["ref"]),
         )
         conn.execute(
             "UPDATE professionals SET name = ?, practice = ?, phone = ?,"
             " email = ?, updated_at = ?, updated_by = ? WHERE id = ?",
             (new_name, new_practice, new_phone, new_email, at, who, row["id"]),
         )
-        changed = [f for f, v in (("name", name), ("practice", practice),
-                                  ("phone", phone), ("email", email)) if v is not None]
-        audit(conn, who, "professional.update", "professional", str(row["ref"]),
-              {"fields": changed}, at)
+        changed = [
+            f
+            for f, v in (("name", name), ("practice", practice), ("phone", phone), ("email", email))
+            if v is not None
+        ]
+        audit(
+            conn,
+            who,
+            "professional.update",
+            "professional",
+            str(row["ref"]),
+            {"fields": changed},
+            at,
+        )
         return pro_view(row_by_ref(conn, "professionals", ref, "professional"))
