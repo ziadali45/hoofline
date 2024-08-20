@@ -107,6 +107,11 @@ def test_add_rider_capacity_in_transaction(yard_store: Store) -> None:
     booked = book(yard_store, setup)
     owner2 = make_owner(yard_store, "Alex Kim")
     owner3 = make_owner(yard_store, "Sam Ortiz")
+    with pytest.raises(ConflictError, match="duplicate rider"):
+        lesson.add_rider(
+            yard_store, actor="jo", ref=str(booked["ref"]),
+            owner_ref=setup["owner"], rider_name="Sam Reed",
+        )
     updated = lesson.add_rider(
         yard_store, actor="jo", ref=str(booked["ref"]),
         owner_ref=str(owner2["ref"]), rider_name="Alex Kim",
@@ -116,11 +121,6 @@ def test_add_rider_capacity_in_transaction(yard_store: Store) -> None:
         lesson.add_rider(
             yard_store, actor="jo", ref=str(booked["ref"]),
             owner_ref=str(owner3["ref"]), rider_name="Sam Ortiz",
-        )
-    with pytest.raises(ConflictError, match="duplicate rider"):
-        lesson.add_rider(
-            yard_store, actor="jo", ref=str(booked["ref"]),
-            owner_ref=setup["owner"], rider_name="Sam Reed",
         )
     lesson.complete_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
     with pytest.raises(ConflictError, match="completed"):
