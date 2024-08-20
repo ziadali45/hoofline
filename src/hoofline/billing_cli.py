@@ -48,3 +48,38 @@ def _price_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[ty
     _actor(deactivate)
     deactivate.add_argument("code")
     deactivate.add_argument("--effective-from", required=True)
+
+
+def _invoice_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    invoice = sub.add_parser("invoice", help="invoices and lines")
+    commands = invoice.add_subparsers(dest="invoice_command", required=True)
+    generate = commands.add_parser("generate", help="generate monthly livery invoice")
+    _actor(generate)
+    generate.add_argument("--owner-id", type=int, required=True)
+    generate.add_argument("--contract-id", type=int)
+    generate.add_argument("--period-start", required=True)
+    generate.add_argument("--period-end", required=True)
+    generate.add_argument("--monthly-cents", type=int)
+    generate.add_argument("--price-code")
+    generate.add_argument("--tax-bp", type=int, default=0)
+    generate.add_argument("--code", default="LIVERY")
+    generate.add_argument("--terms-days", type=int)
+    create = commands.add_parser("create", help="create a manual draft invoice")
+    _actor(create)
+    create.add_argument("--owner-id", type=int, required=True)
+    create.add_argument("--contract-id", type=int)
+    create.add_argument("--period-start", required=True)
+    create.add_argument("--period-end", required=True)
+    create.add_argument("--terms-days", type=int)
+    create.add_argument(
+        "--line", action="append", required=True,
+        help="CODE:QTY_X100:UNIT_CENTS:TAX_BP:DISCOUNT_BP:DESCRIPTION",
+    )
+    show = commands.add_parser("show", help="show one invoice with lines")
+    show.add_argument("ref")
+    listing = commands.add_parser("list", help="list invoices")
+    listing.add_argument("--owner-id", type=int)
+    listing.add_argument("--contract-id", type=int)
+    listing.add_argument("--status", choices=INVOICE_STATUSES)
+    listing.add_argument("--kind", choices=INVOICE_KINDS)
+    _page(listing, "period_start")
