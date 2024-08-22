@@ -114,9 +114,7 @@ def set_programme(
     with store.transaction() as conn:
         existing = _find(conn, kind, horse, label)
         if existing is not None and existing["status"] != "active":
-            raise ConflictError(
-                "programme is archived; it cannot be reset", detail=label
-            )
+            raise ConflictError("programme is archived; it cannot be reset", detail=label)
         if existing is None:
             conn.execute(
                 f"INSERT INTO {kind.programmes} (horse_id, {kind.label},"
@@ -134,10 +132,21 @@ def set_programme(
         row = _find(conn, kind, horse, label)
         if row is None:  # written above in this transaction
             raise ConflictError("programme vanished during set", detail=label)
-        audit(conn, who, f"{kind.stem}.programme.set", f"{kind.stem}_programme",
-              str(row["id"]), {"horse_id": horse, kind.label: label,
-                               "interval_days": interval, "next_due_on": due,
-                               "created": existing is None}, at)
+        audit(
+            conn,
+            who,
+            f"{kind.stem}.programme.set",
+            f"{kind.stem}_programme",
+            str(row["id"]),
+            {
+                "horse_id": horse,
+                kind.label: label,
+                "interval_days": interval,
+                "next_due_on": due,
+                "created": existing is None,
+            },
+            at,
+        )
     result = programme_view(kind, row)
     result["created"] = existing is None
     return result
@@ -176,8 +185,7 @@ def record_dose(
             f"INSERT INTO {kind.records} (programme_id, horse_id, {kind.label},"
             f" given_on, {columns}, created_at, created_by, updated_at, updated_by)"
             f" VALUES (?, ?, ?, ?, {marks}, ?, ?, ?, ?)",
-            (programme["id"], horse, label, given.isoformat(),
-             *extra.values(), at, who, at, who),
+            (programme["id"], horse, label, given.isoformat(), *extra.values(), at, who, at, who),
         )
         due = add_days(given, int(str(programme["interval_days"])))
         conn.execute(
@@ -185,13 +193,24 @@ def record_dose(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (given.isoformat(), due, at, who, programme["id"]),
         )
-        audit(conn, who, f"{kind.stem}.record", f"{kind.stem}_record",
-              str(cur.lastrowid),
-              {"horse_id": horse, kind.label: label,
-               "given_on": given.isoformat(), "next_due_on": due, **extra}, at)
-        record = dict(conn.execute(
-            f"SELECT * FROM {kind.records} WHERE id = ?", (cur.lastrowid,)
-        ).fetchone())
+        audit(
+            conn,
+            who,
+            f"{kind.stem}.record",
+            f"{kind.stem}_record",
+            str(cur.lastrowid),
+            {
+                "horse_id": horse,
+                kind.label: label,
+                "given_on": given.isoformat(),
+                "next_due_on": due,
+                **extra,
+            },
+            at,
+        )
+        record = dict(
+            conn.execute(f"SELECT * FROM {kind.records} WHERE id = ?", (cur.lastrowid,)).fetchone()
+        )
         updated = _find(conn, kind, horse, label)
         if updated is None:  # updated above in this transaction
             raise ConflictError("programme vanished during record", detail=label)
@@ -199,19 +218,35 @@ def record_dose(
 
 
 def list_programmes(
-    store: Store, kind: ProgrammeKind, *, page: Page, sort: str = "next_due_on",
-    horse_id: int | None = None, status: str | None = None,
+    store: Store,
+    kind: ProgrammeKind,
+    *,
+    page: Page,
+    sort: str = "next_due_on",
+    horse_id: int | None = None,
+    status: str | None = None,
 ) -> dict[str, object]:
     filters: list[tuple[str, object]] = []
     if horse_id is not None:
         filters.append(("horse_id", _horse_id(horse_id)))
     if status is not None:
         filters.append(("status", require_choice(status, "status", PROGRAMME_STATUSES)))
-    columns = {"next_due_on": "next_due_on", "horse_id": "horse_id",
-               "status": "status", "id": "id", kind.label: kind.label}
-    return paged(store, table=kind.programmes, filters=filters, sort=sort,
-                 columns=columns, page=page,
-                 view=lambda row: programme_view(kind, row))
+    columns = {
+        "next_due_on": "next_due_on",
+        "horse_id": "horse_id",
+        "status": "status",
+        "id": "id",
+        kind.label: kind.label,
+    }
+    return paged(
+        store,
+        table=kind.programmes,
+        filters=filters,
+        sort=sort,
+        columns=columns,
+        page=page,
+        view=lambda row: programme_view(kind, row),
+    )
 
 
 def archive_programme(
@@ -231,9 +266,15 @@ def archive_programme(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (at, who, row["id"]),
         )
-        audit(conn, who, f"{kind.stem}.programme.archive",
-              f"{kind.stem}_programme", str(row["id"]),
-              {"horse_id": horse, kind.label: label}, at)
+        audit(
+            conn,
+            who,
+            f"{kind.stem}.programme.archive",
+            f"{kind.stem}_programme",
+            str(row["id"]),
+            {"horse_id": horse, kind.label: label},
+            at,
+        )
         updated = _find(conn, kind, horse, label)
         if updated is None:
             raise ConflictError("programme vanished during archive", detail=label)
@@ -241,16 +282,17 @@ def archive_programme(
 
 
 def due_programmes(
-    store: Store, kind: ProgrammeKind, *, today: str, window: int,
+    store: Store,
+    kind: ProgrammeKind,
+    *,
+    today: str,
+    window: int,
     horse_id: int | None = None,
 ) -> list[dict[str, object]]:
     """Active programmes due by ``today + window`` (inclusive)."""
     day = yard_date(today, "today")
     horizon = (day + timedelta(days=window_days(window))).isoformat()
-    sql = (
-        f"SELECT * FROM {kind.programmes} WHERE status = 'active'"
-        " AND next_due_on <= ?"
-    )
+    sql = f"SELECT * FROM {kind.programmes} WHERE status = 'active' AND next_due_on <= ?"
     params: tuple[object, ...] = (horizon,)
     if horse_id is not None:
         sql += " AND horse_id = ?"
@@ -268,12 +310,23 @@ def due_programmes(
 
 
 def list_records(
-    store: Store, kind: ProgrammeKind, *, page: Page, sort: str = "-given_on",
+    store: Store,
+    kind: ProgrammeKind,
+    *,
+    page: Page,
+    sort: str = "-given_on",
     horse_id: int | None = None,
 ) -> dict[str, object]:
     filters: list[tuple[str, object]] = []
     if horse_id is not None:
         filters.append(("horse_id", _horse_id(horse_id)))
     columns = {"given_on": "given_on", "horse_id": "horse_id", "id": "id"}
-    return paged(store, table=kind.records, filters=filters, sort=sort,
-                 columns=columns, page=page, view=lambda row: dict(row))
+    return paged(
+        store,
+        table=kind.records,
+        filters=filters,
+        sort=sort,
+        columns=columns,
+        page=page,
+        view=lambda row: dict(row),
+    )
