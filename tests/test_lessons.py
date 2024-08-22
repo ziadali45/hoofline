@@ -183,3 +183,25 @@ def test_lifecycle_terminal_and_notes(yard_store: Store) -> None:
     assert noted["status"] == "completed"
     with pytest.raises(ValidationError, match="notes"):
         lesson.note_lesson(yard_store, actor="jo", ref=str(booked["ref"]), notes=" ")
+
+
+def test_list_lessons_filters_and_sort(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    first = book(yard_store, setup)
+    book(yard_store, setup, starts_at="2027-01-11T10:00:00Z")
+    lesson.complete_lesson(yard_store, actor="jo", ref=str(first["ref"]))
+    page = lesson.list_lessons(yard_store, page=Page(limit=1), sort="-starts_at")
+    assert page["total"] == 2
+    assert page["has_more"] is True
+    completed = lesson.list_lessons(yard_store, page=Page(), status="completed")
+    assert completed["total"] == 1
+    by_instructor = lesson.list_lessons(
+        yard_store, page=Page(), instructor_ref=setup["instructor"]
+    )
+    assert by_instructor["total"] == 2
+    nobody = lesson.list_lessons(yard_store, page=Page(), instructor_ref="INS-XXXXXX")
+    assert nobody["total"] == 0
+    with pytest.raises(ValidationError, match="sort"):
+        lesson.list_lessons(yard_store, page=Page(), sort="price")
+    with pytest.raises(NotFoundError):
+        lesson.get_lesson(yard_store, "LES-XXXXXX")
