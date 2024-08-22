@@ -93,9 +93,7 @@ def _check_overlap(
     ).fetchall()
     for row in rows:
         who = "horse" if int(row[1]) == horse else "professional"
-        raise ConflictError(
-            f"{who} already has a visit overlapping this time", detail=str(row[0])
-        )
+        raise ConflictError(f"{who} already has a visit overlapping this time", detail=str(row[0]))
 
 
 def _professional_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
@@ -119,8 +117,11 @@ def _insert_visit(
 ) -> dict[str, object]:
     ends_at = _ends_at(scheduled_at, duration_min)
     _check_overlap(
-        conn, horse=horse, professional_id=professional_id,
-        scheduled_at=scheduled_at, ends_at=ends_at,
+        conn,
+        horse=horse,
+        professional_id=professional_id,
+        scheduled_at=scheduled_at,
+        ends_at=ends_at,
         exclude_id=rescheduled_from_id,
     )
     ref = new_reference("VIS")
@@ -129,13 +130,36 @@ def _insert_visit(
         " ends_at, duration_min, kind, status, rescheduled_from_id,"
         " created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?)",
-        (ref, horse, professional_id, scheduled_at, ends_at, duration_min,
-         kind, rescheduled_from_id, at, actor, at, actor),
+        (
+            ref,
+            horse,
+            professional_id,
+            scheduled_at,
+            ends_at,
+            duration_min,
+            kind,
+            rescheduled_from_id,
+            at,
+            actor,
+            at,
+            actor,
+        ),
     )
-    audit(conn, actor, "visit.schedule", "visit", ref,
-          {"horse_id": horse, "professional_id": professional_id,
-           "scheduled_at": scheduled_at, "kind": kind,
-           "rescheduled_from_id": rescheduled_from_id}, at)
+    audit(
+        conn,
+        actor,
+        "visit.schedule",
+        "visit",
+        ref,
+        {
+            "horse_id": horse,
+            "professional_id": professional_id,
+            "scheduled_at": scheduled_at,
+            "kind": kind,
+            "rescheduled_from_id": rescheduled_from_id,
+        },
+        at,
+    )
     return row_by_ref(conn, "visits", ref, "visit")
 
 
@@ -153,18 +177,21 @@ def schedule_visit(
     who = require_actor(actor)
     horse = _horse_id(horse_id)
     start = parse_iso_datetime(scheduled_at, "scheduled_at")
-    duration = require_int(
-        duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN
-    )
+    duration = require_int(duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN)
     clean_kind = require_choice(kind, "kind", VISIT_KINDS)
     at = utc_now_iso()
     with store.transaction() as conn:
         professional = _professional_row(conn, professional_ref)
         row = _insert_visit(
-            conn, actor=who, horse=horse,
+            conn,
+            actor=who,
+            horse=horse,
             professional_id=int(str(professional["id"])),
-            scheduled_at=start, duration_min=duration, kind=clean_kind,
-            rescheduled_from_id=None, at=at,
+            scheduled_at=start,
+            duration_min=duration,
+            kind=clean_kind,
+            rescheduled_from_id=None,
+            at=at,
         )
     return visit_view(row)
 
@@ -174,7 +201,11 @@ def get_visit(store: Store, ref: str) -> dict[str, object]:
 
 
 def _transition(
-    store: Store, *, actor: str, ref: str, target: str,
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    target: str,
     reason: str | None = None,
 ) -> dict[str, object]:
     who, at = require_actor(actor), utc_now_iso()
@@ -191,8 +222,15 @@ def _transition(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (target, clean_reason, at, who, row["id"]),
         )
-        audit(conn, who, f"visit.{target}", "visit", str(row["ref"]),
-              {"from": row["status"], "reason": clean_reason}, at)
+        audit(
+            conn,
+            who,
+            f"visit.{target}",
+            "visit",
+            str(row["ref"]),
+            {"from": row["status"], "reason": clean_reason},
+            at,
+        )
         return visit_view(row_by_ref(conn, "visits", ref, "visit"))
 
 
@@ -200,9 +238,7 @@ def confirm_visit(store: Store, *, actor: str, ref: str) -> dict[str, object]:
     return _transition(store, actor=actor, ref=ref, target="confirmed")
 
 
-def cancel_visit(
-    store: Store, *, actor: str, ref: str, reason: str
-) -> dict[str, object]:
+def cancel_visit(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     return _transition(store, actor=actor, ref=ref, target="cancelled", reason=reason)
 
 
@@ -222,9 +258,7 @@ def reschedule_visit(
     """Cancel the old visit and create its linked replacement atomically."""
     who = require_actor(actor)
     start = parse_iso_datetime(scheduled_at, "scheduled_at")
-    duration = require_int(
-        duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN
-    )
+    duration = require_int(duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN)
     clean_reason = require_text(reason, "reason")
     at = utc_now_iso()
     with store.transaction() as conn:
@@ -235,15 +269,25 @@ def reschedule_visit(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (clean_reason, at, who, old["id"]),
         )
-        audit(conn, who, "visit.cancelled", "visit", str(old["ref"]),
-              {"from": old["status"], "reason": clean_reason,
-               "reschedule": True}, at)
+        audit(
+            conn,
+            who,
+            "visit.cancelled",
+            "visit",
+            str(old["ref"]),
+            {"from": old["status"], "reason": clean_reason, "reschedule": True},
+            at,
+        )
         row = _insert_visit(
-            conn, actor=who, horse=int(str(old["horse_id"])),
+            conn,
+            actor=who,
+            horse=int(str(old["horse_id"])),
             professional_id=int(str(old["professional_id"])),
-            scheduled_at=start, duration_min=duration,
+            scheduled_at=start,
+            duration_min=duration,
             kind=str(old["kind"]),
-            rescheduled_from_id=int(str(old["id"])), at=at,
+            rescheduled_from_id=int(str(old["id"])),
+            at=at,
         )
     result = visit_view(row)
     result["rescheduled_from_ref"] = str(old["ref"])
@@ -271,9 +315,20 @@ def list_visits(
     if kind is not None:
         filters.append(("kind", require_choice(kind, "kind", VISIT_KINDS)))
     columns = {
-        "scheduled_at": "scheduled_at", "horse_id": "horse_id",
-        "status": "status", "kind": "kind", "cost_cents": "cost_cents",
-        "next_due_on": "next_due_on", "id": "id",
+        "scheduled_at": "scheduled_at",
+        "horse_id": "horse_id",
+        "status": "status",
+        "kind": "kind",
+        "cost_cents": "cost_cents",
+        "next_due_on": "next_due_on",
+        "id": "id",
     }
-    return paged(store, table="visits", filters=filters, sort=sort,
-                 columns=columns, page=page, view=visit_view)
+    return paged(
+        store,
+        table="visits",
+        filters=filters,
+        sort=sort,
+        columns=columns,
+        page=page,
+        view=visit_view,
+    )
