@@ -52,3 +52,56 @@ def _service_view(row: dict[str, object], contract_ref: str) -> dict[str, object
         "created_at": str(row["created_at"]),
         "created_by": str(row["created_by"]),
     }
+
+
+def _mutable_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    contract = cc.fetch_contract(conn, ref)
+    if str(contract["status"]) in cc.TERMINAL_STATUSES:
+        raise ConflictError(f"a {contract['status']} contract is terminal", detail=ref)
+    return contract
+
+
+def add_service(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    code: str,
+    description: str,
+    qty: int,
+    unit_cents: int,
+    effective_from: str,
+) -> dict[str, object]:
+    """Add one active extra line to a non-terminal contract."""
+    who = require_actor(actor)
+    clean_code = _clean_code(code)
+    clean_desc = require_text(description, "description", max_length=MAX_NAME)
+    clean_qty = require_int(qty, "qty", minimum=1, maximum=MAX_QTY)
+    clean_unit = require_money_cents(unit_cents, "unit_cents")
+    starts = parse_iso_date(effective_from, "effective_from")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        contract = _mutable_contract(conn, ref)
+        if starts < str(contract["starts_on"]):
+            raise ValidationError("effective_from before starts_on", detail=starts)
+        clash = conn.execute(
+            "SELECT id FROM contract_services WHERE contract_id = ? AND code = ?"
+            " AND status = 'active'",
+            (contract["id"], clean_code),
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError("active service code already exists", detail=clean_code)
+        cursor = conn.execute(
+            "INSERT INTO contract_services (contract_id, code, description, qty,"
+            " unit_cents, effective_from, status, created_at, created_by,"
+            " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+            (contract["id"], clean_code, clean_desc, clean_qty, clean_unit, starts,
+             stamp, who, stamp, who),
+        )
+        cc.touch_contract(conn, int(str(contract["id"])), who, stamp)
+        row = conn.execute(
+            "SELECT * FROM contract_services WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+        view = _service_view(dict(row), ref)
+        cc.audit_contract(conn, who, "contract.service.add", contract, view, stamp)
+    return view
