@@ -52,3 +52,49 @@ def test_sell_and_balance(yard_store: Store) -> None:
     assert listed["total"] == 1
     with pytest.raises(NotFoundError):
         lesson.package_balance(yard_store, "PKG-XXXXXX")
+
+
+@pytest.mark.parametrize(
+    ("over", "error"),
+    [
+        ({"credits_total": 0}, ValidationError),
+        ({"credits_total": 1001}, ValidationError),
+        ({"price_cents": -1}, ValidationError),
+        ({"expires_on": "30/06/2027"}, ValidationError),
+        ({"expires_on": "2026-12-31"}, ConflictError),
+        ({"owner_ref": "OWN-XXXXXX"}, NotFoundError),
+        ({"type_code": "NOPE"}, NotFoundError),
+        ({"actor": " "}, ValidationError),
+    ],
+)
+def test_sell_rejects_bad_input(
+    yard_store: Store, over: dict[str, object], error: type[Exception]
+) -> None:
+    setup = lesson_setup(yard_store)
+    with pytest.raises(error):
+        sell(yard_store, setup, **over)
+    assert lesson.list_packages(yard_store, page=Page())["total"] == 0
+
+
+def test_credit_reserved_then_consumed_on_completion(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup)
+    booked = book_with(yard_store, setup, str(package["ref"]))
+    assert booked["credit_state"] == "reserved"
+    assert booked["package_ref"] == package["ref"]
+    balance = lesson.package_balance(yard_store, str(package["ref"]))
+    assert (balance["credits_used"], balance["credits_remaining"]) == (1, 3)
+    completed = lesson.complete_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
+    assert completed["credit_state"] == "consumed"
+    balance = lesson.package_balance(yard_store, str(package["ref"]))
+    assert balance["credits_used"] == 1
+
+
+def test_no_show_keeps_credit_consumed(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup)
+    booked = book_with(yard_store, setup, str(package["ref"]))
+    shown = lesson.no_show_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
+    assert shown["status"] == "no_show"
+    assert shown["credit_state"] == "consumed"
+    assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 1
