@@ -98,3 +98,52 @@ def test_no_show_keeps_credit_consumed(yard_store: Store) -> None:
     assert shown["status"] == "no_show"
     assert shown["credit_state"] == "consumed"
     assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 1
+
+
+def test_cancel_at_exactly_24h_refunds(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup)
+    booked = book_with(yard_store, setup, str(package["ref"]))
+    cancelled = lesson.cancel_lesson(
+        yard_store, actor="jo", ref=str(booked["ref"]), at="2027-01-09T10:00:00Z"
+    )
+    assert cancelled["credit_state"] == "refunded"
+    assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 0
+
+
+def test_cancel_inside_24h_forfeits(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup)
+    booked = book_with(yard_store, setup, str(package["ref"]))
+    cancelled = lesson.cancel_lesson(
+        yard_store,
+        actor="jo",
+        ref=str(booked["ref"]),
+        at="2027-01-09T10:00:01Z",
+        reason="rider ill",
+    )
+    assert cancelled["credit_state"] == "forfeited"
+    assert cancelled["cancel_reason"] == "rider ill"
+    assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 1
+
+
+def test_cancel_inside_24h_waive_refunds_with_reason(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup)
+    booked = book_with(yard_store, setup, str(package["ref"]))
+    with pytest.raises(ValidationError, match="waive requires a reason"):
+        lesson.cancel_lesson(
+            yard_store, actor="jo", ref=str(booked["ref"]),
+            at="2027-01-10T09:00:00Z", waive=True,
+        )
+    cancelled = lesson.cancel_lesson(
+        yard_store, actor="jo", ref=str(booked["ref"]),
+        at="2027-01-10T09:00:00Z", waive=True, reason="yard flooded",
+    )
+    assert cancelled["credit_state"] == "refunded"
+    assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 0
+    detail = yard_store.query_one(
+        "SELECT detail_json FROM audit_log WHERE action = 'lesson.cancelled'"
+    )
+    assert detail is not None
+    assert '"waived": true' in str(detail["detail_json"])
