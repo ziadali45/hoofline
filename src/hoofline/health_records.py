@@ -38,14 +38,13 @@ from hoofline.vaccinations import (
     vacc_due,
     worm_due,
 )
-from hoofline.visit_completion import complete_visit
+from hoofline.visit_completion import complete_visit, reschedule_visit
 from hoofline.visits import (
     cancel_visit,
     confirm_visit,
     get_visit,
     list_visits,
     no_show_visit,
-    reschedule_visit,
     schedule_visit,
 )
 
