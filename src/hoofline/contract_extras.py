@@ -105,3 +105,36 @@ def add_service(
         view = _service_view(dict(row), ref)
         cc.audit_contract(conn, who, "contract.service.add", contract, view, stamp)
     return view
+
+
+def remove_service(
+    store: Store, *, actor: str, ref: str, code: str, effective_to: str
+) -> dict[str, object]:
+    """Remove an active extra from a date; the row stays as history."""
+    who = require_actor(actor)
+    clean_code = _clean_code(code)
+    ends = parse_iso_date(effective_to, "effective_to")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        contract = _mutable_contract(conn, ref)
+        row = conn.execute(
+            "SELECT * FROM contract_services WHERE contract_id = ? AND code = ?"
+            " AND status = 'active'",
+            (contract["id"], clean_code),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError("active service not found", detail=clean_code)
+        if ends <= str(row["effective_from"]):
+            raise ValidationError("effective_to must be after effective_from", detail=ends)
+        conn.execute(
+            "UPDATE contract_services SET status = 'removed', effective_to = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (ends, stamp, who, row["id"]),
+        )
+        cc.touch_contract(conn, int(str(contract["id"])), who, stamp)
+        updated = conn.execute(
+            "SELECT * FROM contract_services WHERE id = ?", (row["id"],)
+        ).fetchone()
+        view = _service_view(dict(updated), ref)
+        cc.audit_contract(conn, who, "contract.service.remove", contract, view, stamp)
+    return view
