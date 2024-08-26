@@ -43,3 +43,47 @@ def parse_line_spec(spec: str) -> billing.LineInput:
         code=code, description=description, qty_x100=numbers[0],
         unit_cents=numbers[1], tax_bp=numbers[2], discount_bp=numbers[3],
     )
+
+
+def _price_set(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.set_price(
+        store, actor=args.actor, code=args.code, description=args.description,
+        unit_cents=args.unit_cents, tax_bp=args.tax_bp,
+        effective_from=args.effective_from,
+    )
+
+
+def _price_list(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    active = None if args.active is None else args.active == "true"
+    return billing.list_prices(
+        store, page=_page(args), sort=args.sort, code=args.code, active=active
+    )
+
+
+def _price_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.get_price(store, args.code, on_date=args.on)
+
+
+def _price_deactivate(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.deactivate_price(
+        store, actor=args.actor, code=args.code, effective_from=args.effective_from
+    )
+
+
+def _invoice_generate(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.generate_invoice(
+        store, actor=args.actor, owner_id=args.owner_id,
+        period_start=args.period_start, period_end=args.period_end,
+        monthly_cents=args.monthly_cents, price_code=args.price_code,
+        contract_id=args.contract_id, tax_bp=args.tax_bp, code=args.code,
+        terms_days=args.terms_days,
+    )
+
+
+def _invoice_create(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.create_invoice(
+        store, actor=args.actor, owner_id=args.owner_id,
+        period_start=args.period_start, period_end=args.period_end,
+        lines=[parse_line_spec(spec) for spec in args.line],
+        contract_id=args.contract_id, terms_days=args.terms_days,
+    )
