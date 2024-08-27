@@ -147,3 +147,50 @@ def test_cancel_inside_24h_waive_refunds_with_reason(yard_store: Store) -> None:
     )
     assert detail is not None
     assert '"waived": true' in str(detail["detail_json"])
+
+
+def test_expired_package_credit_unusable(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup, expires_on="2027-01-09")
+    with pytest.raises(ConflictError, match="expired"):
+        book_with(yard_store, setup, str(package["ref"]))
+    # Expiry on the lesson date itself is still usable.
+    ok = sell(yard_store, setup, expires_on="2027-01-10")
+    booked = book_with(yard_store, setup, str(ok["ref"]))
+    assert booked["credit_state"] == "reserved"
+    assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 0
+
+
+def test_package_owner_type_and_balance_guards(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    other = make_owner(yard_store, "Alex Kim")
+    package = sell(yard_store, setup, credits_total=1)
+    with pytest.raises(ConflictError, match="not a rider"):
+        book_with(
+            yard_store, setup, str(package["ref"]),
+            riders=[(str(other["ref"]), "Alex Kim", None)],
+        )
+    lesson.set_lesson_type(
+        yard_store, actor="jo", code="GROUP", name="Group", duration_min=60,
+        price_cents=3000, max_riders=6, tax_bp=0,
+    )
+    with pytest.raises(ConflictError, match="different lesson type"):
+        book_with(yard_store, setup, str(package["ref"]), type_code="GROUP")
+    book_with(yard_store, setup, str(package["ref"]))
+    with pytest.raises(ConflictError, match="no credits remaining"):
+        book_with(
+            yard_store, setup, str(package["ref"]),
+            starts_at="2027-01-12T10:00:00Z",
+        )
+
+
+def test_waive_misuse_rejected(yard_store: Store) -> None:
+    setup = lesson_setup(yard_store)
+    package = sell(yard_store, setup)
+    booked = book_with(yard_store, setup, str(package["ref"]))
+    with pytest.raises(ValidationError, match="waive only applies"):
+        lesson.cancel_lesson(
+            yard_store, actor="jo", ref=str(booked["ref"]),
+            at="2027-01-01T10:00:00Z", waive=True, reason="early anyway",
+        )
+    assert lesson.get_lesson(yard_store, str(booked["ref"]))["status"] == "booked"
