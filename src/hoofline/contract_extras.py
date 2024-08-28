@@ -95,8 +95,18 @@ def add_service(
             "INSERT INTO contract_services (contract_id, code, description, qty,"
             " unit_cents, effective_from, status, created_at, created_by,"
             " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
-            (contract["id"], clean_code, clean_desc, clean_qty, clean_unit, starts,
-             stamp, who, stamp, who),
+            (
+                contract["id"],
+                clean_code,
+                clean_desc,
+                clean_qty,
+                clean_unit,
+                starts,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
         cc.touch_contract(conn, int(str(contract["id"])), who, stamp)
         row = conn.execute(
@@ -146,8 +156,12 @@ def list_services(
     """Bounded page of extras with the active monthly total."""
     contract = cc.fetch_contract(store.conn, ref)
     result = cc.list_child(
-        store, "contract_services", int(str(contract["id"])),
-        page=page, sort=sort, status=status,
+        store,
+        "contract_services",
+        int(str(contract["id"])),
+        page=page,
+        sort=sort,
+        status=status,
     )
     items = result["items"]
     assert isinstance(items, list)
