@@ -169,3 +169,51 @@ def _credit_issue(store: Store, args: argparse.Namespace) -> dict[str, object]:
         amount_cents=args.amount_cents, reason=args.reason,
         issued_on=args.issued_on, invoice_ref=args.invoice_ref,
     )
+
+
+def _credit_apply(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.apply_credit(
+        store, actor=args.actor, credit_ref=args.credit_ref,
+        invoice_ref=args.invoice_ref, amount_cents=args.amount_cents,
+        applied_on=args.applied_on,
+    )
+
+
+def _credit_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.get_credit(store, args.ref)
+
+
+def _credit_list(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.list_credits(
+        store, page=_page(args), sort=args.sort,
+        owner_id=args.owner_id, status=args.status,
+    )
+
+
+def _billing_statement(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.statement(store, owner_id=args.owner_id)
+
+
+def _billing_sweep(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.overdue_sweep(store, actor=args.actor, as_of=args.as_of)
+
+
+def _billing_late_fees(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.generate_late_fees(
+        store, actor=args.actor, as_of=args.as_of, bp=args.bp,
+        cap_cents=args.cap_cents, terms_days=args.terms_days,
+    )
+
+
+def _billing_metrics(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.billing_metrics(store)
+
+
+def _setting_set(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.set_billing_setting(
+        store, actor=args.actor, key=args.key, value=args.value
+    )
+
+
+def _setting_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.billing_settings(store)
