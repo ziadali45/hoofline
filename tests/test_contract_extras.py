@@ -22,8 +22,13 @@ def ref_of(store: Store) -> str:
 
 def add(store: Store, ref: str, code: str = "CLIP", **over: object) -> dict:
     args: dict[str, object] = {
-        "actor": "jo", "ref": ref, "code": code, "description": "Clipping",
-        "qty": 2, "unit_cents": 2500, "effective_from": "2026-01-01",
+        "actor": "jo",
+        "ref": ref,
+        "code": code,
+        "description": "Clipping",
+        "qty": 2,
+        "unit_cents": 2500,
+        "effective_from": "2026-01-01",
     }
     args.update(over)
     return add_service(store, **args)  # type: ignore[arg-type]
@@ -37,8 +42,9 @@ def test_add_list_total_remove(yard_store: Store) -> None:
     assert services_monthly_cents(yard_store, ref) == 6000
     page = list_services(yard_store, ref=ref, page=Page())
     assert page["total"] == 2 and page["active_monthly_cents"] == 6000
-    removed = remove_service(yard_store, actor="jo", ref=ref, code="CLIP",
-                             effective_to="2026-03-01")
+    removed = remove_service(
+        yard_store, actor="jo", ref=ref, code="CLIP", effective_to="2026-03-01"
+    )
     assert removed["status"] == "removed"
     assert services_monthly_cents(yard_store, ref) == 1000
     again = add(yard_store, ref, effective_from="2026-03-01")
@@ -55,8 +61,7 @@ def test_extra_rejections(yard_store: Store) -> None:
     with pytest.raises(ValidationError, match="before starts_on"):
         add(yard_store, ref, code="X1", effective_from="2025-12-01")
     with pytest.raises(NotFoundError):
-        remove_service(yard_store, actor="jo", ref=ref, code="NOPE",
-                       effective_to="2026-03-01")
+        remove_service(yard_store, actor="jo", ref=ref, code="NOPE", effective_to="2026-03-01")
     cancel_contract(yard_store, actor="jo", ref=ref, reason="no longer needed")
     with pytest.raises(ConflictError, match="terminal"):
         add(yard_store, ref, code="LATE")
