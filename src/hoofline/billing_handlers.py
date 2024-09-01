@@ -205,7 +205,7 @@ def _billing_late_fees(store: Store, args: argparse.Namespace) -> dict[str, obje
     )
 
 
-def _billing_metrics(store: Store, args: argparse.Namespace) -> dict[str, object]:
+def _billing_metrics(store: Store, _args: argparse.Namespace) -> dict[str, object]:
     return billing.billing_metrics(store)
 
 
@@ -215,7 +215,7 @@ def _setting_set(store: Store, args: argparse.Namespace) -> dict[str, object]:
     )
 
 
-def _setting_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
+def _setting_show(store: Store, _args: argparse.Namespace) -> dict[str, object]:
     return billing.billing_settings(store)
 
 
