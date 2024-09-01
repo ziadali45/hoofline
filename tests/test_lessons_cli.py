@@ -114,3 +114,49 @@ def test_cli_text_mirrors_json_and_errors(
          "--rider", "nonsense"]
     )
     assert code == 2
+
+
+def test_cli_remaining_commands(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    assert run(capsys, db, "instructor", "list")["total"] == 1
+    assert run(capsys, db, "lesson", "type", "list")["total"] == 1
+    assert run(capsys, db, "lesson", "type", "show", "PRIVATE")["duration_min"] == 60
+    booked = run(
+        capsys, db, "lesson", "book", "--actor", "jo", "--type", "PRIVATE",
+        "--instructor", refs["instructor"], "--starts-at", "2027-01-10T10:00:00Z",
+        "--rider", f"{refs['owner']}:Sam Reed",
+    )
+    owner2 = run(
+        capsys, db, "owner", "add", "--actor", "jo", "--kind", "person",
+        "--display-name", "Alex Kim", "--status", "active",
+    )
+    updated = run(
+        capsys, db, "lesson", "add-rider", booked["ref"], "--actor", "jo",
+        "--owner", owner2["ref"], "--rider-name", "Alex Kim",
+    )
+    assert updated["rider_count"] == 2
+    noted = run(
+        capsys, db, "lesson", "note", booked["ref"], "--actor", "jo",
+        "--notes", "Bring cones.",
+    )
+    assert noted["notes"] == "Bring cones."
+    shown = run(capsys, db, "lesson", "show", booked["ref"])
+    assert shown["rider_count"] == 2
+    no_show = run(capsys, db, "lesson", "no-show", booked["ref"], "--actor", "jo")
+    assert no_show["status"] == "no_show"
+    inactive = run(
+        capsys, db, "instructor", "deactivate", refs["instructor"], "--actor", "jo"
+    )
+    assert inactive["status"] == "inactive"
+    active = run(
+        capsys, db, "instructor", "activate", refs["instructor"], "--actor", "jo"
+    )
+    assert active["status"] == "active"
+    metrics = run(capsys, db, "lesson", "metrics")
+    assert metrics["lessons_total"] == 1
+    assert metrics["lessons_by_status"] == {"no_show": 1}
+    health = run(capsys, db, "health")
+    names = [entry["name"] for entry in health["checks"]]
+    assert "lessons" in names
