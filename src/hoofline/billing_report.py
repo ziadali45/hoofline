@@ -248,3 +248,21 @@ def set_billing_setting(
 def billing_settings(store: Store) -> dict[str, object]:
     """Current billing settings; unset keys are explicit ``None``."""
     return {key: setting_int(store.conn, key) for key in sorted(_SETTING_LIMITS)}
+
+
+def billing_health(store: Store) -> dict[str, object]:
+    """Health summary: overdue money warns, outstanding is detail."""
+    table = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'invoices'"
+    )
+    if table is None:
+        return {"status": "warn", "detail": "invoices table missing; run init",
+                "metrics": {"error": "not migrated"}}
+    metrics = billing_metrics(store)
+    overdue = int(str(metrics["overdue_cents"]))
+    detail = (
+        f"outstanding {metrics['outstanding_cents']} USD cents, "
+        f"overdue {overdue} USD cents, "
+        f"credit remaining {metrics['credit_remaining_cents']} USD cents"
+    )
+    return {"status": "warn" if overdue else "ok", "detail": detail, "metrics": metrics}
