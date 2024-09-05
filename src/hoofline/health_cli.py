@@ -100,3 +100,43 @@ def _add_visit_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     listing.add_argument("--status", choices=health.VISIT_STATUSES)
     listing.add_argument("--kind", choices=health.VISIT_KINDS)
     _page(listing, "scheduled_at")
+
+
+def _programme_args(parser: argparse.ArgumentParser, label: str) -> None:
+    _actor(parser)
+    parser.add_argument("--horse-id", type=int, required=True)
+    parser.add_argument(f"--{label}", required=True)
+
+
+def _add_programme_parser(
+    sub: argparse._SubParsersAction, name: str, label: str, help_text: str  # type: ignore[type-arg]
+) -> None:
+    root = sub.add_parser(name, help=help_text)
+    commands = root.add_subparsers(dest=f"{name}_command", required=True)
+    programme = commands.add_parser("programme", help=f"{help_text} programmes")
+    prog = programme.add_subparsers(dest="programme_command", required=True)
+    set_cmd = prog.add_parser("set", help="create or update a programme")
+    _programme_args(set_cmd, label)
+    set_cmd.add_argument("--interval-days", type=int, required=True)
+    set_cmd.add_argument("--last-on", help="YYYY-MM-DD")
+    set_cmd.add_argument("--next-due-on", help="YYYY-MM-DD")
+    listing = prog.add_parser("list", help="list programmes")
+    listing.add_argument("--horse-id", type=int)
+    listing.add_argument("--status", choices=("active", "archived"))
+    _page(listing, "next_due_on")
+    archive = prog.add_parser("archive", help="archive a programme")
+    _programme_args(archive, label)
+    record = commands.add_parser("record", help="record a dose")
+    _programme_args(record, label)
+    record.add_argument("--given-on", required=True, help="YYYY-MM-DD")
+    if name == "vacc":
+        record.add_argument("--batch", required=True)
+        record.add_argument("--given-by", required=True)
+    else:
+        record.add_argument("--dose-mg", type=int, required=True)
+        record.add_argument("--weight-kg-x10", type=int, required=True)
+    due = commands.add_parser("due", help="programmes due in window")
+    _due_args(due)
+    records = commands.add_parser("records", help="dose history")
+    records.add_argument("--horse-id", type=int)
+    _page(records, "-given_on")
