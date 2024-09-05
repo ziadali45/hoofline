@@ -44,3 +44,37 @@ transaction.
   and name) on one lesson are a conflict.
 - `lesson add-rider` adds one rider to a booked lesson, checking
   capacity and horse overlap inside the same transaction.
+
+## Packages and credits
+
+A package holds prepaid credits for one owner and one lesson type,
+expiring on `expires_on`. Selling an already-expired package is
+rejected. A credit is **reserved** at booking (`credits_used`
+increments in the booking transaction) and then finalized:
+
+- completion or no-show: credit is **consumed** (no-show keeps it);
+- cancellation at least 24h before start (exactly 24h counts):
+  credit is **refunded**;
+- cancellation inside 24h: credit is **forfeited**, unless
+  `--waive` is passed with a `--reason`, which refunds it and is
+  recorded in the audit detail. `--waive` without a reason, or
+  where no credit would be forfeited, is a validation error.
+
+The package owner must be one of the riders, the package type must
+match the lesson type, a credit must remain, and `expires_on` must
+not be before the lesson date (expiry on the lesson date is still
+usable). Every violation is a conflict and rolls the booking back.
+
+## Lifecycle and pay
+
+Lessons move `booked -> completed`, `booked -> cancelled`, or
+`booked -> no_show`; terminal states are immutable except notes
+(`lesson note`). Instructors move `active <-> inactive`; deactivating
+does not touch already-booked lessons.
+
+Instructor pay accrues per completed lesson as
+`round_half_up(hourly_cents_snapshot * duration_min / 60)`, rounded
+half-up **per lesson**, never on the period total.
+`instructor pay REF --from YYYY-MM-DD --to YYYY-MM-DD` reports the
+inclusive period with each lesson's minutes and pay in USD cents.
+Booked, cancelled, and no-show lessons do not accrue pay.
