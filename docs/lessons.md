@@ -78,3 +78,36 @@ half-up **per lesson**, never on the period total.
 `instructor pay REF --from YYYY-MM-DD --to YYYY-MM-DD` reports the
 inclusive period with each lesson's minutes and pay in USD cents.
 Booked, cancelled, and no-show lessons do not accrue pay.
+
+## CLI
+
+Global flags come before the subcommand. Every command supports
+`--json`; text output mirrors the JSON fields exactly, with money in
+USD cents in both. Mutations require a non-blank `--actor`. List
+commands take `--limit/--offset/--sort` with an allow-list of sort
+fields. Rider specs are `OWNER_REF:NAME[:HORSE_REF]`, repeatable.
+
+```bash
+hoofline --db yard.db instructor add --actor jo --name "Pat Lane" \
+  --qualifications "BHS Stage 3" --hourly-cents 4500
+hoofline --db yard.db lesson type set --actor jo --code PRIVATE \
+  --name "Private lesson" --duration-min 60 --price-cents 6000 \
+  --max-riders 2 --tax-bp 1000
+hoofline --db yard.db lesson package sell --actor jo \
+  --owner OWN-ABC123 --type PRIVATE --credits 4 \
+  --expires-on 2027-06-30 --price-cents 20000
+hoofline --db yard.db lesson book --actor jo --type PRIVATE \
+  --instructor INS-ABC123 --starts-at 2027-01-10T10:00:00Z \
+  --rider OWN-ABC123:"Sam Reed":HRS-ABC123 --package PKG-ABC123
+hoofline --db yard.db lesson cancel LES-ABC123 --actor jo \
+  --at 2027-01-09T09:00:00Z --waive --reason "yard flooded"
+hoofline --db yard.db lesson complete LES-ABC123 --actor jo
+hoofline --db yard.db instructor pay INS-ABC123 \
+  --from 2027-01-01 --to 2027-01-31
+hoofline --db yard.db --json lesson metrics
+```
+
+Health reporting includes a `lessons` check (overlapping live
+lessons or over-capacity lessons are an error; active instructors,
+lesson count, and remaining package credits are reported as detail)
+and a `metrics.lessons` block in the JSON health report.
