@@ -257,3 +257,11 @@ def insert_contract(
         except sqlite3.IntegrityError:
             continue
     raise ConflictError("could not allocate a unique contract reference")
+
+
+def mutable_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Contract row that may still change; terminal rows conflict."""
+    contract = fetch_contract(conn, ref)
+    if str(contract["status"]) in TERMINAL_STATUSES:
+        raise ConflictError(f"a {contract['status']} contract is terminal", detail=ref)
+    return contract
