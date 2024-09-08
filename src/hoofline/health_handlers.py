@@ -66,3 +66,37 @@ def _handle_pro(store: Store, args: argparse.Namespace) -> Result:
         return _result(health.archive_professional(
             store, actor=args.actor, ref=args.ref))
     raise ValidationError(f"unknown pro command: {command}")
+
+
+def _handle_visit(store: Store, args: argparse.Namespace) -> Result:
+    command = args.visit_command
+    if command == "schedule":
+        return _result(health.schedule_visit(
+            store, actor=args.actor, horse_id=args.horse_id,
+            professional_ref=args.professional, scheduled_at=args.scheduled_at,
+            duration_min=args.duration_min, kind=args.kind))
+    if command == "confirm":
+        return _result(health.confirm_visit(store, actor=args.actor, ref=args.ref))
+    if command == "complete":
+        return _result(health.complete_visit(
+            store, actor=args.actor, ref=args.ref, findings=args.findings,
+            cost_cents=args.cost_cents, completed_at=args.completed_at,
+            interval_days=args.interval_days, next_due_on=args.next_due_on,
+            bill=args.bill, bill_owner_id=args.bill_owner_id))
+    if command == "cancel":
+        return _result(health.cancel_visit(
+            store, actor=args.actor, ref=args.ref, reason=args.reason))
+    if command == "no-show":
+        return _result(health.no_show_visit(store, actor=args.actor, ref=args.ref))
+    if command == "reschedule":
+        return _result(health.reschedule_visit(
+            store, actor=args.actor, ref=args.ref,
+            scheduled_at=args.scheduled_at, duration_min=args.duration_min,
+            reason=args.reason))
+    if command == "show":
+        return _result(health.get_visit(store, args.ref))
+    if command == "list":
+        return _result(health.list_visits(
+            store, page=_page(args), sort=args.sort, horse_id=args.horse_id,
+            professional_ref=args.professional, status=args.status, kind=args.kind))
+    raise ValidationError(f"unknown visit command: {command}")
