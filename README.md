@@ -24,7 +24,8 @@ named actor and written to an append-only audit chain.
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
-and turnout (migrations 20-24), and feed stock (migrations 35-39).
+and turnout (migrations 20-24), feed stock (migrations 35-39), and
+lessons and instructors (migrations 45-49).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -47,8 +48,16 @@ Feed: stock items and a signed movement ledger that can never go
 negative, weighted average cost in USD cents, per-horse feed plans
 with idempotent daily issue, stock counts with variance adjustments,
 reorder lists, and stock health/metrics. See
-[docs/feed-stock.md](docs/feed-stock.md). Remaining domain modules
-land in later slices on this base.
+[docs/feed-stock.md](docs/feed-stock.md).
+
+Lessons: instructors with hourly rates, lesson types with rider
+caps, booking with price/tax/duration snapshots and half-open
+instructor/horse overlap checks in one `BEGIN IMMEDIATE`
+transaction, prepaid packages whose credits are reserved at booking
+and refunded/forfeited under the 24h cancellation rule, and
+per-lesson instructor pay accrual. See
+[docs/lessons.md](docs/lessons.md). Remaining domain modules land in
+later slices on this base.
 
 ## Quick start
 
@@ -94,7 +103,8 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19, yard 20-24, feed 35-39)
+                    10-14, horses 15-19, yard 20-24, feed 35-39,
+                    lessons 45-49)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -117,6 +127,17 @@ src/hoofline/
   stock_counts.py   stock counts and metrics
   feed.py           facade re-exporting the stock surface
   feed_cli.py       stock and feed CLI commands
+  metrics.py        thread-safe counters and duration samples
+  lesson_common.py  shared lesson helpers (45-49)
+  instructors.py    instructor identity, rate, lifecycle
+  lesson_types.py   lesson types by code
+  lessons.py        booking, riders, overlap/capacity checks
+  lesson_lifecycle.py complete/no-show/cancel, notes, listing
+  lesson_packages.py prepaid credits, reserve/refund
+  lesson_report.py  instructor pay, metrics, health invariants
+  lesson.py         facade re-exporting the lesson surface
+  lessons_cli.py    instructor/lesson CLI parsers
+  lessons_handlers.py instructor/lesson CLI dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -125,9 +146,9 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (livery, visits, lessons, rotas,
-transport, competitions, tack, billing, reports) land as services
-above this foundation, each with its own migration block.
+Remaining domain modules (livery, visits, arena, rotas, transport,
+competitions, tack, billing, reports) land as services above this
+foundation, each with its own migration block.
 
 ## Development
 
