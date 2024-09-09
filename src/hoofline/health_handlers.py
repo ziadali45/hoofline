@@ -132,3 +132,33 @@ def _handle_programme(store: Store, args: argparse.Namespace, name: str) -> Resu
         return _result(listing(
             store, page=_page(args), sort=args.sort, horse_id=args.horse_id))
     raise ValidationError(f"unknown {name} command: {command}")
+
+
+def _handle_programme_admin(
+    store: Store, args: argparse.Namespace, name: str, label: str
+) -> Result:
+    command = args.programme_command
+    if command == "set":
+        setter = health.set_vacc_programme if name == "vacc" else health.set_worm_programme
+        return _result(setter(
+            store, actor=args.actor, horse_id=args.horse_id,
+            **{label: getattr(args, label)},
+            interval_days=args.interval_days, last_on=args.last_on,
+            next_due_on=args.next_due_on))
+    if command == "list":
+        listing = (
+            health.list_vacc_programmes if name == "vacc"
+            else health.list_worm_programmes
+        )
+        return _result(listing(
+            store, page=_page(args), sort=args.sort,
+            horse_id=args.horse_id, status=args.status))
+    if command == "archive":
+        archiver = (
+            health.archive_vacc_programme if name == "vacc"
+            else health.archive_worm_programme
+        )
+        return _result(archiver(
+            store, actor=args.actor, horse_id=args.horse_id,
+            **{label: getattr(args, label)}))
+    raise ValidationError(f"unknown programme command: {command}")
