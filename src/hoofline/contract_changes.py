@@ -9,11 +9,17 @@ field supersedes a pending one, which stays readable as history.
 
 from __future__ import annotations
 
+import sqlite3
+from datetime import date
+
 from hoofline import contract_common as cc
-from hoofline.errors import ValidationError
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import Page, utc_now_iso
 from hoofline.stock import round_half_up_div
+from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
+    require_actor,
     require_choice,
     require_int,
     require_money_cents,
@@ -60,3 +66,31 @@ def _validate_value(field: str, value: str | None) -> str | None:
 def _current_text(contract: dict[str, object], field: str) -> str | None:
     value = contract[field]
     return None if value is None else str(value)
+
+
+def _change_view(row: dict[str, object], contract_ref: str) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "contract_ref": contract_ref,
+        "effective_on": str(row["effective_on"]),
+        "field": str(row["field"]),
+        "old_value": row["old_value"],
+        "new_value": row["new_value"],
+        "reason": str(row["reason"]),
+        "status": str(row["status"]),
+        "applied_at": row["applied_at"],
+        "created_at": str(row["created_at"]),
+        "created_by": str(row["created_by"]),
+    }
+
+
+def _apply(conn: sqlite3.Connection, contract_id: int, field: str,
+           value: str | None, who: str, stamp: str) -> None:
+    """Write one validated field onto the contract row (allow-list)."""
+    if field not in FIELDS:
+        raise ConflictError("unknown contract field", detail=field)
+    stored: object = int(value) if field in ("monthly_cents", "notice_days") and value else value
+    conn.execute(
+        f"UPDATE contracts SET {field} = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        (stored, stamp, who, contract_id),
+    )

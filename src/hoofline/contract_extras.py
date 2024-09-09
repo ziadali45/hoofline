@@ -10,7 +10,6 @@ contracts, never to terminal ones.
 from __future__ import annotations
 
 import re
-import sqlite3
 
 from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
