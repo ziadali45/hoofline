@@ -123,12 +123,9 @@ class Metrics:
         with self._lock:
             counters = dict(sorted(self._counters.items()))
             durations: dict[str, dict[str, object]] = {
-                name: {
-                    "count": len(samples),
-                    "total_ms": round(sum(samples), 3),
-                    "max_ms": round(max(samples), 3),
-                }
-                for name, samples in sorted(self._durations.items())
+                name: {"count": len(s), "total_ms": round(sum(s), 3),
+                       "max_ms": round(max(s), 3)}
+                for name, s in sorted(self._durations.items())
             }
         return counters, durations
 
@@ -274,16 +271,13 @@ def check_billing(store: Store) -> Check:
 
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
-    checks = [
-        _run_check("database", lambda: check_database(store)),
-        _run_check("schema", lambda: check_schema(store)),
-        _run_check("owners", lambda: check_owners(store)),
-        _run_check("horses", lambda: check_horses(store)),
-        _run_check("disk", lambda: check_disk(store)),
-        _run_check("yard", lambda: check_yard(store)),
-        _run_check("stock", lambda: check_stock(store)),
-        _run_check("billing", lambda: check_billing(store)),
-    ]
+    named_checks = (
+        ("database", check_database), ("schema", check_schema),
+        ("owners", check_owners), ("horses", check_horses),
+        ("disk", check_disk), ("yard", check_yard),
+        ("stock", check_stock), ("billing", check_billing),
+    )
+    checks = [_run_check(name, lambda fn=fn: fn(store)) for name, fn in named_checks]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
     horse = horse_metrics(store)
@@ -301,10 +295,6 @@ def health_report(store: Store) -> dict[str, object]:
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {
-            "counters": counters,
-            "durations": horse["durations"],
-            "stock": stock,
-            "billing": billing,
-        },
+        "metrics": {"counters": counters, "durations": horse["durations"],
+                    "stock": stock, "billing": billing},
     }
