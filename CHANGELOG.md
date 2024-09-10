@@ -52,6 +52,23 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   an adjustment movement instead of editing history.
 - `stock` and `feed` CLI commands with `--json` mirroring text
   output, stock health check, and `metrics.stock` in health reports.
+- Lessons and instructors (migrations 45-49): instructors (`INS-`
+  refs) with hourly USD-cent rates and an active/inactive lifecycle,
+  lesson types by code (duration, price, rider cap, tax bp), and
+  lessons (`LES-` refs) with price/tax/duration/hourly snapshots.
+- Lesson booking in one `BEGIN IMMEDIATE` transaction re-checking
+  rider capacity and half-open instructor/horse overlap; archived
+  owners and retired/deceased horses cannot book; terminal lessons
+  are immutable except notes.
+- Prepaid lesson packages (`PKG-` refs): credits reserved at
+  booking, consumed on completion/no-show, refunded on cancellation
+  at least 24h before start, forfeited inside 24h unless waived
+  with a reason; expired credits are unusable.
+- `instructor` and `lesson` CLI commands (add/list/show/activate/
+  deactivate/pay; type set/list/show; book/add-rider/cancel/
+  complete/no-show/note/list/metrics; package sell/balance/list)
+  with `--json` mirroring text output, lessons health check, and
+  `metrics.lessons` in health reports. Guide: `docs/lessons.md`.
 
 ## [0.1.0] - 2026-12-28
 
