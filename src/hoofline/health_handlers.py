@@ -162,3 +162,42 @@ def _handle_programme_admin(
             store, actor=args.actor, horse_id=args.horse_id,
             **{label: getattr(args, label)}))
     raise ValidationError(f"unknown programme command: {command}")
+
+
+def _handle_health_records(store: Store, args: argparse.Namespace) -> Result:
+    command = args.health_command
+    if command == "event":
+        if args.event_command == "add":
+            return _result(health.add_event(
+                store, actor=args.actor, horse_id=args.horse_id, kind=args.kind,
+                detail=args.detail, severity=args.severity, at=args.at,
+                visit_ref=args.visit))
+        if args.event_command == "list":
+            return _result(health.list_events(
+                store, page=_page(args), sort=args.sort, horse_id=args.horse_id,
+                kind=args.kind, min_severity=args.min_severity))
+        raise ValidationError(f"unknown event command: {args.event_command}")
+    if command == "due":
+        return _result(health.health_due(
+            store, today=_today(args), window_days=args.window_days,
+            horse_id=args.horse_id))
+    if command == "metrics":
+        return _result(health.health_metrics(store, today=_today(args)))
+    raise ValidationError(f"unknown health command: {command}")
+
+
+def handle_health_command(args: argparse.Namespace) -> Result:
+    """Dispatch pro/visit/vacc/worm and health-record subcommands."""
+    store = _open_store(args)
+    try:
+        if args.command == "pro":
+            return _handle_pro(store, args)
+        if args.command == "visit":
+            return _handle_visit(store, args)
+        if args.command in ("vacc", "worm"):
+            return _handle_programme(store, args, args.command)
+        if args.command == "health":
+            return _handle_health_records(store, args)
+        raise ValidationError(f"unknown health command: {args.command}")
+    finally:
+        store.close()
