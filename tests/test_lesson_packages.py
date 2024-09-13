@@ -1,8 +1,8 @@
 """Prepaid packages: sale, balance, expiry, credit lifecycle."""
 
 import pytest
-from conftest import lesson_setup, make_owner
 
+from conftest import lesson_setup, make_owner
 from hoofline import lesson
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page

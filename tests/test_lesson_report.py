@@ -1,8 +1,8 @@
 """Instructor pay rounding, lesson metrics, and health invariants."""
 
 import pytest
-from conftest import lesson_setup
 
+from conftest import lesson_setup
 from hoofline import lesson
 from hoofline.errors import NotFoundError, ValidationError
 from hoofline.observability import check_lessons, health_report

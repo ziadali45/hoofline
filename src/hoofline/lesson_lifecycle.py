@@ -8,10 +8,9 @@ no-show finalize the credit as consumed.
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import timedelta
 
-from hoofline.errors import ConflictError, ValidationError
+from hoofline.errors import ValidationError
 from hoofline.lesson_common import (
     CANCEL_REFUND_HOURS,
     LESSON_STATUSES,
