@@ -18,6 +18,8 @@ from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
 from hoofline.errors import HooflineError, StorageError
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
+from hoofline.health_cli import add_health_commands, add_health_subcommands
+from hoofline.health_handlers import handle_health_command
 from hoofline.observability import (
     bind_context,
     clear_context,
@@ -41,13 +43,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="create or migrate the yard database")
     init.add_argument("--actor", required=True, help="who is initializing the yard")
-    sub.add_parser("health", help="report database, schema, and disk health")
+    health = sub.add_parser("health", help="system health, or health event/due/metrics records")
+    add_health_subcommands(health)
     sub.add_parser("healthcheck", help="exit 0 only when health is fully ok")
     sub.add_parser("version", help="print the Hoofline version")
     add_owner_commands(sub)
     register_horse_commands(sub)
     register_yard_commands(sub)
     add_feed_commands(sub)
+    add_health_commands(sub)
     return parser
 
 
@@ -102,6 +106,8 @@ def _cmd_init(args: argparse.Namespace) -> Result:
 
 
 def _cmd_health(args: argparse.Namespace, *, strict: bool) -> Result:
+    if not strict and getattr(args, "health_command", None):
+        return handle_health_command(args)
     _, store = _configured_store(args, "healthcheck" if strict else "health")
     with store:
         report = health_report(store)
@@ -160,6 +166,10 @@ def main(argv: list[str] | None = None) -> int:
         **{name: (lambda: _cmd_yard(args)) for name in YARD_COMMANDS},
         "stock": lambda: handle_feed_command(args),
         "feed": lambda: handle_feed_command(args),
+        "pro": lambda: handle_health_command(args),
+        "visit": lambda: handle_health_command(args),
+        "vacc": lambda: handle_health_command(args),
+        "worm": lambda: handle_health_command(args),
     }
     try:
         handler = handlers.get(args.command)

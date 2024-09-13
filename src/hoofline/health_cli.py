@@ -59,7 +59,9 @@ def _add_pro_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[ty
     archive.add_argument("ref")
 
 
-def _visit_ref(commands: argparse._SubParsersAction, name: str, help_text: str) -> argparse.ArgumentParser:  # type: ignore[type-arg]
+def _visit_ref(
+    commands: argparse._SubParsersAction, name: str, help_text: str
+) -> argparse.ArgumentParser:  # type: ignore[type-arg]
     parser = commands.add_parser(name, help=help_text)
     _actor(parser)
     parser.add_argument("ref")
@@ -109,7 +111,10 @@ def _programme_args(parser: argparse.ArgumentParser, label: str) -> None:
 
 
 def _add_programme_parser(
-    sub: argparse._SubParsersAction, name: str, label: str, help_text: str  # type: ignore[type-arg]
+    sub: argparse._SubParsersAction,
+    name: str,
+    label: str,
+    help_text: str,  # type: ignore[type-arg]
 ) -> None:
     root = sub.add_parser(name, help=help_text)
     commands = root.add_subparsers(dest=f"{name}_command", required=True)
