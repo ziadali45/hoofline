@@ -13,34 +13,24 @@ from collections.abc import Sequence
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
-    CANCEL_REFUND_HOURS,
-    LESSON_STATUSES,
-    LESSON_TRANSITIONS,
     active_instructor,
     audit,
     check_horse_free,
     check_instructor_free,
-    check_transition,
     ends_at,
-    fetch_ref,
     fetch_type,
     meta,
-    paged,
-    parse_stamp,
-    stamp,
-    total,
     usable_horse,
     usable_owner,
 )
-from hoofline.lesson_packages import refund_credit, reserve_credit
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.lesson_packages import reserve_credit
+from hoofline.records import new_reference, utc_now_iso
 from hoofline.stock import round_half_up_div
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
     parse_iso_datetime,
     require_actor,
-    require_choice,
     require_text,
 )
 
@@ -228,8 +218,7 @@ def book_lesson(
         assert cur.lastrowid is not None
         _insert_riders(conn, cur.lastrowid, resolved, stamp_now, who)
         audit(conn, who, "lesson.book", ref, {"riders": len(resolved)}, stamp_now)
-        result = _view(conn, _row_conn(conn, ref))
-    return result
+        return _view(conn, _row_conn(conn, ref))
 
 
 def add_rider(
@@ -265,5 +254,4 @@ def add_rider(
         except sqlite3.IntegrityError:
             raise ConflictError("duplicate rider on lesson", detail=clean[0][1]) from None
         audit(conn, who, "lesson.add_rider", str(lesson["ref"]), {"rider": clean[0][1]}, stamp_now)
-        result = _view(conn, _row_conn(conn, ref))
-    return result
+        return _view(conn, _row_conn(conn, ref))
