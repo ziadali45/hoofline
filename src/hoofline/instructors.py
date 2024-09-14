@@ -84,9 +84,7 @@ def list_instructors(
     return page_of([instructor_view(r) for r in rows], count, page)
 
 
-def set_instructor_status(
-    store: Store, *, actor: str, ref: str, status: str
-) -> dict[str, object]:
+def set_instructor_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
     """Move active <-> inactive; booked lessons are left untouched."""
     who = require_actor(actor)
     target = require_choice(status, "status", INSTRUCTOR_STATUSES)

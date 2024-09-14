@@ -78,9 +78,7 @@ _SORTS = {
 }
 
 
-def list_lesson_types(
-    store: Store, *, page: Page, sort: str = "code"
-) -> dict[str, object]:
+def list_lesson_types(store: Store, *, page: Page, sort: str = "code") -> dict[str, object]:
     rows = paged(
         store,
         select="SELECT *",
