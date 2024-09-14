@@ -199,8 +199,7 @@ def paged(
     field, descending = require_sort(sort, tuple(sorts))
     direction = "DESC" if descending else "ASC"
     return store.query(
-        f"{select} FROM {from_where} ORDER BY {sorts[field]} {direction}, {order}"
-        " LIMIT ? OFFSET ?",
+        f"{select} FROM {from_where} ORDER BY {sorts[field]} {direction}, {order} LIMIT ? OFFSET ?",
         (*params, page.limit, page.offset),
     )
 
