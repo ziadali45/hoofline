@@ -84,9 +84,7 @@ def cancel_lesson(
             raise ValidationError("--waive only applies to a forfeited package credit")
         if credit == "reserved":
             if refundable or waive:
-                refund_credit(
-                    conn, int(str(lesson["package_id"])), stamp=stamp_now, actor=who
-                )
+                refund_credit(conn, int(str(lesson["package_id"])), stamp=stamp_now, actor=who)
                 credit = "refunded"
             else:
                 credit = "forfeited"
@@ -100,9 +98,7 @@ def cancel_lesson(
         return _view(conn, _row_conn(conn, ref))
 
 
-def note_lesson(
-    store: Store, *, actor: str, ref: str, notes: str
-) -> dict[str, object]:
+def note_lesson(store: Store, *, actor: str, ref: str, notes: str) -> dict[str, object]:
     """Set notes; the one mutation allowed on terminal lessons."""
     who, clean = require_actor(actor), require_text(notes, "notes")
     stamp_now = stamp(None)
