@@ -465,8 +465,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "notes TEXT, cancel_reason TEXT, " + _META + ", "
             "CHECK (ends_at > starts_at), "
             "CHECK ((package_id IS NULL) = (credit_state = 'none'))",
-            "CREATE INDEX idx_lessons_instructor ON lessons "
-            "(instructor_id, starts_at, ends_at)",
+            "CREATE INDEX idx_lessons_instructor ON lessons (instructor_id, starts_at, ends_at)",
             "CREATE INDEX idx_lessons_horse ON lessons (horse_id, starts_at, ends_at)",
             "CREATE INDEX idx_lessons_status ON lessons (status, starts_at)",
             "CREATE INDEX idx_lessons_package ON lessons (package_id, status)",
