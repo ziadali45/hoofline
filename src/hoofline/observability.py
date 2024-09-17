@@ -215,9 +215,7 @@ def check_lessons(store: Store) -> Check:
     return Check("lessons", str(result["status"]), str(result["detail"]))
 
 
-def _safe_metrics(
-    fn: Callable[[Store], dict[str, object]], store: Store
-) -> dict[str, object]:
+def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
     except Exception as exc:  # uninitialized database: schema check says so
