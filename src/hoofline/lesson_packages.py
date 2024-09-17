@@ -100,9 +100,7 @@ def sell_package(
     return package_view(row, today=today)
 
 
-def package_balance(
-    store: Store, ref: str, *, today: str | None = None
-) -> dict[str, object]:
+def package_balance(store: Store, ref: str, *, today: str | None = None) -> dict[str, object]:
     if today is not None:
         parse_iso_date(today, "today")
     with store.transaction() as conn:
@@ -179,9 +177,7 @@ def reserve_credit(
     return package
 
 
-def refund_credit(
-    conn: sqlite3.Connection, package_id: int, *, stamp: str, actor: str
-) -> None:
+def refund_credit(conn: sqlite3.Connection, package_id: int, *, stamp: str, actor: str) -> None:
     cur = conn.execute(
         "UPDATE lesson_packages SET credits_used = credits_used - 1,"
         " updated_at = ?, updated_by = ? WHERE id = ? AND credits_used > 0",

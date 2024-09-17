@@ -48,18 +48,14 @@ def _handle_instructor(store: Store, args: argparse.Namespace) -> Result:
         )
     if command == "list":
         return _result(
-            lesson.list_instructors(
-                store, page=_page(args), sort=args.sort, status=args.status
-            )
+            lesson.list_instructors(store, page=_page(args), sort=args.sort, status=args.status)
         )
     if command == "show":
         return _result(lesson.get_instructor(store, args.ref))
     if command in ("activate", "deactivate"):
         status = "active" if command == "activate" else "inactive"
         return _result(
-            lesson.set_instructor_status(
-                store, actor=args.actor, ref=args.ref, status=status
-            )
+            lesson.set_instructor_status(store, actor=args.actor, ref=args.ref, status=status)
         )
     if command == "pay":
         return _result(
@@ -111,9 +107,7 @@ def _handle_package(store: Store, args: argparse.Namespace) -> Result:
         return _result(lesson.package_balance(store, args.ref))
     if args.package_command == "list":
         return _result(
-            lesson.list_packages(
-                store, page=_page(args), sort=args.sort, owner_ref=args.owner
-            )
+            lesson.list_packages(store, page=_page(args), sort=args.sort, owner_ref=args.owner)
         )
     raise ValidationError(f"unknown lesson package command: {args.package_command}")
 
@@ -184,9 +178,7 @@ def _handle_lesson_action(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "note":
-        return _result(
-            lesson.note_lesson(store, actor=args.actor, ref=args.ref, notes=args.notes)
-        )
+        return _result(lesson.note_lesson(store, actor=args.actor, ref=args.ref, notes=args.notes))
     raise ValidationError(f"unknown lesson command: {command}")
 
 

@@ -74,13 +74,10 @@ def lesson_metrics(store: Store) -> dict[str, object]:
         "credits_remaining": _sum(
             store, "SELECT SUM(credits_total - credits_used) AS n FROM lesson_packages"
         ),
-        "credits_reserved": total(
-            store, "lessons WHERE credit_state = 'reserved'"
-        ),
+        "credits_reserved": total(store, "lessons WHERE credit_state = 'reserved'"),
         "completed_total_cents": _sum(
             store,
-            "SELECT SUM(price_cents + tax_cents) AS n FROM lessons"
-            " WHERE status = 'completed'",
+            "SELECT SUM(price_cents + tax_cents) AS n FROM lessons WHERE status = 'completed'",
         ),
         "overlapping_live_lessons": _sum(
             store,
