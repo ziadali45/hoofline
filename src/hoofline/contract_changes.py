@@ -249,3 +249,53 @@ def _rate_on(points: list[tuple[str, int]], day: date) -> int:
         if date.fromisoformat(effective) <= day:
             rate = cents
     return rate
+
+
+def charge_for_period(
+    store: Store, *, ref: str, period_start: str, period_end: str
+) -> dict[str, object]:
+    """Prorated base charge for ``[period_start, period_end)``.
+
+    Segments split at calendar-month and rate-change boundaries;
+    each segment is half-up prorated by its own month length, so a
+    mid-month package/price change prices both sides exactly.
+    Suspended and terminal contracts are not billable and conflict.
+    """
+    start = date.fromisoformat(parse_iso_date(period_start, "period_start"))
+    end = date.fromisoformat(parse_iso_date(period_end, "period_end"))
+    if end <= start:
+        raise ValidationError("period_end must be after period_start", detail=period_end)
+    contract = cc.fetch_contract(store.conn, ref)
+    if str(contract["status"]) not in cc.BILLABLE_STATUSES:
+        raise ConflictError(
+            f"a {contract['status']} contract is not billable", detail=ref
+        )
+    if start < date.fromisoformat(str(contract["starts_on"])):
+        raise ValidationError("period starts before the contract", detail=period_start)
+    points = _monthly_timeline(store, contract)
+    segments: list[dict[str, object]] = []
+    cursor = start
+    while cursor < end:
+        month_end = date(cursor.year, cursor.month,
+                         calendar.monthrange(cursor.year, cursor.month)[1])
+        seg_end = min(end, month_end + timedelta(days=1))
+        for effective, _cents in points:
+            boundary = date.fromisoformat(effective)
+            if cursor < boundary < seg_end:
+                seg_end = boundary
+        days = (seg_end - cursor).days
+        dim = calendar.monthrange(cursor.year, cursor.month)[1]
+        rate = _rate_on(points, cursor)
+        segments.append({
+            "from": cursor.isoformat(), "to": seg_end.isoformat(), "days": days,
+            "days_in_month": dim, "monthly_cents": rate,
+            "amount_cents": prorate_monthly(rate, days, dim),
+        })
+        cursor = seg_end
+    return {
+        "contract_ref": ref,
+        "period_start": period_start,
+        "period_end": period_end,
+        "segments": segments,
+        "total_cents": sum(int(str(seg["amount_cents"])) for seg in segments),
+    }
