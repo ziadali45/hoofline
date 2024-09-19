@@ -133,12 +133,19 @@ def test_cancel_inside_24h_waive_refunds_with_reason(yard_store: Store) -> None:
     booked = book_with(yard_store, setup, str(package["ref"]))
     with pytest.raises(ValidationError, match="waive requires a reason"):
         lesson.cancel_lesson(
-            yard_store, actor="jo", ref=str(booked["ref"]),
-            at="2027-01-10T09:00:00Z", waive=True,
+            yard_store,
+            actor="jo",
+            ref=str(booked["ref"]),
+            at="2027-01-10T09:00:00Z",
+            waive=True,
         )
     cancelled = lesson.cancel_lesson(
-        yard_store, actor="jo", ref=str(booked["ref"]),
-        at="2027-01-10T09:00:00Z", waive=True, reason="yard flooded",
+        yard_store,
+        actor="jo",
+        ref=str(booked["ref"]),
+        at="2027-01-10T09:00:00Z",
+        waive=True,
+        reason="yard flooded",
     )
     assert cancelled["credit_state"] == "refunded"
     assert lesson.package_balance(yard_store, str(package["ref"]))["credits_used"] == 0
@@ -167,19 +174,29 @@ def test_package_owner_type_and_balance_guards(yard_store: Store) -> None:
     package = sell(yard_store, setup, credits_total=1)
     with pytest.raises(ConflictError, match="not a rider"):
         book_with(
-            yard_store, setup, str(package["ref"]),
+            yard_store,
+            setup,
+            str(package["ref"]),
             riders=[(str(other["ref"]), "Alex Kim", None)],
         )
     lesson.set_lesson_type(
-        yard_store, actor="jo", code="GROUP", name="Group", duration_min=60,
-        price_cents=3000, max_riders=6, tax_bp=0,
+        yard_store,
+        actor="jo",
+        code="GROUP",
+        name="Group",
+        duration_min=60,
+        price_cents=3000,
+        max_riders=6,
+        tax_bp=0,
     )
     with pytest.raises(ConflictError, match="different lesson type"):
         book_with(yard_store, setup, str(package["ref"]), type_code="GROUP")
     book_with(yard_store, setup, str(package["ref"]))
     with pytest.raises(ConflictError, match="no credits remaining"):
         book_with(
-            yard_store, setup, str(package["ref"]),
+            yard_store,
+            setup,
+            str(package["ref"]),
             starts_at="2027-01-12T10:00:00Z",
         )
 
@@ -190,7 +207,11 @@ def test_waive_misuse_rejected(yard_store: Store) -> None:
     booked = book_with(yard_store, setup, str(package["ref"]))
     with pytest.raises(ValidationError, match="waive only applies"):
         lesson.cancel_lesson(
-            yard_store, actor="jo", ref=str(booked["ref"]),
-            at="2027-01-01T10:00:00Z", waive=True, reason="early anyway",
+            yard_store,
+            actor="jo",
+            ref=str(booked["ref"]),
+            at="2027-01-01T10:00:00Z",
+            waive=True,
+            reason="early anyway",
         )
     assert lesson.get_lesson(yard_store, str(booked["ref"]))["status"] == "booked"

@@ -48,9 +48,7 @@ def test_add_instructor_rejects_bad_input(yard_store: Store, over: dict[str, obj
 
 def test_instructor_status_transitions(yard_store: Store) -> None:
     ref = str(add(yard_store)["ref"])
-    inactive = lesson.set_instructor_status(
-        yard_store, actor="jo", ref=ref, status="inactive"
-    )
+    inactive = lesson.set_instructor_status(yard_store, actor="jo", ref=ref, status="inactive")
     assert inactive["status"] == "inactive"
     with pytest.raises(ConflictError, match="inactive to inactive"):
         lesson.set_instructor_status(yard_store, actor="jo", ref=ref, status="inactive")
@@ -66,9 +64,7 @@ def test_list_instructors_filter_sort_page(yard_store: Store) -> None:
     add(yard_store, "Pat Lane")
     add(yard_store, "Alex Kim", hourly_cents=3000)
     third = add(yard_store, "Sam Ortiz", hourly_cents=6000)
-    lesson.set_instructor_status(
-        yard_store, actor="jo", ref=str(third["ref"]), status="inactive"
-    )
+    lesson.set_instructor_status(yard_store, actor="jo", ref=str(third["ref"]), status="inactive")
     page = lesson.list_instructors(yard_store, page=Page(limit=2), sort="-hourly_cents")
     assert page["total"] == 3
     assert page["has_more"] is True
@@ -123,9 +119,7 @@ def test_set_lesson_type_normalizes_code_and_tax(yard_store: Store) -> None:
         {"actor": ""},
     ],
 )
-def test_set_lesson_type_rejects_bad_input(
-    yard_store: Store, over: dict[str, object]
-) -> None:
+def test_set_lesson_type_rejects_bad_input(yard_store: Store, over: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         set_type(yard_store, **over)
     assert lesson.list_lesson_types(yard_store, page=Page())["total"] == 0

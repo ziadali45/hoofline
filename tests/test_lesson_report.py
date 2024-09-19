@@ -9,9 +9,7 @@ from hoofline.observability import check_lessons, health_report
 from hoofline.store import Store
 
 
-def completed(
-    store: Store, setup: dict[str, str], starts_at: str
-) -> dict[str, object]:
+def completed(store: Store, setup: dict[str, str], starts_at: str) -> dict[str, object]:
     booked = lesson.book_lesson(
         store,
         actor="jo",
@@ -27,8 +25,14 @@ def test_pay_rounds_half_up_per_lesson(yard_store: Store) -> None:
     setup = lesson_setup(yard_store)
     # 45-minute type at 4501 cents/hour: 4501*45/60 = 3375.75 -> 3376.
     lesson.set_lesson_type(
-        yard_store, actor="jo", code="PRIVATE", name="Private", duration_min=45,
-        price_cents=6000, max_riders=2, tax_bp=1000,
+        yard_store,
+        actor="jo",
+        code="PRIVATE",
+        name="Private",
+        duration_min=45,
+        price_cents=6000,
+        max_riders=2,
+        tax_bp=1000,
     )
     instructor = lesson.add_instructor(
         yard_store, actor="jo", name="Alex Kim", qualifications=None, hourly_cents=4501
@@ -55,35 +59,49 @@ def test_pay_period_boundaries_and_status(yard_store: Store) -> None:
     completed(yard_store, setup, "2027-01-31T10:00:00Z")
     completed(yard_store, setup, "2027-02-01T10:00:00Z")
     booked = lesson.book_lesson(
-        yard_store, actor="jo", type_code=setup["type"],
-        instructor_ref=setup["instructor"], starts_at="2027-01-15T10:00:00Z",
+        yard_store,
+        actor="jo",
+        type_code=setup["type"],
+        instructor_ref=setup["instructor"],
+        starts_at="2027-01-15T10:00:00Z",
         riders=[(setup["owner"], "Sam Reed", None)],
     )
     lesson.no_show_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
     pay = lesson.instructor_pay(
-        yard_store, instructor_ref=setup["instructor"],
-        from_date="2027-01-31", to_date="2027-01-31",
+        yard_store,
+        instructor_ref=setup["instructor"],
+        from_date="2027-01-31",
+        to_date="2027-01-31",
     )
     # Inclusive both ends; booked/no-show lessons do not accrue pay.
     assert pay["lessons_completed"] == 1
     assert pay["pay_cents"] == 4500
     with pytest.raises(ValidationError, match="before from_date"):
         lesson.instructor_pay(
-            yard_store, instructor_ref=setup["instructor"],
-            from_date="2027-02-01", to_date="2027-01-01",
+            yard_store,
+            instructor_ref=setup["instructor"],
+            from_date="2027-02-01",
+            to_date="2027-01-01",
         )
     with pytest.raises(NotFoundError):
         lesson.instructor_pay(
-            yard_store, instructor_ref="INS-XXXXXX",
-            from_date="2027-01-01", to_date="2027-01-31",
+            yard_store,
+            instructor_ref="INS-XXXXXX",
+            from_date="2027-01-01",
+            to_date="2027-01-31",
         )
 
 
 def test_metrics_and_health(yard_store: Store) -> None:
     setup = lesson_setup(yard_store)
     package = lesson.sell_package(
-        yard_store, actor="jo", owner_ref=setup["owner"], type_code=setup["type"],
-        credits_total=4, expires_on="2027-06-30", price_cents=20000,
+        yard_store,
+        actor="jo",
+        owner_ref=setup["owner"],
+        type_code=setup["type"],
+        credits_total=4,
+        expires_on="2027-06-30",
+        price_cents=20000,
         today="2027-01-01",
     )
     completed(yard_store, setup, "2027-01-10T10:00:00Z")
