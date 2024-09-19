@@ -93,3 +93,41 @@ def test_add_line_rejected_after_issue(yard_store: Store) -> None:
             yard_store, actor="jo", invoice_ref=str(invoice["ref"]),
             line=billing.LineInput("X", "x", 100, 100),
         )
+
+
+def test_issue_stamps_due_from_terms(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    invoice = _issued(yard_store, int(str(owner["id"])))
+    assert invoice["status"] == "issued"
+    assert invoice["issued_on"] == "2027-02-01"
+    assert invoice["due_on"] == "2027-02-15"
+    assert invoice["terms_days"] == 14
+    with pytest.raises(ConflictError):
+        billing.issue_invoice(
+            yard_store, actor="jo", invoice_ref=str(invoice["ref"]),
+            issued_on="2027-02-02",
+        )
+
+
+def test_issue_terms_from_setting_or_loud_failure(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    draft = _invoice(yard_store, owner_id, terms_days=None)
+    with pytest.raises(ValidationError, match="billing_terms_days"):
+        billing.issue_invoice(
+            yard_store, actor="jo", invoice_ref=str(draft["ref"]),
+            issued_on="2027-02-01",
+        )
+    billing.set_billing_setting(
+        yard_store, actor="jo", key="billing_terms_days", value=30
+    )
+    issued = billing.issue_invoice(
+        yard_store, actor="jo", invoice_ref=str(draft["ref"]), issued_on="2027-02-01"
+    )
+    assert issued["due_on"] == "2027-03-03"
+    explicit = _invoice(yard_store, owner_id, terms_days=None)
+    issued2 = billing.issue_invoice(
+        yard_store, actor="jo", invoice_ref=str(explicit["ref"]),
+        issued_on="2027-02-01", terms_days=0,
+    )
+    assert issued2["due_on"] == "2027-02-01"
