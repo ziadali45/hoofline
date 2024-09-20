@@ -40,8 +40,14 @@ def test_book_lesson_snapshots_price_tax_duration(yard_store: Store) -> None:
     assert riders[0]["horse_ref"] == setup["horse"]
     # Later price changes never rewrite the booked lesson.
     lesson.set_lesson_type(
-        yard_store, actor="jo", code="PRIVATE", name="Private", duration_min=30,
-        price_cents=9900, max_riders=2, tax_bp=2000,
+        yard_store,
+        actor="jo",
+        code="PRIVATE",
+        name="Private",
+        duration_min=30,
+        price_cents=9900,
+        max_riders=2,
+        tax_bp=2000,
     )
     shown = lesson.get_lesson(yard_store, str(booked["ref"]))
     assert (shown["price_cents"], shown["duration_min"]) == (6000, 60)
@@ -109,24 +115,36 @@ def test_add_rider_capacity_in_transaction(yard_store: Store) -> None:
     owner3 = make_owner(yard_store, "Sam Ortiz")
     with pytest.raises(ConflictError, match="duplicate rider"):
         lesson.add_rider(
-            yard_store, actor="jo", ref=str(booked["ref"]),
-            owner_ref=setup["owner"], rider_name="Sam Reed",
+            yard_store,
+            actor="jo",
+            ref=str(booked["ref"]),
+            owner_ref=setup["owner"],
+            rider_name="Sam Reed",
         )
     updated = lesson.add_rider(
-        yard_store, actor="jo", ref=str(booked["ref"]),
-        owner_ref=str(owner2["ref"]), rider_name="Alex Kim",
+        yard_store,
+        actor="jo",
+        ref=str(booked["ref"]),
+        owner_ref=str(owner2["ref"]),
+        rider_name="Alex Kim",
     )
     assert updated["rider_count"] == 2
     with pytest.raises(ConflictError, match="capacity"):
         lesson.add_rider(
-            yard_store, actor="jo", ref=str(booked["ref"]),
-            owner_ref=str(owner3["ref"]), rider_name="Sam Ortiz",
+            yard_store,
+            actor="jo",
+            ref=str(booked["ref"]),
+            owner_ref=str(owner3["ref"]),
+            rider_name="Sam Ortiz",
         )
     lesson.complete_lesson(yard_store, actor="jo", ref=str(booked["ref"]))
     with pytest.raises(ConflictError, match="completed"):
         lesson.add_rider(
-            yard_store, actor="jo", ref=str(booked["ref"]),
-            owner_ref=str(owner3["ref"]), rider_name="Sam Ortiz",
+            yard_store,
+            actor="jo",
+            ref=str(booked["ref"]),
+            owner_ref=str(owner3["ref"]),
+            rider_name="Sam Ortiz",
         )
 
 
@@ -140,9 +158,7 @@ def test_booking_guards(yard_store: Store) -> None:
         book(yard_store, setup, instructor_ref="INS-XXXXXX")
     with pytest.raises(NotFoundError, match="owner"):
         book(yard_store, setup, riders=[("OWN-XXXXXX", "Ghost", None)])
-    lesson.set_instructor_status(
-        yard_store, actor="jo", ref=setup["instructor"], status="inactive"
-    )
+    lesson.set_instructor_status(yard_store, actor="jo", ref=setup["instructor"], status="inactive")
     with pytest.raises(ConflictError, match="not active"):
         book(yard_store, setup)
 
@@ -195,9 +211,7 @@ def test_list_lessons_filters_and_sort(yard_store: Store) -> None:
     assert page["has_more"] is True
     completed = lesson.list_lessons(yard_store, page=Page(), status="completed")
     assert completed["total"] == 1
-    by_instructor = lesson.list_lessons(
-        yard_store, page=Page(), instructor_ref=setup["instructor"]
-    )
+    by_instructor = lesson.list_lessons(yard_store, page=Page(), instructor_ref=setup["instructor"])
     assert by_instructor["total"] == 2
     nobody = lesson.list_lessons(yard_store, page=Page(), instructor_ref="INS-XXXXXX")
     assert nobody["total"] == 0
