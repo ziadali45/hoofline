@@ -49,3 +49,34 @@ def _admin(store: Store, args: argparse.Namespace, name: str) -> Result:
         return result_of(health.archive_worm_programme(
             store, actor=args.actor, horse_id=args.horse_id, product=args.product))
     raise ValidationError(f"unknown programme command: {command}")
+
+
+def handle_programme(store: Store, args: argparse.Namespace, name: str) -> Result:
+    """Shared vacc/worm dispatch; ``name`` selects the wrapper set."""
+    command = getattr(args, f"{name}_command")
+    if command == "programme":
+        return _admin(store, args, name)
+    if command == "record":
+        if name == "vacc":
+            return result_of(health.record_vaccination(
+                store, actor=args.actor, horse_id=args.horse_id,
+                vaccine=args.vaccine, given_on=args.given_on,
+                batch=args.batch, given_by=args.given_by))
+        return result_of(health.record_worming(
+            store, actor=args.actor, horse_id=args.horse_id,
+            product=args.product, given_on=args.given_on,
+            dose_mg=args.dose_mg, weight_kg_x10=args.weight_kg_x10))
+    if command == "due":
+        due = health.vacc_due if name == "vacc" else health.worm_due
+        items = due(store, today=today_of(args), window_days=args.window_days,
+                    horse_id=args.horse_id)
+        return result_of({
+            "today": today_of(args), "window_days": args.window_days,
+            "items": items, "total": len(items),
+            "overdue": sum(1 for item in items if item["overdue"]),
+        })
+    if command == "records":
+        listing = health.list_vacc_records if name == "vacc" else health.list_worm_records
+        return result_of(listing(
+            store, page=page_of_args(args), sort=args.sort, horse_id=args.horse_id))
+    raise ValidationError(f"unknown {name} command: {command}")
