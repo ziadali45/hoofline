@@ -174,3 +174,40 @@ def test_void_with_payment_blocked(yard_store: Store) -> None:
             yard_store, actor="jo", invoice_ref=str(issued["ref"]),
             reason="nope", voided_on="2027-02-06",
         )
+
+
+def test_generate_prorates_across_months(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    invoice = billing.generate_invoice(
+        yard_store, actor="jo", owner_id=int(str(owner["id"])), contract_id=7,
+        period_start="2028-01-15", period_end="2028-03-10",
+        monthly_cents=31000, tax_bp=0, terms_days=14,
+    )
+    lines = invoice["lines"]
+    assert isinstance(lines, list) and len(lines) == 3
+    # Jan 17/31 of 31000 = 17000; Feb 29/29 = 31000; Mar 9/31 = 9000
+    assert [line["amount_cents"] for line in lines] == [17000, 31000, 9000]
+    assert invoice["total_cents"] == 57000
+    assert invoice["kind"] == "livery" and invoice["contract_id"] == 7
+    assert invoice["already_generated"] is False
+
+
+def test_generate_twice_is_idempotent(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    first = billing.generate_invoice(
+        yard_store, actor="jo", owner_id=owner_id, contract_id=7,
+        period_start="2027-02-01", period_end="2027-03-01", monthly_cents=28000,
+    )
+    second = billing.generate_invoice(
+        yard_store, actor="jo", owner_id=owner_id, contract_id=7,
+        period_start="2027-02-01", period_end="2027-03-01", monthly_cents=99999,
+    )
+    assert second["ref"] == first["ref"]
+    assert second["already_generated"] is True
+    assert second["total_cents"] == first["total_cents"] == 28000
+    other_contract = billing.generate_invoice(
+        yard_store, actor="jo", owner_id=owner_id, contract_id=8,
+        period_start="2027-02-01", period_end="2027-03-01", monthly_cents=28000,
+    )
+    assert other_contract["ref"] != first["ref"]
