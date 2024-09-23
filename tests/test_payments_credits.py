@@ -49,3 +49,43 @@ def test_part_payment_then_paid(yard_store: Store) -> None:
     assert after2["status"] == "paid" and after2["balance_cents"] == 0
     with pytest.raises(ConflictError):
         _pay(yard_store, ref, 1)
+
+
+def test_overpayment_rejected_unless_to_credit(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    invoice = _issued(yard_store, owner_id)
+    ref = str(invoice["ref"])
+    with pytest.raises(ConflictError):
+        _pay(yard_store, ref, 10001)
+    result = _pay(yard_store, ref, 12500, to_credit=True)
+    payment, credit, after = result["payment"], result["credit"], result["invoice"]
+    assert isinstance(payment, dict) and payment["amount_cents"] == 10000
+    assert isinstance(credit, dict) and credit["amount_cents"] == 2500
+    assert str(credit["ref"]).startswith("CRN-")
+    assert isinstance(after, dict) and after["status"] == "paid"
+    statement = billing.statement(yard_store, owner_id=owner_id)
+    assert statement["credit_remaining_cents"] == 2500
+    assert statement["net_balance_cents"] == -2500
+
+
+def test_payment_validation_and_draft_guard(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    draft = billing.create_invoice(
+        yard_store, actor="jo", owner_id=owner_id,
+        period_start="2027-02-01", period_end="2027-03-01",
+        lines=[billing.LineInput("LIVERY", "Livery", 100, 10000)],
+    )
+    with pytest.raises(ConflictError):
+        _pay(yard_store, str(draft["ref"]), 100)
+    invoice = _issued(yard_store, owner_id)
+    ref = str(invoice["ref"])
+    with pytest.raises(ValidationError):
+        _pay(yard_store, ref, 0)
+    with pytest.raises(ValidationError):
+        _pay(yard_store, ref, 100, method="bitcoin")
+    with pytest.raises(ValidationError):
+        _pay(yard_store, ref, 100, actor="")
+    with pytest.raises(NotFoundError):
+        _pay(yard_store, "INV-NOPE99", 100)
