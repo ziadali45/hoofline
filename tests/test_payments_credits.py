@@ -89,3 +89,38 @@ def test_payment_validation_and_draft_guard(yard_store: Store) -> None:
         _pay(yard_store, ref, 100, actor="")
     with pytest.raises(NotFoundError):
         _pay(yard_store, "INV-NOPE99", 100)
+
+
+def test_clear_and_bounce_reopens_balance(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    invoice = _issued(yard_store, int(str(owner["id"])))
+    ref = str(invoice["ref"])
+    result = _pay(yard_store, ref, 10000, method="cheque")
+    payment = result["payment"]
+    assert isinstance(payment, dict)
+    pay_ref = str(payment["ref"])
+    with pytest.raises(ConflictError):
+        billing.bounce_payment(
+            yard_store, actor="jo", payment_ref=pay_ref,
+            bounced_on="2027-02-07", reason="not cleared yet",
+        )
+    with pytest.raises(ConflictError):
+        billing.clear_payment(
+            yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-04"
+        )
+    cleared = billing.clear_payment(
+        yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-07"
+    )
+    assert cleared["status"] == "cleared"
+    bounced = billing.bounce_payment(
+        yard_store, actor="jo", payment_ref=pay_ref,
+        bounced_on="2027-02-20", reason="insufficient funds",
+    )
+    assert bounced["status"] == "bounced"
+    reopened = billing.get_invoice(yard_store, ref)
+    assert reopened["paid_cents"] == 0 and reopened["balance_cents"] == 10000
+    assert reopened["status"] == "overdue"  # due 2027-02-15, bounced after
+    with pytest.raises(ConflictError):
+        billing.clear_payment(
+            yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-21"
+        )
