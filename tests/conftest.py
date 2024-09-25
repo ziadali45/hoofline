@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from hoofline import lesson
+from hoofline.cli import main
 from hoofline.horses import add_horse
 from hoofline.owners import add_owner
 from hoofline.schema import apply_migrations
@@ -78,3 +80,86 @@ def yard_store(tmp_path: Path) -> Store:
     apply_migrations(store)
     yield store
     store.close()
+
+
+def run_cli(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
+    assert main(["--db", db, "--json", *argv]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def lesson_cli_seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
+    db = str(tmp_path / "yard.db")
+    run_cli(capsys, db, "init", "--actor", "jo")
+    owner = run_cli(
+        capsys,
+        db,
+        "owner",
+        "add",
+        "--actor",
+        "jo",
+        "--kind",
+        "person",
+        "--display-name",
+        "Sam Reed",
+        "--status",
+        "active",
+    )
+    horse = run_cli(
+        capsys,
+        db,
+        "horse",
+        "add",
+        "--actor",
+        "jo",
+        "--name",
+        "Amber",
+        "--breed",
+        "Arabian",
+        "--sex",
+        "mare",
+        "--birth-date",
+        "2020-05-01",
+        "--colour",
+        "bay",
+        "--height-cm",
+        "152",
+        "--status",
+        "resident",
+    )
+    instructor = run_cli(
+        capsys,
+        db,
+        "instructor",
+        "add",
+        "--actor",
+        "jo",
+        "--name",
+        "Pat Lane",
+        "--qualifications",
+        "BHS Stage 3",
+        "--hourly-cents",
+        "4500",
+    )
+    run_cli(
+        capsys,
+        db,
+        "lesson",
+        "type",
+        "set",
+        "--actor",
+        "jo",
+        "--code",
+        "PRIVATE",
+        "--name",
+        "Private lesson",
+        "--duration-min",
+        "60",
+        "--price-cents",
+        "6000",
+        "--max-riders",
+        "2",
+        "--tax-bp",
+        "1000",
+    )
+    refs = {"owner": owner["ref"], "horse": horse["ref"], "instructor": instructor["ref"]}
+    return db, refs
