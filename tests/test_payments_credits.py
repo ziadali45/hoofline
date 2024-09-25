@@ -124,3 +124,32 @@ def test_clear_and_bounce_reopens_balance(yard_store: Store) -> None:
         billing.clear_payment(
             yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-21"
         )
+
+
+def test_credit_issue_apply_partial_then_full(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    invoice = _issued(yard_store, owner_id)
+    ref = str(invoice["ref"])
+    credit = billing.issue_credit(
+        yard_store, actor="jo", owner_id=owner_id, amount_cents=6000,
+        reason="goodwill", issued_on="2027-02-03",
+    )
+    credit_ref = str(credit["ref"])
+    applied = billing.apply_credit(
+        yard_store, actor="jo", credit_ref=credit_ref, invoice_ref=ref,
+        amount_cents=2500, applied_on="2027-02-04",
+    )
+    assert applied["status"] == "issued" and applied["remaining_cents"] == 3500
+    after = billing.get_invoice(yard_store, ref)
+    assert after["credited_cents"] == 2500 and after["balance_cents"] == 7500
+    assert after["status"] == "part_paid"
+    applied2 = billing.apply_credit(
+        yard_store, actor="jo", credit_ref=credit_ref, invoice_ref=ref,
+        amount_cents=3500, applied_on="2027-02-05",
+    )
+    assert applied2["status"] == "applied" and applied2["remaining_cents"] == 0
+    shown = billing.get_credit(yard_store, credit_ref)
+    allocations = shown["allocations"]
+    assert isinstance(allocations, list) and len(allocations) == 2
+    assert sum(int(str(a["amount_cents"])) for a in allocations) == 6000
