@@ -153,3 +153,49 @@ def test_credit_issue_apply_partial_then_full(yard_store: Store) -> None:
     allocations = shown["allocations"]
     assert isinstance(allocations, list) and len(allocations) == 2
     assert sum(int(str(a["amount_cents"])) for a in allocations) == 6000
+
+
+def test_credit_guards(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    other = make_owner(yard_store, name="Pat Doe")
+    owner_id, other_id = int(str(owner["id"])), int(str(other["id"]))
+    invoice = _issued(yard_store, owner_id)
+    ref = str(invoice["ref"])
+    credit = billing.issue_credit(
+        yard_store, actor="jo", owner_id=owner_id, amount_cents=5000,
+        reason="goodwill", issued_on="2027-02-03",
+    )
+    credit_ref = str(credit["ref"])
+    with pytest.raises(ConflictError):  # more than the credit remainder
+        billing.apply_credit(
+            yard_store, actor="jo", credit_ref=credit_ref, invoice_ref=ref,
+            amount_cents=5001, applied_on="2027-02-04",
+        )
+    big = billing.issue_credit(
+        yard_store, actor="jo", owner_id=owner_id, amount_cents=20000,
+        reason="big", issued_on="2027-02-03",
+    )
+    with pytest.raises(ConflictError):  # more than the invoice balance
+        billing.apply_credit(
+            yard_store, actor="jo", credit_ref=str(big["ref"]), invoice_ref=ref,
+            amount_cents=10001, applied_on="2027-02-04",
+        )
+    foreign = billing.issue_credit(
+        yard_store, actor="jo", owner_id=other_id, amount_cents=100,
+        reason="other owner", issued_on="2027-02-03",
+    )
+    with pytest.raises(ConflictError):  # owner mismatch
+        billing.apply_credit(
+            yard_store, actor="jo", credit_ref=str(foreign["ref"]), invoice_ref=ref,
+            amount_cents=100, applied_on="2027-02-04",
+        )
+    with pytest.raises(ConflictError):  # source invoice of another owner
+        billing.issue_credit(
+            yard_store, actor="jo", owner_id=other_id, amount_cents=100,
+            reason="wrong", issued_on="2027-02-03", invoice_ref=ref,
+        )
+    with pytest.raises(ValidationError):
+        billing.issue_credit(
+            yard_store, actor="jo", owner_id=owner_id, amount_cents=0,
+            reason="zero", issued_on="2027-02-03",
+        )
