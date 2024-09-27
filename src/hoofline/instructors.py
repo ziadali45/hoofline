@@ -66,7 +66,8 @@ def list_instructors(
     store: Store, *, page: Page, sort: str = "name", status: str | None = None
 ) -> dict[str, object]:
     """Paged instructors; optional exact status filter, allow-list sort."""
-    where, params = "", ()
+    where = ""
+    params: tuple[object, ...] = ()
     if status is not None:
         where = " WHERE status = ?"
         params = (require_choice(status, "status", INSTRUCTOR_STATUSES),)
