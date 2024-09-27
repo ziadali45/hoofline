@@ -118,7 +118,8 @@ def list_packages(
     owner_ref: str | None = None,
 ) -> dict[str, object]:
     """Paged packages, optionally for one owner (by ``OWN-`` ref)."""
-    where, params = "", ()
+    where = ""
+    params: tuple[object, ...] = ()
     if owner_ref is not None:
         where, params = " WHERE o.ref = ?", (require_text(owner_ref, "owner ref", max_length=20),)
     select = (
