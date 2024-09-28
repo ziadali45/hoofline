@@ -90,3 +90,18 @@ def health_metrics(store: Store, *, today: str) -> dict[str, object]:
         "vacc_records_total": total(store, "vaccination_records"),
         "worm_records_total": total(store, "worming_records"),
     }
+
+
+def health_check(store: Store) -> tuple[str, str]:
+    """(status, detail) for the top-level health report, UTC today."""
+    from datetime import datetime, timezone
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    metrics = health_metrics(store, today=today)
+    overdue = int(str(metrics["vacc_overdue"])) + int(str(metrics["worm_overdue"]))
+    detail = (
+        f"{metrics['professionals_active']} professionals, "
+        f"{metrics['visits_total']} visits, {overdue} programmes overdue, "
+        f"pending invoice {metrics['pending_invoice_cents']} USD cents"
+    )
+    return ("warn" if overdue else "ok"), detail
