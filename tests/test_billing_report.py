@@ -95,3 +95,43 @@ def test_late_fees_periods_cap_and_idempotence(yard_store: Store) -> None:
     capped_created = capped["created"]
     assert isinstance(capped_created, list) and len(capped_created) == 1
     assert capped_created[0]["total_cents"] == 700
+
+
+def test_late_fee_terms_from_settings(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    _issued(yard_store, int(str(owner["id"])), 10000)
+    billing.set_billing_setting(
+        yard_store, actor="jo", key="billing_late_fee_bp", value=250
+    )
+    billing.set_billing_setting(
+        yard_store, actor="jo", key="billing_late_fee_cap_cents", value=100
+    )
+    result = billing.generate_late_fees(yard_store, actor="jo", as_of="2027-02-20")
+    created = result["created"]
+    assert isinstance(created, list) and len(created) == 1
+    assert created[0]["total_cents"] == 100  # 250 bp of 10000 = 250, capped
+    assert result["bp"] == 250 and result["cap_cents"] == 100
+
+
+def test_billing_settings_allow_list(yard_store: Store) -> None:
+    assert billing.billing_settings(yard_store) == {
+        "billing_late_fee_bp": None,
+        "billing_late_fee_cap_cents": None,
+        "billing_terms_days": None,
+    }
+    billing.set_billing_setting(
+        yard_store, actor="jo", key="billing_terms_days", value=14
+    )
+    assert billing.billing_settings(yard_store)["billing_terms_days"] == 14
+    with pytest.raises(ValidationError):
+        billing.set_billing_setting(
+            yard_store, actor="jo", key="yard_name", value=1
+        )
+    with pytest.raises(ValidationError):
+        billing.set_billing_setting(
+            yard_store, actor="jo", key="billing_terms_days", value=366
+        )
+    with pytest.raises(ValidationError):
+        billing.set_billing_setting(
+            yard_store, actor=" ", key="billing_terms_days", value=1
+        )
