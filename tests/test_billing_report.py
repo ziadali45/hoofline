@@ -63,3 +63,35 @@ def test_overdue_sweep_idempotent(yard_store: Store) -> None:
     assert billing.get_invoice(yard_store, ref)["status"] == "paid"
     with pytest.raises(ValidationError):
         billing.overdue_sweep(yard_store, actor=" ", as_of="2027-02-21")
+
+
+def test_late_fees_periods_cap_and_idempotence(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    invoice = _issued(yard_store, owner_id, 10000)  # due 2027-02-15
+    ref = str(invoice["ref"])
+    with pytest.raises(ValidationError, match="billing_late_fee_bp"):
+        billing.generate_late_fees(yard_store, actor="jo", as_of="2027-03-20")
+    # 33 days overdue = 2 started 30-day periods; 500 bp each on 10000
+    result = billing.generate_late_fees(
+        yard_store, actor="jo", as_of="2027-03-20", bp=500
+    )
+    created = result["created"]
+    assert isinstance(created, list) and len(created) == 1
+    fee_invoice = created[0]
+    assert fee_invoice["kind"] == "late_fee" and fee_invoice["status"] == "draft"
+    assert fee_invoice["total_cents"] == 1000
+    assert fee_invoice["source_invoice_id"] == invoice["id"]
+    lines = fee_invoice["lines"]
+    assert isinstance(lines, list) and "2 started" in str(lines[0]["description"])
+    assert billing.get_invoice(yard_store, ref)["total_cents"] == 10000  # untouched
+    again = billing.generate_late_fees(
+        yard_store, actor="jo", as_of="2027-03-20", bp=500
+    )
+    assert again["created"] == [] and again["skipped_refs"] == [ref]
+    capped = billing.generate_late_fees(
+        yard_store, actor="jo", as_of="2027-04-20", bp=500, cap_cents=700
+    )
+    capped_created = capped["created"]
+    assert isinstance(capped_created, list) and len(capped_created) == 1
+    assert capped_created[0]["total_cents"] == 700
