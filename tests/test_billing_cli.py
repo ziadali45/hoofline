@@ -48,3 +48,42 @@ def test_price_cli_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> N
     assert main(["--db", db, "--json", "price", "show", "FULL-LIVERY",
                  "--on", "2027-02-01"]) == 3
     capsys.readouterr()
+
+
+def test_invoice_payment_cli_flow(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db = _seeded(capsys, tmp_path)
+    invoice = _run(
+        capsys, db,
+        "invoice generate --actor sam --owner-id 1 --contract-id 7"
+        " --period-start 2028-02-01 --period-end 2028-03-01"
+        " --monthly-cents 29000 --tax-bp 1000",
+    )
+    ref = str(invoice["ref"])
+    assert invoice["total_cents"] == 31900
+    again = _run(
+        capsys, db,
+        "invoice generate --actor sam --owner-id 1 --contract-id 7"
+        " --period-start 2028-02-01 --period-end 2028-03-01 --monthly-cents 29000",
+    )
+    assert again["already_generated"] is True and again["ref"] == ref
+    issued = _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2028-02-01")
+    assert issued["due_on"] == "2028-02-15"  # terms from the setting
+    result = _run(
+        capsys, db,
+        f"payment record {ref} --actor sam --amount-cents 31900"
+        " --method card --received-on 2028-02-10",
+    )
+    assert result["invoice"]["status"] == "paid"
+    pay_ref = str(result["payment"]["ref"])
+    cleared = _run(
+        capsys, db, f"payment clear {pay_ref} --actor sam --cleared-on 2028-02-11"
+    )
+    assert cleared["status"] == "cleared"
+    shown = _run(capsys, db, f"invoice show {ref}")
+    assert shown["balance_cents"] == 0
+    listing = _run(capsys, db, "invoice list --owner-id 1 --status paid")
+    assert listing["total"] == 1
+    payments = _run(capsys, db, f"payment list --invoice-ref {ref}")
+    assert payments["total"] == 1
