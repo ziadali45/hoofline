@@ -87,3 +87,38 @@ def test_invoice_payment_cli_flow(
     assert listing["total"] == 1
     payments = _run(capsys, db, f"payment list --invoice-ref {ref}")
     assert payments["total"] == 1
+
+
+def test_manual_invoice_credit_and_statement_cli(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db = _seeded(capsys, tmp_path)
+    invoice = _run(
+        capsys, db,
+        "invoice create --actor sam --owner-id 1"
+        " --period-start 2027-02-01 --period-end 2027-03-01"
+        " --line LIVERY:100:10000:0:0:February",
+    )
+    ref = str(invoice["ref"])
+    _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
+    credit = _run(
+        capsys, db,
+        "credit issue --actor sam --owner-id 1 --amount-cents 4000"
+        " --reason goodwill --issued-on 2027-02-03",
+    )
+    applied = _run(
+        capsys, db,
+        f"credit apply {credit['ref']} {ref} --actor sam"
+        " --amount-cents 4000 --applied-on 2027-02-04",
+    )
+    assert applied["status"] == "applied"
+    shown_credit = _run(capsys, db, f"credit show {credit['ref']}")
+    assert len(shown_credit["allocations"]) == 1
+    assert _run(capsys, db, "credit list --owner-id 1")["total"] == 1
+    statement = _run(capsys, db, "billing statement --owner-id 1")
+    assert statement["balance_cents"] == 6000
+    assert statement["net_balance_cents"] == 6000
+    metrics = _run(capsys, db, "billing metrics")
+    assert metrics["outstanding_cents"] == 6000
+    settings = _run(capsys, db, "billing setting show")
+    assert settings["billing_terms_days"] == 14
