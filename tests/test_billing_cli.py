@@ -150,3 +150,33 @@ def test_overdue_late_fee_and_void_cli(
         " --line LIVERY:100:5000:0:0:March",
     )
     voided = _run(
+        capsys, db,
+        f"invoice void {draft['ref']} --actor sam --reason error"
+        " --voided-on 2027-03-02",
+    )
+    assert voided["status"] == "void"
+
+
+def test_billing_cli_text_mirror_and_errors(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db = _seeded(capsys, tmp_path)
+    assert main(["--db", db, "billing", "metrics"]) == 0
+    text = capsys.readouterr().out
+    assert "outstanding_cents: 0" in text
+    assert main(["--db", db, "--json", "invoice", "show", "INV-NOPE99"]) == 3
+    capsys.readouterr()
+    bad_line = main([
+        "--db", db, "--json", "invoice", "create", "--actor", "sam",
+        "--owner-id", "1", "--period-start", "2027-02-01",
+        "--period-end", "2027-03-01", "--line", "BROKEN",
+    ])
+    assert bad_line == 2
+    capsys.readouterr()
+    blank_actor = main([
+        "--db", db, "--json", "price", "set", "--actor", " ",
+        "--code", "HAY", "--description", "Hay", "--unit-cents", "1",
+        "--tax-bp", "0", "--effective-from", "2027-01-01",
+    ])
+    assert blank_actor == 2
+    capsys.readouterr()
