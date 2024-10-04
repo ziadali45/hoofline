@@ -122,3 +122,31 @@ def test_manual_invoice_credit_and_statement_cli(
     assert metrics["outstanding_cents"] == 6000
     settings = _run(capsys, db, "billing setting show")
     assert settings["billing_terms_days"] == 14
+
+
+def test_overdue_late_fee_and_void_cli(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db = _seeded(capsys, tmp_path)
+    invoice = _run(
+        capsys, db,
+        "invoice create --actor sam --owner-id 1"
+        " --period-start 2027-02-01 --period-end 2027-03-01"
+        " --line LIVERY:100:10000:0:0:February",
+    )
+    ref = str(invoice["ref"])
+    _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
+    swept = _run(capsys, db, "billing overdue-sweep --actor sam --as-of 2027-02-16")
+    assert swept["moved_to_overdue"] == [ref]
+    late = _run(
+        capsys, db, "billing late-fees --actor sam --as-of 2027-03-20 --bp 500"
+    )
+    assert len(late["created"]) == 1
+    assert late["created"][0]["total_cents"] == 1000
+    draft = _run(
+        capsys, db,
+        "invoice create --actor sam --owner-id 1"
+        " --period-start 2027-03-01 --period-end 2027-04-01"
+        " --line LIVERY:100:5000:0:0:March",
+    )
+    voided = _run(
