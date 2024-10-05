@@ -180,3 +180,49 @@ def test_billing_cli_text_mirror_and_errors(
     ])
     assert blank_actor == 2
     capsys.readouterr()
+
+
+def test_add_line_and_bounce_cli(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db = _seeded(capsys, tmp_path)
+    _run(
+        capsys, db,
+        "price set --actor sam --code HAY --description Hay"
+        " --unit-cents 1200 --tax-bp 0 --effective-from 2027-01-01",
+    )
+    invoice = _run(
+        capsys, db,
+        "invoice create --actor sam --owner-id 1"
+        " --period-start 2027-02-01 --period-end 2027-03-01"
+        " --line LIVERY:100:10000:0:0:February",
+    )
+    ref = str(invoice["ref"])
+    updated = _run(
+        capsys, db,
+        f"invoice add-line {ref} --actor sam --code EXTRAS"
+        " --description Extras --qty-x100 100 --unit-cents 500",
+    )
+    assert updated["total_cents"] == 10500
+    updated = _run(
+        capsys, db,
+        f"invoice add-price-line {ref} --actor sam --code HAY"
+        " --qty-x100 100 --on 2027-02-10",
+    )
+    assert updated["total_cents"] == 11700
+    _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
+    result = _run(
+        capsys, db,
+        f"payment record {ref} --actor sam --amount-cents 11700"
+        " --method cheque --received-on 2027-02-05",
+    )
+    pay_ref = str(result["payment"]["ref"])
+    assert _run(capsys, db, f"payment show {pay_ref}")["status"] == "recorded"
+    _run(capsys, db, f"payment clear {pay_ref} --actor sam --cleared-on 2027-02-07")
+    bounced = _run(
+        capsys, db,
+        f"payment bounce {pay_ref} --actor sam --bounced-on 2027-02-09"
+        " --reason 'insufficient funds'",
+    )
+    assert bounced["status"] == "bounced"
+    assert _run(capsys, db, f"invoice show {ref}")["balance_cents"] == 11700
