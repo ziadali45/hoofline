@@ -66,3 +66,38 @@ version effective on or before it. Deactivating a version retires
 it (it stays listed) and lookup falls back to earlier versions.
 Lines added from the price list copy unit cents and tax bp onto
 the line, so later price changes never move an invoice.
+
+## Invoices
+
+State machine: `draft -> issued -> part_paid -> paid`, with
+`issued|part_paid -> overdue` stored by the sweep, `draft -> void`,
+and `issued|overdue -> void` only under the guard below. Any other
+pair is a conflict naming the from/to states. Lines can only be
+added to drafts. Issuing stamps `issued_on` and
+`due_on = issued_on + terms_days`; terms come from the invoice, an
+explicit argument, or the `billing_terms_days` setting — there is
+no built-in default, and issuing without any of them fails loudly.
+
+Monthly generation is idempotent per (owner, contract, period)
+through a unique generation key: a re-run returns the existing
+invoice flagged `already_generated` instead of billing twice. The
+month is priced by an explicit `monthly_cents` or by a price code
+resolved on the period start, never both and never neither.
+
+Voiding a draft is plain. Voiding an issued invoice requires zero
+live (recorded/cleared) payments and creates a credit note for
+the outstanding balance, applied back to the invoice in the same
+transaction, so the balance closes with an audit trail. A void
+invoice stays queryable with its reason.
+
+## Payments and credits
+
+Payments move `recorded -> cleared -> bounced`. Recording
+allocates against the invoice balance inside one
+`BEGIN IMMEDIATE` transaction that re-reads the invoice, so two
+payments cannot spend the same balance. Overpayment is a conflict
+unless `--to-credit` is set: then the balance portion is the
+payment and the excess becomes a credit note for the owner.
+Bouncing a cleared payment reopens the balance it settled and the
+invoice status is re-derived (paid back to part_paid/issued, or
+overdue when past due).
