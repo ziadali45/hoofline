@@ -137,3 +137,55 @@ def _contract_ref(conn: sqlite3.Connection, deposit: dict[str, object]) -> str:
     if row is None:
         raise NotFoundError("contract not found", detail=str(deposit["contract_id"]))
     return str(row[0])
+
+
+def return_deposit(
+    store: Store, *, actor: str, deposit_id: int, amount_cents: int, returned_on: str
+) -> dict[str, object]:
+    """Return part or all of the returnable balance, never more."""
+    who = require_actor(actor)
+    amount = require_money_cents(amount_cents, "amount_cents")
+    if amount == 0:
+        raise ValidationError("amount_cents must be positive", detail="0")
+    returned = parse_iso_date(returned_on, "returned_on")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        deposit = _fetch_deposit(conn, deposit_id)
+        ref = _contract_ref(conn, deposit)
+        contract = cc.fetch_contract(conn, ref)
+        before = _deposit_view(conn, deposit, ref)
+        if returned < str(deposit["held_on"]):
+            raise ValidationError("returned_on is before held_on", detail=returned)
+        if amount > int(str(before["returnable_cents"])):
+            raise ConflictError(
+                "return exceeds held minus deductions and prior returns",
+                detail=f"{amount} > {before['returnable_cents']}",
+            )
+        new_returned = int(str(deposit["returned_cents"])) + amount
+        remaining = int(str(before["returnable_cents"])) - amount
+        status = "returned" if remaining == 0 else "part_returned"
+        conn.execute(
+            "UPDATE deposits SET returned_cents = ?, returned_on = ?, status = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (new_returned, returned, status, stamp, who, deposit["id"]),
+        )
+        view = _deposit_view(conn, _fetch_deposit(conn, deposit_id), ref)
+        cc.audit_contract(conn, who, "contract.deposit.return", contract, view, stamp)
+    return view
+
+
+def list_deposits(
+    store: Store, *, ref: str, page: Page, sort: str = "held_on", status: str | None = None
+) -> dict[str, object]:
+    """Bounded deposits for a contract with held/returnable totals."""
+    contract = cc.fetch_contract(store.conn, ref)
+    result = cc.list_child(
+        store, "deposits", int(str(contract["id"])), page=page, sort=sort, status=status
+    )
+    items = result["items"]
+    assert isinstance(items, list)
+    views = [_deposit_view(store.conn, item, ref) for item in items]
+    result["items"] = views
+    result["held_cents"] = sum(int(str(view["amount_cents"])) for view in views)
+    result["returnable_cents"] = sum(int(str(view["returnable_cents"])) for view in views)
+    return result
