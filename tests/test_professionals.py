@@ -62,3 +62,31 @@ def test_list_filter_sort_and_page(yard_store: Store) -> None:
         health.list_professionals(yard_store, page=Page(), sort="email")
     with pytest.raises(NotFoundError):
         health.get_professional(yard_store, "PRO-ZZZZZZ")
+
+
+def test_update_and_archive_professional(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    ref = str(pro["ref"])
+    updated = health.update_professional(
+        yard_store, actor="jo", ref=ref, phone="+441234567890"
+    )
+    assert updated["phone"] == "+441234567890"
+    assert updated["name"] == pro["name"]
+    with pytest.raises(ValidationError, match="at least one"):
+        health.update_professional(yard_store, actor="jo", ref=ref)
+    with pytest.raises(ValidationError, match="name"):
+        health.update_professional(yard_store, actor="jo", ref=ref, name=" ")
+    archived = health.archive_professional(yard_store, actor="jo", ref=ref)
+    assert archived["status"] == "archived"
+    with pytest.raises(ConflictError, match="archived -> archived"):
+        health.archive_professional(yard_store, actor="jo", ref=ref)
+    with pytest.raises(ConflictError, match="archived"):
+        health.update_professional(yard_store, actor="jo", ref=ref, name="New")
+    rows = yard_store.query(
+        "SELECT action FROM audit_log WHERE entity_type = 'professional' ORDER BY id"
+    )
+    assert [row["action"] for row in rows] == [
+        "professional.add",
+        "professional.update",
+        "professional.archive",
+    ]
