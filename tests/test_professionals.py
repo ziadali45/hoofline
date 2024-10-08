@@ -34,3 +34,31 @@ def test_add_rejects_blank_actor_and_bad_contact(yard_store: Store) -> None:
         make_pro(yard_store, email="pat@nodot")
     with pytest.raises(ValidationError, match="kind"):
         make_pro(yard_store, kind="groom")
+
+
+def test_duplicate_email_and_name_practice_conflict(yard_store: Store) -> None:
+    make_pro(yard_store, practice="Hoof Co", email="pat@example.com")
+    with pytest.raises(ConflictError, match="email"):
+        make_pro(yard_store, "Other Pat", email="PAT@example.com")
+    with pytest.raises(ConflictError, match="name and practice"):
+        make_pro(yard_store, practice="Hoof Co")
+    # Same name at a different practice is a different professional.
+    other = make_pro(yard_store, practice="Other Co")
+    assert other["practice"] == "Other Co"
+
+
+def test_list_filter_sort_and_page(yard_store: Store) -> None:
+    make_pro(yard_store, "Zoe Vet", kind="vet")
+    make_pro(yard_store, "Amy Farrier")
+    make_pro(yard_store, "Ben Dentist", kind="dentist")
+    page = health.list_professionals(yard_store, page=Page(limit=2), sort="name")
+    assert page["total"] == 3 and page["has_more"] is True
+    items = page["items"]
+    assert isinstance(items, list)
+    assert [item["name"] for item in items] == ["Amy Farrier", "Ben Dentist"]
+    vets = health.list_professionals(yard_store, page=Page(), kind="vet")
+    assert vets["total"] == 1
+    with pytest.raises(ValidationError, match="sort"):
+        health.list_professionals(yard_store, page=Page(), sort="email")
+    with pytest.raises(NotFoundError):
+        health.get_professional(yard_store, "PRO-ZZZZZZ")
