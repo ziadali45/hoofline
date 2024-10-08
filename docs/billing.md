@@ -101,3 +101,32 @@ payment and the excess becomes a credit note for the owner.
 Bouncing a cleared payment reopens the balance it settled and the
 invoice status is re-derived (paid back to part_paid/issued, or
 overdue when past due).
+
+Credit notes are issued against a source invoice or standalone,
+then applied to open invoices of the same owner through allocation
+rows. Applying never exceeds the credit remainder or the invoice
+balance. Status stays `issued` while a remainder is unapplied and
+becomes `applied` exactly when the remainder reaches zero.
+
+## Statements, overdue, late fees, settings
+
+`billing statement --owner-id` lists every invoice (draft and void
+shown but excluded from money owed) and totals that sum exactly:
+balance is invoiced minus paid minus credited over open invoices,
+and net balance also subtracts unapplied credit.
+
+`billing overdue-sweep --as-of` stores `overdue` on open invoices
+past due with a balance; it is idempotent and the as-of date is
+explicit. `billing late-fees --as-of` drafts one late-fee invoice
+per overdue balance (never editing the original, never charging a
+late-fee invoice itself), idempotent per invoice per day. The bp
+and cap come from arguments or the `billing_late_fee_bp` /
+`billing_late_fee_cap_cents` settings; bp has no silent default.
+
+Settings are allow-listed (`billing_terms_days`,
+`billing_late_fee_bp`, `billing_late_fee_cap_cents`), set with
+`billing setting set KEY --value N --actor ...`, and shown with
+explicit `null` when unset. Billing feeds the `billing` health
+check (overdue money warns) and `metrics.billing` in the health
+report: outstanding/overdue cents, counts by status, credit
+remaining, and active price codes.
