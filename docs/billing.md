@@ -130,3 +130,41 @@ explicit `null` when unset. Billing feeds the `billing` health
 check (overdue money warns) and `metrics.billing` in the health
 report: outstanding/overdue cents, counts by status, credit
 remaining, and active price codes.
+
+## CLI
+
+Global flags come before the subcommand. Every command supports
+`--json`; text output mirrors the JSON fields exactly, with money
+in USD cents and quantities in x100 in both. Mutations require a
+non-blank `--actor`. List commands take `--limit/--offset/--sort`
+with an allow-list of sort fields.
+
+```bash
+hoofline --db yard.db billing setting set billing_terms_days \
+  --actor sam --value 14
+hoofline --db yard.db price set --actor sam --code FULL-LIVERY \
+  --description "Full livery" --unit-cents 45000 --tax-bp 1000 \
+  --effective-from 2027-01-01
+hoofline --db yard.db invoice generate --actor sam --owner-id 1 \
+  --contract-id 7 --period-start 2027-02-01 --period-end 2027-03-01 \
+  --price-code FULL-LIVERY
+hoofline --db yard.db invoice create --actor sam --owner-id 1 \
+  --period-start 2027-02-01 --period-end 2027-03-01 \
+  --line LIVERY:100:45000:1000:0:February
+hoofline --db yard.db invoice issue INV-XXXXXX --actor sam \
+  --issued-on 2027-02-01
+hoofline --db yard.db payment record INV-XXXXXX --actor sam \
+  --amount-cents 49500 --method transfer --received-on 2027-02-10
+hoofline --db yard.db billing statement --owner-id 1
+hoofline --db yard.db billing overdue-sweep --actor sam \
+  --as-of 2027-02-16
+hoofline --db yard.db billing late-fees --actor sam \
+  --as-of 2027-03-20 --bp 500
+```
+
+Manual invoice lines use
+`CODE:QTY_X100:UNIT_CENTS:TAX_BP:DISCOUNT_BP:DESCRIPTION`.
+`payment record --to-credit` sends overpayment excess to a credit
+note; `credit apply CRN-XXXXXX INV-XXXXXX --amount-cents N
+--applied-on DATE` allocates credit. Exit codes: validation 2,
+not found 3, conflict 4.
