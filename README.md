@@ -24,7 +24,8 @@ named actor and written to an append-only audit chain.
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
-and turnout (migrations 20-24), and feed stock (migrations 35-39).
+and turnout (migrations 20-24), pricing and billing (migrations
+30-34), and feed stock (migrations 35-39).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -47,8 +48,16 @@ Feed: stock items and a signed movement ledger that can never go
 negative, weighted average cost in USD cents, per-horse feed plans
 with idempotent daily issue, stock counts with variance adjustments,
 reorder lists, and stock health/metrics. See
-[docs/feed-stock.md](docs/feed-stock.md). Remaining domain modules
-land in later slices on this base.
+[docs/feed-stock.md](docs/feed-stock.md).
+
+Billing: versioned price list, invoices with exact integer-cent
+line arithmetic (qty x100, discount/tax bp, half-up rounding),
+idempotent monthly livery generation prorated per calendar month,
+payments with overpayment-to-credit and bounce reopening, credit
+notes with allocations, owner statements, overdue sweep, and late
+fees as their own invoices. See [docs/billing.md](docs/billing.md);
+`contract_id` there is a plain integer with no foreign key yet.
+Remaining domain modules land in later slices on this base.
 
 ## Quick start
 
