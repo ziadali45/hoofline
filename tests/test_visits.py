@@ -34,3 +34,36 @@ def test_schedule_visit_computes_end(yard_store: Store) -> None:
     assert visit["ends_at"] == "2026-03-01T10:00:00Z"
     assert visit["status"] == "scheduled"
     assert visit["billing_status"] == "not_billed"
+
+
+def test_overlap_horse_and_professional_touching_ok(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    other = make_pro(yard_store, "Vera", "vet")
+    schedule(yard_store, pro)
+    # Same horse, different professional, overlapping: conflict.
+    with pytest.raises(ConflictError, match="horse"):
+        schedule(yard_store, other, scheduled_at="2026-03-01T09:30:00Z")
+    # Same professional, different horse, overlapping: conflict.
+    with pytest.raises(ConflictError, match="professional"):
+        schedule(yard_store, pro, horse_id=8, scheduled_at="2026-03-01T09:59:00Z")
+    # Touching endpoint [10:00, 11:00) does not conflict.
+    touching = schedule(yard_store, pro, scheduled_at="2026-03-01T10:00:00Z")
+    assert touching["scheduled_at"] == "2026-03-01T10:00:00Z"
+    # Cancelled visits free the slot.
+    health.cancel_visit(yard_store, actor="jo", ref=str(touching["ref"]), reason="off")
+    again = schedule(yard_store, pro, scheduled_at="2026-03-01T10:00:00Z")
+    assert again["status"] == "scheduled"
+
+
+def test_schedule_validation(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    with pytest.raises(ValidationError, match="duration_min"):
+        schedule(yard_store, pro, duration_min=0)
+    with pytest.raises(ValidationError, match="duration_min"):
+        schedule(yard_store, pro, duration_min=1441)
+    with pytest.raises(ValidationError, match="horse_id"):
+        schedule(yard_store, pro, horse_id=0)
+    with pytest.raises(ValidationError, match="kind"):
+        schedule(yard_store, pro, kind="checkup")
+    with pytest.raises(ValidationError, match="timezone"):
+        schedule(yard_store, pro, scheduled_at="2026-03-01T09:00:00")
