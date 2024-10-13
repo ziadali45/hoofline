@@ -103,7 +103,8 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19, yard 20-24, feed 35-39)
+                    10-14, horses 15-19, yard 20-24, billing
+                    30-34, feed 35-39)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -126,6 +127,18 @@ src/hoofline/
   stock_counts.py   stock counts and metrics
   feed.py           facade re-exporting the stock surface
   feed_cli.py       stock and feed CLI commands
+  billing_common.py shared billing arithmetic and helpers (30-34)
+  pricing.py        versioned price list
+  invoices.py       invoice/line creation and totals
+  invoice_queries.py invoice list/show read paths
+  invoice_lifecycle.py invoice issue and void
+  billing_generate.py monthly livery generation, proration
+  payments.py       payment record/clear/bounce allocation
+  credits.py        credit notes and allocations
+  billing_report.py statement, overdue, late fees, metrics
+  billing.py        facade re-exporting the billing surface
+  billing_cli.py    price/invoice/payment/credit/billing parsers
+  billing_handlers.py billing command handlers
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -134,9 +147,9 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (livery, visits, lessons, rotas,
-transport, competitions, tack, billing, reports) land as services
-above this foundation, each with its own migration block.
+Remaining domain modules (livery contracts, visits, lessons, rotas,
+transport, competitions, tack, reports) land as services above this
+foundation, each with its own migration block.
 
 ## Development
 
