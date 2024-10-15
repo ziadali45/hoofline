@@ -132,3 +132,32 @@ def test_complete_with_billing_and_next_due(yard_store: Store) -> None:
     assert done["next_due_on"] == "2026-04-12"
     with pytest.raises(ConflictError, match="completed to cancelled"):
         health.cancel_visit(yard_store, actor="jo", ref=ref, reason="late")
+
+
+def test_complete_validation_paths(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    ref = confirmed_visit(yard_store, pro)
+    base: dict[str, object] = {"actor": "jo", "ref": ref, "findings": "ok"}
+    with pytest.raises(ValidationError, match="cost_cents"):
+        health.complete_visit(yard_store, cost_cents=-1, **base)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="bill-owner-id"):
+        health.complete_visit(yard_store, cost_cents=100, bill=True, **base)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="needs --bill"):
+        health.complete_visit(yard_store, cost_cents=100, bill_owner_id=3, **base)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="disagrees"):
+        health.complete_visit(
+            yard_store, cost_cents=100, completed_at="2026-03-01T10:00:00Z",
+            interval_days=42, next_due_on="2026-04-13", **base,  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValidationError, match="before scheduled_at"):
+        health.complete_visit(
+            yard_store, cost_cents=100, completed_at="2026-03-01T08:00:00Z",
+            **base,  # type: ignore[arg-type]
+        )
+    # Zero cost is explicit and valid; no bill means not_billed.
+    done = health.complete_visit(
+        yard_store, cost_cents=0, completed_at="2026-03-01T10:00:00Z",
+        next_due_on="2026-04-12", **base,  # type: ignore[arg-type]
+    )
+    assert done["cost_cents"] == 0 and done["billed_cents"] is None
+    assert done["next_due_on"] == "2026-04-12"
