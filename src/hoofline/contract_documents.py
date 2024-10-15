@@ -88,3 +88,46 @@ def record_document(
         view = _document_view(_fetch_document(conn, int(cursor.lastrowid or 0)), ref)
         cc.audit_contract(conn, who, "contract.document.record", contract, view, stamp)
     return view
+
+
+def void_document(
+    store: Store, *, actor: str, document_id: int, reason: str
+) -> dict[str, object]:
+    """Void a recorded document with a reason; the row stays."""
+    who = require_actor(actor)
+    clean_reason = require_text(reason, "reason")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        document = _fetch_document(conn, document_id)
+        if str(document["status"]) != "recorded":
+            raise ConflictError(
+                f"document is already {document['status']}", detail=str(document_id)
+            )
+        conn.execute(
+            "UPDATE contract_documents SET status = 'void', void_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_reason, stamp, who, document["id"]),
+        )
+        row = conn.execute(
+            "SELECT ref FROM contracts WHERE id = ?", (document["contract_id"],)
+        ).fetchone()
+        ref = str(row[0]) if row else ""
+        contract = cc.fetch_contract(conn, ref)
+        view = _document_view(_fetch_document(conn, document_id), ref)
+        cc.audit_contract(conn, who, "contract.document.void", contract, view, stamp)
+    return view
+
+
+def list_documents(
+    store: Store, *, ref: str, page: Page, sort: str = "id", status: str | None = None
+) -> dict[str, object]:
+    """Bounded documents for one contract."""
+    contract = cc.fetch_contract(store.conn, ref)
+    result = cc.list_child(
+        store, "contract_documents", int(str(contract["id"])),
+        page=page, sort=sort, status=status,
+    )
+    items = result["items"]
+    assert isinstance(items, list)
+    result["items"] = [_document_view(item, ref) for item in items]
+    return result
