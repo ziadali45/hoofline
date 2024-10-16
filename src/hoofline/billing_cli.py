@@ -72,7 +72,9 @@ def _invoice_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     create.add_argument("--period-end", required=True)
     create.add_argument("--terms-days", type=int)
     create.add_argument(
-        "--line", action="append", required=True,
+        "--line",
+        action="append",
+        required=True,
         help="CODE:QTY_X100:UNIT_CENTS:TAX_BP:DISCOUNT_BP:DESCRIPTION",
     )
     show = commands.add_parser("show", help="show one invoice with lines")
@@ -126,8 +128,9 @@ def _payment_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     record.add_argument("--amount-cents", type=int, required=True)
     record.add_argument("--method", required=True, choices=PAYMENT_METHODS)
     record.add_argument("--received-on", required=True)
-    record.add_argument("--to-credit", action="store_true",
-                        help="send any overpayment excess to a credit note")
+    record.add_argument(
+        "--to-credit", action="store_true", help="send any overpayment excess to a credit note"
+    )
     show = commands.add_parser("show", help="show one payment")
     show.add_argument("ref")
     listing = commands.add_parser("list", help="list payments")
