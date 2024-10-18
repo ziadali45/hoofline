@@ -76,3 +76,31 @@ def test_record_dose_advances_from_given_date(yard_store: Store) -> None:
             yard_store, actor="jo", horse_id=7, vaccine="rabies",
             given_on="2026-03-11", batch="B-1", given_by="Dr Vera",
         )
+
+
+def test_worming_dose_and_weight(yard_store: Store) -> None:
+    health.set_worm_programme(
+        yard_store, actor="jo", horse_id=7, product="ivermectin",
+        interval_days=84, last_on="2026-01-01",
+    )
+    result = health.record_worming(
+        yard_store, actor="jo", horse_id=7, product="ivermectin",
+        given_on="2026-03-26", dose_mg=6000, weight_kg_x10=5000,
+    )
+    record = result["record"]
+    assert isinstance(record, dict)
+    # 6000 mg / 500.0 kg = 12.00 mg/kg -> x100 = 1200.
+    assert record["dose_mg_per_kg_x100"] == 1200
+    programme = result["programme"]
+    assert isinstance(programme, dict)
+    assert programme["next_due_on"] == "2026-06-18"
+    with pytest.raises(ValidationError, match="dose_mg"):
+        health.record_worming(
+            yard_store, actor="jo", horse_id=7, product="ivermectin",
+            given_on="2026-06-18", dose_mg=0, weight_kg_x10=5000,
+        )
+    with pytest.raises(ValidationError, match="weight_kg_x10"):
+        health.record_worming(
+            yard_store, actor="jo", horse_id=7, product="ivermectin",
+            given_on="2026-06-18", dose_mg=6000, weight_kg_x10=100,
+        )
