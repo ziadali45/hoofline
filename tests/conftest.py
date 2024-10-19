@@ -88,51 +88,43 @@ def run_cli(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
 
 
 def lesson_cli_seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
+    """CLI-seeded yard: owner, horse, instructor, PRIVATE type refs."""
     db = str(tmp_path / "yard.db")
     run_cli(capsys, db, "init", "--actor", "jo")
     owner = run_cli(
         capsys,
         db,
-        "owner",
-        "add",
-        "--actor",
-        "jo",
-        "--kind",
-        "person",
+        *["owner", "add", "--actor", "jo", "--kind", "person"],
         "--display-name",
         "Sam Reed",
         "--status",
         "active",
     )
-    horse = run_cli(
-        capsys,
-        db,
+    horse_argv = [
         "horse",
         "add",
-        "--actor",
-        "jo",
-        "--name",
-        "Amber",
-        "--breed",
-        "Arabian",
-        "--sex",
-        "mare",
-        "--birth-date",
-        "2020-05-01",
-        "--colour",
-        "bay",
-        "--height-cm",
-        "152",
         "--status",
         "resident",
-    )
+        "--height-cm",
+        "152",
+        "--colour",
+        "bay",
+        "--birth-date",
+        "2020-05-01",
+        "--sex",
+        "mare",
+        "--breed",
+        "Arabian",
+        "--name",
+        "Amber",
+        "--actor",
+        "jo",
+    ]
+    horse = run_cli(capsys, db, *horse_argv)
     instructor = run_cli(
         capsys,
         db,
-        "instructor",
-        "add",
-        "--actor",
-        "jo",
+        *["instructor", "add", "--actor", "jo"],
         "--name",
         "Pat Lane",
         "--qualifications",
@@ -143,13 +135,7 @@ def lesson_cli_seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tup
     run_cli(
         capsys,
         db,
-        "lesson",
-        "type",
-        "set",
-        "--actor",
-        "jo",
-        "--code",
-        "PRIVATE",
+        *["lesson", "type", "set", "--actor", "jo", "--code", "PRIVATE"],
         "--name",
         "Private lesson",
         "--duration-min",
@@ -163,3 +149,20 @@ def lesson_cli_seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tup
     )
     refs = {"owner": owner["ref"], "horse": horse["ref"], "instructor": instructor["ref"]}
     return db, refs
+
+
+def book_cli(
+    capsys: pytest.CaptureFixture[str],
+    db: str,
+    refs: dict,
+    *,
+    starts_at: str = "2027-01-10T10:00:00Z",
+    rider: str | None = None,
+    package: str | None = None,
+) -> dict:
+    argv = ["lesson", "book", "--actor", "jo", "--type", "PRIVATE"]
+    argv += ["--instructor", refs["instructor"], "--starts-at", starts_at]
+    argv += ["--rider", rider or f"{refs['owner']}:Sam Reed"]
+    if package is not None:
+        argv += ["--package", package]
+    return run_cli(capsys, db, *argv)

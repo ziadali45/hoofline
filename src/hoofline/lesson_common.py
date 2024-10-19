@@ -18,8 +18,8 @@ from datetime import datetime, timedelta, timezone
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, require_sort, utc_now_iso
-from hoofline.stock import round_half_up_div
-from hoofline.store import Store, append_audit
+from hoofline.stock import _audit, round_half_up_div
+from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_datetime,
     require_text,
@@ -56,15 +56,7 @@ def audit(
     detail: dict[str, object],
     stamp: str,
 ) -> None:
-    append_audit(
-        conn,
-        actor=actor,
-        action=action,
-        entity_type="lesson",
-        entity_id=entity_id,
-        detail=detail,
-        at=stamp,
-    )
+    _audit(conn, actor, action, "lesson", entity_id, detail, stamp)
 
 
 def check_transition(
