@@ -104,3 +104,38 @@ def test_worming_dose_and_weight(yard_store: Store) -> None:
             yard_store, actor="jo", horse_id=7, product="ivermectin",
             given_on="2026-06-18", dose_mg=6000, weight_kg_x10=100,
         )
+
+
+def test_due_window_boundary_inclusive_and_overdue(yard_store: Store) -> None:
+    set_vacc(yard_store, interval_days=30, last_on="2026-02-01")  # due 2026-03-03
+    set_vacc(yard_store, vaccine="tetanus", interval_days=30,
+             last_on="2026-02-02")  # due 2026-03-04
+    health.set_worm_programme(
+        yard_store, actor="jo", horse_id=7, product="ivermectin",
+        interval_days=84, last_on="2025-12-01",  # due 2026-02-23, overdue
+    )
+    # Window 14 from 2026-02-17 reaches 2026-03-03 inclusive, not 03-04.
+    due = health.vacc_due(yard_store, today="2026-02-17", window_days=14)
+    assert [item["vaccine"] for item in due] == ["flu"]
+    assert due[0]["days_until_due"] == 14 and due[0]["overdue"] is False
+    worm_due = health.worm_due(yard_store, today="2026-03-01", window_days=14)
+    assert len(worm_due) == 1 and worm_due[0]["overdue"] is True
+    assert worm_due[0]["days_until_due"] == -6
+    with pytest.raises(ValidationError, match="window_days"):
+        health.vacc_due(yard_store, today="2026-03-01", window_days=-1)
+
+
+def test_archive_programme_blocks_record_and_reset(yard_store: Store) -> None:
+    set_vacc(yard_store)
+    archived = health.archive_vacc_programme(
+        yard_store, actor="jo", horse_id=7, vaccine="flu"
+    )
+    assert archived["status"] == "archived"
+    assert health.vacc_due(yard_store, today="2026-03-01", window_days=365) == []
+    with pytest.raises(ConflictError, match="archived"):
+        health.record_vaccination(
+            yard_store, actor="jo", horse_id=7, vaccine="flu",
+            given_on="2026-03-01", batch="B-1", given_by="Dr Vera",
+        )
+    with pytest.raises(ConflictError, match="archived"):
+        set_vacc(yard_store, last_on="2026-03-01")
