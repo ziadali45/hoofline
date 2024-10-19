@@ -5,28 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from conftest import lesson_cli_seeded, run_cli
+from conftest import book_cli, lesson_cli_seeded, run_cli
 from hoofline.cli import main
 
 
 def test_cli_book_complete_pay_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db, refs = lesson_cli_seeded(capsys, tmp_path)
-    booked = run_cli(
-        capsys,
-        db,
-        "lesson",
-        "book",
-        "--actor",
-        "jo",
-        "--type",
-        "PRIVATE",
-        "--instructor",
-        refs["instructor"],
-        "--starts-at",
-        "2027-01-10T10:00:00Z",
-        "--rider",
-        f"{refs['owner']}:Sam Reed:{refs['horse']}",
-    )
+    booked = book_cli(capsys, db, refs, rider=f"{refs['owner']}:Sam Reed:{refs['horse']}")
     assert booked["status"] == "booked"
     assert booked["total_cents"] == 6600
     completed = run_cli(capsys, db, "lesson", "complete", booked["ref"], "--actor", "jo")
@@ -71,24 +56,7 @@ def test_cli_package_credit_cancel_refund(
         "20000",
     )
     assert package["credits_remaining"] == 4
-    booked = run_cli(
-        capsys,
-        db,
-        "lesson",
-        "book",
-        "--actor",
-        "jo",
-        "--type",
-        "PRIVATE",
-        "--instructor",
-        refs["instructor"],
-        "--starts-at",
-        "2099-01-10T10:00:00Z",
-        "--rider",
-        f"{refs['owner']}:Sam Reed",
-        "--package",
-        package["ref"],
-    )
+    booked = book_cli(capsys, db, refs, starts_at="2099-01-10T10:00:00Z", package=package["ref"])
     assert booked["credit_state"] == "reserved"
     cancelled = run_cli(
         capsys,
@@ -142,25 +110,9 @@ def test_cli_text_mirrors_json_and_errors(
     assert code == 2
     capsys.readouterr()
     # Malformed rider spec is a validation error, exit 2.
-    code = main(
-        [
-            "--db",
-            db,
-            "--json",
-            "lesson",
-            "book",
-            "--actor",
-            "jo",
-            "--type",
-            "PRIVATE",
-            "--instructor",
-            refs["instructor"],
-            "--starts-at",
-            "2027-01-10T10:00:00Z",
-            "--rider",
-            "nonsense",
-        ]
-    )
+    argv = ["--db", db, "--json", *["lesson", "book", "--actor", "jo", "--type", "PRIVATE"]]
+    argv += ["--instructor", refs["instructor"], "--starts-at", "2027-01-10T10:00:00Z"]
+    code = main([*argv, "--rider", "nonsense"])
     assert code == 2
 
 
@@ -169,31 +121,11 @@ def test_cli_remaining_commands(capsys: pytest.CaptureFixture[str], tmp_path: Pa
     assert run_cli(capsys, db, "instructor", "list")["total"] == 1
     assert run_cli(capsys, db, "lesson", "type", "list")["total"] == 1
     assert run_cli(capsys, db, "lesson", "type", "show", "PRIVATE")["duration_min"] == 60
-    booked = run_cli(
-        capsys,
-        db,
-        "lesson",
-        "book",
-        "--actor",
-        "jo",
-        "--type",
-        "PRIVATE",
-        "--instructor",
-        refs["instructor"],
-        "--starts-at",
-        "2027-01-10T10:00:00Z",
-        "--rider",
-        f"{refs['owner']}:Sam Reed",
-    )
+    booked = book_cli(capsys, db, refs)
     owner2 = run_cli(
         capsys,
         db,
-        "owner",
-        "add",
-        "--actor",
-        "jo",
-        "--kind",
-        "person",
+        *["owner", "add", "--actor", "jo", "--kind", "person"],
         "--display-name",
         "Alex Kim",
         "--status",
