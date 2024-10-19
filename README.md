@@ -138,7 +138,8 @@ src/hoofline/
   billing_report.py statement, overdue, late fees, metrics
   billing.py        facade re-exporting the billing surface
   billing_cli.py    price/invoice/payment/credit/billing parsers
-  billing_handlers.py billing command handlers
+  billing_handlers.py price/invoice handlers and dispatch
+  billing_report_handlers.py payment/credit/report handlers
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
