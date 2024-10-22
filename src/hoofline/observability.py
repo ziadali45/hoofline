@@ -123,8 +123,7 @@ class Metrics:
         with self._lock:
             counters = dict(sorted(self._counters.items()))
             durations: dict[str, dict[str, object]] = {
-                name: {"count": len(s), "total_ms": round(sum(s), 3),
-                       "max_ms": round(max(s), 3)}
+                name: {"count": len(s), "total_ms": round(sum(s), 3), "max_ms": round(max(s), 3)}
                 for name, s in sorted(self._durations.items())
             }
         return counters, durations
@@ -272,10 +271,14 @@ def check_billing(store: Store) -> Check:
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     named_checks = (
-        ("database", check_database), ("schema", check_schema),
-        ("owners", check_owners), ("horses", check_horses),
-        ("disk", check_disk), ("yard", check_yard),
-        ("stock", check_stock), ("billing", check_billing),
+        ("database", check_database),
+        ("schema", check_schema),
+        ("owners", check_owners),
+        ("horses", check_horses),
+        ("disk", check_disk),
+        ("yard", check_yard),
+        ("stock", check_stock),
+        ("billing", check_billing),
     )
     checks = [_run_check(name, lambda fn=fn: fn(store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -295,6 +298,10 @@ def health_report(store: Store) -> dict[str, object]:
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"],
-                    "stock": stock, "billing": billing},
+        "metrics": {
+            "counters": counters,
+            "durations": horse["durations"],
+            "stock": stock,
+            "billing": billing,
+        },
     }
