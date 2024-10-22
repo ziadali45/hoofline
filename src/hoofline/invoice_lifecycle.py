@@ -50,9 +50,10 @@ def issue_invoice(
             )
         stored_terms = row["terms_days"]
         terms = resolve_terms_days(
-            conn, terms_days if terms_days is not None else (
-                int(str(stored_terms)) if stored_terms is not None else None
-            ),
+            conn,
+            terms_days
+            if terms_days is not None
+            else (int(str(stored_terms)) if stored_terms is not None else None),
         )
         due = due_date(issued, terms)
         conn.execute(
@@ -61,9 +62,17 @@ def issue_invoice(
             (issued, due, terms, stamp, who, row["id"]),
         )
         audit(
-            conn, who, "invoice.issue", "invoice", invoice_ref,
-            {"issued_on": issued, "due_on": due, "terms_days": terms,
-             "total_cents": row["total_cents"]},
+            conn,
+            who,
+            "invoice.issue",
+            "invoice",
+            invoice_ref,
+            {
+                "issued_on": issued,
+                "due_on": due,
+                "terms_days": terms,
+                "total_cents": row["total_cents"],
+            },
             stamp,
         )
         return view_conn(conn, invoice_row(conn, invoice_ref))
@@ -100,15 +109,24 @@ def void_invoice(
             balance = balance_of(row)
             if balance > 0:
                 credit = insert_credit_conn(
-                    conn, actor=who, owner_id=int(str(row["owner_id"])),
-                    invoice_id=int(str(row["id"])), amount_cents=balance,
+                    conn,
+                    actor=who,
+                    owner_id=int(str(row["owner_id"])),
+                    invoice_id=int(str(row["id"])),
+                    amount_cents=balance,
                     reason=f"void {invoice_ref}: {clean_reason}",
-                    issued_on=void_day, stamp=stamp,
+                    issued_on=void_day,
+                    stamp=stamp,
                 )
                 credit_ref = str(credit["ref"])
                 apply_credit_conn(
-                    conn, actor=who, credit=credit, invoice=row,
-                    amount_cents=balance, applied_on=void_day, stamp=stamp,
+                    conn,
+                    actor=who,
+                    credit=credit,
+                    invoice=row,
+                    amount_cents=balance,
+                    applied_on=void_day,
+                    stamp=stamp,
                 )
         conn.execute(
             "UPDATE invoices SET status = 'void', void_reason = ?,"
@@ -116,7 +134,12 @@ def void_invoice(
             (clean_reason, stamp, who, row["id"]),
         )
         audit(
-            conn, who, "invoice.void", "invoice", invoice_ref,
-            {"reason": clean_reason, "credit_ref": credit_ref}, stamp,
+            conn,
+            who,
+            "invoice.void",
+            "invoice",
+            invoice_ref,
+            {"reason": clean_reason, "credit_ref": credit_ref},
+            stamp,
         )
         return view_conn(conn, invoice_row(conn, invoice_ref))
