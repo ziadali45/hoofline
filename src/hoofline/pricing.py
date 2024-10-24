@@ -78,16 +78,19 @@ def set_price(
         )
         assert cur.lastrowid is not None
         audit(
-            conn, who, "price.set", "price", clean,
-            {"unit_cents": unit, "tax_bp": tax, "effective_from": effective}, stamp,
+            conn,
+            who,
+            "price.set",
+            "price",
+            clean,
+            {"unit_cents": unit, "tax_bp": tax, "effective_from": effective},
+            stamp,
         )
         row = _price_row(conn, int(cur.lastrowid))
     return price_view(row)
 
 
-def price_at_conn(
-    conn: sqlite3.Connection, code: str, on_date: str
-) -> dict[str, object]:
+def price_at_conn(conn: sqlite3.Connection, code: str, on_date: str) -> dict[str, object]:
     """Price in force on a date, inside a caller's transaction."""
     clean = clean_code(code)
     day = parse_iso_date(on_date, "on_date")
@@ -127,8 +130,7 @@ def deactivate_price(
             "UPDATE price_list SET active = 0, updated_at = ?, updated_by = ? WHERE id = ?",
             (stamp, who, int(row["id"])),
         )
-        audit(conn, who, "price.deactivate", "price", clean,
-              {"effective_from": effective}, stamp)
+        audit(conn, who, "price.deactivate", "price", clean, {"effective_from": effective}, stamp)
         updated = _price_row(conn, int(row["id"]))
     return price_view(updated)
 
