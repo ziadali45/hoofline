@@ -390,8 +390,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "discount_cents INTEGER NOT NULL DEFAULT 0, "
             "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
             "amount_cents INTEGER NOT NULL, tax_cents INTEGER NOT NULL, "
-            "contract_id INTEGER CHECK (contract_id IS NULL OR contract_id > 0), "
-            + _META,
+            "contract_id INTEGER CHECK (contract_id IS NULL OR contract_id > 0), " + _META,
             "CREATE INDEX idx_invoice_lines_invoice ON invoice_lines (invoice_id, id)",
             "CREATE INDEX idx_invoice_lines_code ON invoice_lines (code, invoice_id)",
         ),
@@ -443,8 +442,7 @@ MIGRATIONS: tuple[Migration, ...] = (
                 "applied_on TEXT NOT NULL, actor TEXT NOT NULL, "
                 "created_at TEXT NOT NULL",
                 "CREATE INDEX idx_credit_alloc_credit ON credit_allocations (credit_id, id)",
-                "CREATE INDEX idx_credit_alloc_invoice "
-                "ON credit_allocations (invoice_id, id)",
+                "CREATE INDEX idx_credit_alloc_invoice ON credit_allocations (invoice_id, id)",
             ),
         ),
     ),
