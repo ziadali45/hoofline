@@ -13,8 +13,11 @@ from hoofline.store import Store
 
 def _issued(store: Store, owner_id: int, total_cents: int = 10000) -> dict[str, object]:
     draft = billing.create_invoice(
-        store, actor="jo", owner_id=owner_id,
-        period_start="2027-02-01", period_end="2027-03-01",
+        store,
+        actor="jo",
+        owner_id=owner_id,
+        period_start="2027-02-01",
+        period_end="2027-03-01",
         lines=[billing.LineInput("LIVERY", "Livery", 100, total_cents)],
         terms_days=14,
     )
@@ -25,8 +28,11 @@ def _issued(store: Store, owner_id: int, total_cents: int = 10000) -> dict[str, 
 
 def _pay(store: Store, ref: str, amount: int, **over: object) -> dict[str, object]:
     args: dict[str, object] = {
-        "actor": "jo", "invoice_ref": ref, "amount_cents": amount,
-        "method": "transfer", "received_on": "2027-02-05",
+        "actor": "jo",
+        "invoice_ref": ref,
+        "amount_cents": amount,
+        "method": "transfer",
+        "received_on": "2027-02-05",
     }
     args.update(over)
     return billing.record_payment(store, **args)  # type: ignore[arg-type]
@@ -73,8 +79,11 @@ def test_payment_validation_and_draft_guard(yard_store: Store) -> None:
     owner = make_owner(yard_store)
     owner_id = int(str(owner["id"]))
     draft = billing.create_invoice(
-        yard_store, actor="jo", owner_id=owner_id,
-        period_start="2027-02-01", period_end="2027-03-01",
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        period_start="2027-02-01",
+        period_end="2027-03-01",
         lines=[billing.LineInput("LIVERY", "Livery", 100, 10000)],
     )
     with pytest.raises(ConflictError):
@@ -101,29 +110,31 @@ def test_clear_and_bounce_reopens_balance(yard_store: Store) -> None:
     pay_ref = str(payment["ref"])
     with pytest.raises(ConflictError):
         billing.bounce_payment(
-            yard_store, actor="jo", payment_ref=pay_ref,
-            bounced_on="2027-02-07", reason="not cleared yet",
+            yard_store,
+            actor="jo",
+            payment_ref=pay_ref,
+            bounced_on="2027-02-07",
+            reason="not cleared yet",
         )
     with pytest.raises(ConflictError):
-        billing.clear_payment(
-            yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-04"
-        )
+        billing.clear_payment(yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-04")
     cleared = billing.clear_payment(
         yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-07"
     )
     assert cleared["status"] == "cleared"
     bounced = billing.bounce_payment(
-        yard_store, actor="jo", payment_ref=pay_ref,
-        bounced_on="2027-02-20", reason="insufficient funds",
+        yard_store,
+        actor="jo",
+        payment_ref=pay_ref,
+        bounced_on="2027-02-20",
+        reason="insufficient funds",
     )
     assert bounced["status"] == "bounced"
     reopened = billing.get_invoice(yard_store, ref)
     assert reopened["paid_cents"] == 0 and reopened["balance_cents"] == 10000
     assert reopened["status"] == "overdue"  # due 2027-02-15, bounced after
     with pytest.raises(ConflictError):
-        billing.clear_payment(
-            yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-21"
-        )
+        billing.clear_payment(yard_store, actor="jo", payment_ref=pay_ref, cleared_on="2027-02-21")
 
 
 def test_credit_issue_apply_partial_then_full(yard_store: Store) -> None:
@@ -132,21 +143,33 @@ def test_credit_issue_apply_partial_then_full(yard_store: Store) -> None:
     invoice = _issued(yard_store, owner_id)
     ref = str(invoice["ref"])
     credit = billing.issue_credit(
-        yard_store, actor="jo", owner_id=owner_id, amount_cents=6000,
-        reason="goodwill", issued_on="2027-02-03",
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        amount_cents=6000,
+        reason="goodwill",
+        issued_on="2027-02-03",
     )
     credit_ref = str(credit["ref"])
     applied = billing.apply_credit(
-        yard_store, actor="jo", credit_ref=credit_ref, invoice_ref=ref,
-        amount_cents=2500, applied_on="2027-02-04",
+        yard_store,
+        actor="jo",
+        credit_ref=credit_ref,
+        invoice_ref=ref,
+        amount_cents=2500,
+        applied_on="2027-02-04",
     )
     assert applied["status"] == "issued" and applied["remaining_cents"] == 3500
     after = billing.get_invoice(yard_store, ref)
     assert after["credited_cents"] == 2500 and after["balance_cents"] == 7500
     assert after["status"] == "part_paid"
     applied2 = billing.apply_credit(
-        yard_store, actor="jo", credit_ref=credit_ref, invoice_ref=ref,
-        amount_cents=3500, applied_on="2027-02-05",
+        yard_store,
+        actor="jo",
+        credit_ref=credit_ref,
+        invoice_ref=ref,
+        amount_cents=3500,
+        applied_on="2027-02-05",
     )
     assert applied2["status"] == "applied" and applied2["remaining_cents"] == 0
     shown = billing.get_credit(yard_store, credit_ref)
@@ -162,42 +185,75 @@ def test_credit_guards(yard_store: Store) -> None:
     invoice = _issued(yard_store, owner_id)
     ref = str(invoice["ref"])
     credit = billing.issue_credit(
-        yard_store, actor="jo", owner_id=owner_id, amount_cents=5000,
-        reason="goodwill", issued_on="2027-02-03",
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        amount_cents=5000,
+        reason="goodwill",
+        issued_on="2027-02-03",
     )
     credit_ref = str(credit["ref"])
     with pytest.raises(ConflictError):  # more than the credit remainder
         billing.apply_credit(
-            yard_store, actor="jo", credit_ref=credit_ref, invoice_ref=ref,
-            amount_cents=5001, applied_on="2027-02-04",
+            yard_store,
+            actor="jo",
+            credit_ref=credit_ref,
+            invoice_ref=ref,
+            amount_cents=5001,
+            applied_on="2027-02-04",
         )
     big = billing.issue_credit(
-        yard_store, actor="jo", owner_id=owner_id, amount_cents=20000,
-        reason="big", issued_on="2027-02-03",
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        amount_cents=20000,
+        reason="big",
+        issued_on="2027-02-03",
     )
     with pytest.raises(ConflictError):  # more than the invoice balance
         billing.apply_credit(
-            yard_store, actor="jo", credit_ref=str(big["ref"]), invoice_ref=ref,
-            amount_cents=10001, applied_on="2027-02-04",
+            yard_store,
+            actor="jo",
+            credit_ref=str(big["ref"]),
+            invoice_ref=ref,
+            amount_cents=10001,
+            applied_on="2027-02-04",
         )
     foreign = billing.issue_credit(
-        yard_store, actor="jo", owner_id=other_id, amount_cents=100,
-        reason="other owner", issued_on="2027-02-03",
+        yard_store,
+        actor="jo",
+        owner_id=other_id,
+        amount_cents=100,
+        reason="other owner",
+        issued_on="2027-02-03",
     )
     with pytest.raises(ConflictError):  # owner mismatch
         billing.apply_credit(
-            yard_store, actor="jo", credit_ref=str(foreign["ref"]), invoice_ref=ref,
-            amount_cents=100, applied_on="2027-02-04",
+            yard_store,
+            actor="jo",
+            credit_ref=str(foreign["ref"]),
+            invoice_ref=ref,
+            amount_cents=100,
+            applied_on="2027-02-04",
         )
     with pytest.raises(ConflictError):  # source invoice of another owner
         billing.issue_credit(
-            yard_store, actor="jo", owner_id=other_id, amount_cents=100,
-            reason="wrong", issued_on="2027-02-03", invoice_ref=ref,
+            yard_store,
+            actor="jo",
+            owner_id=other_id,
+            amount_cents=100,
+            reason="wrong",
+            issued_on="2027-02-03",
+            invoice_ref=ref,
         )
     with pytest.raises(ValidationError):
         billing.issue_credit(
-            yard_store, actor="jo", owner_id=owner_id, amount_cents=0,
-            reason="zero", issued_on="2027-02-03",
+            yard_store,
+            actor="jo",
+            owner_id=owner_id,
+            amount_cents=0,
+            reason="zero",
+            issued_on="2027-02-03",
         )
 
 
@@ -209,16 +265,22 @@ def test_payment_and_credit_lists(yard_store: Store) -> None:
     _pay(yard_store, ref, 3000, method="cash")
     _pay(yard_store, ref, 2000, method="card", received_on="2027-02-06")
     assert billing.list_payments(yard_store, page=Page())["total"] == 2
-    assert billing.list_payments(
-        yard_store, page=Page(), invoice_ref=ref, method="cash")["total"] == 1
-    assert billing.list_payments(
-        yard_store, page=Page(), status="recorded")["total"] == 2
-    billing.issue_credit(
-        yard_store, actor="jo", owner_id=owner_id, amount_cents=500,
-        reason="goodwill", issued_on="2027-02-03",
+    assert (
+        billing.list_payments(yard_store, page=Page(), invoice_ref=ref, method="cash")["total"] == 1
     )
-    assert billing.list_credits(
-        yard_store, page=Page(), owner_id=owner_id, status="issued")["total"] == 1
+    assert billing.list_payments(yard_store, page=Page(), status="recorded")["total"] == 2
+    billing.issue_credit(
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        amount_cents=500,
+        reason="goodwill",
+        issued_on="2027-02-03",
+    )
+    assert (
+        billing.list_credits(yard_store, page=Page(), owner_id=owner_id, status="issued")["total"]
+        == 1
+    )
     with pytest.raises(ValidationError):
         billing.list_payments(yard_store, page=Page(), sort="method")
     with pytest.raises(NotFoundError):
