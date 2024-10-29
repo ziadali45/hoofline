@@ -130,6 +130,7 @@ src/hoofline/
   billing_common.py shared billing arithmetic and helpers (30-34)
   pricing.py        versioned price list
   invoices.py       invoice/line creation and totals
+  invoice_line_ops.py adding explicit/priced lines to drafts
   invoice_queries.py invoice list/show read paths
   invoice_lifecycle.py invoice issue and void
   billing_generate.py monthly livery generation, proration
