@@ -86,9 +86,7 @@ def test_lifecycle_transitions_are_explicit(yard_store: Store) -> None:
     ref = str(visit["ref"])
     # Completion requires confirmation first.
     with pytest.raises(ConflictError, match="scheduled to completed"):
-        health.complete_visit(
-            yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100
-        )
+        health.complete_visit(yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100)
     confirmed = health.confirm_visit(yard_store, actor="jo", ref=ref)
     assert confirmed["status"] == "confirmed"
     with pytest.raises(ConflictError, match="confirmed to no_show"):
@@ -96,9 +94,7 @@ def test_lifecycle_transitions_are_explicit(yard_store: Store) -> None:
     cancelled = health.cancel_visit(yard_store, actor="jo", ref=ref, reason="rain")
     assert cancelled["cancellation_reason"] == "rain"
     with pytest.raises(ConflictError, match="cancelled to completed"):
-        health.complete_visit(
-            yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100
-        )
+        health.complete_visit(yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100)
     with pytest.raises(ValidationError, match="reason"):
         health.cancel_visit(yard_store, actor="jo", ref=ref, reason=" ")
 
@@ -146,18 +142,27 @@ def test_complete_validation_paths(yard_store: Store) -> None:
         health.complete_visit(yard_store, cost_cents=100, bill_owner_id=3, **base)  # type: ignore[arg-type]
     with pytest.raises(ValidationError, match="disagrees"):
         health.complete_visit(
-            yard_store, cost_cents=100, completed_at="2026-03-01T10:00:00Z",
-            interval_days=42, next_due_on="2026-04-13", **base,  # type: ignore[arg-type]
+            yard_store,
+            cost_cents=100,
+            completed_at="2026-03-01T10:00:00Z",
+            interval_days=42,
+            next_due_on="2026-04-13",
+            **base,  # type: ignore[arg-type]
         )
     with pytest.raises(ValidationError, match="before scheduled_at"):
         health.complete_visit(
-            yard_store, cost_cents=100, completed_at="2026-03-01T08:00:00Z",
+            yard_store,
+            cost_cents=100,
+            completed_at="2026-03-01T08:00:00Z",
             **base,  # type: ignore[arg-type]
         )
     # Zero cost is explicit and valid; no bill means not_billed.
     done = health.complete_visit(
-        yard_store, cost_cents=0, completed_at="2026-03-01T10:00:00Z",
-        next_due_on="2026-04-12", **base,  # type: ignore[arg-type]
+        yard_store,
+        cost_cents=0,
+        completed_at="2026-03-01T10:00:00Z",
+        next_due_on="2026-04-12",
+        **base,  # type: ignore[arg-type]
     )
     assert done["cost_cents"] == 0 and done["billed_cents"] is None
     assert done["next_due_on"] == "2026-04-12"
@@ -184,8 +189,12 @@ def test_reschedule_links_replacement(yard_store: Store) -> None:
     schedule(yard_store, pro, horse_id=9, scheduled_at="2026-03-04T09:00:00Z")
     with pytest.raises(ConflictError, match="professional"):
         health.reschedule_visit(
-            yard_store, actor="jo", ref=str(moved["ref"]),
-            scheduled_at="2026-03-04T09:30:00Z", duration_min=60, reason="x",
+            yard_store,
+            actor="jo",
+            ref=str(moved["ref"]),
+            scheduled_at="2026-03-04T09:30:00Z",
+            duration_min=60,
+            reason="x",
         )
     assert health.get_visit(yard_store, str(moved["ref"]))["status"] == "scheduled"
 
@@ -193,12 +202,12 @@ def test_reschedule_links_replacement(yard_store: Store) -> None:
 def test_list_visits_filters(yard_store: Store) -> None:
     pro = make_pro(yard_store)
     schedule(yard_store, pro)
-    schedule(yard_store, pro, horse_id=8, scheduled_at="2026-03-01T11:00:00Z",
-             kind="emergency")
+    schedule(yard_store, pro, horse_id=8, scheduled_at="2026-03-01T11:00:00Z", kind="emergency")
     assert health.list_visits(yard_store, page=Page())["total"] == 2
     assert health.list_visits(yard_store, page=Page(), horse_id=8)["total"] == 1
-    assert health.list_visits(
-        yard_store, page=Page(), professional_ref=pro, kind="emergency"
-    )["total"] == 1
+    assert (
+        health.list_visits(yard_store, page=Page(), professional_ref=pro, kind="emergency")["total"]
+        == 1
+    )
     with pytest.raises(ValidationError, match="sort"):
         health.list_visits(yard_store, page=Page(), sort="findings")
