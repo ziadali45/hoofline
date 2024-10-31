@@ -26,7 +26,10 @@ def add_event(store: Store, **over: object) -> dict[str, object]:
 def test_add_and_list_events(yard_store: Store) -> None:
     add_event(yard_store)
     add_event(
-        yard_store, kind="injury", detail="cut on fetlock", severity=4,
+        yard_store,
+        kind="injury",
+        detail="cut on fetlock",
+        severity=4,
         at="2026-03-02T08:00:00Z",
     )
     add_event(yard_store, horse_id=8, kind="illness", detail="colic", severity=5)
@@ -48,8 +51,13 @@ def test_event_validation_and_visit_link(yard_store: Store) -> None:
         add_event(yard_store, kind="note")
     pro = health.add_professional(yard_store, actor="jo", kind="vet", name="Vera")
     visit = health.schedule_visit(
-        yard_store, actor="jo", horse_id=7, professional_ref=str(pro["ref"]),
-        scheduled_at="2026-03-01T09:00:00Z", duration_min=60, kind="emergency",
+        yard_store,
+        actor="jo",
+        horse_id=7,
+        professional_ref=str(pro["ref"]),
+        scheduled_at="2026-03-01T09:00:00Z",
+        duration_min=60,
+        kind="emergency",
     )
     linked = add_event(yard_store, visit_ref=str(visit["ref"]))
     assert linked["visit_id"] == visit["id"]
@@ -59,23 +67,42 @@ def test_event_validation_and_visit_link(yard_store: Store) -> None:
 
 def seed_due(store: Store) -> None:
     health.set_vacc_programme(
-        store, actor="jo", horse_id=7, vaccine="flu", interval_days=365,
+        store,
+        actor="jo",
+        horse_id=7,
+        vaccine="flu",
+        interval_days=365,
         last_on="2025-03-05",
     )
     health.set_worm_programme(
-        store, actor="jo", horse_id=7, product="ivermectin",
-        interval_days=84, last_on="2025-12-10",
+        store,
+        actor="jo",
+        horse_id=7,
+        product="ivermectin",
+        interval_days=84,
+        last_on="2025-12-10",
     )
     pro = health.add_professional(store, actor="jo", kind="farrier", name="Pat")
     visit = health.schedule_visit(
-        store, actor="jo", horse_id=7, professional_ref=str(pro["ref"]),
-        scheduled_at="2026-02-01T09:00:00Z", duration_min=60, kind="routine",
+        store,
+        actor="jo",
+        horse_id=7,
+        professional_ref=str(pro["ref"]),
+        scheduled_at="2026-02-01T09:00:00Z",
+        duration_min=60,
+        kind="routine",
     )
     health.confirm_visit(store, actor="jo", ref=str(visit["ref"]))
     health.complete_visit(
-        store, actor="jo", ref=str(visit["ref"]), findings="shod",
-        cost_cents=9000, completed_at="2026-02-01T10:00:00Z",
-        interval_days=42, bill=True, bill_owner_id=3,
+        store,
+        actor="jo",
+        ref=str(visit["ref"]),
+        findings="shod",
+        cost_cents=9000,
+        completed_at="2026-02-01T10:00:00Z",
+        interval_days=42,
+        bill=True,
+        bill_owner_id=3,
     )
 
 
