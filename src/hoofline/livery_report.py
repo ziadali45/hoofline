@@ -46,10 +46,12 @@ def livery_metrics(store: Store, *, today: date | None = None) -> dict[str, obje
     returned = int(str(deposits["returned"])) if deposits else 0
     deducted = int(str(deposits["deducted"])) if deposits else 0
     return {
-        "contracts_total": sum(by_status.values()), "by_status": by_status,
+        "contracts_total": sum(by_status.values()),
+        "by_status": by_status,
         "by_package": _counts(store, "package"),
         "billable_contracts": int(str(billable["n"])) if billable else 0,
-        "monthly_base_cents": base, "monthly_extras_cents": extras_cents,
+        "monthly_base_cents": base,
+        "monthly_extras_cents": extras_cents,
         "monthly_total_cents": base + extras_cents,
         "deposits_held_cents": held,
         "deposits_returnable_cents": held - returned - deducted,
@@ -69,8 +71,7 @@ def livery_tables_present(store: Store) -> bool:
 def livery_health(store: Store) -> dict[str, object]:
     """Invariant check: violations mean direct database edits."""
     if not livery_tables_present(store):
-        return {"status": "warn", "detail": "contracts table missing; run init",
-                "violations": []}
+        return {"status": "warn", "detail": "contracts table missing; run init", "violations": []}
     checks = {
         "multiple live contracts per horse": (
             "SELECT COUNT(*) AS n FROM (SELECT horse_id FROM contracts"
@@ -105,5 +106,9 @@ def livery_health(store: Store) -> dict[str, object]:
     )
     if violations:
         detail += "; " + "; ".join(violations)
-    return {"status": "error" if violations else "ok", "detail": detail,
-            "violations": violations, "metrics": metrics}
+    return {
+        "status": "error" if violations else "ok",
+        "detail": detail,
+        "violations": violations,
+        "metrics": metrics,
+    }
