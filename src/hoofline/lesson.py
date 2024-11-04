@@ -30,7 +30,7 @@ from hoofline.lesson_lifecycle import (
     note_lesson,
 )
 from hoofline.lesson_packages import list_packages, package_balance, sell_package
-from hoofline.lesson_report import instructor_pay, lesson_metrics
+from hoofline.lesson_report import instructor_pay, lesson_health, lesson_metrics
 from hoofline.lesson_types import get_lesson_type, list_lesson_types, set_lesson_type
 from hoofline.lessons import RiderInput, add_rider, book_lesson, get_lesson
 
@@ -51,6 +51,7 @@ __all__ = [
     "get_lesson",
     "get_lesson_type",
     "instructor_pay",
+    "lesson_health",
     "lesson_metrics",
     "list_instructors",
     "list_lesson_types",
