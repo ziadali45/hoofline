@@ -31,3 +31,29 @@ Billing (group 5) has not merged either, so a billed visit records
 `billing_status = pending_invoice` with the exact `billed_cents`
 and owner instead of inventing an invoice row; group 5 turns those
 into invoice lines when it lands.
+
+## Professionals and visits
+
+A professional's email is normalized to lower case and unique;
+phone must be E.164-ish (`+` then 7-15 digits); the same kind, name,
+and practice twice is a conflict. Archiving is blocked while the
+professional has scheduled or confirmed visits, and archived
+professionals take no new visits.
+
+Visit lifecycle is an explicit table: `scheduled -> confirmed ->
+completed`, `scheduled|confirmed -> cancelled` (reason required),
+`scheduled -> no_show`. Terminal states never move; completing a
+cancelled visit is a conflict naming both states. Duration is an
+explicit `--duration-min`; overlap uses half-open intervals
+`[scheduled_at, ends_at)` for both the horse and the professional,
+so a visit starting exactly when another ends is allowed.
+Rescheduling cancels the old visit and creates a replacement linked
+by `rescheduled_from_id`, atomically: if the new slot conflicts,
+the old visit stays scheduled.
+
+Completion requires findings and explicit `--cost-cents` (>= 0).
+`--interval-days` computes `next_due_on` from the completion date;
+an explicit `--next-due-on` must agree with it when both are given.
+Billing happens only on completion with `--bill` plus an explicit
+`--bill-owner-id`; either flag without the other is a validation
+error, never ignored.
