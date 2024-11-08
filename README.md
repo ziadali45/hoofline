@@ -24,7 +24,8 @@ named actor and written to an append-only audit chain.
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
-and turnout (migrations 20-24), and feed stock (migrations 35-39).
+and turnout (migrations 20-24), feed stock (migrations 35-39), and
+visits and health records (migrations 40-44).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -47,8 +48,16 @@ Feed: stock items and a signed movement ledger that can never go
 negative, weighted average cost in USD cents, per-horse feed plans
 with idempotent daily issue, stock counts with variance adjustments,
 reorder lists, and stock health/metrics. See
-[docs/feed-stock.md](docs/feed-stock.md). Remaining domain modules
-land in later slices on this base.
+[docs/feed-stock.md](docs/feed-stock.md).
+
+Health: professionals (`PRO-` refs), visits (`VIS-` refs) with a
+scheduled/confirmed/completed lifecycle, half-open overlap checks
+for horse and professional, completion cost in USD cents with
+explicit billing, append-only health events with severity 1-5, and
+vaccination/worming programmes whose due dates advance from the
+given date. See [docs/visits-health.md](docs/visits-health.md),
+including the `pending_invoice` note until billing merges.
+Remaining domain modules land in later slices on this base.
 
 ## Quick start
 
@@ -94,7 +103,8 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19, yard 20-24, feed 35-39)
+                    10-14, horses 15-19, yard 20-24, feed 35-39,
+                    health 40-44 in schema/health_migrations.py)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -117,6 +127,19 @@ src/hoofline/
   stock_counts.py   stock counts and metrics
   feed.py           facade re-exporting the stock surface
   feed_cli.py       stock and feed CLI commands
+  health_common.py  shared health helpers (40-44)
+  professionals.py  farriers, vets, dentists, physios
+  visits.py         visit scheduling, overlap, lifecycle
+  visit_completion.py  completion, billing, reschedule
+  health_events.py  append-only per-horse health events
+  programmes.py     vaccination/worming programme engine
+  programme_queries.py  programme due lists and dose history
+  vaccinations.py   vacc/worm wrappers over the engine
+  health_metrics.py combined due list, metrics, health check
+  health_records.py facade re-exporting the health surface
+  health_cli.py     pro/visit/vacc/worm/health parsers
+  health_handlers.py  pro/visit/health-record CLI dispatch
+  programme_handlers.py  vacc/worm CLI dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -125,8 +148,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (livery, visits, lessons, rotas,
-transport, competitions, tack, billing, reports) land as services
+Remaining domain modules (livery, lessons, rotas, transport,
+competitions, tack, billing, reports) land as services
 above this foundation, each with its own migration block.
 
 ## Development
