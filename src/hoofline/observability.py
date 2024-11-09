@@ -245,7 +245,7 @@ def check_billing(store: Store) -> Check:
 
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
-    named_checks = (
+    named_checks: tuple[tuple[str, Callable[[Store], Check]], ...] = (
         ("database", check_database),
         ("schema", check_schema),
         ("owners", check_owners),

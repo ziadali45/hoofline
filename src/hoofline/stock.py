@@ -14,15 +14,16 @@ import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
-from hoofline.store import Store, append_audit
+from hoofline.store import Store
+from hoofline.store import audit_entry as _audit
 from hoofline.validation import parse_iso_datetime as _parse_stamp
 from hoofline.validation import (
     require_actor,
     require_int,
     require_text,
-    round_half_up_div,
 )
 from hoofline.validation import require_choice as _choice
+from hoofline.validation import round_half_up_div as round_half_up_div
 
 ITEM_KINDS = ("feed", "hay", "bedding", "supplement")
 ITEM_UNITS = ("kg", "bale", "bag", "scoop")
@@ -74,26 +75,6 @@ def _item_row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if row is None:
         raise NotFoundError("stock item not found", detail=cleaned)
     return dict(row)
-
-
-def _audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_type: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-) -> None:
-    append_audit(
-        conn,
-        actor=actor,
-        action=action,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        detail=detail,
-        at=stamp,
-    )
 
 
 def _item_view(row: dict[str, object], on_hand_x100: int) -> dict[str, object]:
