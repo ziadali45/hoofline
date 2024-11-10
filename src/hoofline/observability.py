@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, TextIO, cast
 
 import structlog
@@ -255,7 +256,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("stock", check_stock),
         ("billing", check_billing),
     )
-    checks = [_run_check(name, lambda fn=fn: fn(store)) for name, fn in named_checks]
+    checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
     horse = horse_metrics(store)

@@ -20,7 +20,9 @@ from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import utc_now_iso
-from hoofline.store import audit_entry as audit
+from hoofline.store import audit_entry
+
+audit = audit_entry
 from hoofline.validation import (
     parse_iso_date,
     require_actor,
