@@ -277,6 +277,3 @@ def archive_programme(
         if updated is None:
             raise ConflictError("programme vanished during archive", detail=label)
     return programme_view(kind, updated)
-
-
-

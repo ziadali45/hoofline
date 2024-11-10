@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from test_health_cli import db, run
 
 from hoofline.cli import main
+from test_health_cli import db, run
 
 __all__ = ["db"]
 
