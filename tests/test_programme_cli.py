@@ -10,8 +10,8 @@ from test_health_cli import db, run
 __all__ = ["db"]
 
 
-def test_vacc_and_worm_cli(db: str, capsys: pytest.CaptureFixture[str]) -> None:
-    programme = run(
+def set_flu(db: str, capsys: pytest.CaptureFixture[str], last_on: str) -> dict[str, object]:
+    return run(
         db,
         capsys,
         "vacc",
@@ -26,8 +26,12 @@ def test_vacc_and_worm_cli(db: str, capsys: pytest.CaptureFixture[str]) -> None:
         "--interval-days",
         "365",
         "--last-on",
-        "2025-03-01",
+        last_on,
     )
+
+
+def test_vacc_and_worm_cli(db: str, capsys: pytest.CaptureFixture[str]) -> None:
+    programme = set_flu(db, capsys, "2025-03-01")
     assert programme["next_due_on"] == "2026-03-01"
     recorded = run(
         db,
@@ -126,23 +130,7 @@ def test_health_records_cli_and_bare_health(db: str, capsys: pytest.CaptureFixtu
     )
     assert event["severity"] == 3
     assert run(db, capsys, "health", "event", "list", "--horse-id", "7")["total"] == 1
-    run(
-        db,
-        capsys,
-        "vacc",
-        "programme",
-        "set",
-        "--actor",
-        "jo",
-        "--horse-id",
-        "7",
-        "--vaccine",
-        "flu",
-        "--interval-days",
-        "365",
-        "--last-on",
-        "2025-03-05",
-    )
+    set_flu(db, capsys, "2025-03-05")
     due = run(db, capsys, "health", "due", "--today", "2026-03-01", "--window-days", "14")
     assert due["total"] == 1
     metrics = run(db, capsys, "health", "metrics", "--today", "2026-03-01")

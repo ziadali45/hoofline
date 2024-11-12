@@ -135,6 +135,20 @@ def worm_due(
     )
 
 
+def _list_programmes(
+    store: Store,
+    kind: ProgrammeKind,
+    *,
+    page: Page,
+    sort: str,
+    horse_id: int | None,
+    status: str | None,
+) -> dict[str, object]:
+    return programmes.list_programmes(
+        store, kind, page=page, sort=sort, horse_id=horse_id, status=status
+    )
+
+
 def list_vacc_programmes(
     store: Store,
     *,
@@ -143,13 +157,8 @@ def list_vacc_programmes(
     horse_id: int | None = None,
     status: str | None = None,
 ) -> dict[str, object]:
-    return programmes.list_programmes(
-        store,
-        VACCINATION,
-        page=page,
-        sort=sort,
-        horse_id=horse_id,
-        status=status,
+    return _list_programmes(
+        store, VACCINATION, page=page, sort=sort, horse_id=horse_id, status=status
     )
 
 
@@ -161,9 +170,7 @@ def list_worm_programmes(
     horse_id: int | None = None,
     status: str | None = None,
 ) -> dict[str, object]:
-    return programmes.list_programmes(
-        store, WORMING, page=page, sort=sort, horse_id=horse_id, status=status
-    )
+    return _list_programmes(store, WORMING, page=page, sort=sort, horse_id=horse_id, status=status)
 
 
 def archive_vacc_programme(
