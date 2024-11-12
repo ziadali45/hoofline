@@ -14,8 +14,7 @@ import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
-from hoofline.store import Store
-from hoofline.store import audit_entry as _audit
+from hoofline.store import Store, audit_entry
 from hoofline.validation import parse_iso_datetime as _parse_stamp
 from hoofline.validation import (
     require_actor,
@@ -24,6 +23,8 @@ from hoofline.validation import (
 )
 from hoofline.validation import require_choice as _choice
 from hoofline.validation import round_half_up_div as round_half_up_div
+
+_audit = audit_entry
 
 ITEM_KINDS = ("feed", "hay", "bedding", "supplement")
 ITEM_UNITS = ("kg", "bale", "bag", "scoop")
