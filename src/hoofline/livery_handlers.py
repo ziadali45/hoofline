@@ -98,3 +98,52 @@ def _run_lifecycle(
             period_end=args.period_end,
         )
     raise ValidationError("unknown contract command", detail=command)
+
+
+def _run_child(store: Store, args: argparse.Namespace, command: str) -> dict[str, object]:
+    if command == "changes":
+        if args.changes_command == "apply-due":
+            return livery.apply_due_changes(store, actor=args.actor, as_of=args.as_of)
+        return livery.list_changes(
+            store, ref=args.ref, page=_page(args), sort=args.sort, status=args.status
+        )
+    if command == "service":
+        if args.service_command == "add":
+            return livery.add_service(
+                store, actor=args.actor, ref=args.ref, code=args.code,
+                description=args.description, qty=args.qty,
+                unit_cents=args.unit_cents, effective_from=args.effective_from,
+            )
+        if args.service_command == "remove":
+            return livery.remove_service(
+                store, actor=args.actor, ref=args.ref, code=args.code,
+                effective_to=args.effective_to,
+            )
+        return livery.list_services(
+            store, ref=args.ref, page=_page(args), sort=args.sort, status=args.status
+        )
+    if command == "deposit":
+        return _run_deposit(store, args)
+    return _run_document(store, args)
+
+
+def _run_deposit(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    if args.deposit_command == "hold":
+        return livery.hold_deposit(
+            store, actor=args.actor, ref=args.ref,
+            amount_cents=args.amount_cents, held_on=args.held_on,
+        )
+    if args.deposit_command == "deduct":
+        return livery.deduct_deposit(
+            store, actor=args.actor, deposit_id=args.deposit_id, code=args.code,
+            description=args.description, amount_cents=args.amount_cents,
+            deducted_on=args.deducted_on,
+        )
+    if args.deposit_command == "return":
+        return livery.return_deposit(
+            store, actor=args.actor, deposit_id=args.deposit_id,
+            amount_cents=args.amount_cents, returned_on=args.returned_on,
+        )
+    return livery.list_deposits(
+        store, ref=args.ref, page=_page(args), sort=args.sort, status=args.status
+    )
