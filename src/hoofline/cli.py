@@ -18,6 +18,8 @@ from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
 from hoofline.errors import HooflineError, StorageError
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
+from hoofline.livery_cli import add_contract_commands
+from hoofline.livery_handlers import run_contract_command
 from hoofline.observability import (
     bind_context,
     clear_context,
@@ -48,6 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_horse_commands(sub)
     register_yard_commands(sub)
     add_feed_commands(sub)
+    add_contract_commands(sub)
     return parser
 
 
@@ -147,6 +150,17 @@ def _cmd_yard(args: argparse.Namespace) -> Result:
         return run_yard_command(store, args)
 
 
+def _cmd_contract(args: argparse.Namespace) -> Result:
+    """Livery contract commands; migrations apply idempotently first."""
+    _, store = _configured_store(args, "contract")
+    actor = getattr(args, "actor", None)
+    if actor:
+        bind_context(actor=actor)
+    with store:
+        apply_migrations(store)
+        return run_contract_command(store, args)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
@@ -160,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         **{name: (lambda: _cmd_yard(args)) for name in YARD_COMMANDS},
         "stock": lambda: handle_feed_command(args),
         "feed": lambda: handle_feed_command(args),
+        "contract": lambda: _cmd_contract(args),
     }
     try:
         handler = handlers.get(args.command)
