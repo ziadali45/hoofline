@@ -147,3 +147,19 @@ def _run_deposit(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return livery.list_deposits(
         store, ref=args.ref, page=_page(args), sort=args.sort, status=args.status
     )
+
+
+def _run_document(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    if args.document_command == "add":
+        return livery.record_document(
+            store, actor=args.actor, ref=args.ref, kind=args.kind,
+            title=args.title, location=args.location, sha256=args.sha256,
+            signed_on=args.signed_on,
+        )
+    if args.document_command == "void":
+        return livery.void_document(
+            store, actor=args.actor, document_id=args.document_id, reason=args.reason
+        )
+    return livery.list_documents(
+        store, ref=args.ref, page=_page(args), sort=args.sort, status=args.status
+    )
