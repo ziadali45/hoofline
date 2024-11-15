@@ -119,3 +119,34 @@ def test_visit_cli_lifecycle_and_billing(db: str, capsys: pytest.CaptureFixture[
     )
     error = json.loads(capsys.readouterr().err)
     assert error["error"] == "conflict"
+
+
+def test_visit_cli_no_show_cancel_reschedule(
+    db: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pro = add_pro(db, capsys)
+    visit = run(
+        db, capsys, "visit", "schedule", "--actor", "jo", "--horse-id", "7",
+        "--professional", pro, "--scheduled-at", "2026-03-01T09:00:00Z",
+        "--duration-min", "60", "--kind", "routine",
+    )
+    moved = run(
+        db, capsys, "visit", "reschedule", str(visit["ref"]), "--actor", "jo",
+        "--scheduled-at", "2026-03-02T09:00:00Z", "--duration-min", "30",
+        "--reason", "rain",
+    )
+    assert moved["rescheduled_from_ref"] == visit["ref"]
+    shown = run(db, capsys, "visit", "show", str(moved["ref"]))
+    assert shown["duration_min"] == 30
+    no_show = run(db, capsys, "visit", "no-show", str(moved["ref"]), "--actor", "jo")
+    assert no_show["status"] == "no_show"
+    second = run(
+        db, capsys, "visit", "schedule", "--actor", "jo", "--horse-id", "7",
+        "--professional", pro, "--scheduled-at", "2026-03-03T09:00:00Z",
+        "--duration-min", "60", "--kind", "followup",
+    )
+    cancelled = run(
+        db, capsys, "visit", "cancel", str(second["ref"]), "--actor", "jo",
+        "--reason", "owner away",
+    )
+    assert cancelled["status"] == "cancelled"
