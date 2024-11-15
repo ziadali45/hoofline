@@ -32,10 +32,10 @@ from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
     require_actor,
-    require_choice,
     require_int,
     require_text,
 )
+from hoofline.validation import require_choice as _choice
 
 
 def payment_view(row: dict[str, object]) -> dict[str, object]:
@@ -124,7 +124,7 @@ def record_payment(
     """
     who = require_actor(actor)
     amount = require_int(amount_cents, "amount_cents", minimum=1, maximum=MAX_CENTS)
-    clean_method = require_choice(method, "method", PAYMENT_METHODS)
+    clean_method = _choice(method, "method", PAYMENT_METHODS)
     received = parse_iso_date(received_on, "received_on")
     if not isinstance(to_credit, bool):
         raise ConflictError("to_credit must be boolean", detail=repr(to_credit))
@@ -272,10 +272,10 @@ def list_payments(
         params.append(require_text(invoice_ref, "invoice ref", max_length=20))
     if status is not None:
         clauses.append("p.status = ?")
-        params.append(require_choice(status, "status", ("recorded", "cleared", "bounced")))
+        params.append(_choice(status, "status", ("recorded", "cleared", "bounced")))
     if method is not None:
         clauses.append("p.method = ?")
-        params.append(require_choice(method, "method", PAYMENT_METHODS))
+        params.append(_choice(method, "method", PAYMENT_METHODS))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     direction = "DESC" if descending else "ASC"
     base = "payments p JOIN invoices i ON i.id = p.invoice_id"

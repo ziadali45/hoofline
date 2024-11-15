@@ -7,6 +7,8 @@ recomputed from lines in the same transaction.
 
 from __future__ import annotations
 
+import sqlite3
+
 from hoofline.billing_common import audit, clean_code, invoice_row
 from hoofline.errors import ConflictError
 from hoofline.invoices import (
@@ -21,29 +23,46 @@ from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor
 
 
+def _draft_row(conn: sqlite3.Connection, invoice_ref: str) -> dict[str, object]:
+    row = invoice_row(conn, invoice_ref)
+    if row["status"] != "draft":
+        raise ConflictError(
+            "lines can only be added to a draft invoice",
+            detail=f"{invoice_ref} is {row['status']}",
+        )
+    return row
+
+
+def _finish(
+    conn: sqlite3.Connection,
+    row: dict[str, object],
+    line: LineInput,
+    who: str,
+    stamp: str,
+    action: str,
+    detail: dict[str, object],
+) -> dict[str, object]:
+    insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
+    recompute_totals_conn(conn, int(str(row["id"])))
+    audit(conn, who, action, "invoice", str(row["ref"]), detail, stamp)
+    return view_conn(conn, invoice_row(conn, str(row["ref"])))
+
+
 def add_line(store: Store, *, actor: str, invoice_ref: str, line: LineInput) -> dict[str, object]:
     """Append a line to a draft invoice and recompute its totals."""
     who = require_actor(actor)
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        row = invoice_row(conn, invoice_ref)
-        if row["status"] != "draft":
-            raise ConflictError(
-                "lines can only be added to a draft invoice",
-                detail=f"{invoice_ref} is {row['status']}",
-            )
-        insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
-        recompute_totals_conn(conn, int(str(row["id"])))
-        audit(
+        row = _draft_row(conn, invoice_ref)
+        return _finish(
             conn,
+            row,
+            line,
             who,
-            "invoice.line.add",
-            "invoice",
-            invoice_ref,
-            {"code": clean_code(line.code)},
             stamp,
+            "invoice.line.add",
+            {"code": clean_code(line.code)},
         )
-        return view_conn(conn, invoice_row(conn, invoice_ref))
 
 
 def add_price_line(
@@ -66,12 +85,7 @@ def add_price_line(
     day = parse_iso_date(on_date, "on_date")
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        row = invoice_row(conn, invoice_ref)
-        if row["status"] != "draft":
-            raise ConflictError(
-                "lines can only be added to a draft invoice",
-                detail=f"{invoice_ref} is {row['status']}",
-            )
+        row = _draft_row(conn, invoice_ref)
         price = price_at_conn(conn, code, day)
         line = LineInput(
             code=str(price["code"]),
@@ -82,15 +96,12 @@ def add_price_line(
             discount_bp=discount_bp,
             contract_id=row["contract_id"] if isinstance(row["contract_id"], int) else None,
         )
-        insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
-        recompute_totals_conn(conn, int(str(row["id"])))
-        audit(
+        return _finish(
             conn,
+            row,
+            line,
             who,
-            "invoice.line.add_price",
-            "invoice",
-            invoice_ref,
-            {"code": line.code, "on_date": day},
             stamp,
+            "invoice.line.add_price",
+            {"code": line.code, "on_date": day},
         )
-        return view_conn(conn, invoice_row(conn, invoice_ref))
