@@ -31,3 +31,28 @@ def create(capsys: pytest.CaptureFixture[str], db: str, horse: str, owner: str) 
         "--starts-on", "2026-01-01", "--notice-days", "30",
     )
     return str(payload["ref"])
+
+
+def test_contract_cli_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db, horse, owner = seeded(tmp_path)
+    ref = create(capsys, db, horse, owner)
+    active = run(capsys, db, "contract", "activate", ref, "--actor", "jo")
+    assert active["status"] == "active" and active["billable"] is True
+    service = run(
+        capsys, db, "contract", "service", "add", ref, "--actor", "jo",
+        "--code", "CLIP", "--description", "Clipping", "--qty", "1",
+        "--unit-cents", "2500", "--effective-from", "2026-01-01",
+    )
+    assert service["monthly_cents"] == 2500
+    deposit = run(
+        capsys, db, "contract", "deposit", "hold", ref, "--actor", "jo",
+        "--amount-cents", "100000", "--held-on", "2026-01-01",
+    )
+    assert deposit["returnable_cents"] == 100000
+    charge = run(capsys, db, "contract", "charge", ref,
+                 "--from", "2026-01-01", "--to", "2026-02-01")
+    assert charge["total_cents"] == 65000
+    metrics = run(capsys, db, "contract", "metrics")
+    assert metrics["monthly_total_cents"] == 67500
+    listing = run(capsys, db, "contract", "list", "--status", "active")
+    assert listing["total"] == 1
