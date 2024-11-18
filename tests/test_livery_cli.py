@@ -56,3 +56,52 @@ def test_contract_cli_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert metrics["monthly_total_cents"] == 67500
     listing = run(capsys, db, "contract", "list", "--status", "active")
     assert listing["total"] == 1
+
+
+def test_contract_cli_text_and_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, horse, owner = seeded(tmp_path)
+    ref = create(capsys, db, horse, owner)
+    assert main(["--db", db, "contract", "show", ref]) == 0
+    text = capsys.readouterr().out
+    assert f"ref: {ref}" in text and "monthly_cents: 65000" in text
+    assert main(["--db", db, "--json", "contract", "show", "CON-NOPE99"]) == 3
+    error = json.loads(capsys.readouterr().err)
+    assert error["error"] == "not_found"
+    code = main(["--db", db, "--json", "contract", "activate", ref,
+                 "--actor", "  "])
+    assert code == 2
+    capsys.readouterr()
+    run(capsys, db, "contract", "activate", ref, "--actor", "jo")
+    code = main(["--db", db, "--json", "contract", "cancel", ref,
+                 "--actor", "jo", "--reason", "x"])
+    assert code == 4
+    capsys.readouterr()
+
+
+def test_contract_cli_change_notice_document(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, horse, owner = seeded(tmp_path)
+    ref = create(capsys, db, horse, owner)
+    run(capsys, db, "contract", "activate", ref, "--actor", "jo")
+    changed = run(
+        capsys, db, "contract", "change", ref, "--actor", "jo",
+        "--field", "package", "--value", "part",
+        "--effective-on", "2026-01-01", "--reason", "owner request",
+    )
+    assert changed["status"] in ("applied", "pending")
+    doc = run(
+        capsys, db, "contract", "document", "add", ref, "--actor", "jo",
+        "--kind", "signed_contract", "--title", "Agreement",
+        "--location", "files/a.pdf",
+    )
+    assert doc["status"] == "recorded"
+    notice = run(
+        capsys, db, "contract", "notice", ref, "--actor", "jo",
+        "--termination-on", "2999-01-01",
+    )
+    assert notice["status"] == "notice"
+    changes = run(capsys, db, "contract", "changes", "list", ref)
+    assert changes["total"] == 1
