@@ -1,6 +1,7 @@
 """Deposits: hold, itemized deduction, over-return conflict."""
 
 import pytest
+from tests.livery_fixtures import draft, seed
 
 from hoofline.contract_deposits import (
     deduct_deposit,
@@ -12,7 +13,6 @@ from hoofline.contract_deposits import (
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
-from tests.livery_fixtures import draft, seed
 
 
 def ref_of(store: Store) -> str:

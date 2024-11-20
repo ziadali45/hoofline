@@ -2,10 +2,11 @@
 
 from datetime import date
 
+from tests.livery_fixtures import draft, seed
+
 from hoofline import livery
 from hoofline.observability import health_report
 from hoofline.store import Store
-from tests.livery_fixtures import draft, seed
 
 
 def test_metrics_and_health(yard_store: Store) -> None:
