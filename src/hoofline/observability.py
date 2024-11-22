@@ -10,23 +10,22 @@ from __future__ import annotations
 import logging
 import shutil
 import sys
-import threading
-import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TextIO, cast
 
 import structlog
 
 from hoofline import __version__
-from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
+from hoofline.lesson_report import lesson_health, lesson_metrics
+from hoofline.metrics import Metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
-from hoofline.validation import require_text
 from hoofline.yard_report import yard_health, yard_metrics, yard_tables_present
+
+__all__ = ["Metrics"]
 
 _configured = False
 
@@ -85,61 +84,6 @@ def log_event(event: str, *, level: str = "info", **fields: object) -> None:
     if method is None:
         raise ValueError(f"unknown log level: {level}")
     method(event, **fields)
-
-
-class Metrics:
-    """Thread-safe counters plus named duration samples."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._counters: dict[str, int] = {}
-        self._durations: dict[str, list[float]] = {}
-
-    def increment(self, name: str, amount: int = 1) -> int:
-        key = require_text(name, "metric name", max_length=80)
-        if isinstance(amount, bool) or not isinstance(amount, int) or amount == 0:
-            raise ValidationError("metric amount must be a nonzero integer")
-        with self._lock:
-            self._counters[key] = self._counters.get(key, 0) + amount
-            return self._counters[key]
-
-    def observe_ms(self, name: str, milliseconds: float) -> None:
-        key = require_text(name, "metric name", max_length=80)
-        if milliseconds < 0:
-            raise ValidationError("duration must not be negative")
-        with self._lock:
-            self._durations.setdefault(key, []).append(float(milliseconds))
-
-    @contextmanager
-    def timed(self, name: str) -> Iterator[None]:
-        start = time.perf_counter()
-        try:
-            yield
-        finally:
-            self.observe_ms(name, (time.perf_counter() - start) * 1000.0)
-
-    def _aggregates(self) -> tuple[dict[str, int], dict[str, dict[str, object]]]:
-        with self._lock:
-            counters = dict(sorted(self._counters.items()))
-            durations: dict[str, dict[str, object]] = {
-                name: {
-                    "count": len(samples),
-                    "total_ms": round(sum(samples), 3),
-                    "max_ms": round(max(samples), 3),
-                }
-                for name, samples in sorted(self._durations.items())
-            }
-        return counters, durations
-
-    def snapshot(self) -> dict[str, object]:
-        counters, durations = self._aggregates()
-        return {"counters": counters, "durations": durations}
-
-    def render_text(self) -> str:
-        counters, durations = self._aggregates()
-        lines = [f"{name} {value}" for name, value in counters.items()]
-        lines += [f"{name}_ms_total {stats['total_ms']}" for name, stats in durations.items()]
-        return "\n".join(lines)
 
 
 MIN_FREE_BYTES = 10 * 1024 * 1024
@@ -265,6 +209,19 @@ def check_stock(store: Store) -> Check:
     )
 
 
+def check_lessons(store: Store) -> Check:
+    """Lessons: overlapping live lessons or over-capacity is an error."""
+    result = lesson_health(store)
+    return Check("lessons", str(result["status"]), str(result["detail"]))
+
+
+def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
+    try:
+        return fn(store)
+    except Exception as exc:  # uninitialized database: schema check says so
+        return {"error": str(exc)}
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
@@ -275,21 +232,25 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("disk", lambda: check_disk(store)),
         _run_check("yard", lambda: check_yard(store)),
         _run_check("stock", lambda: check_stock(store)),
+        _run_check("lessons", lambda: check_lessons(store)),
     ]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
     horse = horse_metrics(store)
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
-    try:
-        stock: dict[str, object] = stock_metrics(store)
-    except Exception as exc:  # uninitialized database: schema check says so
-        stock = {"error": str(exc)}
+    stock = _safe_metrics(stock_metrics, store)
+    lessons = _safe_metrics(lesson_metrics, store)
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"], "stock": stock},
+        "metrics": {
+            "counters": counters,
+            "durations": horse["durations"],
+            "stock": stock,
+            "lessons": lessons,
+        },
     }
