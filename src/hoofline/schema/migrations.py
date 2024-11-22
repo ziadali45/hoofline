@@ -416,6 +416,38 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_payments_received ON payments (received_on, method)",
         ),
     ),
+    Migration(
+        34,
+        "credit_notes",
+        (
+            *_table(
+                "credit_notes",
+                "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+                "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+                "invoice_id INTEGER REFERENCES invoices (id), "
+                "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
+                "applied_cents INTEGER NOT NULL DEFAULT 0 "
+                "CHECK (applied_cents BETWEEN 0 AND amount_cents), "
+                "reason TEXT NOT NULL, issued_on TEXT NOT NULL, "
+                "status TEXT NOT NULL DEFAULT 'issued' "
+                "CHECK (status IN ('issued', 'applied')), " + _META,
+                "CREATE INDEX idx_credits_owner ON credit_notes (owner_id, status)",
+                "CREATE INDEX idx_credits_invoice ON credit_notes (invoice_id)",
+            ),
+            *_table(
+                "credit_allocations",
+                "id INTEGER PRIMARY KEY, "
+                "credit_id INTEGER NOT NULL REFERENCES credit_notes (id), "
+                "invoice_id INTEGER NOT NULL REFERENCES invoices (id), "
+                "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
+                "applied_on TEXT NOT NULL, actor TEXT NOT NULL, "
+                "created_at TEXT NOT NULL",
+                "CREATE INDEX idx_credit_alloc_credit ON credit_allocations (credit_id, id)",
+                "CREATE INDEX idx_credit_alloc_invoice "
+                "ON credit_allocations (invoice_id, id)",
+            ),
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
