@@ -327,6 +327,25 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
         ),
     ),
+    # Billing block 30-34. contract_id columns are plain integers
+    # with no foreign key: livery contracts (25-29) are built in
+    # parallel, so no contracts table exists here yet. Services
+    # validate contract_id > 0 and never invent a contract row; a
+    # later migration can add the FK. See docs/billing.md.
+    Migration(
+        30,
+        "price_list",
+        _table(
+            "price_list",
+            "id INTEGER PRIMARY KEY, code TEXT NOT NULL, description TEXT NOT NULL, "
+            "unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0), "
+            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
+            "active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)), "
+            "effective_from TEXT NOT NULL, " + _META + ", UNIQUE (code, effective_from)",
+            "CREATE INDEX idx_price_code ON price_list (code, effective_from DESC)",
+            "CREATE INDEX idx_price_active ON price_list (active, code)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
