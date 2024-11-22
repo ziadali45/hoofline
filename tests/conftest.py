@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -9,6 +10,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from hoofline import lesson
+from hoofline.cli import main
+from hoofline.horses import add_horse
 from hoofline.owners import add_owner
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
@@ -29,6 +33,46 @@ def make_owner(store: Store, name: str = "Sam Reed", **over: object) -> dict[str
     return add_owner(store, **args)  # type: ignore[arg-type]
 
 
+def make_horse(store: Store, name: str = "Amber", **over: object) -> dict[str, object]:
+    args: dict[str, object] = {
+        "actor": "jo",
+        "name": name,
+        "breed": "Arabian",
+        "sex": "mare",
+        "birth_date": "2020-05-01",
+        "colour": "bay",
+        "height_cm": 152,
+        "status": "resident",
+    }
+    args.update(over)
+    return add_horse(store, **args)  # type: ignore[arg-type]
+
+
+def lesson_setup(store: Store) -> dict[str, str]:
+    """Owner, horse, instructor, and a 60-min type capped at 2 riders."""
+    owner = make_owner(store)
+    horse = make_horse(store)
+    instructor = lesson.add_instructor(
+        store, actor="jo", name="Pat Lane", qualifications="BHS Stage 3", hourly_cents=4500
+    )
+    lesson.set_lesson_type(
+        store,
+        actor="jo",
+        code="PRIVATE",
+        name="Private lesson",
+        duration_min=60,
+        price_cents=6000,
+        max_riders=2,
+        tax_bp=1000,
+    )
+    return {
+        "owner": str(owner["ref"]),
+        "horse": str(horse["ref"]),
+        "instructor": str(instructor["ref"]),
+        "type": "PRIVATE",
+    }
+
+
 @pytest.fixture()
 def yard_store(tmp_path: Path) -> Store:
     """An open store with foundation migrations applied."""
@@ -36,3 +80,89 @@ def yard_store(tmp_path: Path) -> Store:
     apply_migrations(store)
     yield store
     store.close()
+
+
+def run_cli(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
+    assert main(["--db", db, "--json", *argv]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def lesson_cli_seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
+    """CLI-seeded yard: owner, horse, instructor, PRIVATE type refs."""
+    db = str(tmp_path / "yard.db")
+    run_cli(capsys, db, "init", "--actor", "jo")
+    owner = run_cli(
+        capsys,
+        db,
+        *["owner", "add", "--actor", "jo", "--kind", "person"],
+        "--display-name",
+        "Sam Reed",
+        "--status",
+        "active",
+    )
+    horse_argv = [
+        "horse",
+        "add",
+        "--status",
+        "resident",
+        "--height-cm",
+        "152",
+        "--colour",
+        "bay",
+        "--birth-date",
+        "2020-05-01",
+        "--sex",
+        "mare",
+        "--breed",
+        "Arabian",
+        "--name",
+        "Amber",
+        "--actor",
+        "jo",
+    ]
+    horse = run_cli(capsys, db, *horse_argv)
+    instructor = run_cli(
+        capsys,
+        db,
+        *["instructor", "add", "--actor", "jo"],
+        "--name",
+        "Pat Lane",
+        "--qualifications",
+        "BHS Stage 3",
+        "--hourly-cents",
+        "4500",
+    )
+    run_cli(
+        capsys,
+        db,
+        *["lesson", "type", "set", "--actor", "jo", "--code", "PRIVATE"],
+        "--name",
+        "Private lesson",
+        "--duration-min",
+        "60",
+        "--price-cents",
+        "6000",
+        "--max-riders",
+        "2",
+        "--tax-bp",
+        "1000",
+    )
+    refs = {"owner": owner["ref"], "horse": horse["ref"], "instructor": instructor["ref"]}
+    return db, refs
+
+
+def book_cli(
+    capsys: pytest.CaptureFixture[str],
+    db: str,
+    refs: dict,
+    *,
+    starts_at: str = "2027-01-10T10:00:00Z",
+    rider: str | None = None,
+    package: str | None = None,
+) -> dict:
+    argv = ["lesson", "book", "--actor", "jo", "--type", "PRIVATE"]
+    argv += ["--instructor", refs["instructor"], "--starts-at", starts_at]
+    argv += ["--rider", rider or f"{refs['owner']}:Sam Reed"]
+    if package is not None:
+        argv += ["--package", package]
+    return run_cli(capsys, db, *argv)
