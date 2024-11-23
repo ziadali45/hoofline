@@ -233,3 +233,51 @@ def status_for_balance(row: dict[str, object], as_of: date) -> str:
     if due is not None and date.fromisoformat(str(due)) < as_of:
         return "overdue"
     return settled
+
+
+def invoice_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Fetch one invoice by reference inside a transaction."""
+    cleaned = require_text(ref, "invoice ref", max_length=20)
+    row = conn.execute("SELECT * FROM invoices WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("invoice not found", detail=cleaned)
+    return dict(row)
+
+
+def due_date(issued_on: str, terms_days: int) -> str:
+    """``issued_on + terms_days`` as a yard-local ISO date."""
+    issued = date.fromisoformat(parse_iso_date(issued_on, "issued_on"))
+    return (issued + timedelta(days=terms_days)).isoformat()
+
+
+def refresh_invoice_status(
+    conn: sqlite3.Connection, invoice_id: int, actor: str, as_of: date
+) -> dict[str, object]:
+    """Re-derive issued-family status from balance; audit real changes.
+
+    Callers must already hold ``BEGIN IMMEDIATE`` and have written
+    the paid/credited totals; this only moves the status column.
+    """
+    who = require_actor(actor)
+    row = conn.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+    if row is None:
+        raise NotFoundError("invoice not found", detail=str(invoice_id))
+    current = dict(row)
+    if current["status"] in ("draft", "void"):
+        return current
+    target = status_for_balance(current, as_of)
+    if target == current["status"]:
+        return current
+    check_transition(INVOICE_TRANSITIONS, "invoice", str(current["status"]), target)
+    stamp = utc_now_iso()
+    conn.execute(
+        "UPDATE invoices SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        (target, stamp, who, invoice_id),
+    )
+    audit(
+        conn, who, "invoice.status", "invoice", str(current["ref"]),
+        {"from": current["status"], "to": target, "balance_cents": balance_of(current)},
+        stamp,
+    )
+    updated = conn.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+    return dict(updated) if updated is not None else current
