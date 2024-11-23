@@ -151,3 +151,54 @@ def apply_credit_conn(
         conn, int(str(invoice["id"])), actor, date.fromisoformat(applied_day)
     )
     return credit_row(conn, str(credit["ref"]))
+
+
+def issue_credit(
+    store: Store,
+    *,
+    actor: str,
+    owner_id: int,
+    amount_cents: int,
+    reason: str,
+    issued_on: str,
+    invoice_ref: str | None = None,
+) -> dict[str, object]:
+    """Issue a credit note, optionally sourced from one invoice."""
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        owner_row(conn, owner_id)
+        invoice_id: int | None = None
+        if invoice_ref is not None:
+            source = invoice_row(conn, invoice_ref)
+            if int(str(source["owner_id"])) != owner_id:
+                raise ConflictError(
+                    "source invoice belongs to another owner", detail=invoice_ref
+                )
+            invoice_id = int(str(source["id"]))
+        row = insert_credit_conn(
+            conn, actor=who, owner_id=owner_id, invoice_id=invoice_id,
+            amount_cents=amount_cents, reason=reason, issued_on=issued_on, stamp=stamp,
+        )
+        return credit_view(row)
+
+
+def apply_credit(
+    store: Store,
+    *,
+    actor: str,
+    credit_ref: str,
+    invoice_ref: str,
+    amount_cents: int,
+    applied_on: str,
+) -> dict[str, object]:
+    """Apply part or all of a credit note to an open invoice."""
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = apply_credit_conn(
+            conn, actor=who, credit=credit_row(conn, credit_ref),
+            invoice=invoice_row(conn, invoice_ref), amount_cents=amount_cents,
+            applied_on=applied_on, stamp=stamp,
+        )
+        return credit_view(row)
