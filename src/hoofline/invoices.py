@@ -206,3 +206,47 @@ def create_invoice_conn(
         {"owner_id": owner_id, "kind": kind, "lines": len(lines)}, stamp,
     )
     return invoice_row(conn, ref)
+
+
+def create_invoice(
+    store: Store,
+    *,
+    actor: str,
+    owner_id: int,
+    period_start: str,
+    period_end: str,
+    lines: list[LineInput],
+    contract_id: int | None = None,
+    terms_days: int | None = None,
+) -> dict[str, object]:
+    """Create a manual draft invoice; terms resolve at issue if unset."""
+    who = require_actor(actor)
+    with store.transaction() as conn:
+        row = create_invoice_conn(
+            conn, actor=who, owner_id=owner_id, contract_id=contract_id, kind="manual",
+            period_start=period_start, period_end=period_end, lines=lines,
+            terms_days=terms_days,
+        )
+        view = view_conn(conn, row)
+    return view
+
+
+def add_line(
+    store: Store, *, actor: str, invoice_ref: str, line: LineInput
+) -> dict[str, object]:
+    """Append a line to a draft invoice and recompute its totals."""
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = invoice_row(conn, invoice_ref)
+        if row["status"] != "draft":
+            raise ConflictError(
+                "lines can only be added to a draft invoice",
+                detail=f"{invoice_ref} is {row['status']}",
+            )
+        insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
+        recompute_totals_conn(conn, int(str(row["id"])))
+        audit(conn, who, "invoice.line.add", "invoice", invoice_ref,
+              {"code": clean_code(line.code)}, stamp)
+        view = view_conn(conn, invoice_row(conn, invoice_ref))
+    return view
