@@ -48,6 +48,12 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "feed_plans",
             "feed_plan_items",
             "stock_counts",
+            "price_list",
+            "invoices",
+            "invoice_lines",
+            "payments",
+            "credit_notes",
+            "credit_allocations",
         } <= tables
 
 
