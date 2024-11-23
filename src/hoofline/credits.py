@@ -48,3 +48,41 @@ def credit_view(row: dict[str, object]) -> dict[str, object]:
         "updated_at": str(row["updated_at"]),
         "updated_by": str(row["updated_by"]),
     }
+
+
+def credit_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Fetch one credit note by reference inside a transaction."""
+    cleaned = require_text(ref, "credit ref", max_length=20)
+    row = conn.execute("SELECT * FROM credit_notes WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("credit note not found", detail=cleaned)
+    return dict(row)
+
+
+def insert_credit_conn(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    owner_id: int,
+    invoice_id: int | None,
+    amount_cents: int,
+    reason: str,
+    issued_on: str,
+    stamp: str,
+) -> dict[str, object]:
+    """Insert a credit note inside a caller's transaction."""
+    amount = require_int(amount_cents, "amount_cents", minimum=1, maximum=MAX_CENTS)
+    clean_reason = require_text(reason, "reason", max_length=300)
+    issued = parse_iso_date(issued_on, "issued_on")
+    ref = new_reference("CRN")
+    conn.execute(
+        "INSERT INTO credit_notes (ref, owner_id, invoice_id, amount_cents, applied_cents,"
+        " reason, issued_on, status, created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, 0, ?, ?, 'issued', ?, ?, ?, ?)",
+        (ref, owner_id, invoice_id, amount, clean_reason, issued, stamp, actor, stamp, actor),
+    )
+    audit(
+        conn, actor, "credit.issue", "credit_note", ref,
+        {"owner_id": owner_id, "amount_cents": amount, "invoice_id": invoice_id}, stamp,
+    )
+    return credit_row(conn, ref)
