@@ -9,8 +9,6 @@ contracts, never to terminal ones.
 
 from __future__ import annotations
 
-import re
-
 from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, utc_now_iso
@@ -24,15 +22,7 @@ from hoofline.validation import (
     require_text,
 )
 
-_CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,31}$")
 MAX_QTY = 1000
-
-
-def _clean_code(code: str) -> str:
-    cleaned = require_text(code, "code", max_length=32).upper()
-    if not _CODE.match(cleaned):
-        raise ValidationError("code must be A-Z, 0-9, underscore", detail=cleaned)
-    return cleaned
 
 
 def _service_view(row: dict[str, object], contract_ref: str) -> dict[str, object]:
@@ -66,7 +56,7 @@ def add_service(
 ) -> dict[str, object]:
     """Add one active extra line to a non-terminal contract."""
     who = require_actor(actor)
-    clean_code = _clean_code(code)
+    clean_code = cc.clean_code(code)
     clean_desc = require_text(description, "description", max_length=MAX_NAME)
     clean_qty = require_int(qty, "qty", minimum=1, maximum=MAX_QTY)
     clean_unit = require_money_cents(unit_cents, "unit_cents")
@@ -114,7 +104,7 @@ def remove_service(
 ) -> dict[str, object]:
     """Remove an active extra from a date; the row stays as history."""
     who = require_actor(actor)
-    clean_code = _clean_code(code)
+    clean_code = cc.clean_code(code)
     ends = parse_iso_date(effective_to, "effective_to")
     stamp = utc_now_iso()
     with store.transaction() as conn:

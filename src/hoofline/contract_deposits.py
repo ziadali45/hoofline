@@ -13,7 +13,7 @@ from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
-    MAX_NAME,
+    MAX_NAME as _MAX_NAME,
     parse_iso_date,
     require_actor,
     require_int,
@@ -101,8 +101,8 @@ def deduct_deposit(
 ) -> dict[str, object]:
     """Itemize one deduction; it may not exceed the returnable sum."""
     who = require_actor(actor)
-    clean_code = require_text(code, "code", max_length=32).upper()
-    clean_desc = require_text(description, "description", max_length=MAX_NAME)
+    clean_code = cc.clean_code(code)
+    clean_desc = require_text(description, "description", max_length=_MAX_NAME)
     amount = require_money_cents(amount_cents, "amount_cents")
     if amount == 0:
         raise ValidationError("amount_cents must be positive", detail="0")

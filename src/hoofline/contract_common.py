@@ -10,11 +10,12 @@ an audit entry in the same transaction. See ``docs/livery.md``.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import date
 
-from hoofline.errors import ConflictError, NotFoundError
-from hoofline.horses import resolve_today
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.horses import resolve_today as resolve_today
 from hoofline.records import Page, new_reference, page_of, require_sort
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_text
@@ -201,7 +202,8 @@ def list_child(
     if allowed is None:
         raise ConflictError("unknown contract child table", detail=table)
     field, descending = require_sort(sort, allowed)
-    clause, params = "contract_id = ?", [contract_id]
+    clause = "contract_id = ?"
+    params: list[object] = [contract_id]
     if status is not None:
         clause += " AND status = ?"
         params.append(require_text(status, "status", max_length=20))
@@ -265,3 +267,14 @@ def mutable_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if str(contract["status"]) in TERMINAL_STATUSES:
         raise ConflictError(f"a {contract['status']} contract is terminal", detail=ref)
     return contract
+
+
+_CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,31}$")
+
+
+def clean_code(code: str) -> str:
+    """Normalize an extras/deduction code: A-Z, 0-9, underscore."""
+    cleaned = require_text(code, "code", max_length=32).upper()
+    if not _CODE.match(cleaned):
+        raise ValidationError("code must be A-Z, 0-9, underscore", detail=cleaned)
+    return cleaned
