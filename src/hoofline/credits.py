@@ -126,4 +126,28 @@ def apply_credit_conn(
             "credit amount exceeds invoice balance",
             detail=f"{amount} > {balance_of(invoice)} cents",
         )
-    return credit  # placeholder replaced next slice
+    conn.execute(
+        "INSERT INTO credit_allocations (credit_id, invoice_id, amount_cents,"
+        " applied_on, actor, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (credit["id"], invoice["id"], amount, applied_day, actor, stamp),
+    )
+    new_applied = int(str(credit["applied_cents"])) + amount
+    new_status = "applied" if new_applied == int(str(credit["amount_cents"])) else "issued"
+    conn.execute(
+        "UPDATE credit_notes SET applied_cents = ?, status = ?,"
+        " updated_at = ?, updated_by = ? WHERE id = ?",
+        (new_applied, new_status, stamp, actor, credit["id"]),
+    )
+    conn.execute(
+        "UPDATE invoices SET credited_cents = credited_cents + ?,"
+        " updated_at = ?, updated_by = ? WHERE id = ?",
+        (amount, stamp, actor, invoice["id"]),
+    )
+    audit(
+        conn, actor, "credit.apply", "credit_note", str(credit["ref"]),
+        {"invoice_ref": invoice["ref"], "amount_cents": amount}, stamp,
+    )
+    refresh_invoice_status(
+        conn, int(str(invoice["id"])), actor, date.fromisoformat(applied_day)
+    )
+    return credit_row(conn, str(credit["ref"]))
