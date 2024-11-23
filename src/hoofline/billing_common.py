@@ -90,3 +90,30 @@ def line_amounts(
     return amount, discount, bp_of(amount, tax_bp)
 
 
+
+
+def prorate_monthly(monthly_cents: int, days_used: int, days_in_month: int) -> int:
+    """``round_half_up(monthly * days_used / days_in_month)`` in cents."""
+    require_int(monthly_cents, "monthly_cents", minimum=0, maximum=MAX_CENTS)
+    require_int(days_used, "days_used", minimum=0, maximum=31)
+    require_int(days_in_month, "days_in_month", minimum=28, maximum=31)
+    if days_used > days_in_month:
+        raise ValidationError(
+            "days_used exceeds days_in_month", detail=f"{days_used} > {days_in_month}"
+        )
+    return round_half_up_div(monthly_cents * days_used, days_in_month)
+
+
+def late_fee_cents(balance_cents: int, bp: int, periods: int, cap_cents: int | None) -> int:
+    """Late fee: bp per started 30-day period on the balance, capped.
+
+    ``min(cap, round_half_up(balance * bp * periods / 10000))``;
+    the cap applies only when explicitly configured, never silently.
+    """
+    require_int(balance_cents, "balance_cents", minimum=0, maximum=MAX_CENTS)
+    require_int(periods, "periods", minimum=1)
+    fee = round_half_up_div(balance_cents * bp * periods, 10000)
+    if cap_cents is not None:
+        require_int(cap_cents, "cap_cents", minimum=0, maximum=MAX_CENTS)
+        fee = min(fee, cap_cents)
+    return fee
