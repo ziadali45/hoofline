@@ -50,3 +50,51 @@ class LineInput:
     tax_bp: int = 0
     discount_bp: int = 0
     contract_id: int | None = None
+
+
+def line_view(row: dict[str, object]) -> dict[str, object]:
+    """Public projection of one invoice_lines row, arithmetic shown."""
+    return {
+        "id": int(str(row["id"])),
+        "invoice_id": int(str(row["invoice_id"])),
+        "code": str(row["code"]),
+        "description": str(row["description"]),
+        "qty_x100": int(str(row["qty_x100"])),
+        "unit_cents": int(str(row["unit_cents"])),
+        "discount_bp": int(str(row["discount_bp"])),
+        "discount_cents": int(str(row["discount_cents"])),
+        "tax_bp": int(str(row["tax_bp"])),
+        "amount_cents": int(str(row["amount_cents"])),
+        "tax_cents": int(str(row["tax_cents"])),
+        "contract_id": row["contract_id"],
+    }
+
+
+def invoice_view(row: dict[str, object], lines: list[dict[str, object]]) -> dict[str, object]:
+    """Public projection of an invoice with lines and live balance."""
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "owner_id": int(str(row["owner_id"])),
+        "contract_id": row["contract_id"],
+        "kind": str(row["kind"]),
+        "period_start": str(row["period_start"]),
+        "period_end": str(row["period_end"]),
+        "issued_on": row["issued_on"],
+        "due_on": row["due_on"],
+        "terms_days": row["terms_days"],
+        "status": str(row["status"]),
+        "subtotal_cents": int(str(row["subtotal_cents"])),
+        "tax_cents": int(str(row["tax_cents"])),
+        "total_cents": int(str(row["total_cents"])),
+        "paid_cents": int(str(row["paid_cents"])),
+        "credited_cents": int(str(row["credited_cents"])),
+        "balance_cents": balance_of(row),
+        "source_invoice_id": row["source_invoice_id"],
+        "void_reason": row["void_reason"],
+        "lines": [line_view(line) for line in lines],
+        "created_at": str(row["created_at"]),
+        "created_by": str(row["created_by"]),
+        "updated_at": str(row["updated_at"]),
+        "updated_by": str(row["updated_by"]),
+    }
