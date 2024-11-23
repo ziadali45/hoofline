@@ -83,3 +83,33 @@ def set_price(
         )
         row = _price_row(conn, int(cur.lastrowid))
     return price_view(row)
+
+
+def price_at_conn(
+    conn: sqlite3.Connection, code: str, on_date: str
+) -> dict[str, object]:
+    """Price in force on a date, inside a caller's transaction."""
+    clean = clean_code(code)
+    day = parse_iso_date(on_date, "on_date")
+    row = conn.execute(
+        "SELECT * FROM price_list WHERE code = ? AND active = 1"
+        " AND effective_from <= ? ORDER BY effective_from DESC, id DESC LIMIT 1",
+        (clean, day),
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("no active price for code on date", detail=f"{clean}@{day}")
+    return dict(row)
+
+
+def get_price(store: Store, code: str, *, on_date: str) -> dict[str, object]:
+    """Price in force for ``code`` on ``on_date`` (explicit, no today)."""
+    clean = clean_code(code)
+    day = parse_iso_date(on_date, "on_date")
+    row = store.query_one(
+        "SELECT * FROM price_list WHERE code = ? AND active = 1"
+        " AND effective_from <= ? ORDER BY effective_from DESC, id DESC LIMIT 1",
+        (clean, day),
+    )
+    if row is None:
+        raise NotFoundError("no active price for code on date", detail=f"{clean}@{day}")
+    return price_view(row)
