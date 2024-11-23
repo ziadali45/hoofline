@@ -235,3 +235,35 @@ _CREDIT_SORTS = {
     "status": "status",
     "created_at": "created_at",
 }
+
+
+def list_credits(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "issued_on",
+    owner_id: int | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """Paged credit notes; exact owner/status filters, allow-list sort."""
+    field, descending = require_sort(sort, tuple(_CREDIT_SORTS))
+    clauses: list[str] = []
+    params: list[object] = []
+    if owner_id is not None:
+        clauses.append("owner_id = ?")
+        params.append(require_int(owner_id, "owner_id", minimum=1))
+    if status is not None:
+        if status not in ("issued", "applied"):
+            raise ValidationError("status must be issued or applied", detail=status)
+        clauses.append("status = ?")
+        params.append(status)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT * FROM credit_notes{where}"
+        f" ORDER BY {_CREDIT_SORTS[field]} {direction}, id LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    total_row = store.query_one(f"SELECT COUNT(*) AS n FROM credit_notes{where}", tuple(params))
+    total = int(str(total_row["n"])) if total_row else 0
+    return page_of([credit_view(row) for row in rows], total, page)
