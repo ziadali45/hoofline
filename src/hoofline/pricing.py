@@ -140,3 +140,44 @@ def deactivate_price(
               {"effective_from": effective}, stamp)
         updated = _price_row(conn, int(row["id"]))
     return price_view(updated)
+
+
+_PRICE_SORTS = {
+    "code": "code",
+    "effective_from": "effective_from",
+    "unit_cents": "unit_cents",
+    "tax_bp": "tax_bp",
+    "created_at": "created_at",
+}
+
+
+def list_prices(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "code",
+    code: str | None = None,
+    active: bool | None = None,
+) -> dict[str, object]:
+    """Paged price versions; exact code/active filters, allow-list sort."""
+    field, descending = require_sort(sort, tuple(_PRICE_SORTS))
+    clauses: list[str] = []
+    params: list[object] = []
+    if code is not None:
+        clauses.append("code = ?")
+        params.append(clean_code(code))
+    if active is not None:
+        if not isinstance(active, bool):
+            raise ConflictError("active filter must be boolean", detail=repr(active))
+        clauses.append("active = ?")
+        params.append(1 if active else 0)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT * FROM price_list{where}"
+        f" ORDER BY {_PRICE_SORTS[field]} {direction}, id LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    total_row = store.query_one(f"SELECT COUNT(*) AS n FROM price_list{where}", tuple(params))
+    total = int(str(total_row["n"])) if total_row else 0
+    return page_of([price_view(row) for row in rows], total, page)
