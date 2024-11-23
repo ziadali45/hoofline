@@ -160,3 +160,49 @@ def lines_conn(conn: sqlite3.Connection, invoice_id: int) -> list[dict[str, obje
 
 def view_conn(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     return invoice_view(row, lines_conn(conn, int(str(row["id"]))))
+
+
+def create_invoice_conn(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    owner_id: int,
+    contract_id: int | None,
+    kind: str,
+    period_start: str,
+    period_end: str,
+    lines: list[LineInput],
+    terms_days: int | None,
+    generation_key: str | None = None,
+    source_invoice_id: int | None = None,
+) -> dict[str, object]:
+    """Create a draft invoice plus lines inside a caller's transaction."""
+    owner_row(conn, owner_id)
+    start, end, _, _ = clean_period(period_start, period_end)
+    if kind not in ("livery", "manual", "late_fee"):
+        raise ValidationError("kind must be livery, manual, or late_fee", detail=kind)
+    if not lines:
+        raise ValidationError("invoice needs at least one line")
+    terms = resolve_terms_days(conn, terms_days) if terms_days is not None else None
+    stamp = utc_now_iso()
+    ref = new_reference("INV")
+    cur = conn.execute(
+        "INSERT INTO invoices (ref, owner_id, contract_id, kind, period_start, period_end,"
+        " terms_days, status, generation_key, source_invoice_id,"
+        " created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)",
+        (
+            ref, owner_id, clean_contract_id(contract_id), kind, start, end, terms,
+            generation_key, source_invoice_id, stamp, actor, stamp, actor,
+        ),
+    )
+    assert cur.lastrowid is not None
+    invoice_id = int(cur.lastrowid)
+    for line in lines:
+        insert_line_conn(conn, invoice_id, line, actor, stamp)
+    recompute_totals_conn(conn, invoice_id)
+    audit(
+        conn, actor, "invoice.create", "invoice", ref,
+        {"owner_id": owner_id, "kind": kind, "lines": len(lines)}, stamp,
+    )
+    return invoice_row(conn, ref)
