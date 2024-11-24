@@ -36,3 +36,33 @@ from hoofline.billing_report import (
 )
 from hoofline.credits import (
     apply_credit,
+    credit_view,
+    get_credit,
+    issue_credit,
+    list_credits,
+)
+from hoofline.invoice_lifecycle import issue_invoice, void_invoice
+from hoofline.invoice_queries import get_invoice, list_invoices
+from hoofline.invoices import (
+    LineInput,
+    add_line,
+    add_price_line,
+    create_invoice,
+    invoice_view,
+    line_view,
+)
+from hoofline.payments import (
+    bounce_payment,
+    clear_payment,
+    get_payment,
+    list_payments,
+    payment_view,
+    record_payment,
+)
+from hoofline.pricing import (
+    deactivate_price,
+    get_price,
+    list_prices,
+    price_view,
+    set_price,
+)
