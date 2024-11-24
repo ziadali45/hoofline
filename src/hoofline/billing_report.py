@@ -216,3 +216,39 @@ def billing_metrics(store: Store) -> dict[str, object]:
         "credit_remaining_cents": int(str(credit["remaining"])) if credit else 0,
         "active_price_codes": int(str(prices["codes"])) if prices else 0,
     }
+
+
+_SETTING_LIMITS = {
+    "billing_terms_days": (0, 365),
+    "billing_late_fee_bp": (0, 10000),
+    "billing_late_fee_cap_cents": (0, 100_000_000_00),
+}
+
+
+def set_billing_setting(
+    store: Store, *, actor: str, key: str, value: int
+) -> dict[str, object]:
+    """Configure one allow-listed billing setting, audited."""
+    who = require_actor(actor)
+    if key not in _SETTING_LIMITS:
+        raise ValidationError(
+            f"setting must be one of {', '.join(sorted(_SETTING_LIMITS))}", detail=key
+        )
+    low, high = _SETTING_LIMITS[key]
+    clean = require_int(value, key, minimum=low, maximum=high)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        conn.execute(
+            "INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT(key) DO UPDATE SET value = excluded.value,"
+            " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+            (key, str(clean), stamp, who),
+        )
+        audit(conn, who, "billing.setting.set", "settings", key, {"value": clean}, stamp)
+    return {"key": key, "value": clean}
+
+
+def billing_settings(store: Store) -> dict[str, object]:
+    """Current billing settings; unset keys are explicit ``None``."""
+    with store.transaction() as conn:
+        return {key: setting_int(conn, key) for key in sorted(_SETTING_LIMITS)}
