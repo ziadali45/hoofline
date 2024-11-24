@@ -97,3 +97,58 @@ def _insert_payment_conn(
         stamp,
     )
     return payment_view(_payment_row(conn, ref))
+
+
+def record_payment(
+    store: Store,
+    *,
+    actor: str,
+    invoice_ref: str,
+    amount_cents: int,
+    method: str,
+    received_on: str,
+    to_credit: bool = False,
+) -> dict[str, object]:
+    """Record a payment against an open invoice balance.
+
+    Returns the payment (``None`` when the whole amount went to
+    credit), the credit note for any excess, and the invoice.
+    """
+    who = require_actor(actor)
+    amount = require_int(amount_cents, "amount_cents", minimum=1, maximum=MAX_CENTS)
+    clean_method = require_choice(method, "method", PAYMENT_METHODS)
+    received = parse_iso_date(received_on, "received_on")
+    if not isinstance(to_credit, bool):
+        raise ConflictError("to_credit must be boolean", detail=repr(to_credit))
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        invoice = invoice_row(conn, invoice_ref)
+        if invoice["status"] not in ("issued", "part_paid", "overdue"):
+            raise ConflictError(
+                "payment needs an open invoice",
+                detail=f"{invoice_ref} is {invoice['status']}",
+            )
+        balance = balance_of(invoice)
+        if amount > balance and not to_credit:
+            raise ConflictError(
+                "payment exceeds invoice balance; pass to_credit for the excess",
+                detail=f"{amount} > {balance} cents",
+            )
+        applied, excess = min(amount, balance), amount - min(amount, balance)
+        payment = None
+        if applied > 0:
+            payment = _insert_payment_conn(
+                conn, actor=who, invoice=invoice, applied_cents=applied,
+                tendered_cents=amount, method=clean_method,
+                received_on=received, stamp=stamp,
+            )
+        credit = None
+        if excess > 0:
+            credit = credit_view(insert_credit_conn(
+                conn, actor=who, owner_id=int(str(invoice["owner_id"])),
+                invoice_id=int(str(invoice["id"])), amount_cents=excess,
+                reason=f"overpayment on {invoice_ref}", issued_on=received, stamp=stamp,
+            ))
+        refresh_invoice_status(conn, int(str(invoice["id"])), who, date.fromisoformat(received))
+        return {"payment": payment, "credit": credit,
+                "invoice": view_conn(conn, invoice_row(conn, invoice_ref))}
