@@ -167,3 +167,36 @@ def _credit_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[t
     listing.add_argument("--owner-id", type=int)
     listing.add_argument("--status", choices=("issued", "applied"))
     _page(listing, "issued_on")
+
+
+def _billing_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    billing = sub.add_parser("billing", help="statements, overdue, settings")
+    commands = billing.add_subparsers(dest="billing_command", required=True)
+    statement = commands.add_parser("statement", help="owner statement")
+    statement.add_argument("--owner-id", type=int, required=True)
+    sweep = commands.add_parser("overdue-sweep", help="store overdue status")
+    _actor(sweep)
+    sweep.add_argument("--as-of", required=True)
+    late = commands.add_parser("late-fees", help="draft late fee invoices")
+    _actor(late)
+    late.add_argument("--as-of", required=True)
+    late.add_argument("--bp", type=int)
+    late.add_argument("--cap-cents", type=int)
+    late.add_argument("--terms-days", type=int)
+    commands.add_parser("metrics", help="billing counts and totals")
+    setting = commands.add_parser("setting", help="billing settings")
+    setting_commands = setting.add_subparsers(dest="setting_command", required=True)
+    set_setting = setting_commands.add_parser("set", help="set one billing setting")
+    _actor(set_setting)
+    set_setting.add_argument("key")
+    set_setting.add_argument("--value", type=int, required=True)
+    setting_commands.add_parser("show", help="show billing settings")
+
+
+def register_billing_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register price/invoice/payment/credit/billing command groups."""
+    _price_commands(sub)
+    _invoice_commands(sub)
+    _payment_commands(sub)
+    _credit_commands(sub)
+    _billing_commands(sub)
