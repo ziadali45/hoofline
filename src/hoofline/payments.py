@@ -33,3 +33,26 @@ from hoofline.validation import (
     parse_iso_date,
     require_actor,
     require_choice,
+    require_int,
+    require_text,
+)
+
+
+def payment_view(row: dict[str, object]) -> dict[str, object]:
+    """Public projection of one payments row."""
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "invoice_id": int(str(row["invoice_id"])),
+        "amount_cents": int(str(row["amount_cents"])),
+        "method": str(row["method"]),
+        "received_on": str(row["received_on"]),
+        "status": str(row["status"]),
+        "cleared_on": row["cleared_on"],
+        "bounced_on": row["bounced_on"],
+        "bounce_reason": row["bounce_reason"],
+        "created_at": str(row["created_at"]),
+        "created_by": str(row["created_by"]),
+        "updated_at": str(row["updated_at"]),
+        "updated_by": str(row["updated_by"]),
+    }
