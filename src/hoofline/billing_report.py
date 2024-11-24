@@ -131,3 +131,55 @@ def _resolve_late_fee_terms(
             resolved_cap, "late_fee_cap_cents", minimum=0
         ),
     )
+
+
+def generate_late_fees(
+    store: Store, *, actor: str, as_of: str, bp: int | None = None,
+    cap_cents: int | None = None, terms_days: int | None = None,
+) -> dict[str, object]:
+    """Draft one late-fee invoice per overdue balance; idempotent per day."""
+    who, day = require_actor(actor), parse_iso_date(as_of, "as_of")
+    fee_bp, cap = _resolve_late_fee_terms(store, bp, cap_cents)
+    created: list[dict[str, object]] = []
+    skipped: list[str] = []
+    with store.transaction() as conn:
+        rows = conn.execute(
+            "SELECT * FROM invoices WHERE status IN ('issued', 'part_paid', 'overdue')"
+            " AND due_on IS NOT NULL AND due_on < ? AND kind != 'late_fee'"
+            " ORDER BY due_on, id",
+            (day,),
+        ).fetchall()
+        for raw in rows:
+            row = dict(raw)
+            balance = balance_of(row)
+            if balance <= 0:
+                continue
+            overdue_days = (date.fromisoformat(day) - date.fromisoformat(str(row["due_on"]))).days
+            periods = (overdue_days + 29) // 30
+            fee = late_fee_cents(balance, fee_bp, periods, cap)
+            key = f"late:{row['ref']}:{day}"
+            exists = conn.execute("SELECT id FROM invoices WHERE generation_key = ?",
+                                  (key,)).fetchone()
+            if fee == 0 or exists is not None:
+                skipped.append(str(row["ref"]))
+                continue
+            line = LineInput(
+                code="LATE-FEE",
+                description=(
+                    f"Late fee on {row['ref']}: {fee_bp} bp x {periods} started"
+                    f" 30-day periods on {balance} cents balance"
+                    + (f", capped at {cap} cents" if cap is not None else "")
+                ),
+                qty_x100=100, unit_cents=fee, tax_bp=0,
+                contract_id=row["contract_id"] if isinstance(row["contract_id"], int) else None,
+            )
+            created_row = create_invoice_conn(
+                conn, actor=who, owner_id=int(str(row["owner_id"])),
+                contract_id=line.contract_id, kind="late_fee",
+                period_start=str(row["due_on"]), period_end=day, lines=[line],
+                terms_days=terms_days, generation_key=key,
+                source_invoice_id=int(str(row["id"])),
+            )
+            created.append(view_conn(conn, created_row))
+    return {"as_of": day, "bp": fee_bp, "cap_cents": cap,
+            "created": created, "skipped_refs": skipped}
