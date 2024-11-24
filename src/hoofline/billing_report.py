@@ -183,3 +183,36 @@ def generate_late_fees(
             created.append(view_conn(conn, created_row))
     return {"as_of": day, "bp": fee_bp, "cap_cents": cap,
             "created": created, "skipped_refs": skipped}
+
+
+def billing_metrics(store: Store) -> dict[str, object]:
+    """Counts and money totals for health/metrics; zero-safe on empty."""
+    by_status = {
+        str(row["status"]): int(str(row["n"]))
+        for row in store.query("SELECT status, COUNT(*) AS n FROM invoices GROUP BY status")
+    }
+    totals = store.query_one(
+        "SELECT COALESCE(SUM(total_cents - paid_cents - credited_cents), 0) AS outstanding,"
+        " COALESCE(SUM(CASE WHEN status = 'overdue'"
+        " THEN total_cents - paid_cents - credited_cents ELSE 0 END), 0) AS overdue"
+        " FROM invoices WHERE status IN ('issued', 'part_paid', 'overdue')"
+    )
+    payments = {
+        str(row["status"]): int(str(row["n"]))
+        for row in store.query("SELECT status, COUNT(*) AS n FROM payments GROUP BY status")
+    }
+    credit = store.query_one(
+        "SELECT COALESCE(SUM(amount_cents - applied_cents), 0) AS remaining"
+        " FROM credit_notes"
+    )
+    prices = store.query_one(
+        "SELECT COUNT(DISTINCT code) AS codes FROM price_list WHERE active = 1"
+    )
+    return {
+        "invoices_by_status": by_status,
+        "outstanding_cents": int(str(totals["outstanding"])) if totals else 0,
+        "overdue_cents": int(str(totals["overdue"])) if totals else 0,
+        "payments_by_status": payments,
+        "credit_remaining_cents": int(str(credit["remaining"])) if credit else 0,
+        "active_price_codes": int(str(prices["codes"])) if prices else 0,
+    }
