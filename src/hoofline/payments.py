@@ -152,3 +152,28 @@ def record_payment(
         refresh_invoice_status(conn, int(str(invoice["id"])), who, date.fromisoformat(received))
         return {"payment": payment, "credit": credit,
                 "invoice": view_conn(conn, invoice_row(conn, invoice_ref))}
+
+
+def clear_payment(
+    store: Store, *, actor: str, payment_ref: str, cleared_on: str
+) -> dict[str, object]:
+    """Move recorded -> cleared; cleared date cannot precede receipt."""
+    who = require_actor(actor)
+    cleared = parse_iso_date(cleared_on, "cleared_on")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = _payment_row(conn, payment_ref)
+        check_transition(PAYMENT_TRANSITIONS, "payment", str(row["status"]), "cleared")
+        if cleared < str(row["received_on"]):
+            raise ConflictError(
+                "cleared_on precedes received_on",
+                detail=f"{cleared} < {row['received_on']}",
+            )
+        conn.execute(
+            "UPDATE payments SET status = 'cleared', cleared_on = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (cleared, stamp, who, row["id"]),
+        )
+        audit(conn, who, "payment.clear", "payment", payment_ref,
+              {"cleared_on": cleared}, stamp)
+        return payment_view(_payment_row(conn, payment_ref))
