@@ -49,8 +49,9 @@ def fk(column: str, table_name: str) -> str:
     return f"{column} INTEGER NOT NULL REFERENCES {table_name} (id), "
 
 
-def index(name: str, table_name: str, columns: str, *, unique: bool = False,
-          where: str = "") -> str:
+def index(
+    name: str, table_name: str, columns: str, *, unique: bool = False, where: str = ""
+) -> str:
     """One CREATE INDEX statement; ``where`` adds a partial predicate."""
     kind = "UNIQUE INDEX" if unique else "INDEX"
     tail = f" WHERE {where}" if where else ""
