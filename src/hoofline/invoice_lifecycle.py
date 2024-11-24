@@ -21,7 +21,7 @@ from hoofline.billing_common import (
     resolve_terms_days,
 )
 from hoofline.credits import apply_credit_conn, insert_credit_conn
-from hoofline.errors import ConflictError, ValidationError
+from hoofline.errors import ConflictError
 from hoofline.invoices import view_conn
 from hoofline.records import utc_now_iso
 from hoofline.store import Store
