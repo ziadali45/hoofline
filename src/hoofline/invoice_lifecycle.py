@@ -67,3 +67,56 @@ def issue_invoice(
             stamp,
         )
         return view_conn(conn, invoice_row(conn, invoice_ref))
+
+
+def void_invoice(
+    store: Store, *, actor: str, invoice_ref: str, reason: str, voided_on: str
+) -> dict[str, object]:
+    """Void a draft, or an issued invoice with zero live payments.
+
+    The issued path creates a credit note for the outstanding
+    balance and applies it back to the invoice in the same
+    transaction, then marks the invoice void with the reason kept.
+    """
+    who = require_actor(actor)
+    clean_reason = require_text(reason, "reason", max_length=300)
+    void_day = parse_iso_date(voided_on, "voided_on")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = invoice_row(conn, invoice_ref)
+        check_transition(INVOICE_TRANSITIONS, "invoice", str(row["status"]), "void")
+        credit_ref: str | None = None
+        if row["status"] in ("issued", "overdue"):
+            live = conn.execute(
+                "SELECT COUNT(*) FROM payments WHERE invoice_id = ?"
+                " AND status IN ('recorded', 'cleared')",
+                (row["id"],),
+            ).fetchone()
+            if live is not None and int(live[0]) > 0:
+                raise ConflictError(
+                    "invoice with payments cannot be voided",
+                    detail=f"{invoice_ref} has {int(live[0])} live payments",
+                )
+            balance = balance_of(row)
+            if balance > 0:
+                credit = insert_credit_conn(
+                    conn, actor=who, owner_id=int(str(row["owner_id"])),
+                    invoice_id=int(str(row["id"])), amount_cents=balance,
+                    reason=f"void {invoice_ref}: {clean_reason}",
+                    issued_on=void_day, stamp=stamp,
+                )
+                credit_ref = str(credit["ref"])
+                apply_credit_conn(
+                    conn, actor=who, credit=credit, invoice=row,
+                    amount_cents=balance, applied_on=void_day, stamp=stamp,
+                )
+        conn.execute(
+            "UPDATE invoices SET status = 'void', void_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_reason, stamp, who, row["id"]),
+        )
+        audit(
+            conn, who, "invoice.void", "invoice", invoice_ref,
+            {"reason": clean_reason, "credit_ref": credit_ref}, stamp,
+        )
+        return view_conn(conn, invoice_row(conn, invoice_ref))
