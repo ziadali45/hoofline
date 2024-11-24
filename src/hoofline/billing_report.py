@@ -23,3 +23,42 @@ from hoofline.errors import NotFoundError, ValidationError
 from hoofline.invoices import LineInput, create_invoice_conn, view_conn
 from hoofline.records import utc_now_iso
 from hoofline.store import Store
+from hoofline.validation import parse_iso_date, require_actor, require_int
+
+OPEN_STATUSES = ("issued", "part_paid", "overdue")
+
+
+def statement(store: Store, *, owner_id: int) -> dict[str, object]:
+    """Owner statement: every invoice, payments, credits, balance."""
+    require_int(owner_id, "owner_id", minimum=1)
+    owner = store.query_one("SELECT * FROM owners WHERE id = ?", (owner_id,))
+    if owner is None:
+        raise NotFoundError("owner not found", detail=str(owner_id))
+    rows = store.query(
+        "SELECT * FROM invoices WHERE owner_id = ? ORDER BY period_start, id",
+        (owner_id,),
+    )
+    invoices = [view_conn(store.conn, row) for row in rows]
+    open_rows = [row for row in rows if row["status"] in OPEN_STATUSES]
+    invoiced = sum(int(str(row["total_cents"])) for row in open_rows)
+    paid = sum(int(str(row["paid_cents"])) for row in open_rows)
+    credited = sum(int(str(row["credited_cents"])) for row in open_rows)
+    balance = sum(balance_of(row) for row in open_rows)
+    credit_row = store.query_one(
+        "SELECT COALESCE(SUM(amount_cents - applied_cents), 0) AS remaining"
+        " FROM credit_notes WHERE owner_id = ?",
+        (owner_id,),
+    )
+    credit_remaining = int(str(credit_row["remaining"])) if credit_row else 0
+    return {
+        "owner_id": owner_id,
+        "owner_ref": str(owner["ref"]),
+        "invoices": invoices,
+        "open_invoice_count": len(open_rows),
+        "invoiced_cents": invoiced,
+        "paid_cents": paid,
+        "credited_cents": credited,
+        "balance_cents": balance,
+        "credit_remaining_cents": credit_remaining,
+        "net_balance_cents": balance - credit_remaining,
+    }
