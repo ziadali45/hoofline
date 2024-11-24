@@ -83,6 +83,7 @@ def _invoice_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     listing.add_argument("--status", choices=INVOICE_STATUSES)
     listing.add_argument("--kind", choices=INVOICE_KINDS)
     _page(listing, "period_start")
+    _invoice_action_commands(commands)
 
 
 def _invoice_action_commands(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
