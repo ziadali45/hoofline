@@ -14,9 +14,7 @@ from datetime import date
 from hoofline.billing_common import (
     audit,
     balance_of,
-    invoice_row,
     late_fee_cents,
-    owner_row,
     setting_int,
 )
 from hoofline.errors import NotFoundError, ValidationError
@@ -115,12 +113,11 @@ def _resolve_late_fee_terms(
     store: Store, bp: int | None, cap_cents: int | None
 ) -> tuple[int, int | None]:
     """Explicit arguments win; else settings; bp has no silent default."""
-    with store.transaction() as conn:
-        resolved_bp = bp if bp is not None else setting_int(conn, "billing_late_fee_bp")
-        resolved_cap = (
-            cap_cents if cap_cents is not None
-            else setting_int(conn, "billing_late_fee_cap_cents")
-        )
+    resolved_bp = bp if bp is not None else setting_int(store.conn, "billing_late_fee_bp")
+    resolved_cap = (
+        cap_cents if cap_cents is not None
+        else setting_int(store.conn, "billing_late_fee_cap_cents")
+    )
     if resolved_bp is None:
         raise ValidationError(
             "late fee bp not given and billing_late_fee_bp setting is not configured"
@@ -250,5 +247,4 @@ def set_billing_setting(
 
 def billing_settings(store: Store) -> dict[str, object]:
     """Current billing settings; unset keys are explicit ``None``."""
-    with store.transaction() as conn:
-        return {key: setting_int(conn, key) for key in sorted(_SETTING_LIMITS)}
+    return {key: setting_int(store.conn, key) for key in sorted(_SETTING_LIMITS)}
