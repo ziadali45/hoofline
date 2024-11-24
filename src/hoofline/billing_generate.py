@@ -43,3 +43,31 @@ def month_segments(start: date, end: date) -> list[tuple[date, date, int, int]]:
         segments.append((cursor, segment_end, (segment_end - cursor).days, days_in_month))
         cursor = segment_end
     return segments
+
+
+def livery_lines(
+    monthly_cents: int,
+    start: date,
+    end: date,
+    *,
+    code: str,
+    tax_bp: int,
+    contract_id: int | None,
+) -> list[LineInput]:
+    """One prorated line per month segment, arithmetic in the text."""
+    monthly = require_int(monthly_cents, "monthly_cents", minimum=1, maximum=MAX_CENTS)
+    lines: list[LineInput] = []
+    for seg_start, seg_end, days, days_in_month in month_segments(start, end):
+        amount = prorate_monthly(monthly, days, days_in_month)
+        lines.append(LineInput(
+            code=code,
+            description=(
+                f"Livery {seg_start.isoformat()}..{seg_end.isoformat()}"
+                f" ({days}/{days_in_month} days at {monthly} cents/month)"
+            ),
+            qty_x100=100,
+            unit_cents=amount,
+            tax_bp=tax_bp,
+            contract_id=contract_id,
+        ))
+    return lines
