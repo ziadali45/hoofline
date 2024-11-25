@@ -1,0 +1,50 @@
+"""Billing CLI end to end: JSON mirrors text, exit codes hold."""
+
+from __future__ import annotations
+
+import json
+import shlex
+from pathlib import Path
+
+import pytest
+
+from hoofline.cli import main
+
+
+def _run(capsys: pytest.CaptureFixture[str], db: str, command: str) -> dict:
+    assert main(["--db", db, "--json", *shlex.split(command)]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
+    db = str(tmp_path / "yard.db")
+    _run(capsys, db, "init --actor sam")
+    owner = _run(
+        capsys, db,
+        "owner add --actor sam --kind person --display-name 'Sam Reed' --status active",
+    )
+    assert owner["id"] == 1
+    _run(capsys, db, "billing setting set billing_terms_days --actor sam --value 14")
+    return db
+
+
+def test_price_cli_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db = _seeded(capsys, tmp_path)
+    price = _run(
+        capsys, db,
+        "price set --actor sam --code FULL-LIVERY --description 'Full livery'"
+        " --unit-cents 45000 --tax-bp 1000 --effective-from 2027-01-01",
+    )
+    assert price["unit_cents"] == 45000 and price["active"] is True
+    shown = _run(capsys, db, "price show FULL-LIVERY --on 2027-02-01")
+    assert shown["code"] == "FULL-LIVERY"
+    listing = _run(capsys, db, "price list --active true")
+    assert listing["total"] == 1
+    retired = _run(
+        capsys, db,
+        "price deactivate FULL-LIVERY --actor sam --effective-from 2027-01-01",
+    )
+    assert retired["active"] is False
+    assert main(["--db", db, "--json", "price", "show", "FULL-LIVERY",
+                 "--on", "2027-02-01"]) == 3
+    capsys.readouterr()
