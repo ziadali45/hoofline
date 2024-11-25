@@ -55,3 +55,41 @@ def test_create_invoice_validation(yard_store: Store) -> None:
         _invoice(yard_store, owner_id, actor=" ")
     with pytest.raises(ValidationError):
         _invoice(yard_store, owner_id, contract_id=0)
+
+
+def test_add_line_and_price_line_recompute_totals(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    invoice = _invoice(yard_store, int(str(owner["id"])))
+    ref = str(invoice["ref"])
+    billing.set_price(
+        yard_store, actor="jo", code="HAY", description="Hay bale",
+        unit_cents=1200, tax_bp=0, effective_from="2027-01-01",
+    )
+    updated = billing.add_price_line(
+        yard_store, actor="jo", invoice_ref=ref, code="HAY",
+        qty_x100=250, on_date="2027-02-10",
+    )
+    assert updated["subtotal_cents"] == 45000 + 3000
+    discounted = billing.add_line(
+        yard_store, actor="jo", invoice_ref=ref,
+        line=billing.LineInput("EXTRAS", "Extras", 100, 10000,
+                               tax_bp=2000, discount_bp=1000),
+    )
+    assert discounted["subtotal_cents"] == 48000 + 9000
+    assert discounted["tax_cents"] == 4500 + 1800
+    assert discounted["total_cents"] == 57000 + 6300
+    with pytest.raises(NotFoundError):
+        billing.add_price_line(
+            yard_store, actor="jo", invoice_ref=ref, code="HAY",
+            qty_x100=100, on_date="2026-01-01",
+        )
+
+
+def test_add_line_rejected_after_issue(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    invoice = _issued(yard_store, int(str(owner["id"])))
+    with pytest.raises(ConflictError):
+        billing.add_line(
+            yard_store, actor="jo", invoice_ref=str(invoice["ref"]),
+            line=billing.LineInput("X", "x", 100, 100),
+        )
