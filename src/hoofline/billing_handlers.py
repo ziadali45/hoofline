@@ -129,3 +129,43 @@ def _invoice_add_price_line(store: Store, args: argparse.Namespace) -> dict[str,
         qty_x100=args.qty_x100, on_date=args.on, discount_bp=args.discount_bp,
         description=args.description,
     )
+
+
+def _payment_record(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.record_payment(
+        store, actor=args.actor, invoice_ref=args.invoice_ref,
+        amount_cents=args.amount_cents, method=args.method,
+        received_on=args.received_on, to_credit=args.to_credit,
+    )
+
+
+def _payment_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.get_payment(store, args.ref)
+
+
+def _payment_list(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.list_payments(
+        store, page=_page(args), sort=args.sort, invoice_ref=args.invoice_ref,
+        status=args.status, method=args.method,
+    )
+
+
+def _payment_clear(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.clear_payment(
+        store, actor=args.actor, payment_ref=args.ref, cleared_on=args.cleared_on
+    )
+
+
+def _payment_bounce(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.bounce_payment(
+        store, actor=args.actor, payment_ref=args.ref,
+        bounced_on=args.bounced_on, reason=args.reason,
+    )
+
+
+def _credit_issue(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    return billing.issue_credit(
+        store, actor=args.actor, owner_id=args.owner_id,
+        amount_cents=args.amount_cents, reason=args.reason,
+        issued_on=args.issued_on, invoice_ref=args.invoice_ref,
+    )
