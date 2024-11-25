@@ -217,3 +217,50 @@ def _setting_set(store: Store, args: argparse.Namespace) -> dict[str, object]:
 
 def _setting_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.billing_settings(store)
+
+
+_HANDLERS: dict[str, Handler] = {
+    "price.set": _price_set,
+    "price.list": _price_list,
+    "price.show": _price_show,
+    "price.deactivate": _price_deactivate,
+    "invoice.generate": _invoice_generate,
+    "invoice.create": _invoice_create,
+    "invoice.show": _invoice_show,
+    "invoice.list": _invoice_list,
+    "invoice.issue": _invoice_issue,
+    "invoice.void": _invoice_void,
+    "invoice.add-line": _invoice_add_line,
+    "invoice.add-price-line": _invoice_add_price_line,
+    "payment.record": _payment_record,
+    "payment.show": _payment_show,
+    "payment.list": _payment_list,
+    "payment.clear": _payment_clear,
+    "payment.bounce": _payment_bounce,
+    "credit.issue": _credit_issue,
+    "credit.apply": _credit_apply,
+    "credit.show": _credit_show,
+    "credit.list": _credit_list,
+    "billing.statement": _billing_statement,
+    "billing.overdue-sweep": _billing_sweep,
+    "billing.late-fees": _billing_late_fees,
+    "billing.metrics": _billing_metrics,
+    "billing.setting.set": _setting_set,
+    "billing.setting.show": _setting_show,
+}
+
+
+def _command_key(args: argparse.Namespace) -> str:
+    if args.command == "billing" and getattr(args, "billing_command", None) == "setting":
+        return f"billing.setting.{args.setting_command}"
+    sub = getattr(args, f"{args.command}_command", None)
+    return f"{args.command}.{sub}"
+
+
+def run_billing_command(store: Store, args: argparse.Namespace) -> Result:
+    """Execute one billing command; returns payload, text, exit code."""
+    handler = _HANDLERS.get(_command_key(args))
+    if handler is None:  # argparse restricts choices; guards future edits
+        raise HooflineError(f"unknown billing command: {_command_key(args)}")
+    payload = handler(store, args)
+    return payload, render_payload(payload), 0
