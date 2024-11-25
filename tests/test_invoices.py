@@ -131,3 +131,46 @@ def test_issue_terms_from_setting_or_loud_failure(yard_store: Store) -> None:
         issued_on="2027-02-01", terms_days=0,
     )
     assert issued2["due_on"] == "2027-02-01"
+
+
+def test_void_draft_and_issued_with_credit_note(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    draft = _invoice(yard_store, owner_id)
+    voided = billing.void_invoice(
+        yard_store, actor="jo", invoice_ref=str(draft["ref"]),
+        reason="raised in error", voided_on="2027-02-02",
+    )
+    assert voided["status"] == "void" and voided["void_reason"] == "raised in error"
+    issued = _issued(yard_store, owner_id)
+    voided2 = billing.void_invoice(
+        yard_store, actor="jo", invoice_ref=str(issued["ref"]),
+        reason="horse left", voided_on="2027-02-03",
+    )
+    assert voided2["status"] == "void"
+    assert voided2["credited_cents"] == voided2["total_cents"]
+    assert voided2["balance_cents"] == 0
+    credits = billing.list_credits(yard_store, page=Page(), owner_id=owner_id)
+    items = credits["items"]
+    assert isinstance(items, list) and len(items) == 1
+    assert items[0]["status"] == "applied"
+    assert items[0]["amount_cents"] == issued["total_cents"]
+    with pytest.raises(ConflictError):
+        billing.void_invoice(
+            yard_store, actor="jo", invoice_ref=str(issued["ref"]),
+            reason="again", voided_on="2027-02-04",
+        )
+
+
+def test_void_with_payment_blocked(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    issued = _issued(yard_store, int(str(owner["id"])))
+    billing.record_payment(
+        yard_store, actor="jo", invoice_ref=str(issued["ref"]),
+        amount_cents=1000, method="cash", received_on="2027-02-05",
+    )
+    with pytest.raises(ConflictError):
+        billing.void_invoice(
+            yard_store, actor="jo", invoice_ref=str(issued["ref"]),
+            reason="nope", voided_on="2027-02-06",
+        )
