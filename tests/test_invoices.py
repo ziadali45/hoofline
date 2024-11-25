@@ -40,3 +40,18 @@ def test_create_invoice_totals_from_lines(yard_store: Store) -> None:
     assert invoice["balance_cents"] == 49500
     lines = invoice["lines"]
     assert isinstance(lines, list) and lines[0]["tax_bp"] == 1000
+
+
+def test_create_invoice_validation(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    with pytest.raises(NotFoundError):
+        _invoice(yard_store, 999)
+    with pytest.raises(ValidationError):
+        _invoice(yard_store, owner_id, lines=[])
+    with pytest.raises(ValidationError):
+        _invoice(yard_store, owner_id, period_end="2027-02-01")
+    with pytest.raises(ValidationError):
+        _invoice(yard_store, owner_id, actor=" ")
+    with pytest.raises(ValidationError):
+        _invoice(yard_store, owner_id, contract_id=0)
