@@ -27,6 +27,7 @@ from hoofline.billing_common import (
 )
 from hoofline.billing_generate import generate_invoice, livery_lines, month_segments
 from hoofline.billing_report import (
+    billing_health,
     billing_metrics,
     billing_settings,
     generate_late_fees,
@@ -80,6 +81,7 @@ __all__ = [
     "add_line",
     "add_price_line",
     "apply_credit",
+    "billing_health",
     "billing_metrics",
     "billing_settings",
     "bounce_payment",

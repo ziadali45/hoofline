@@ -20,7 +20,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
-from hoofline.billing_report import billing_metrics
+from hoofline.billing_report import billing_health
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
@@ -266,25 +266,10 @@ def check_stock(store: Store) -> Check:
     )
 
 
-def _billing_tables_present(store: Store) -> bool:
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'invoices'"
-    )
-    return table is not None
-
-
 def check_billing(store: Store) -> Check:
     """Billing: overdue money is a warning, outstanding is detail."""
-    if not _billing_tables_present(store):
-        return Check("billing", "warn", "invoices table missing; run init")
-    metrics = billing_metrics(store)
-    overdue = int(str(metrics["overdue_cents"]))
-    detail = (
-        f"outstanding {metrics['outstanding_cents']} USD cents, "
-        f"overdue {overdue} USD cents, "
-        f"credit remaining {metrics['credit_remaining_cents']} USD cents"
-    )
-    return Check("billing", "warn" if overdue else "ok", detail)
+    result = billing_health(store)
+    return Check("billing", str(result["status"]), str(result["detail"]))
 
 
 def health_report(store: Store) -> dict[str, object]:
@@ -308,9 +293,8 @@ def health_report(store: Store) -> dict[str, object]:
         stock: dict[str, object] = stock_metrics(store)
     except Exception as exc:  # uninitialized database: schema check says so
         stock = {"error": str(exc)}
-    billing: dict[str, object] = (
-        billing_metrics(store) if _billing_tables_present(store) else {"error": "not migrated"}
-    )
+    billing = billing_health(store)["metrics"]
+    assert isinstance(billing, dict)
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
