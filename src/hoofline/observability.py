@@ -20,6 +20,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
+from hoofline.billing_report import billing_metrics
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
@@ -265,6 +266,27 @@ def check_stock(store: Store) -> Check:
     )
 
 
+def _billing_tables_present(store: Store) -> bool:
+    table = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'invoices'"
+    )
+    return table is not None
+
+
+def check_billing(store: Store) -> Check:
+    """Billing: overdue money is a warning, outstanding is detail."""
+    if not _billing_tables_present(store):
+        return Check("billing", "warn", "invoices table missing; run init")
+    metrics = billing_metrics(store)
+    overdue = int(str(metrics["overdue_cents"]))
+    detail = (
+        f"outstanding {metrics['outstanding_cents']} USD cents, "
+        f"overdue {overdue} USD cents, "
+        f"credit remaining {metrics['credit_remaining_cents']} USD cents"
+    )
+    return Check("billing", "warn" if overdue else "ok", detail)
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
@@ -275,6 +297,7 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("disk", lambda: check_disk(store)),
         _run_check("yard", lambda: check_yard(store)),
         _run_check("stock", lambda: check_stock(store)),
+        _run_check("billing", lambda: check_billing(store)),
     ]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
@@ -285,11 +308,19 @@ def health_report(store: Store) -> dict[str, object]:
         stock: dict[str, object] = stock_metrics(store)
     except Exception as exc:  # uninitialized database: schema check says so
         stock = {"error": str(exc)}
+    billing: dict[str, object] = (
+        billing_metrics(store) if _billing_tables_present(store) else {"error": "not migrated"}
+    )
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"], "stock": stock},
+        "metrics": {
+            "counters": counters,
+            "durations": horse["durations"],
+            "stock": stock,
+            "billing": billing,
+        },
     }
