@@ -199,3 +199,29 @@ def test_credit_guards(yard_store: Store) -> None:
             yard_store, actor="jo", owner_id=owner_id, amount_cents=0,
             reason="zero", issued_on="2027-02-03",
         )
+
+
+def test_payment_and_credit_lists(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    invoice = _issued(yard_store, owner_id)
+    ref = str(invoice["ref"])
+    _pay(yard_store, ref, 3000, method="cash")
+    _pay(yard_store, ref, 2000, method="card", received_on="2027-02-06")
+    assert billing.list_payments(yard_store, page=Page())["total"] == 2
+    assert billing.list_payments(
+        yard_store, page=Page(), invoice_ref=ref, method="cash")["total"] == 1
+    assert billing.list_payments(
+        yard_store, page=Page(), status="recorded")["total"] == 2
+    billing.issue_credit(
+        yard_store, actor="jo", owner_id=owner_id, amount_cents=500,
+        reason="goodwill", issued_on="2027-02-03",
+    )
+    assert billing.list_credits(
+        yard_store, page=Page(), owner_id=owner_id, status="issued")["total"] == 1
+    with pytest.raises(ValidationError):
+        billing.list_payments(yard_store, page=Page(), sort="method")
+    with pytest.raises(NotFoundError):
+        billing.get_payment(yard_store, "PAY-NOPE99")
+    with pytest.raises(NotFoundError):
+        billing.get_credit(yard_store, "CRN-NOPE99")
