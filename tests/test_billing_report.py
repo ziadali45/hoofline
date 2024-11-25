@@ -44,3 +44,22 @@ def test_statement_balance_equals_sum_of_parts(yard_store: Store) -> None:
     assert isinstance(invoices, list) and len(invoices) == 3
     with pytest.raises(NotFoundError):
         billing.statement(yard_store, owner_id=999)
+
+
+def test_overdue_sweep_idempotent(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    invoice = _issued(yard_store, owner_id)  # due 2027-02-15
+    ref = str(invoice["ref"])
+    early = billing.overdue_sweep(yard_store, actor="jo", as_of="2027-02-15")
+    assert early["moved_to_overdue"] == []  # due date itself is not overdue
+    swept = billing.overdue_sweep(yard_store, actor="jo", as_of="2027-02-16")
+    assert swept["moved_to_overdue"] == [ref]
+    assert swept["overdue_count"] == 1
+    assert billing.get_invoice(yard_store, ref)["status"] == "overdue"
+    again = billing.overdue_sweep(yard_store, actor="jo", as_of="2027-02-20")
+    assert again["moved_to_overdue"] == [] and again["overdue_refs"] == [ref]
+    _pay(yard_store, ref, 10000, received_on="2027-02-21")
+    assert billing.get_invoice(yard_store, ref)["status"] == "paid"
+    with pytest.raises(ValidationError):
+        billing.overdue_sweep(yard_store, actor=" ", as_of="2027-02-21")
