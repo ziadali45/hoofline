@@ -211,3 +211,46 @@ def test_generate_twice_is_idempotent(yard_store: Store) -> None:
         period_start="2027-02-01", period_end="2027-03-01", monthly_cents=28000,
     )
     assert other_contract["ref"] != first["ref"]
+
+
+def test_generate_from_price_code_and_validation(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    billing.set_price(
+        yard_store, actor="jo", code="FULL-LIVERY", description="Full livery",
+        unit_cents=45000, tax_bp=1000, effective_from="2027-01-01",
+    )
+    invoice = billing.generate_invoice(
+        yard_store, actor="jo", owner_id=owner_id,
+        period_start="2027-02-01", period_end="2027-03-01", price_code="FULL-LIVERY",
+    )
+    assert invoice["subtotal_cents"] == 45000 and invoice["tax_cents"] == 4500
+    with pytest.raises(ValidationError):
+        billing.generate_invoice(
+            yard_store, actor="jo", owner_id=owner_id,
+            period_start="2027-03-01", period_end="2027-04-01",
+        )
+    with pytest.raises(ValidationError):
+        billing.generate_invoice(
+            yard_store, actor="jo", owner_id=owner_id,
+            period_start="2027-03-01", period_end="2027-04-01",
+            monthly_cents=1, price_code="FULL-LIVERY",
+        )
+
+
+def test_list_invoices_filters(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    _invoice(yard_store, owner_id, contract_id=7)
+    _issued(yard_store, owner_id, contract_id=8)
+    assert billing.list_invoices(yard_store, page=Page())["total"] == 2
+    assert billing.list_invoices(
+        yard_store, page=Page(), status="draft")["total"] == 1
+    assert billing.list_invoices(
+        yard_store, page=Page(), contract_id=8)["total"] == 1
+    assert billing.list_invoices(
+        yard_store, page=Page(), owner_id=owner_id, kind="manual")["total"] == 2
+    with pytest.raises(ValidationError):
+        billing.list_invoices(yard_store, page=Page(), sort="owner_id")
+    with pytest.raises(NotFoundError):
+        billing.get_invoice(yard_store, "INV-NOPE99")
