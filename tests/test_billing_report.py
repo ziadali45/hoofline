@@ -135,3 +135,46 @@ def test_billing_settings_allow_list(yard_store: Store) -> None:
         billing.set_billing_setting(
             yard_store, actor=" ", key="billing_terms_days", value=1
         )
+
+
+def test_metrics_and_health(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    owner_id = int(str(owner["id"]))
+    invoice = _issued(yard_store, owner_id, 10000)
+    _pay(yard_store, str(invoice["ref"]), 2500)
+    billing.set_price(
+        yard_store, actor="jo", code="HAY", description="Hay",
+        unit_cents=1200, tax_bp=0, effective_from="2027-01-01",
+    )
+    metrics = billing.billing_metrics(yard_store)
+    assert metrics["outstanding_cents"] == 7500
+    assert metrics["overdue_cents"] == 0
+    assert metrics["active_price_codes"] == 1
+    by_status = metrics["invoices_by_status"]
+    assert isinstance(by_status, dict) and by_status["part_paid"] == 1
+    assert check_billing(yard_store).status == "ok"
+    billing.overdue_sweep(yard_store, actor="jo", as_of="2027-03-01")
+    check = check_billing(yard_store)
+    assert check.status == "warn" and "7500" in check.detail
+    report = health_report(yard_store)
+    checks = report["checks"]
+    assert isinstance(checks, list)
+    assert any(c["name"] == "billing" and c["status"] == "warn" for c in checks)
+    report_metrics = report["metrics"]
+    assert isinstance(report_metrics, dict)
+    billing_metrics = report_metrics["billing"]
+    assert isinstance(billing_metrics, dict)
+    assert billing_metrics["overdue_cents"] == 7500
+
+
+def test_audit_trail_for_billing_mutations(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    invoice = _issued(yard_store, int(str(owner["id"])))
+    _pay(yard_store, str(invoice["ref"]), 10000)
+    rows = yard_store.query(
+        "SELECT action FROM audit_log WHERE entity_type IN ('invoice', 'payment')"
+        " ORDER BY id"
+    )
+    actions = [str(row["action"]) for row in rows]
+    assert actions == ["invoice.create", "invoice.issue", "payment.record",
+                       "invoice.status"]
