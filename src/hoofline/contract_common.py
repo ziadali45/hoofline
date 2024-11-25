@@ -269,7 +269,7 @@ def mutable_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return contract
 
 
-_CODE = re.compile(r"^[A-Z][A-Z0-9_]{1,31}$")
+_CODE = re.compile(r"^[A-Z][A-Z0-9_]{0,31}$")
 
 
 def clean_code(code: str) -> str:
