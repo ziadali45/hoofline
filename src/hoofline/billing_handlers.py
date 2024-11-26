@@ -57,15 +57,23 @@ def parse_line_spec(spec: str) -> billing.LineInput:
     except ValueError:
         raise ValidationError("line spec numbers must be integers", detail=spec) from None
     return billing.LineInput(
-        code=code, description=description, qty_x100=numbers[0],
-        unit_cents=numbers[1], tax_bp=numbers[2], discount_bp=numbers[3],
+        code=code,
+        description=description,
+        qty_x100=numbers[0],
+        unit_cents=numbers[1],
+        tax_bp=numbers[2],
+        discount_bp=numbers[3],
     )
 
 
 def _price_set(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.set_price(
-        store, actor=args.actor, code=args.code, description=args.description,
-        unit_cents=args.unit_cents, tax_bp=args.tax_bp,
+        store,
+        actor=args.actor,
+        code=args.code,
+        description=args.description,
+        unit_cents=args.unit_cents,
+        tax_bp=args.tax_bp,
         effective_from=args.effective_from,
     )
 
@@ -89,20 +97,30 @@ def _price_deactivate(store: Store, args: argparse.Namespace) -> dict[str, objec
 
 def _invoice_generate(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.generate_invoice(
-        store, actor=args.actor, owner_id=args.owner_id,
-        period_start=args.period_start, period_end=args.period_end,
-        monthly_cents=args.monthly_cents, price_code=args.price_code,
-        contract_id=args.contract_id, tax_bp=args.tax_bp, code=args.code,
+        store,
+        actor=args.actor,
+        owner_id=args.owner_id,
+        period_start=args.period_start,
+        period_end=args.period_end,
+        monthly_cents=args.monthly_cents,
+        price_code=args.price_code,
+        contract_id=args.contract_id,
+        tax_bp=args.tax_bp,
+        code=args.code,
         terms_days=args.terms_days,
     )
 
 
 def _invoice_create(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.create_invoice(
-        store, actor=args.actor, owner_id=args.owner_id,
-        period_start=args.period_start, period_end=args.period_end,
+        store,
+        actor=args.actor,
+        owner_id=args.owner_id,
+        period_start=args.period_start,
+        period_end=args.period_end,
         lines=[parse_line_spec(spec) for spec in args.line],
-        contract_id=args.contract_id, terms_days=args.terms_days,
+        contract_id=args.contract_id,
+        terms_days=args.terms_days,
     )
 
 
@@ -112,40 +130,61 @@ def _invoice_show(store: Store, args: argparse.Namespace) -> dict[str, object]:
 
 def _invoice_list(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.list_invoices(
-        store, page=_page(args), sort=args.sort, owner_id=args.owner_id,
-        contract_id=args.contract_id, status=args.status, kind=args.kind,
+        store,
+        page=_page(args),
+        sort=args.sort,
+        owner_id=args.owner_id,
+        contract_id=args.contract_id,
+        status=args.status,
+        kind=args.kind,
     )
 
 
 def _invoice_issue(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.issue_invoice(
-        store, actor=args.actor, invoice_ref=args.ref,
-        issued_on=args.issued_on, terms_days=args.terms_days,
+        store,
+        actor=args.actor,
+        invoice_ref=args.ref,
+        issued_on=args.issued_on,
+        terms_days=args.terms_days,
     )
 
 
 def _invoice_void(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.void_invoice(
-        store, actor=args.actor, invoice_ref=args.ref,
-        reason=args.reason, voided_on=args.voided_on,
+        store,
+        actor=args.actor,
+        invoice_ref=args.ref,
+        reason=args.reason,
+        voided_on=args.voided_on,
     )
 
 
 def _invoice_add_line(store: Store, args: argparse.Namespace) -> dict[str, object]:
     line = billing.LineInput(
-        code=args.code, description=args.description, qty_x100=args.qty_x100,
-        unit_cents=args.unit_cents, tax_bp=args.tax_bp,
-        discount_bp=args.discount_bp, contract_id=args.contract_id,
+        code=args.code,
+        description=args.description,
+        qty_x100=args.qty_x100,
+        unit_cents=args.unit_cents,
+        tax_bp=args.tax_bp,
+        discount_bp=args.discount_bp,
+        contract_id=args.contract_id,
     )
     return billing.add_line(store, actor=args.actor, invoice_ref=args.ref, line=line)
 
 
 def _invoice_add_price_line(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return billing.add_price_line(
-        store, actor=args.actor, invoice_ref=args.ref, code=args.code,
-        qty_x100=args.qty_x100, on_date=args.on, discount_bp=args.discount_bp,
+        store,
+        actor=args.actor,
+        invoice_ref=args.ref,
+        code=args.code,
+        qty_x100=args.qty_x100,
+        on_date=args.on,
+        discount_bp=args.discount_bp,
         description=args.description,
     )
+
 
 _HANDLERS: dict[str, Handler] = {
     "price.set": _price_set,
