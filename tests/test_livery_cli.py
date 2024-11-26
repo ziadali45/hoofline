@@ -16,6 +16,11 @@ def run(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
     return json.loads(capsys.readouterr().out)
 
 
+def cmd(capsys: pytest.CaptureFixture[str], db: str, command: str, *argv: str) -> dict:
+    """Run a contract subcommand given as one space-joined string."""
+    return run(capsys, db, "contract", *command.split(), *argv)
+
+
 def seeded(tmp_path: Path) -> tuple[str, str, str]:
     db = str(tmp_path / "yard.db")
     with Store(Path(db)) as store:
@@ -171,39 +176,85 @@ def test_contract_cli_remaining_commands(
 ) -> None:
     db, horse, owner = seeded(tmp_path)
     ref = create(capsys, db, horse, owner)
-    run(capsys, db, "contract", "activate", ref, "--actor", "jo")
-    suspended = run(
-        capsys, db, "contract", "suspend", ref, "--actor", "jo", "--reason", "away"
-    )
+    cmd(capsys, db, "activate", ref, "--actor", "jo")
+    suspended = cmd(capsys, db, "suspend", ref, "--actor", "jo", "--reason", "away")
     assert suspended["billable"] is False
-    assert run(capsys, db, "contract", "resume", ref, "--actor", "jo")["billable"]
-    run(
-        capsys, db, "contract", "service", "add", ref, "--actor", "jo",
-        "--code", "CLIP", "--description", "Clipping", "--qty", "1",
-        "--unit-cents", "2500", "--effective-from", "2026-01-01",
+    assert cmd(capsys, db, "resume", ref, "--actor", "jo")["billable"]
+    cmd(
+        capsys,
+        db,
+        "service add",
+        ref,
+        "--actor",
+        "jo",
+        "--code",
+        "CLIP",
+        "--description",
+        "Clipping",
+        "--qty",
+        "1",
+        "--unit-cents",
+        "2500",
+        "--effective-from",
+        "2026-01-01",
     )
-    removed = run(
-        capsys, db, "contract", "service", "remove", ref, "--actor", "jo",
-        "--code", "CLIP", "--effective-to", "2026-02-01",
+    removed = cmd(
+        capsys,
+        db,
+        "service remove",
+        ref,
+        "--actor",
+        "jo",
+        "--code",
+        "CLIP",
+        "--effective-to",
+        "2026-02-01",
     )
     assert removed["status"] == "removed"
-    assert run(capsys, db, "contract", "service", "list", ref)["total"] == 1
-    deposit = run(
-        capsys, db, "contract", "deposit", "hold", ref, "--actor", "jo",
-        "--amount-cents", "10000", "--held-on", "2026-01-01",
+    assert cmd(capsys, db, "service list", ref)["total"] == 1
+    deposit = cmd(
+        capsys,
+        db,
+        "deposit hold",
+        ref,
+        "--actor",
+        "jo",
+        "--amount-cents",
+        "10000",
+        "--held-on",
+        "2026-01-01",
     )
     deposit_id = str(deposit["id"])
-    run(
-        capsys, db, "contract", "deposit", "deduct", deposit_id, "--actor", "jo",
-        "--code", "DAMAGE", "--description", "Rail", "--amount-cents", "1000",
-        "--deducted-on", "2026-01-02",
+    cmd(
+        capsys,
+        db,
+        "deposit deduct",
+        deposit_id,
+        "--actor",
+        "jo",
+        "--code",
+        "DAMAGE",
+        "--description",
+        "Rail",
+        "--amount-cents",
+        "1000",
+        "--deducted-on",
+        "2026-01-02",
     )
-    returned = run(
-        capsys, db, "contract", "deposit", "return", deposit_id, "--actor", "jo",
-        "--amount-cents", "9000", "--returned-on", "2026-01-03",
+    returned = cmd(
+        capsys,
+        db,
+        "deposit return",
+        deposit_id,
+        "--actor",
+        "jo",
+        "--amount-cents",
+        "9000",
+        "--returned-on",
+        "2026-01-03",
     )
     assert returned["status"] == "returned"
-    assert run(capsys, db, "contract", "deposit", "list", ref)["total"] == 1
+    assert cmd(capsys, db, "deposit list", ref)["total"] == 1
 
 
 def test_contract_cli_document_apply_end(
