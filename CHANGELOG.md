@@ -52,6 +52,26 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   an adjustment movement instead of editing history.
 - `stock` and `feed` CLI commands with `--json` mirroring text
   output, stock health check, and `metrics.stock` in health reports.
+- Pricing and billing (migrations 30-34): versioned price list,
+  invoices (`INV-` refs) with exact integer USD-cent line arithmetic
+  (qty x100, discount/tax basis points stored per line, half-up
+  rounding), and totals summed from lines. `contract_id` is a plain
+  integer, no foreign key yet (livery contracts land separately).
+- Idempotent monthly livery generation prorated per calendar-month
+  segment (leap February included), issue with explicit terms
+  (invoice, argument, or `billing_terms_days` setting; no silent
+  default), and void guards (issued invoices need zero live payments
+  plus a credit note for the balance).
+- Payments (`PAY-` refs, `recorded -> cleared -> bounced`) allocated
+  against balances in `BEGIN IMMEDIATE` transactions, overpayment to
+  credit only with `--to-credit`, and bounce reopening the balance.
+- Credit notes (`CRN-` refs) with allocations, owner statements
+  whose balance equals the sum of its parts, overdue sweep, late
+  fees as separate draft invoices (bp per started 30 days, explicit
+  cap), allow-listed billing settings, and `price` / `invoice` /
+  `payment` / `credit` / `billing` CLI commands with `--json`
+  mirroring text, billing health check, and `metrics.billing`.
+  Guide: `docs/billing.md`.
 
 ## [0.1.0] - 2024-12-28
 
