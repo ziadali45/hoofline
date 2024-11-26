@@ -62,9 +62,7 @@ def statement(store: Store, *, owner_id: int) -> dict[str, object]:
     }
 
 
-def overdue_sweep(
-    store: Store, *, actor: str, as_of: str
-) -> dict[str, object]:
+def overdue_sweep(store: Store, *, actor: str, as_of: str) -> dict[str, object]:
     """Store ``overdue`` on open invoices past due with a balance.
 
     Idempotent: invoices already overdue are reported separately
@@ -90,15 +88,17 @@ def overdue_sweep(
                 (stamp, who, row["id"]),
             )
             audit(
-                conn, who, "invoice.overdue", "invoice", str(row["ref"]),
-                {"as_of": day, "due_on": row["due_on"],
-                 "balance_cents": balance_of(row)},
+                conn,
+                who,
+                "invoice.overdue",
+                "invoice",
+                str(row["ref"]),
+                {"as_of": day, "due_on": row["due_on"], "balance_cents": balance_of(row)},
                 stamp,
             )
             moved.append(str(row["ref"]))
         already = conn.execute(
-            "SELECT ref FROM invoices WHERE status = 'overdue' AND due_on < ?"
-            " ORDER BY due_on, id",
+            "SELECT ref FROM invoices WHERE status = 'overdue' AND due_on < ? ORDER BY due_on, id",
             (day,),
         ).fetchall()
         return {
@@ -115,7 +115,8 @@ def _resolve_late_fee_terms(
     """Explicit arguments win; else settings; bp has no silent default."""
     resolved_bp = bp if bp is not None else setting_int(store.conn, "billing_late_fee_bp")
     resolved_cap = (
-        cap_cents if cap_cents is not None
+        cap_cents
+        if cap_cents is not None
         else setting_int(store.conn, "billing_late_fee_cap_cents")
     )
     if resolved_bp is None:
@@ -124,15 +125,20 @@ def _resolve_late_fee_terms(
         )
     return (
         require_int(resolved_bp, "late_fee_bp", minimum=0, maximum=10000),
-        None if resolved_cap is None else require_int(
-            resolved_cap, "late_fee_cap_cents", minimum=0
-        ),
+        None
+        if resolved_cap is None
+        else require_int(resolved_cap, "late_fee_cap_cents", minimum=0),
     )
 
 
 def generate_late_fees(
-    store: Store, *, actor: str, as_of: str, bp: int | None = None,
-    cap_cents: int | None = None, terms_days: int | None = None,
+    store: Store,
+    *,
+    actor: str,
+    as_of: str,
+    bp: int | None = None,
+    cap_cents: int | None = None,
+    terms_days: int | None = None,
 ) -> dict[str, object]:
     """Draft one late-fee invoice per overdue balance; idempotent per day."""
     who, day = require_actor(actor), parse_iso_date(as_of, "as_of")
@@ -155,8 +161,9 @@ def generate_late_fees(
             periods = (overdue_days + 29) // 30
             fee = late_fee_cents(balance, fee_bp, periods, cap)
             key = f"late:{row['ref']}:{day}"
-            exists = conn.execute("SELECT id FROM invoices WHERE generation_key = ?",
-                                  (key,)).fetchone()
+            exists = conn.execute(
+                "SELECT id FROM invoices WHERE generation_key = ?", (key,)
+            ).fetchone()
             if fee == 0 or exists is not None:
                 skipped.append(str(row["ref"]))
                 continue
@@ -167,19 +174,32 @@ def generate_late_fees(
                     f" 30-day periods on {balance} cents balance"
                     + (f", capped at {cap} cents" if cap is not None else "")
                 ),
-                qty_x100=100, unit_cents=fee, tax_bp=0,
+                qty_x100=100,
+                unit_cents=fee,
+                tax_bp=0,
                 contract_id=row["contract_id"] if isinstance(row["contract_id"], int) else None,
             )
             created_row = create_invoice_conn(
-                conn, actor=who, owner_id=int(str(row["owner_id"])),
-                contract_id=line.contract_id, kind="late_fee",
-                period_start=str(row["due_on"]), period_end=day, lines=[line],
-                terms_days=terms_days, generation_key=key,
+                conn,
+                actor=who,
+                owner_id=int(str(row["owner_id"])),
+                contract_id=line.contract_id,
+                kind="late_fee",
+                period_start=str(row["due_on"]),
+                period_end=day,
+                lines=[line],
+                terms_days=terms_days,
+                generation_key=key,
                 source_invoice_id=int(str(row["id"])),
             )
             created.append(view_conn(conn, created_row))
-    return {"as_of": day, "bp": fee_bp, "cap_cents": cap,
-            "created": created, "skipped_refs": skipped}
+    return {
+        "as_of": day,
+        "bp": fee_bp,
+        "cap_cents": cap,
+        "created": created,
+        "skipped_refs": skipped,
+    }
 
 
 def billing_metrics(store: Store) -> dict[str, object]:
@@ -199,8 +219,7 @@ def billing_metrics(store: Store) -> dict[str, object]:
         for row in store.query("SELECT status, COUNT(*) AS n FROM payments GROUP BY status")
     }
     credit = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents - applied_cents), 0) AS remaining"
-        " FROM credit_notes"
+        "SELECT COALESCE(SUM(amount_cents - applied_cents), 0) AS remaining FROM credit_notes"
     )
     prices = store.query_one(
         "SELECT COUNT(DISTINCT code) AS codes FROM price_list WHERE active = 1"
@@ -222,9 +241,7 @@ _SETTING_LIMITS = {
 }
 
 
-def set_billing_setting(
-    store: Store, *, actor: str, key: str, value: int
-) -> dict[str, object]:
+def set_billing_setting(store: Store, *, actor: str, key: str, value: int) -> dict[str, object]:
     """Configure one allow-listed billing setting, audited."""
     who = require_actor(actor)
     if key not in _SETTING_LIMITS:
@@ -256,8 +273,11 @@ def billing_health(store: Store) -> dict[str, object]:
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'invoices'"
     )
     if table is None:
-        return {"status": "warn", "detail": "invoices table missing; run init",
-                "metrics": {"error": "not migrated"}}
+        return {
+            "status": "warn",
+            "detail": "invoices table missing; run init",
+            "metrics": {"error": "not migrated"},
+        }
     metrics = billing_metrics(store)
     overdue = int(str(metrics["overdue_cents"]))
     detail = (
