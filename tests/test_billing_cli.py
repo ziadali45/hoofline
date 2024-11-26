@@ -20,7 +20,8 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
     db = str(tmp_path / "yard.db")
     _run(capsys, db, "init --actor sam")
     owner = _run(
-        capsys, db,
+        capsys,
+        db,
         "owner add --actor sam --kind person --display-name 'Sam Reed' --status active",
     )
     assert owner["id"] == 1
@@ -31,7 +32,8 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
 def test_price_cli_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     price = _run(
-        capsys, db,
+        capsys,
+        db,
         "price set --actor sam --code FULL-LIVERY --description 'Full livery'"
         " --unit-cents 45000 --tax-bp 1000 --effective-from 2027-01-01",
     )
@@ -41,21 +43,20 @@ def test_price_cli_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> N
     listing = _run(capsys, db, "price list --active true")
     assert listing["total"] == 1
     retired = _run(
-        capsys, db,
+        capsys,
+        db,
         "price deactivate FULL-LIVERY --actor sam --effective-from 2027-01-01",
     )
     assert retired["active"] is False
-    assert main(["--db", db, "--json", "price", "show", "FULL-LIVERY",
-                 "--on", "2027-02-01"]) == 3
+    assert main(["--db", db, "--json", "price", "show", "FULL-LIVERY", "--on", "2027-02-01"]) == 3
     capsys.readouterr()
 
 
-def test_invoice_payment_cli_flow(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
+def test_invoice_payment_cli_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     invoice = _run(
-        capsys, db,
+        capsys,
+        db,
         "invoice generate --actor sam --owner-id 1 --contract-id 7"
         " --period-start 2028-02-01 --period-end 2028-03-01"
         " --monthly-cents 29000 --tax-bp 1000",
@@ -63,7 +64,8 @@ def test_invoice_payment_cli_flow(
     ref = str(invoice["ref"])
     assert invoice["total_cents"] == 31900
     again = _run(
-        capsys, db,
+        capsys,
+        db,
         "invoice generate --actor sam --owner-id 1 --contract-id 7"
         " --period-start 2028-02-01 --period-end 2028-03-01 --monthly-cents 29000",
     )
@@ -71,15 +73,14 @@ def test_invoice_payment_cli_flow(
     issued = _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2028-02-01")
     assert issued["due_on"] == "2028-02-15"  # terms from the setting
     result = _run(
-        capsys, db,
+        capsys,
+        db,
         f"payment record {ref} --actor sam --amount-cents 31900"
         " --method card --received-on 2028-02-10",
     )
     assert result["invoice"]["status"] == "paid"
     pay_ref = str(result["payment"]["ref"])
-    cleared = _run(
-        capsys, db, f"payment clear {pay_ref} --actor sam --cleared-on 2028-02-11"
-    )
+    cleared = _run(capsys, db, f"payment clear {pay_ref} --actor sam --cleared-on 2028-02-11")
     assert cleared["status"] == "cleared"
     shown = _run(capsys, db, f"invoice show {ref}")
     assert shown["balance_cents"] == 0
@@ -94,7 +95,8 @@ def test_manual_invoice_credit_and_statement_cli(
 ) -> None:
     db = _seeded(capsys, tmp_path)
     invoice = _run(
-        capsys, db,
+        capsys,
+        db,
         "invoice create --actor sam --owner-id 1"
         " --period-start 2027-02-01 --period-end 2027-03-01"
         " --line LIVERY:100:10000:0:0:February",
@@ -102,12 +104,14 @@ def test_manual_invoice_credit_and_statement_cli(
     ref = str(invoice["ref"])
     _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
     credit = _run(
-        capsys, db,
+        capsys,
+        db,
         "credit issue --actor sam --owner-id 1 --amount-cents 4000"
         " --reason goodwill --issued-on 2027-02-03",
     )
     applied = _run(
-        capsys, db,
+        capsys,
+        db,
         f"credit apply {credit['ref']} {ref} --actor sam"
         " --amount-cents 4000 --applied-on 2027-02-04",
     )
@@ -124,12 +128,11 @@ def test_manual_invoice_credit_and_statement_cli(
     assert settings["billing_terms_days"] == 14
 
 
-def test_overdue_late_fee_and_void_cli(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
+def test_overdue_late_fee_and_void_cli(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     invoice = _run(
-        capsys, db,
+        capsys,
+        db,
         "invoice create --actor sam --owner-id 1"
         " --period-start 2027-02-01 --period-end 2027-03-01"
         " --line LIVERY:100:10000:0:0:February",
@@ -138,21 +141,20 @@ def test_overdue_late_fee_and_void_cli(
     _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
     swept = _run(capsys, db, "billing overdue-sweep --actor sam --as-of 2027-02-16")
     assert swept["moved_to_overdue"] == [ref]
-    late = _run(
-        capsys, db, "billing late-fees --actor sam --as-of 2027-03-20 --bp 500"
-    )
+    late = _run(capsys, db, "billing late-fees --actor sam --as-of 2027-03-20 --bp 500")
     assert len(late["created"]) == 1
     assert late["created"][0]["total_cents"] == 1000
     draft = _run(
-        capsys, db,
+        capsys,
+        db,
         "invoice create --actor sam --owner-id 1"
         " --period-start 2027-03-01 --period-end 2027-04-01"
         " --line LIVERY:100:5000:0:0:March",
     )
     voided = _run(
-        capsys, db,
-        f"invoice void {draft['ref']} --actor sam --reason error"
-        " --voided-on 2027-03-02",
+        capsys,
+        db,
+        f"invoice void {draft['ref']} --actor sam --reason error --voided-on 2027-03-02",
     )
     assert voided["status"] == "void"
 
@@ -166,53 +168,85 @@ def test_billing_cli_text_mirror_and_errors(
     assert "outstanding_cents: 0" in text
     assert main(["--db", db, "--json", "invoice", "show", "INV-NOPE99"]) == 3
     capsys.readouterr()
-    bad_line = main([
-        "--db", db, "--json", "invoice", "create", "--actor", "sam",
-        "--owner-id", "1", "--period-start", "2027-02-01",
-        "--period-end", "2027-03-01", "--line", "BROKEN",
-    ])
+    bad_line = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "invoice",
+            "create",
+            "--actor",
+            "sam",
+            "--owner-id",
+            "1",
+            "--period-start",
+            "2027-02-01",
+            "--period-end",
+            "2027-03-01",
+            "--line",
+            "BROKEN",
+        ]
+    )
     assert bad_line == 2
     capsys.readouterr()
-    blank_actor = main([
-        "--db", db, "--json", "price", "set", "--actor", " ",
-        "--code", "HAY", "--description", "Hay", "--unit-cents", "1",
-        "--tax-bp", "0", "--effective-from", "2027-01-01",
-    ])
+    blank_actor = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "price",
+            "set",
+            "--actor",
+            " ",
+            "--code",
+            "HAY",
+            "--description",
+            "Hay",
+            "--unit-cents",
+            "1",
+            "--tax-bp",
+            "0",
+            "--effective-from",
+            "2027-01-01",
+        ]
+    )
     assert blank_actor == 2
     capsys.readouterr()
 
 
-def test_add_line_and_bounce_cli(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
+def test_add_line_and_bounce_cli(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     _run(
-        capsys, db,
+        capsys,
+        db,
         "price set --actor sam --code HAY --description Hay"
         " --unit-cents 1200 --tax-bp 0 --effective-from 2027-01-01",
     )
     invoice = _run(
-        capsys, db,
+        capsys,
+        db,
         "invoice create --actor sam --owner-id 1"
         " --period-start 2027-02-01 --period-end 2027-03-01"
         " --line LIVERY:100:10000:0:0:February",
     )
     ref = str(invoice["ref"])
     updated = _run(
-        capsys, db,
+        capsys,
+        db,
         f"invoice add-line {ref} --actor sam --code EXTRAS"
         " --description Extras --qty-x100 100 --unit-cents 500",
     )
     assert updated["total_cents"] == 10500
     updated = _run(
-        capsys, db,
-        f"invoice add-price-line {ref} --actor sam --code HAY"
-        " --qty-x100 100 --on 2027-02-10",
+        capsys,
+        db,
+        f"invoice add-price-line {ref} --actor sam --code HAY --qty-x100 100 --on 2027-02-10",
     )
     assert updated["total_cents"] == 11700
     _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
     result = _run(
-        capsys, db,
+        capsys,
+        db,
         f"payment record {ref} --actor sam --amount-cents 11700"
         " --method cheque --received-on 2027-02-05",
     )
@@ -220,7 +254,8 @@ def test_add_line_and_bounce_cli(
     assert _run(capsys, db, f"payment show {pay_ref}")["status"] == "recorded"
     _run(capsys, db, f"payment clear {pay_ref} --actor sam --cleared-on 2027-02-07")
     bounced = _run(
-        capsys, db,
+        capsys,
+        db,
         f"payment bounce {pay_ref} --actor sam --bounced-on 2027-02-09"
         " --reason 'insufficient funds'",
     )
