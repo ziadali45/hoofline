@@ -83,8 +83,6 @@ def line_amounts(
     return amount, discount, bp_of(amount, tax_bp)
 
 
-
-
 def prorate_monthly(monthly_cents: int, days_used: int, days_in_month: int) -> int:
     """``round_half_up(monthly * days_used / days_in_month)`` in cents."""
     require_int(monthly_cents, "monthly_cents", minimum=0, maximum=MAX_CENTS)
@@ -134,8 +132,13 @@ def audit(
 ) -> None:
     """Append the audit entry inside the mutation's transaction."""
     append_audit(
-        conn, actor=actor, action=action, entity_type=entity_type,
-        entity_id=entity_id, detail=detail, at=stamp,
+        conn,
+        actor=actor,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        detail=detail,
+        at=stamp,
     )
 
 
@@ -208,9 +211,7 @@ def resolve_terms_days(conn: sqlite3.Connection, terms_days: int | None) -> int:
 def balance_of(row: dict[str, object]) -> int:
     """Outstanding cents: total - paid - credited, never recomputed."""
     return (
-        int(str(row["total_cents"]))
-        - int(str(row["paid_cents"]))
-        - int(str(row["credited_cents"]))
+        int(str(row["total_cents"])) - int(str(row["paid_cents"])) - int(str(row["credited_cents"]))
     )
 
 
@@ -268,7 +269,11 @@ def refresh_invoice_status(
         (target, stamp, who, invoice_id),
     )
     audit(
-        conn, who, "invoice.status", "invoice", str(current["ref"]),
+        conn,
+        who,
+        "invoice.status",
+        "invoice",
+        str(current["ref"]),
         {"from": current["status"], "to": target, "balance_cents": balance_of(current)},
         stamp,
     )
