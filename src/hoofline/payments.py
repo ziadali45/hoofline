@@ -91,9 +91,17 @@ def _insert_payment_conn(
         (applied_cents, stamp, actor, invoice["id"]),
     )
     audit(
-        conn, actor, "payment.record", "payment", ref,
-        {"invoice_ref": invoice["ref"], "amount_cents": applied_cents,
-         "tendered_cents": tendered_cents, "method": method},
+        conn,
+        actor,
+        "payment.record",
+        "payment",
+        ref,
+        {
+            "invoice_ref": invoice["ref"],
+            "amount_cents": applied_cents,
+            "tendered_cents": tendered_cents,
+            "method": method,
+        },
         stamp,
     )
     return payment_view(_payment_row(conn, ref))
@@ -138,20 +146,35 @@ def record_payment(
         payment = None
         if applied > 0:
             payment = _insert_payment_conn(
-                conn, actor=who, invoice=invoice, applied_cents=applied,
-                tendered_cents=amount, method=clean_method,
-                received_on=received, stamp=stamp,
+                conn,
+                actor=who,
+                invoice=invoice,
+                applied_cents=applied,
+                tendered_cents=amount,
+                method=clean_method,
+                received_on=received,
+                stamp=stamp,
             )
         credit = None
         if excess > 0:
-            credit = credit_view(insert_credit_conn(
-                conn, actor=who, owner_id=int(str(invoice["owner_id"])),
-                invoice_id=int(str(invoice["id"])), amount_cents=excess,
-                reason=f"overpayment on {invoice_ref}", issued_on=received, stamp=stamp,
-            ))
+            credit = credit_view(
+                insert_credit_conn(
+                    conn,
+                    actor=who,
+                    owner_id=int(str(invoice["owner_id"])),
+                    invoice_id=int(str(invoice["id"])),
+                    amount_cents=excess,
+                    reason=f"overpayment on {invoice_ref}",
+                    issued_on=received,
+                    stamp=stamp,
+                )
+            )
         refresh_invoice_status(conn, int(str(invoice["id"])), who, date.fromisoformat(received))
-        return {"payment": payment, "credit": credit,
-                "invoice": view_conn(conn, invoice_row(conn, invoice_ref))}
+        return {
+            "payment": payment,
+            "credit": credit,
+            "invoice": view_conn(conn, invoice_row(conn, invoice_ref)),
+        }
 
 
 def clear_payment(
@@ -174,8 +197,7 @@ def clear_payment(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (cleared, stamp, who, row["id"]),
         )
-        audit(conn, who, "payment.clear", "payment", payment_ref,
-              {"cleared_on": cleared}, stamp)
+        audit(conn, who, "payment.clear", "payment", payment_ref, {"cleared_on": cleared}, stamp)
         return payment_view(_payment_row(conn, payment_ref))
 
 
@@ -205,12 +227,16 @@ def bounce_payment(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (row["amount_cents"], stamp, who, row["invoice_id"]),
         )
-        audit(conn, who, "payment.bounce", "payment", payment_ref,
-              {"bounced_on": bounced, "reason": clean_reason,
-               "amount_cents": row["amount_cents"]}, stamp)
-        refresh_invoice_status(
-            conn, int(str(row["invoice_id"])), who, date.fromisoformat(bounced)
+        audit(
+            conn,
+            who,
+            "payment.bounce",
+            "payment",
+            payment_ref,
+            {"bounced_on": bounced, "reason": clean_reason, "amount_cents": row["amount_cents"]},
+            stamp,
         )
+        refresh_invoice_status(conn, int(str(row["invoice_id"])), who, date.fromisoformat(bounced))
         return payment_view(_payment_row(conn, payment_ref))
 
 
