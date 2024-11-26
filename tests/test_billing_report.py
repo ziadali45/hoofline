@@ -19,16 +19,27 @@ def test_statement_balance_equals_sum_of_parts(yard_store: Store) -> None:
     second = _issued(yard_store, owner_id, 5000)
     _pay(yard_store, str(first["ref"]), 4000)
     credit = billing.issue_credit(
-        yard_store, actor="jo", owner_id=owner_id, amount_cents=3000,
-        reason="goodwill", issued_on="2027-02-03",
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        amount_cents=3000,
+        reason="goodwill",
+        issued_on="2027-02-03",
     )
     billing.apply_credit(
-        yard_store, actor="jo", credit_ref=str(credit["ref"]),
-        invoice_ref=str(second["ref"]), amount_cents=1000, applied_on="2027-02-04",
+        yard_store,
+        actor="jo",
+        credit_ref=str(credit["ref"]),
+        invoice_ref=str(second["ref"]),
+        amount_cents=1000,
+        applied_on="2027-02-04",
     )
     draft = billing.create_invoice(
-        yard_store, actor="jo", owner_id=owner_id,
-        period_start="2027-03-01", period_end="2027-04-01",
+        yard_store,
+        actor="jo",
+        owner_id=owner_id,
+        period_start="2027-03-01",
+        period_end="2027-04-01",
         lines=[billing.LineInput("LIVERY", "March", 100, 99999)],
     )
     assert draft["status"] == "draft"  # shown, excluded from money owed
@@ -73,9 +84,7 @@ def test_late_fees_periods_cap_and_idempotence(yard_store: Store) -> None:
     with pytest.raises(ValidationError, match="billing_late_fee_bp"):
         billing.generate_late_fees(yard_store, actor="jo", as_of="2027-03-20")
     # 33 days overdue = 2 started 30-day periods; 500 bp each on 10000
-    result = billing.generate_late_fees(
-        yard_store, actor="jo", as_of="2027-03-20", bp=500
-    )
+    result = billing.generate_late_fees(yard_store, actor="jo", as_of="2027-03-20", bp=500)
     created = result["created"]
     assert isinstance(created, list) and len(created) == 1
     fee_invoice = created[0]
@@ -85,9 +94,7 @@ def test_late_fees_periods_cap_and_idempotence(yard_store: Store) -> None:
     lines = fee_invoice["lines"]
     assert isinstance(lines, list) and "2 started" in str(lines[0]["description"])
     assert billing.get_invoice(yard_store, ref)["total_cents"] == 10000  # untouched
-    again = billing.generate_late_fees(
-        yard_store, actor="jo", as_of="2027-03-20", bp=500
-    )
+    again = billing.generate_late_fees(yard_store, actor="jo", as_of="2027-03-20", bp=500)
     assert again["created"] == [] and again["skipped_refs"] == [ref]
     capped = billing.generate_late_fees(
         yard_store, actor="jo", as_of="2027-04-20", bp=500, cap_cents=700
@@ -100,12 +107,8 @@ def test_late_fees_periods_cap_and_idempotence(yard_store: Store) -> None:
 def test_late_fee_terms_from_settings(yard_store: Store) -> None:
     owner = make_owner(yard_store)
     _issued(yard_store, int(str(owner["id"])), 10000)
-    billing.set_billing_setting(
-        yard_store, actor="jo", key="billing_late_fee_bp", value=250
-    )
-    billing.set_billing_setting(
-        yard_store, actor="jo", key="billing_late_fee_cap_cents", value=100
-    )
+    billing.set_billing_setting(yard_store, actor="jo", key="billing_late_fee_bp", value=250)
+    billing.set_billing_setting(yard_store, actor="jo", key="billing_late_fee_cap_cents", value=100)
     result = billing.generate_late_fees(yard_store, actor="jo", as_of="2027-02-20")
     created = result["created"]
     assert isinstance(created, list) and len(created) == 1
@@ -119,22 +122,14 @@ def test_billing_settings_allow_list(yard_store: Store) -> None:
         "billing_late_fee_cap_cents": None,
         "billing_terms_days": None,
     }
-    billing.set_billing_setting(
-        yard_store, actor="jo", key="billing_terms_days", value=14
-    )
+    billing.set_billing_setting(yard_store, actor="jo", key="billing_terms_days", value=14)
     assert billing.billing_settings(yard_store)["billing_terms_days"] == 14
     with pytest.raises(ValidationError):
-        billing.set_billing_setting(
-            yard_store, actor="jo", key="yard_name", value=1
-        )
+        billing.set_billing_setting(yard_store, actor="jo", key="yard_name", value=1)
     with pytest.raises(ValidationError):
-        billing.set_billing_setting(
-            yard_store, actor="jo", key="billing_terms_days", value=366
-        )
+        billing.set_billing_setting(yard_store, actor="jo", key="billing_terms_days", value=366)
     with pytest.raises(ValidationError):
-        billing.set_billing_setting(
-            yard_store, actor=" ", key="billing_terms_days", value=1
-        )
+        billing.set_billing_setting(yard_store, actor=" ", key="billing_terms_days", value=1)
 
 
 def test_metrics_and_health(yard_store: Store) -> None:
@@ -143,8 +138,13 @@ def test_metrics_and_health(yard_store: Store) -> None:
     invoice = _issued(yard_store, owner_id, 10000)
     _pay(yard_store, str(invoice["ref"]), 2500)
     billing.set_price(
-        yard_store, actor="jo", code="HAY", description="Hay",
-        unit_cents=1200, tax_bp=0, effective_from="2027-01-01",
+        yard_store,
+        actor="jo",
+        code="HAY",
+        description="Hay",
+        unit_cents=1200,
+        tax_bp=0,
+        effective_from="2027-01-01",
     )
     metrics = billing.billing_metrics(yard_store)
     assert metrics["outstanding_cents"] == 7500
@@ -172,9 +172,7 @@ def test_audit_trail_for_billing_mutations(yard_store: Store) -> None:
     invoice = _issued(yard_store, int(str(owner["id"])))
     _pay(yard_store, str(invoice["ref"]), 10000)
     rows = yard_store.query(
-        "SELECT action FROM audit_log WHERE entity_type IN ('invoice', 'payment')"
-        " ORDER BY id"
+        "SELECT action FROM audit_log WHERE entity_type IN ('invoice', 'payment') ORDER BY id"
     )
     actions = [str(row["action"]) for row in rows]
-    assert actions == ["invoice.create", "invoice.issue", "payment.record",
-                       "invoice.status"]
+    assert actions == ["invoice.create", "invoice.issue", "payment.record", "invoice.status"]
