@@ -82,8 +82,13 @@ def insert_credit_conn(
         (ref, owner_id, invoice_id, amount, clean_reason, issued, stamp, actor, stamp, actor),
     )
     audit(
-        conn, actor, "credit.issue", "credit_note", ref,
-        {"owner_id": owner_id, "amount_cents": amount, "invoice_id": invoice_id}, stamp,
+        conn,
+        actor,
+        "credit.issue",
+        "credit_note",
+        ref,
+        {"owner_id": owner_id, "amount_cents": amount, "invoice_id": invoice_id},
+        stamp,
     )
     return credit_row(conn, ref)
 
@@ -144,12 +149,15 @@ def apply_credit_conn(
         (amount, stamp, actor, invoice["id"]),
     )
     audit(
-        conn, actor, "credit.apply", "credit_note", str(credit["ref"]),
-        {"invoice_ref": invoice["ref"], "amount_cents": amount}, stamp,
+        conn,
+        actor,
+        "credit.apply",
+        "credit_note",
+        str(credit["ref"]),
+        {"invoice_ref": invoice["ref"], "amount_cents": amount},
+        stamp,
     )
-    refresh_invoice_status(
-        conn, int(str(invoice["id"])), actor, date.fromisoformat(applied_day)
-    )
+    refresh_invoice_status(conn, int(str(invoice["id"])), actor, date.fromisoformat(applied_day))
     return credit_row(conn, str(credit["ref"]))
 
 
@@ -172,13 +180,17 @@ def issue_credit(
         if invoice_ref is not None:
             source = invoice_row(conn, invoice_ref)
             if int(str(source["owner_id"])) != owner_id:
-                raise ConflictError(
-                    "source invoice belongs to another owner", detail=invoice_ref
-                )
+                raise ConflictError("source invoice belongs to another owner", detail=invoice_ref)
             invoice_id = int(str(source["id"]))
         row = insert_credit_conn(
-            conn, actor=who, owner_id=owner_id, invoice_id=invoice_id,
-            amount_cents=amount_cents, reason=reason, issued_on=issued_on, stamp=stamp,
+            conn,
+            actor=who,
+            owner_id=owner_id,
+            invoice_id=invoice_id,
+            amount_cents=amount_cents,
+            reason=reason,
+            issued_on=issued_on,
+            stamp=stamp,
         )
         return credit_view(row)
 
@@ -197,9 +209,13 @@ def apply_credit(
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = apply_credit_conn(
-            conn, actor=who, credit=credit_row(conn, credit_ref),
-            invoice=invoice_row(conn, invoice_ref), amount_cents=amount_cents,
-            applied_on=applied_on, stamp=stamp,
+            conn,
+            actor=who,
+            credit=credit_row(conn, credit_ref),
+            invoice=invoice_row(conn, invoice_ref),
+            amount_cents=amount_cents,
+            applied_on=applied_on,
+            stamp=stamp,
         )
         return credit_view(row)
 
