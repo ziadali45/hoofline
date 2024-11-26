@@ -43,11 +43,10 @@ from hoofline.credits import (
     list_credits,
 )
 from hoofline.invoice_lifecycle import issue_invoice, void_invoice
+from hoofline.invoice_line_ops import add_line, add_price_line
 from hoofline.invoice_queries import get_invoice, list_invoices
 from hoofline.invoices import (
     LineInput,
-    add_line,
-    add_price_line,
     create_invoice,
     invoice_view,
     line_view,
