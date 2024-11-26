@@ -36,7 +36,8 @@ def month_segments(start: date, end: date) -> list[tuple[date, date, int, int]]:
     while cursor < end:
         days_in_month = calendar.monthrange(cursor.year, cursor.month)[1]
         next_month = (
-            date(cursor.year + 1, 1, 1) if cursor.month == 12
+            date(cursor.year + 1, 1, 1)
+            if cursor.month == 12
             else date(cursor.year, cursor.month + 1, 1)
         )
         segment_end = min(next_month, end)
@@ -59,17 +60,19 @@ def livery_lines(
     lines: list[LineInput] = []
     for seg_start, seg_end, days, days_in_month in month_segments(start, end):
         amount = prorate_monthly(monthly, days, days_in_month)
-        lines.append(LineInput(
-            code=code,
-            description=(
-                f"Livery {seg_start.isoformat()}..{seg_end.isoformat()}"
-                f" ({days}/{days_in_month} days at {monthly} cents/month)"
-            ),
-            qty_x100=100,
-            unit_cents=amount,
-            tax_bp=tax_bp,
-            contract_id=contract_id,
-        ))
+        lines.append(
+            LineInput(
+                code=code,
+                description=(
+                    f"Livery {seg_start.isoformat()}..{seg_end.isoformat()}"
+                    f" ({days}/{days_in_month} days at {monthly} cents/month)"
+                ),
+                qty_x100=100,
+                unit_cents=amount,
+                tax_bp=tax_bp,
+                contract_id=contract_id,
+            )
+        )
     return lines
 
 
@@ -114,13 +117,18 @@ def generate_invoice(
             tax = int(str(price["tax_bp"]))
             clean = str(price["code"])
         assert monthly is not None
-        lines = livery_lines(
-            monthly, first, last, code=clean, tax_bp=tax, contract_id=contract
-        )
+        lines = livery_lines(monthly, first, last, code=clean, tax_bp=tax, contract_id=contract)
         row = create_invoice_conn(
-            conn, actor=who, owner_id=owner_id, contract_id=contract, kind="livery",
-            period_start=start, period_end=end, lines=lines,
-            terms_days=terms_days, generation_key=key,
+            conn,
+            actor=who,
+            owner_id=owner_id,
+            contract_id=contract,
+            kind="livery",
+            period_start=start,
+            period_end=end,
+            lines=lines,
+            terms_days=terms_days,
+            generation_key=key,
         )
         view = view_conn(conn, row)
         view["already_generated"] = False
