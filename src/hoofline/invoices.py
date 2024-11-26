@@ -123,9 +123,21 @@ def insert_line_conn(
         " created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
-            invoice_id, clean.code, clean.description, clean.qty_x100, clean.unit_cents,
-            clean.discount_bp, discount, clean.tax_bp, amount, tax, clean.contract_id,
-            stamp, actor, stamp, actor,
+            invoice_id,
+            clean.code,
+            clean.description,
+            clean.qty_x100,
+            clean.unit_cents,
+            clean.discount_bp,
+            discount,
+            clean.tax_bp,
+            amount,
+            tax,
+            clean.contract_id,
+            stamp,
+            actor,
+            stamp,
+            actor,
         ),
     )
     assert cur.lastrowid is not None
@@ -186,8 +198,19 @@ def create_invoice_conn(
         " created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)",
         (
-            ref, owner_id, clean_contract_id(contract_id), kind, start, end, terms,
-            generation_key, source_invoice_id, stamp, actor, stamp, actor,
+            ref,
+            owner_id,
+            clean_contract_id(contract_id),
+            kind,
+            start,
+            end,
+            terms,
+            generation_key,
+            source_invoice_id,
+            stamp,
+            actor,
+            stamp,
+            actor,
         ),
     )
     assert cur.lastrowid is not None
@@ -196,8 +219,13 @@ def create_invoice_conn(
         insert_line_conn(conn, invoice_id, line, actor, stamp)
     recompute_totals_conn(conn, invoice_id)
     audit(
-        conn, actor, "invoice.create", "invoice", ref,
-        {"owner_id": owner_id, "kind": kind, "lines": len(lines)}, stamp,
+        conn,
+        actor,
+        "invoice.create",
+        "invoice",
+        ref,
+        {"owner_id": owner_id, "kind": kind, "lines": len(lines)},
+        stamp,
     )
     return invoice_row(conn, ref)
 
@@ -217,16 +245,20 @@ def create_invoice(
     who = require_actor(actor)
     with store.transaction() as conn:
         row = create_invoice_conn(
-            conn, actor=who, owner_id=owner_id, contract_id=contract_id, kind="manual",
-            period_start=period_start, period_end=period_end, lines=lines,
+            conn,
+            actor=who,
+            owner_id=owner_id,
+            contract_id=contract_id,
+            kind="manual",
+            period_start=period_start,
+            period_end=period_end,
+            lines=lines,
             terms_days=terms_days,
         )
         return view_conn(conn, row)
 
 
-def add_line(
-    store: Store, *, actor: str, invoice_ref: str, line: LineInput
-) -> dict[str, object]:
+def add_line(store: Store, *, actor: str, invoice_ref: str, line: LineInput) -> dict[str, object]:
     """Append a line to a draft invoice and recompute its totals."""
     who = require_actor(actor)
     stamp = utc_now_iso()
@@ -239,8 +271,15 @@ def add_line(
             )
         insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
         recompute_totals_conn(conn, int(str(row["id"])))
-        audit(conn, who, "invoice.line.add", "invoice", invoice_ref,
-              {"code": clean_code(line.code)}, stamp)
+        audit(
+            conn,
+            who,
+            "invoice.line.add",
+            "invoice",
+            invoice_ref,
+            {"code": clean_code(line.code)},
+            stamp,
+        )
         return view_conn(conn, invoice_row(conn, invoice_ref))
 
 
@@ -282,6 +321,13 @@ def add_price_line(
         )
         insert_line_conn(conn, int(str(row["id"])), line, who, stamp)
         recompute_totals_conn(conn, int(str(row["id"])))
-        audit(conn, who, "invoice.line.add_price", "invoice", invoice_ref,
-              {"code": line.code, "on_date": day}, stamp)
+        audit(
+            conn,
+            who,
+            "invoice.line.add_price",
+            "invoice",
+            invoice_ref,
+            {"code": line.code, "on_date": day},
+            stamp,
+        )
         return view_conn(conn, invoice_row(conn, invoice_ref))
