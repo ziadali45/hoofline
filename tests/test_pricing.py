@@ -12,8 +12,12 @@ from hoofline.store import Store
 
 def _set(store: Store, **over: object) -> dict[str, object]:
     args: dict[str, object] = {
-        "actor": "jo", "code": "FULL-LIVERY", "description": "Full livery",
-        "unit_cents": 45000, "tax_bp": 1000, "effective_from": "2027-01-01",
+        "actor": "jo",
+        "code": "FULL-LIVERY",
+        "description": "Full livery",
+        "unit_cents": 45000,
+        "tax_bp": 1000,
+        "effective_from": "2027-01-01",
     }
     args.update(over)
     return billing.set_price(store, **args)  # type: ignore[arg-type]
@@ -67,8 +71,14 @@ def test_deactivate_price_falls_back_to_earlier_version(yard_store: Store) -> No
 
 def test_list_prices_filters_sort_page(yard_store: Store) -> None:
     _set(yard_store)
-    _set(yard_store, code="HAY", description="Hay bale", unit_cents=1200,
-         tax_bp=0, effective_from="2027-01-01")
+    _set(
+        yard_store,
+        code="HAY",
+        description="Hay bale",
+        unit_cents=1200,
+        tax_bp=0,
+        effective_from="2027-01-01",
+    )
     _set(yard_store, unit_cents=47000, effective_from="2027-06-01")
     billing.deactivate_price(yard_store, actor="jo", code="HAY", effective_from="2027-01-01")
     page = billing.list_prices(yard_store, page=Page(limit=2, offset=0), sort="-unit_cents")
