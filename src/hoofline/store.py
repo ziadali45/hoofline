@@ -173,3 +173,24 @@ def verify_chain(rows: list[dict[str, object]]) -> bool:
             return False
         prev_hash = expected
     return True
+
+
+def audit_entry(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    """Positional shorthand for append_audit inside a transaction."""
+    append_audit(
+        conn,
+        actor=actor,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        detail=detail,
+        at=stamp,
+    )

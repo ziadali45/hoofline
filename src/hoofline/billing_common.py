@@ -20,7 +20,7 @@ from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import utc_now_iso
-from hoofline.store import append_audit
+from hoofline.store import audit_entry as audit
 from hoofline.validation import (
     parse_iso_date,
     require_actor,
@@ -119,27 +119,6 @@ def check_transition(
             f"{entity} cannot move from {current} to {target}",
             detail=f"{current} -> {target}",
         )
-
-
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_type: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-) -> None:
-    """Append the audit entry inside the mutation's transaction."""
-    append_audit(
-        conn,
-        actor=actor,
-        action=action,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        detail=detail,
-        at=stamp,
-    )
 
 
 def clean_code(value: str, field: str = "code") -> str:
