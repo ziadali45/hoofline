@@ -208,6 +208,10 @@ def _horses_table_exists(store: Store) -> bool:
     return table is not None
 
 
+def _check_from(name: str, result: dict[str, object]) -> Check:
+    return Check(name, str(result["status"]), str(result["detail"]))
+
+
 def check_horses(store: Store) -> Check:
     """Passport risk among expected/resident/away horses is a warning."""
     if not _horses_table_exists(store):
@@ -243,8 +247,7 @@ def horse_metrics(store: Store) -> dict[str, object]:
 
 def check_yard(store: Store) -> Check:
     """Yard invariants (boxes/paddocks/turnout) as a health check."""
-    result = yard_health(store)
-    return Check("yard", str(result["status"]), str(result["detail"]))
+    return _check_from("yard", yard_health(store))
 
 
 def check_stock(store: Store) -> Check:
@@ -253,19 +256,16 @@ def check_stock(store: Store) -> Check:
     negative = int(str(metrics["negative_on_hand_items"]))
     if negative:
         return Check("stock", "error", f"{negative} items with negative on-hand")
-    return Check(
-        "stock",
-        "ok",
-        f"{metrics['items_active']} active items, "
-        f"{metrics['reorder_count']} at/below reorder level, "
-        f"value {metrics['on_hand_value_cents']} USD cents",
+    detail = (
+        f"{metrics['items_active']} active items, {metrics['reorder_count']} "
+        f"at/below reorder level, value {metrics['on_hand_value_cents']} USD cents"
     )
+    return Check("stock", "ok", detail)
 
 
 def check_billing(store: Store) -> Check:
     """Billing: overdue money is a warning, outstanding is detail."""
-    result = billing_health(store)
-    return Check("billing", str(result["status"]), str(result["detail"]))
+    return _check_from("billing", billing_health(store))
 
 
 def health_report(store: Store) -> dict[str, object]:
