@@ -121,3 +121,28 @@ def horse_stats(store: Store, *, today: date | None = None) -> dict[str, object]
     ):
         stats[key] = int(str(risk[column] or 0)) if risk else 0
     return stats
+
+
+def horse_health(store: Store) -> dict[str, object]:
+    """Health summary: passport risk warns; counters for metrics."""
+    table = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
+    )
+    if table is None:
+        return {"status": "warn", "detail": "horses table missing; run init", "counters": {}}
+    stats = horse_stats(store)
+    risk_keys = ("passport_missing", "passport_expired", "passport_expires_soon")
+    risk = sum(int(str(stats[key])) for key in risk_keys)
+    detail = (
+        f"{stats['total']} horses, {stats['active_flags']} active flags, {risk} passport warnings"
+    )
+    counters: dict[str, int] = {}
+    by_status = stats["by_status"]
+    if isinstance(by_status, dict):
+        for status, count in by_status.items():
+            if int(str(count)):
+                counters[f"horses_{status}"] = int(str(count))
+    for key in (*risk_keys, "active_flags"):
+        if int(str(stats[key])):
+            counters[key] = int(str(stats[key]))
+    return {"status": "warn" if risk else "ok", "detail": detail, "counters": counters}

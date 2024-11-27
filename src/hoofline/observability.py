@@ -23,7 +23,7 @@ from hoofline import __version__
 from hoofline.billing_report import billing_health
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
-from hoofline.horse_queries import horse_stats
+from hoofline.horse_queries import horse_health
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
@@ -201,47 +201,22 @@ def check_disk(store: Store) -> Check:
     return Check("disk", "ok", f"{free} bytes free")
 
 
-def _horses_table_exists(store: Store) -> bool:
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
-    )
-    return table is not None
-
-
 def _check_from(name: str, result: dict[str, object]) -> Check:
     return Check(name, str(result["status"]), str(result["detail"]))
 
 
 def check_horses(store: Store) -> Check:
     """Passport risk among expected/resident/away horses is a warning."""
-    if not _horses_table_exists(store):
-        return Check("horses", "warn", "horses table missing; run init")
-    stats = horse_stats(store)
-    risk = (
-        int(str(stats["passport_missing"]))
-        + int(str(stats["passport_expired"]))
-        + int(str(stats["passport_expires_soon"]))
-    )
-    detail = (
-        f"{stats['total']} horses, {stats['active_flags']} active flags, {risk} passport warnings"
-    )
-    return Check("horses", "warn" if risk else "ok", detail)
+    return _check_from("horses", horse_health(store))
 
 
 def horse_metrics(store: Store) -> dict[str, object]:
     """Horse counters as a Metrics snapshot; empty before migration 15."""
-    if not _horses_table_exists(store):
-        return Metrics().snapshot()
-    stats = horse_stats(store)
     metrics = Metrics()
-    by_status = stats["by_status"]
-    if isinstance(by_status, dict):
-        for status, count in by_status.items():
-            if int(str(count)):
-                metrics.increment(f"horses_{status}", int(str(count)))
-    for key in ("passport_missing", "passport_expired", "passport_expires_soon", "active_flags"):
-        if int(str(stats[key])):
-            metrics.increment(key, int(str(stats[key])))
+    counters = horse_health(store)["counters"]
+    if isinstance(counters, dict):
+        for name, count in counters.items():
+            metrics.increment(str(name), int(str(count)))
     return metrics.snapshot()
 
 
