@@ -21,8 +21,6 @@ from datetime import date, timedelta
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import utc_now_iso
 from hoofline.store import audit_entry
-
-audit = audit_entry
 from hoofline.validation import (
     parse_iso_date,
     require_actor,
@@ -30,6 +28,8 @@ from hoofline.validation import (
     require_text,
     round_half_up_div,
 )
+
+audit = audit_entry
 
 INVOICE_KINDS = ("livery", "manual", "late_fee")
 INVOICE_STATUSES = ("draft", "issued", "part_paid", "paid", "overdue", "void")
