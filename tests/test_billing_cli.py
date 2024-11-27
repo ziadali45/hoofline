@@ -29,6 +29,23 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
     return db
 
 
+def _manual_invoice(
+    capsys: pytest.CaptureFixture[str],
+    db: str,
+    *,
+    amount_cents: int = 10000,
+    period: tuple[str, str] = ("2027-02-01", "2027-03-01"),
+    label: str = "February",
+) -> dict:
+    return _run(
+        capsys,
+        db,
+        "invoice create --actor sam --owner-id 1"
+        f" --period-start {period[0]} --period-end {period[1]}"
+        f" --line LIVERY:100:{amount_cents}:0:0:{label}",
+    )
+
+
 def test_price_cli_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     price = _run(
@@ -94,13 +111,7 @@ def test_manual_invoice_credit_and_statement_cli(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     db = _seeded(capsys, tmp_path)
-    invoice = _run(
-        capsys,
-        db,
-        "invoice create --actor sam --owner-id 1"
-        " --period-start 2027-02-01 --period-end 2027-03-01"
-        " --line LIVERY:100:10000:0:0:February",
-    )
+    invoice = _manual_invoice(capsys, db)
     ref = str(invoice["ref"])
     _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
     credit = _run(
@@ -130,13 +141,7 @@ def test_manual_invoice_credit_and_statement_cli(
 
 def test_overdue_late_fee_and_void_cli(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
-    invoice = _run(
-        capsys,
-        db,
-        "invoice create --actor sam --owner-id 1"
-        " --period-start 2027-02-01 --period-end 2027-03-01"
-        " --line LIVERY:100:10000:0:0:February",
-    )
+    invoice = _manual_invoice(capsys, db)
     ref = str(invoice["ref"])
     _run(capsys, db, f"invoice issue {ref} --actor sam --issued-on 2027-02-01")
     swept = _run(capsys, db, "billing overdue-sweep --actor sam --as-of 2027-02-16")
@@ -144,12 +149,12 @@ def test_overdue_late_fee_and_void_cli(capsys: pytest.CaptureFixture[str], tmp_p
     late = _run(capsys, db, "billing late-fees --actor sam --as-of 2027-03-20 --bp 500")
     assert len(late["created"]) == 1
     assert late["created"][0]["total_cents"] == 1000
-    draft = _run(
+    draft = _manual_invoice(
         capsys,
         db,
-        "invoice create --actor sam --owner-id 1"
-        " --period-start 2027-03-01 --period-end 2027-04-01"
-        " --line LIVERY:100:5000:0:0:March",
+        amount_cents=5000,
+        period=("2027-03-01", "2027-04-01"),
+        label="March",
     )
     voided = _run(
         capsys,
@@ -222,13 +227,7 @@ def test_add_line_and_bounce_cli(capsys: pytest.CaptureFixture[str], tmp_path: P
         "price set --actor sam --code HAY --description Hay"
         " --unit-cents 1200 --tax-bp 0 --effective-from 2027-01-01",
     )
-    invoice = _run(
-        capsys,
-        db,
-        "invoice create --actor sam --owner-id 1"
-        " --period-start 2027-02-01 --period-end 2027-03-01"
-        " --line LIVERY:100:10000:0:0:February",
-    )
+    invoice = _manual_invoice(capsys, db)
     ref = str(invoice["ref"])
     updated = _run(
         capsys,
