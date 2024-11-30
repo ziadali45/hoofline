@@ -175,4 +175,56 @@ INTEGRITY_MIGRATIONS: tuple[Migration, ...] = (
         ),
         rebuild=True,
     ),
+    Migration(
+        89,
+        "fk_lessons_package",
+        _rebuild(
+            "lessons",
+            (
+                "id",
+                "ref",
+                "type_id",
+                "instructor_id",
+                "horse_id",
+                "package_id",
+                "starts_at",
+                "ends_at",
+                "duration_min",
+                "status",
+                "price_cents",
+                "tax_bp",
+                "tax_cents",
+                "instructor_hourly_cents",
+                "credit_state",
+                "notes",
+                "cancel_reason",
+                *_META_COLS,
+            ),
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "type_id INTEGER NOT NULL REFERENCES lesson_types (id), "
+            "instructor_id INTEGER NOT NULL REFERENCES instructors (id), "
+            "horse_id INTEGER REFERENCES horses (id), "
+            "package_id INTEGER REFERENCES lesson_packages (id), "
+            "starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
+            "duration_min INTEGER NOT NULL CHECK (duration_min BETWEEN 5 AND 480), "
+            "status TEXT NOT NULL DEFAULT 'booked' "
+            "CHECK (status IN ('booked', 'completed', 'cancelled', 'no_show')), "
+            "price_cents INTEGER NOT NULL CHECK (price_cents >= 0), "
+            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
+            "tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0), "
+            "instructor_hourly_cents INTEGER NOT NULL "
+            "CHECK (instructor_hourly_cents >= 0), "
+            "credit_state TEXT NOT NULL DEFAULT 'none' CHECK (credit_state IN "
+            "('none', 'reserved', 'consumed', 'refunded', 'forfeited')), "
+            "notes TEXT, cancel_reason TEXT, " + _META + ", "
+            "CHECK (ends_at > starts_at), "
+            "CHECK ((package_id IS NULL) = (credit_state = 'none'))",
+            "CREATE INDEX idx_lessons_instructor ON lessons (instructor_id, starts_at, ends_at)",
+            "CREATE INDEX idx_lessons_horse ON lessons (horse_id, starts_at, ends_at)",
+            "CREATE INDEX idx_lessons_status ON lessons (status, starts_at)",
+            "CREATE INDEX idx_lessons_package ON lessons (package_id, status)",
+        ),
+        guard=_orphans(("lessons", "package_id", "lesson_packages")),
+        rebuild=True,
+    ),
 )
