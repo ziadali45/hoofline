@@ -14,7 +14,7 @@ from hoofline.yard_report import occupancy, yard_health, yard_metrics
 
 @pytest.fixture(autouse=True)
 def _seed_horses(yard_store: Store) -> None:
-    seed_refs(yard_store, horses=(7, 9))
+    seed_refs(yard_store, horses=(7, 8, 9))
 
 
 def _seed(store: Store) -> None:
