@@ -1,9 +1,8 @@
 """Lessons & instructors migrations 45-49 (group 8).
 
 Owners/horses tables already exist, so riders/packages carry real
-foreign keys; lessons.package_id is a plain integer because
-packages land in migration 49, after lessons (47). The service
-validates it in-transaction.
+foreign keys; lessons.package_id gained its foreign key in
+integrity migration 89 (packages land in 49, after lessons in 47).
 """
 
 from __future__ import annotations

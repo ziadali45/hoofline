@@ -120,11 +120,9 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_notes_owner ON owner_notes (owner_id, pinned DESC, id DESC)",
         ),
     ),
-    # Horses block 15-19. owner_id (migration 16) is a plain integer
-    # with no foreign key to owners(id): the blocks were built in
-    # parallel, and adding that constraint needs a later migration.
-    # Until then the service validates owner ids as positive integers
-    # and never invents an owner row.
+    # Horses block 15-19. horse_owners.owner_id shipped as a plain
+    # integer (blocks built in parallel); integrity migration 85
+    # adds the foreign key to owners(id).
     Migration(
         15,
         "horses",
@@ -204,10 +202,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             ),
         ),
     ),
-    # Yard block 20-24. horse_id columns are plain integers with no
-    # foreign key: the horses block (15-19) was built in parallel, so
-    # no FK was declared. Services validate horse_id > 0; a later
-    # migration can add FKs. See docs/yard.md.
+    # Yard block 20-24. horse_id columns shipped as plain integers;
+    # integrity migrations 86-87 add the FKs. See docs/yard.md.
     Migration(
         20,
         "boxes",
@@ -297,9 +293,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
         ),
     ),
-    # Feed stock block 35-39. horse_id/plan_id columns are plain
-    # integers with no foreign key: the horses block (15-19) was
-    # built in parallel. A later migration can add FKs.
+    # Feed stock block 35-39. horse_id/plan_id shipped as plain
+    # integers; integrity migration 88 adds the FKs.
     Migration(
         35,
         "stock_items",

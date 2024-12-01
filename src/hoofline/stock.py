@@ -3,9 +3,8 @@
 Quantities are integers in hundredths of the item unit (``*_x100``);
 money is integer USD cents per whole unit. On-hand is always the sum
 of signed movements (see :mod:`hoofline.stock_movements`) and may
-never go negative. ``horse_id`` values elsewhere in this group are
-plain positive integer references with no foreign key yet: the
-horses block (15-19) was built in parallel.
+never go negative. ``horse_id``/``plan_id`` references carry real
+foreign keys since integrity migration 88.
 """
 
 from __future__ import annotations
