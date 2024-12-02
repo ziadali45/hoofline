@@ -17,6 +17,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
+from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
 from hoofline.lesson_report import lesson_health, lesson_metrics
@@ -75,6 +76,13 @@ def get_logger(name: str = "hoofline") -> Any:
 # clear it between CLI invocations.
 bind_context = structlog.contextvars.bind_contextvars
 clear_context = structlog.contextvars.clear_contextvars
+
+
+def configure_runtime(*, log_level: str, sentry_dsn: str | None, command: str) -> None:
+    """One runtime setup for every CLI entry: logging, tracking, context."""
+    configure_logging(log_level)
+    init_error_tracking(sentry_dsn)
+    bind_context(command=command)
 
 
 def log_event(event: str, *, level: str = "info", **fields: object) -> None:
