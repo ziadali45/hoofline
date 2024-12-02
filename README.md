@@ -35,14 +35,12 @@ and audited. See [docs/owners.md](docs/owners.md).
 Horses: lifecycle (`expected/resident/away/retired/deceased`),
 ownership shares summing to exactly 10,000 bp, passports with
 15-digit microchips, measurements in kg x10, flags, and notes, under
-`hoofline horse ...`. See [docs/horses.md](docs/horses.md), including
-the plain-integer `owner_id` note (no foreign key yet).
+`hoofline horse ...`. See [docs/horses.md](docs/horses.md).
 
 Yard: boxes with derived occupancy and half-open assignments,
 paddocks with hard horse capacity, turnout groups, and out/in
 sessions with member snapshots, plus occupancy/metrics/health
-reporting. See [docs/yard.md](docs/yard.md); `horse_id` there is a
-plain integer with no foreign key yet.
+reporting. See [docs/yard.md](docs/yard.md).
 
 Feed: stock items and a signed movement ledger that can never go
 negative, weighted average cost in USD cents, per-horse feed plans
