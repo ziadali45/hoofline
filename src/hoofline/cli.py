@@ -21,12 +21,14 @@ from hoofline.errors import HooflineError, StorageError
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
 from hoofline.lessons_cli import add_lesson_commands
 from hoofline.lessons_handlers import handle_lesson_command
+from hoofline.metrics import render_prometheus
 from hoofline.observability import (
     bind_context,
     clear_context,
     configure_runtime,
     health_report,
     log_event,
+    metric_counters,
 )
 from hoofline.records import utc_now_iso
 from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
@@ -46,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--actor", required=True, help="who is initializing the yard")
     sub.add_parser("health", help="report database, schema, and disk health")
     sub.add_parser("healthcheck", help="exit 0 only when health is fully ok")
+    sub.add_parser("metrics", help="export counters in Prometheus text format")
     sub.add_parser("version", help="print the Hoofline version")
     add_owner_commands(sub)
     register_horse_commands(sub)
@@ -116,6 +119,14 @@ def _cmd_health(args: argparse.Namespace, *, strict: bool) -> Result:
     return report, "\n".join(lines), exit_code
 
 
+def _cmd_metrics(args: argparse.Namespace) -> Result:
+    _, store = _configured_store(args, "metrics")
+    with store:
+        counters = metric_counters(store)
+    payload: dict[str, object] = {"counters": counters}
+    return payload, render_prometheus(counters).rstrip("\n"), 0
+
+
 def _cmd_horse(args: argparse.Namespace) -> Result:
     _, store = _configured_store(args, "horse")
     if getattr(args, "actor", None):
@@ -157,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         "init": lambda: _cmd_init(args),
         "health": lambda: _cmd_health(args, strict=False),
         "healthcheck": lambda: _cmd_health(args, strict=True),
+        "metrics": lambda: _cmd_metrics(args),
         "version": _cmd_version,
         "owner": lambda: _cmd_owner(args),
         "horse": lambda: _cmd_horse(args),
