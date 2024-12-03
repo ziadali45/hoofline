@@ -262,3 +262,34 @@ def health_report(store: Store) -> dict[str, object]:
             "lessons": lessons,
         },
     }
+
+
+def _flatten(prefix: str, value: object, out: dict[str, int]) -> None:
+    if isinstance(value, bool):
+        return
+    if isinstance(value, int):
+        out[prefix] = value
+    elif isinstance(value, dict):
+        for key in sorted(value):
+            _flatten(f"{prefix}_{key}", value[key], out)
+
+
+def metric_counters(store: Store) -> dict[str, int]:
+    """All health counters flattened to one name -> value mapping.
+
+    This is the export surface behind ``hoofline metrics``: horse
+    and yard counters as-is, stock and lesson counters prefixed by
+    their group (``stock_items_active``, ``lessons_lessons_total``).
+    Non-numeric leaves (an uninitialized database's error string)
+    are skipped; the schema health check reports that state.
+    """
+    metrics = health_report(store)["metrics"]
+    out: dict[str, int] = {}
+    if isinstance(metrics, dict):
+        counters = metrics.get("counters")
+        if isinstance(counters, dict):
+            for name in sorted(counters):
+                _flatten(str(name), counters[name], out)
+        for group in ("stock", "lessons"):
+            _flatten(group, metrics.get(group), out)
+    return out
