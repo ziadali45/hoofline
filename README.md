@@ -24,8 +24,9 @@ named actor and written to an append-only audit chain.
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
-and turnout (migrations 20-24), feed stock (migrations 35-39), and
-lessons and instructors (migrations 45-49).
+and turnout (migrations 20-24), feed stock (migrations 35-39),
+lessons and instructors (migrations 45-49), and the integrity block
+(85-89) adding foreign keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -77,6 +78,10 @@ Every command accepts `--db PATH` (or the `HOOFLINE_DB` environment
 variable) and `--json` for machine-readable output on stdout. Human
 output goes to stdout as plain text; structured logs go to stderr as
 JSON, so piping stdout never mixes log lines into data.
+`hoofline metrics` exports the health counters in Prometheus text
+format. Error tracking is off unless `HOOFLINE_SENTRY_DSN` is set
+and the `sentry` extra is installed; events are PII-scrubbed before
+sending. Dependencies are pinned in `uv.lock` (`uv sync --locked`).
 
 ## Exit codes
 
@@ -102,10 +107,11 @@ src/hoofline/
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
                     10-14, horses 15-19, yard 20-24, feed 35-39,
-                    lessons 45-49)
+                    lessons 45-49, integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
+  error_tracking.py optional Sentry reporting, PII-scrubbed
   horses.py         horse identity and lifecycle
   horse_queries.py  horse list/show/stats read paths
   horse_records.py  ownership shares and passports
