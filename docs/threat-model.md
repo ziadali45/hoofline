@@ -105,3 +105,49 @@ the CLI can run every command, including `init` migrations.
 Separation of duties relies on OS accounts and file permissions.
 A future multi-user deployment would need real authentication
 before exposing Hoofline beyond one trusted shell.
+
+## Abuse cases
+
+- **Actor spoofing:** staff member books/cancels under a
+  colleague's name. Detected only by comparing audit entries with
+  shell/OS logs. Accepted until actor binding exists.
+- **Audit tampering:** insider edits `audit_log` to hide a refund
+  or package-credit change. Single-row edits break the hash
+  chain; full-chain recomputation is possible with file write
+  access, so periodic off-machine backups are the real control.
+- **Backup exfiltration:** a copied `.db` file (or WAL sidecar)
+  contains all owner PII. Treat backups as the asset itself.
+- **DSN abuse:** a leaked Sentry DSN lets outsiders submit fake
+  events and burn quota; it does not grant read access. Rotate
+  the DSN if it leaks, and keep it out of shell history and
+  version control (`.env` is git-ignored; only `.env.example`
+  with a blank DSN is committed).
+- **Orphaned references:** pre-85 databases may hold references
+  to owners/horses that do not exist. Integrity migrations refuse
+  to run over orphan rows and report the count, rather than
+  silently dropping or inventing rows.
+
+## Retention and backups
+
+- Owner PII should be kept only while the business relationship
+  needs it. Archiving an owner (`owner archive`) ends the
+  lifecycle but does not erase contact details; erasure requests
+  are an operator procedure today: remove contacts/addresses/
+  notes, then vacuum and rotate backups so old copies age out.
+- Back up the database file with the same care as the live file:
+  encrypted at rest, access-logged where possible, and tested by
+  restoring to a throwaway path and running `hoofline health`.
+- Keep at least one backup off the yard machine; it is also the
+  reference that makes audit-chain tampering detectable.
+- Sentry events, when enabled, are retained under the operator's
+  Sentry project settings; scrubbing limits them to error shape,
+  not owner data.
+
+## Accepted risks
+
+No encryption at rest, no authenticated actor, no in-process
+authorization, and no defence against a determined insider with
+file write access. These are deliberate for a single-machine
+yard tool; each is recorded here so a future hosted or
+multi-user variant revisits them explicitly instead of inheriting
+them silently.

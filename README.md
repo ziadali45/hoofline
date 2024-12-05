@@ -157,5 +157,6 @@ foundation, each with its own migration block.
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, quality gates, and
-ground rules, and [SECURITY.md](SECURITY.md) for the trust boundary.
+ground rules, [SECURITY.md](SECURITY.md) for the trust boundary, and
+[docs/threat-model.md](docs/threat-model.md) for the STRIDE analysis.
 Licensed under the [MIT License](LICENSE).

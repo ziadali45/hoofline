@@ -25,6 +25,13 @@ boundary. Protect it like any other business record:
 
 ## Dependencies
 
-CI runs `pip-audit` on every change. Runtime dependencies are kept
-minimal on purpose; adding one needs a note in the pull request
-explaining what it replaces.
+CI runs `pip-audit` on every change over the locked dependency set
+in `uv.lock`; Dependabot proposes updates weekly. Runtime
+dependencies are kept minimal on purpose; adding one needs a note
+in the pull request explaining what it replaces.
+
+## Threat model
+
+Assets, actors, trust boundaries, STRIDE analysis, abuse cases
+(actor spoofing, audit tampering, backup exfiltration), and PII
+retention guidance live in [docs/threat-model.md](docs/threat-model.md).
