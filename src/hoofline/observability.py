@@ -12,13 +12,15 @@ import shutil
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, TextIO, cast
 
 import structlog
 
 from hoofline import __version__
+from hoofline.billing_report import billing_health
 from hoofline.feed import stock_metrics
-from hoofline.horse_queries import horse_stats
+from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.metrics import Metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
@@ -148,50 +150,28 @@ def check_disk(store: Store) -> Check:
     return Check("disk", "ok", f"{free} bytes free")
 
 
-def _horses_table_exists(store: Store) -> bool:
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
-    )
-    return table is not None
+def _check_from(name: str, result: dict[str, object]) -> Check:
+    return Check(name, str(result["status"]), str(result["detail"]))
 
 
 def check_horses(store: Store) -> Check:
     """Passport risk among expected/resident/away horses is a warning."""
-    if not _horses_table_exists(store):
-        return Check("horses", "warn", "horses table missing; run init")
-    stats = horse_stats(store)
-    risk = (
-        int(str(stats["passport_missing"]))
-        + int(str(stats["passport_expired"]))
-        + int(str(stats["passport_expires_soon"]))
-    )
-    detail = (
-        f"{stats['total']} horses, {stats['active_flags']} active flags, {risk} passport warnings"
-    )
-    return Check("horses", "warn" if risk else "ok", detail)
+    return _check_from("horses", horse_health(store))
 
 
 def horse_metrics(store: Store) -> dict[str, object]:
     """Horse counters as a Metrics snapshot; empty before migration 15."""
-    if not _horses_table_exists(store):
-        return Metrics().snapshot()
-    stats = horse_stats(store)
     metrics = Metrics()
-    by_status = stats["by_status"]
-    if isinstance(by_status, dict):
-        for status, count in by_status.items():
-            if int(str(count)):
-                metrics.increment(f"horses_{status}", int(str(count)))
-    for key in ("passport_missing", "passport_expired", "passport_expires_soon", "active_flags"):
-        if int(str(stats[key])):
-            metrics.increment(key, int(str(stats[key])))
+    counters = horse_health(store)["counters"]
+    if isinstance(counters, dict):
+        for name, count in counters.items():
+            metrics.increment(str(name), int(str(count)))
     return metrics.snapshot()
 
 
 def check_yard(store: Store) -> Check:
     """Yard invariants (boxes/paddocks/turnout) as a health check."""
-    result = yard_health(store)
-    return Check("yard", str(result["status"]), str(result["detail"]))
+    return _check_from("yard", yard_health(store))
 
 
 def check_stock(store: Store) -> Check:
@@ -200,13 +180,16 @@ def check_stock(store: Store) -> Check:
     negative = int(str(metrics["negative_on_hand_items"]))
     if negative:
         return Check("stock", "error", f"{negative} items with negative on-hand")
-    return Check(
-        "stock",
-        "ok",
-        f"{metrics['items_active']} active items, "
-        f"{metrics['reorder_count']} at/below reorder level, "
-        f"value {metrics['on_hand_value_cents']} USD cents",
+    detail = (
+        f"{metrics['items_active']} active items, {metrics['reorder_count']} "
+        f"at/below reorder level, value {metrics['on_hand_value_cents']} USD cents"
     )
+    return Check("stock", "ok", detail)
+
+
+def check_billing(store: Store) -> Check:
+    """Billing: overdue money is a warning, outstanding is detail."""
+    return _check_from("billing", billing_health(store))
 
 
 def check_lessons(store: Store) -> Check:
@@ -224,16 +207,18 @@ def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dic
 
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
-    checks = [
-        _run_check("database", lambda: check_database(store)),
-        _run_check("schema", lambda: check_schema(store)),
-        _run_check("owners", lambda: check_owners(store)),
-        _run_check("horses", lambda: check_horses(store)),
-        _run_check("disk", lambda: check_disk(store)),
-        _run_check("yard", lambda: check_yard(store)),
-        _run_check("stock", lambda: check_stock(store)),
-        _run_check("lessons", lambda: check_lessons(store)),
-    ]
+    named_checks: tuple[tuple[str, Callable[[Store], Check]], ...] = (
+        ("database", check_database),
+        ("schema", check_schema),
+        ("owners", check_owners),
+        ("horses", check_horses),
+        ("disk", check_disk),
+        ("yard", check_yard),
+        ("stock", check_stock),
+        ("billing", check_billing),
+        ("lessons", check_lessons),
+    )
+    checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
     horse = horse_metrics(store)
@@ -241,6 +226,8 @@ def health_report(store: Store) -> dict[str, object]:
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
     stock = _safe_metrics(stock_metrics, store)
     lessons = _safe_metrics(lesson_metrics, store)
+    billing = billing_health(store)["metrics"]
+    assert isinstance(billing, dict)
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
@@ -251,6 +238,7 @@ def health_report(store: Store) -> dict[str, object]:
             "counters": counters,
             "durations": horse["durations"],
             "stock": stock,
+            "billing": billing,
             "lessons": lessons,
         },
     }

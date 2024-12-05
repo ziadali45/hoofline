@@ -28,12 +28,17 @@ class Migration:
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
-_META = (
+META = (
     "created_at TEXT NOT NULL, created_by TEXT NOT NULL, "
     "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL"
 )
+_META = META
 _ROLES = "'owner', 'manager', 'staff', 'instructor', 'viewer'"
 
 
-def _table(name: str, columns: str, *indexes: str) -> tuple[str, ...]:
+def table_ddl(name: str, columns: str, *indexes: str) -> tuple[str, ...]:
+    """CREATE TABLE plus its indexes, as one migration's statements."""
     return (f"CREATE TABLE {name} ({columns})", *indexes)
+
+
+_table = table_ddl

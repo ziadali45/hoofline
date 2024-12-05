@@ -140,3 +140,17 @@ def require_country(value: str, field: str = "country") -> str:
     if len(cleaned) != 2 or not cleaned.isalpha():
         raise ValidationError(f"{field} must be an ISO-2 code", detail=cleaned)
     return cleaned
+
+
+def round_half_up_div(numerator: int, denominator: int) -> int:
+    """Integer ``round(numerator / denominator)``, halves up.
+
+    Sign-symmetric so a credit of the same magnitude rounds the
+    same way as the charge it reverses. Exact integers only; this
+    is the one rounding rule for money and quantities alike.
+    """
+    require_int(numerator, "numerator")
+    require_int(denominator, "denominator", minimum=1)
+    if numerator >= 0:
+        return (2 * numerator + denominator) // (2 * denominator)
+    return -round_half_up_div(-numerator, denominator)

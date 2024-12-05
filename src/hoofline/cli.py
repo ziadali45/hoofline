@@ -13,6 +13,8 @@ import sys
 from collections.abc import Callable
 
 from hoofline import __version__
+from hoofline.billing_cli import BILLING_COMMANDS, register_billing_commands
+from hoofline.billing_handlers import run_billing_command
 from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
@@ -50,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_horse_commands(sub)
     register_yard_commands(sub)
     add_feed_commands(sub)
+    register_billing_commands(sub)
     add_lesson_commands(sub)
     return parser
 
@@ -139,15 +142,17 @@ def _cmd_owner(args: argparse.Namespace) -> Result:
     return result
 
 
-def _cmd_yard(args: argparse.Namespace) -> Result:
-    """Yard domain commands; migrations apply idempotently first."""
+def _cmd_domain(
+    args: argparse.Namespace, runner: Callable[[Store, argparse.Namespace], Result]
+) -> Result:
+    """Domain commands; migrations apply idempotently first."""
     _, store = _configured_store(args, args.command)
     actor = getattr(args, "actor", None)
     if actor:
         bind_context(actor=actor)
     with store:
         apply_migrations(store)
-        return run_yard_command(store, args)
+        return runner(store, args)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -160,7 +165,8 @@ def main(argv: list[str] | None = None) -> int:
         "version": _cmd_version,
         "owner": lambda: _cmd_owner(args),
         "horse": lambda: _cmd_horse(args),
-        **{name: (lambda: _cmd_yard(args)) for name in YARD_COMMANDS},
+        **{name: (lambda: _cmd_domain(args, run_yard_command)) for name in YARD_COMMANDS},
+        **{name: (lambda: _cmd_domain(args, run_billing_command)) for name in BILLING_COMMANDS},
         "stock": lambda: handle_feed_command(args),
         "feed": lambda: handle_feed_command(args),
         "instructor": lambda: handle_lesson_command(args),

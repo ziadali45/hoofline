@@ -124,12 +124,16 @@ def test_suspend_and_archive_blocked_by_open_obligations(yard_store: Store) -> N
         conn.execute(
             "CREATE TABLE contracts (id INTEGER PRIMARY KEY, owner_id INTEGER, status TEXT)"
         )
-        conn.execute(
-            "CREATE TABLE invoices (id INTEGER PRIMARY KEY, owner_id INTEGER,"
-            " status TEXT, total_cents INTEGER, paid_cents INTEGER)"
-        )
         conn.execute("INSERT INTO contracts VALUES (1, ?, 'active')", (oid,))
-        conn.execute("INSERT INTO invoices VALUES (1, ?, 'issued', 10000, 2500)", (oid,))
+        # Invoices are a real table since migrations 30-34.
+        conn.execute(
+            "INSERT INTO invoices (ref, owner_id, kind, period_start, period_end,"
+            " status, subtotal_cents, tax_cents, total_cents, paid_cents,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES ('INV-TEST01', ?, 'manual', '2027-02-01', '2027-03-01',"
+            " 'issued', 10000, 0, 10000, 2500, 't', 'jo', 't', 'jo')",
+            (oid,),
+        )
     with pytest.raises(ConflictError, match="active contract"):
         transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended")
     with pytest.raises(ConflictError, match="unpaid invoice"):
