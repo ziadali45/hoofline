@@ -5,6 +5,7 @@ from __future__ import annotations
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
 from hoofline.schema.base import _META, _ROLES, Migration, _table
+from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.store import Store
 
@@ -296,6 +297,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
         ),
     ),
+    *BILLING_MIGRATIONS,
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.

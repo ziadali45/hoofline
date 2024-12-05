@@ -2,9 +2,9 @@
 
 Migrations are grouped in blocks of five per domain area. The
 foundation block is 1-9 (users, audit, settings); owners are 10-14,
-horses 15-19, yard 20-24, feed stock 35-39, lessons 45-49 (in
-``lesson_migrations``), and later domain blocks step by five so a
-new area never renumbers an old one.
+horses 15-19, yard 20-24, pricing/billing 30-34, feed stock 35-39,
+lessons 45-49 (in ``lesson_migrations``), and later domain blocks
+step by five so a new area never renumbers an old one.
 ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.

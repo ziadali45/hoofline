@@ -24,8 +24,9 @@ named actor and written to an append-only audit chain.
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
-and turnout (migrations 20-24), feed stock (migrations 35-39), and
-lessons and instructors (migrations 45-49).
+and turnout (migrations 20-24), pricing and billing (migrations
+30-34), feed stock (migrations 35-39), and lessons and instructors
+(migrations 45-49).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -49,6 +50,14 @@ negative, weighted average cost in USD cents, per-horse feed plans
 with idempotent daily issue, stock counts with variance adjustments,
 reorder lists, and stock health/metrics. See
 [docs/feed-stock.md](docs/feed-stock.md).
+
+Billing: versioned price list, invoices with exact integer-cent
+line arithmetic (qty x100, discount/tax bp, half-up rounding),
+idempotent monthly livery generation prorated per calendar month,
+payments with overpayment-to-credit and bounce reopening, credit
+notes with allocations, owner statements, overdue sweep, and late
+fees as their own invoices. See [docs/billing.md](docs/billing.md);
+`contract_id` there is a plain integer with no foreign key yet.
 
 Lessons: instructors with hourly rates, lesson types with rider
 caps, booking with price/tax/duration snapshots and half-open
@@ -103,8 +112,8 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19, yard 20-24, feed 35-39,
-                    lessons 45-49)
+                    10-14, horses 15-19, yard 20-24, billing
+                    30-34, feed 35-39, lessons 45-49)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -128,6 +137,20 @@ src/hoofline/
   feed.py           facade re-exporting the stock surface
   feed_cli.py       stock and feed CLI commands
   metrics.py        thread-safe counters and duration samples
+  billing_common.py shared billing arithmetic and helpers (30-34)
+  pricing.py        versioned price list
+  invoices.py       invoice/line creation and totals
+  invoice_line_ops.py adding explicit/priced lines to drafts
+  invoice_queries.py invoice list/show read paths
+  invoice_lifecycle.py invoice issue and void
+  billing_generate.py monthly livery generation, proration
+  payments.py       payment record/clear/bounce allocation
+  credits.py        credit notes and allocations
+  billing_report.py statement, overdue, late fees, metrics
+  billing.py        facade re-exporting the billing surface
+  billing_cli.py    price/invoice/payment/credit/billing parsers
+  billing_handlers.py price/invoice handlers and dispatch
+  billing_report_handlers.py payment/credit/report handlers
   lesson_common.py  shared lesson helpers (45-49)
   instructors.py    instructor identity, rate, lifecycle
   lesson_types.py   lesson types by code
@@ -146,8 +169,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (livery, visits, arena, rotas, transport,
-competitions, tack, billing, reports) land as services above this
+Remaining domain modules (livery contracts, visits, arena, rotas,
+transport, competitions, tack, reports) land as services above this
 foundation, each with its own migration block.
 
 ## Development
