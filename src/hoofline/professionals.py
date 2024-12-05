@@ -80,3 +80,43 @@ def _check_clash(
         raise ConflictError(
             f"professional with this {field} already exists", detail=str(row[0])
         )
+
+
+def add_professional(
+    store: Store,
+    *,
+    actor: str,
+    kind: str,
+    name: str,
+    practice: str | None = None,
+    phone: str | None = None,
+    email: str | None = None,
+) -> dict[str, object]:
+    """Create an active professional with a fresh ``PRO-`` reference."""
+    who = require_actor(actor)
+    clean_kind = require_choice(kind, "kind", PRO_KINDS)
+    clean_name = require_text(name, "name", max_length=120)
+    clean_practice, clean_phone, clean_email = _clean_contact(practice, phone, email)
+    at = utc_now_iso()
+    with store.transaction() as conn:
+        _check_clash(
+            conn, kind=clean_kind, name=clean_name,
+            practice=clean_practice, email=clean_email,
+        )
+        ref = new_reference("PRO")
+        conn.execute(
+            "INSERT INTO professionals (ref, kind, name, practice, phone, email,"
+            " status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+            (ref, clean_kind, clean_name, clean_practice, clean_phone,
+             clean_email, at, who, at, who),
+        )
+        audit(conn, who, "professional.add", "professional", ref,
+              {"kind": clean_kind, "name": clean_name}, at)
+        row = row_by_ref(conn, "professionals", ref, "professional")
+    return pro_view(row)
+
+
+def get_professional(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return pro_view(row_by_ref(conn, "professionals", ref, "professional"))
