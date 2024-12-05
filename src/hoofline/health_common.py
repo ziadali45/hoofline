@@ -13,6 +13,7 @@ yet; see ``docs/visits-health.md``).
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError
@@ -142,7 +143,7 @@ def paged(
     sort: str,
     columns: dict[str, str],
     page: Page,
-    view: object,
+    view: Callable[[dict[str, object]], dict[str, object]],
 ) -> dict[str, object]:
     """One allow-listed, bound-parameter page; filters are ``col = ?``."""
     field, descending = require_sort(sort, tuple(columns))
@@ -155,6 +156,5 @@ def paged(
         " id DESC LIMIT ? OFFSET ?",
         (*params, page.limit, page.offset),
     )
-    render = view  # callable[[dict[str, object]], dict[str, object]]
-    items = [render(row) for row in rows]  # type: ignore[operator]
+    items = [view(row) for row in rows]
     return page_of(items, total(store, table + clause, params), page)
