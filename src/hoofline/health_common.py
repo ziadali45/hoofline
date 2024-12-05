@@ -122,3 +122,39 @@ def meta_view(row: dict[str, object]) -> dict[str, object]:
 def total(store: Store, where: str, params: tuple[object, ...] = ()) -> int:
     row = store.query_one(f"SELECT COUNT(*) AS n FROM {where}", params)
     return int(str(row["n"])) if row else 0
+
+
+def row_by_ref(
+    conn: sqlite3.Connection, table: str, ref: str, entity: str
+) -> dict[str, object]:
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def paged(
+    store: Store,
+    *,
+    table: str,
+    filters: list[tuple[str, object]],
+    sort: str,
+    columns: dict[str, str],
+    page: Page,
+    view: object,
+) -> dict[str, object]:
+    """One allow-listed, bound-parameter page; filters are ``col = ?``."""
+    field, descending = require_sort(sort, tuple(columns))
+    where = " AND ".join(f"{column} = ?" for column, _ in filters)
+    clause = f" WHERE {where}" if where else ""
+    params = tuple(value for _, value in filters)
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT * FROM {table}{clause} ORDER BY {columns[field]} {direction},"
+        " id DESC LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    render = view  # callable[[dict[str, object]], dict[str, object]]
+    items = [render(row) for row in rows]  # type: ignore[operator]
+    return page_of(items, total(store, table + clause, params), page)
