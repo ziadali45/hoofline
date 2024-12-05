@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
+from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.store import Store
 
 
@@ -410,6 +411,12 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_stock_counts_item ON stock_counts (item_id, id)",
             "CREATE INDEX idx_stock_counts_at ON stock_counts (at, actor)",
         ),
+    ),
+    # Health block 40-44 lives in schema/health_migrations.py so this
+    # registry stays within the file-size budget.
+    *(
+        Migration(version, name, statements)
+        for version, name, statements in HEALTH_MIGRATION_SPECS
     ),
 )
 
