@@ -45,3 +45,38 @@ def pro_view(row: dict[str, object]) -> dict[str, object]:
         **meta_view(row),
     }
 
+
+
+def _clean_contact(
+    practice: str | None, phone: str | None, email: str | None
+) -> tuple[str | None, str | None, str | None]:
+    return (
+        optional_text(practice, "practice", max_length=120),
+        require_phone(phone) if phone is not None else None,
+        require_email(email) if email is not None else None,
+    )
+
+
+def _check_clash(
+    conn: sqlite3.Connection,
+    *,
+    kind: str,
+    name: str,
+    practice: str | None,
+    email: str | None,
+    exclude_ref: str | None = None,
+) -> None:
+    """Duplicate email, or same kind+name+practice, is a conflict."""
+    rows = conn.execute(
+        "SELECT ref, kind, name, practice, email FROM professionals"
+        " WHERE (? IS NOT NULL AND email = ?)"
+        " OR (kind = ? AND name = ? AND practice IS ?)",
+        (email, email, kind, name, practice),
+    ).fetchall()
+    for row in rows:
+        if exclude_ref is not None and str(row[0]) == exclude_ref:
+            continue
+        field = "email" if email is not None and row[4] == email else "name and practice"
+        raise ConflictError(
+            f"professional with this {field} already exists", detail=str(row[0])
+        )
