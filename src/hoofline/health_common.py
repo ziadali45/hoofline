@@ -48,3 +48,33 @@ PRO_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "active": ("archived",),
     "archived": (),
 }
+
+
+def horse_id(value: int) -> int:
+    """Plain positive horse reference; no FK exists yet (see docs)."""
+    return require_int(value, "horse_id", minimum=1)
+
+
+def stamp(at: str | None) -> str:
+    """Explicit timestamp normalized to UTC, else the current time."""
+    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
+
+
+def yard_date(value: str, field: str) -> date:
+    """Parse a yard-local ``YYYY-MM-DD`` date, loudly."""
+    return date.fromisoformat(parse_iso_date(value, field))
+
+
+def add_days(day: date, days: int) -> str:
+    """ISO date ``days`` after ``day``; month/leap boundaries exact."""
+    require_int(days, "interval_days", minimum=1, maximum=MAX_INTERVAL_DAYS)
+    return (day + timedelta(days=days)).isoformat()
+
+
+def interval_days(value: int) -> int:
+    return require_int(value, "interval_days", minimum=1, maximum=MAX_INTERVAL_DAYS)
+
+
+def window_days(value: int) -> int:
+    return require_int(value, "window_days", minimum=0, maximum=MAX_WINDOW_DAYS)
+
