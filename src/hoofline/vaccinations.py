@@ -72,8 +72,45 @@ def record_worming(
     )
     record = result["record"]
     if isinstance(record, dict):
-        # mg per kg x100, integer arithmetic, for audit display.
+        # mg per kg x100, round-half-up integer arithmetic.
+        numerator = int(str(record["dose_mg"])) * 1000
+        denominator = int(str(record["weight_kg_x10"]))
         record["dose_mg_per_kg_x100"] = (
-            int(str(record["dose_mg"])) * 1000 // int(str(record["weight_kg_x10"]))
+            (2 * numerator + denominator) // (2 * denominator)
         )
     return result
+
+
+def vacc_due(
+    store: Store, *, today: str, window_days: int, horse_id: int | None = None
+) -> list[dict[str, object]]:
+    return programmes.due_programmes(
+        store, VACCINATION, today=today, window=window_days, horse_id=horse_id
+    )
+
+
+def worm_due(
+    store: Store, *, today: str, window_days: int, horse_id: int | None = None
+) -> list[dict[str, object]]:
+    return programmes.due_programmes(
+        store, WORMING, today=today, window=window_days, horse_id=horse_id
+    )
+
+
+def list_vacc_programmes(
+    store: Store, *, page: Page, sort: str = "next_due_on",
+    horse_id: int | None = None, status: str | None = None,
+) -> dict[str, object]:
+    return programmes.list_programmes(
+        store, VACCINATION, page=page, sort=sort,
+        horse_id=horse_id, status=status,
+    )
+
+
+def list_worm_programmes(
+    store: Store, *, page: Page, sort: str = "next_due_on",
+    horse_id: int | None = None, status: str | None = None,
+) -> dict[str, object]:
+    return programmes.list_programmes(
+        store, WORMING, page=page, sort=sort, horse_id=horse_id, status=status
+    )
