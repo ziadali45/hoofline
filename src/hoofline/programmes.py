@@ -18,6 +18,7 @@ from datetime import timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.health_common import (
+    PROGRAMME_STATUSES,
     add_days,
     audit,
     meta_view,
@@ -29,7 +30,7 @@ from hoofline.health_common import horse_id as _horse_id
 from hoofline.health_common import interval_days as _interval_days
 from hoofline.records import Page, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import require_actor, require_text
+from hoofline.validation import require_actor, require_choice, require_text
 
 
 @dataclass(frozen=True)
@@ -205,9 +206,6 @@ def list_programmes(
     if horse_id is not None:
         filters.append(("horse_id", _horse_id(horse_id)))
     if status is not None:
-        from hoofline.health_common import PROGRAMME_STATUSES
-        from hoofline.validation import require_choice
-
         filters.append(("status", require_choice(status, "status", PROGRAMME_STATUSES)))
     columns = {"next_due_on": "next_due_on", "horse_id": "horse_id",
                "status": "status", "id": "id", kind.label: kind.label}
