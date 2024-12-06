@@ -13,7 +13,14 @@ untouched for the operator to fix references first.
 
 from __future__ import annotations
 
-from hoofline.schema.base import _META, Migration
+from hoofline.schema.base import (
+    _META,
+    LESSONS_DDL_HEAD,
+    LESSONS_DDL_TAIL,
+    STOCK_MOVEMENTS_DDL_HEAD,
+    STOCK_MOVEMENTS_INDEXES,
+    Migration,
+)
 
 
 def _rebuild(
@@ -151,21 +158,10 @@ INTEGRITY_MIGRATIONS: tuple[Migration, ...] = (
                     "plan_id",
                     "issue_date",
                 ),
-                "id INTEGER PRIMARY KEY, "
-                "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
-                "kind TEXT NOT NULL "
-                "CHECK (kind IN ('receipt', 'issue', 'waste', 'adjustment')), "
-                "qty_x100 INTEGER NOT NULL CHECK (qty_x100 != 0), "
-                "unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0), "
-                "at TEXT NOT NULL, actor TEXT NOT NULL, note TEXT, "
-                "horse_id INTEGER REFERENCES horses (id), "
+                STOCK_MOVEMENTS_DDL_HEAD + "horse_id INTEGER REFERENCES horses (id), "
                 "plan_id INTEGER REFERENCES feed_plans (id), "
                 "issue_date TEXT",
-                "CREATE INDEX idx_stock_movements_item ON stock_movements (item_id, id)",
-                "CREATE INDEX idx_stock_movements_at ON stock_movements (at, kind)",
-                "CREATE UNIQUE INDEX idx_stock_movements_daily_issue "
-                "ON stock_movements (plan_id, issue_date, item_id) "
-                "WHERE kind = 'issue' AND plan_id IS NOT NULL AND issue_date IS NOT NULL",
+                *STOCK_MOVEMENTS_INDEXES,
             ),
         ),
         guard=_orphans(
@@ -200,25 +196,9 @@ INTEGRITY_MIGRATIONS: tuple[Migration, ...] = (
                 "cancel_reason",
                 *_META_COLS,
             ),
-            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "type_id INTEGER NOT NULL REFERENCES lesson_types (id), "
-            "instructor_id INTEGER NOT NULL REFERENCES instructors (id), "
-            "horse_id INTEGER REFERENCES horses (id), "
-            "package_id INTEGER REFERENCES lesson_packages (id), "
-            "starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
-            "duration_min INTEGER NOT NULL CHECK (duration_min BETWEEN 5 AND 480), "
-            "status TEXT NOT NULL DEFAULT 'booked' "
-            "CHECK (status IN ('booked', 'completed', 'cancelled', 'no_show')), "
-            "price_cents INTEGER NOT NULL CHECK (price_cents >= 0), "
-            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
-            "tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0), "
-            "instructor_hourly_cents INTEGER NOT NULL "
-            "CHECK (instructor_hourly_cents >= 0), "
-            "credit_state TEXT NOT NULL DEFAULT 'none' CHECK (credit_state IN "
-            "('none', 'reserved', 'consumed', 'refunded', 'forfeited')), "
-            "notes TEXT, cancel_reason TEXT, " + _META + ", "
-            "CHECK (ends_at > starts_at), "
-            "CHECK ((package_id IS NULL) = (credit_state = 'none'))",
+            LESSONS_DDL_HEAD
+            + "package_id INTEGER REFERENCES lesson_packages (id), "
+            + LESSONS_DDL_TAIL,
             "CREATE INDEX idx_lessons_instructor ON lessons (instructor_id, starts_at, ends_at)",
             "CREATE INDEX idx_lessons_horse ON lessons (horse_id, starts_at, ends_at)",
             "CREATE INDEX idx_lessons_status ON lessons (status, starts_at)",

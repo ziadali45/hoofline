@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
-from hoofline.schema.base import _META, _ROLES, Migration, _table
+from hoofline.schema.base import (
+    _META,
+    _ROLES,
+    STOCK_MOVEMENTS_DDL_HEAD,
+    STOCK_MOVEMENTS_INDEXES,
+    Migration,
+    _table,
+)
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.store import Store
@@ -316,21 +323,10 @@ MIGRATIONS: tuple[Migration, ...] = (
         "stock_movements",
         _table(
             "stock_movements",
-            "id INTEGER PRIMARY KEY, "
-            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
-            "kind TEXT NOT NULL "
-            "CHECK (kind IN ('receipt', 'issue', 'waste', 'adjustment')), "
-            "qty_x100 INTEGER NOT NULL CHECK (qty_x100 != 0), "
-            "unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0), "
-            "at TEXT NOT NULL, actor TEXT NOT NULL, note TEXT, "
-            "horse_id INTEGER CHECK (horse_id IS NULL OR horse_id > 0), "
+            STOCK_MOVEMENTS_DDL_HEAD + "horse_id INTEGER CHECK (horse_id IS NULL OR horse_id > 0), "
             "plan_id INTEGER CHECK (plan_id IS NULL OR plan_id > 0), "
             "issue_date TEXT",
-            "CREATE INDEX idx_stock_movements_item ON stock_movements (item_id, id)",
-            "CREATE INDEX idx_stock_movements_at ON stock_movements (at, kind)",
-            "CREATE UNIQUE INDEX idx_stock_movements_daily_issue "
-            "ON stock_movements (plan_id, issue_date, item_id) "
-            "WHERE kind = 'issue' AND plan_id IS NOT NULL AND issue_date IS NOT NULL",
+            *STOCK_MOVEMENTS_INDEXES,
         ),
     ),
     Migration(
