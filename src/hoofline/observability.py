@@ -20,6 +20,7 @@ import structlog
 from hoofline import __version__
 from hoofline.billing_report import billing_health
 from hoofline.feed import stock_metrics
+from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.metrics import Metrics
@@ -192,6 +193,11 @@ def check_billing(store: Store) -> Check:
     return _check_from("billing", billing_health(store))
 
 
+def check_health_records(store: Store) -> Check:
+    """Health records: overdue programmes are a warning."""
+    return Check("health_records", *health_check(store))
+
+
 def check_lessons(store: Store) -> Check:
     """Lessons: overlapping live lessons or over-capacity is an error."""
     result = lesson_health(store)
@@ -216,6 +222,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("yard", check_yard),
         ("stock", check_stock),
         ("billing", check_billing),
+        ("health_records", check_health_records),
         ("lessons", check_lessons),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
@@ -225,6 +232,7 @@ def health_report(store: Store) -> dict[str, object]:
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
     stock = _safe_metrics(stock_metrics, store)
+    records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
     lessons = _safe_metrics(lesson_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
@@ -239,6 +247,7 @@ def health_report(store: Store) -> dict[str, object]:
             "durations": horse["durations"],
             "stock": stock,
             "billing": billing,
+            "health_records": records,
             "lessons": lessons,
         },
     }
