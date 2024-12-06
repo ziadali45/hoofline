@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.health_common import (
     PRO_KINDS,
     PRO_STATUSES,
@@ -178,14 +178,18 @@ def update_professional(
     """Update named fields only; at least one is required, none blank."""
     who, at = require_actor(actor), utc_now_iso()
     if name is None and practice is None and phone is None and email is None:
-        raise ConflictError("update needs at least one field", detail=ref)
+        raise ValidationError("update needs at least one field", detail=ref)
     with store.transaction() as conn:
         row = row_by_ref(conn, "professionals", ref, "professional")
         if row["status"] != "active":
             raise ConflictError(
                 "archived professional cannot be updated", detail=str(row["ref"])
             )
-        new_name = require_text(name, "name", max_length=120) if name else str(row["name"])
+        new_name = (
+            require_text(name, "name", max_length=120)
+            if name is not None
+            else str(row["name"])
+        )
         old_practice = row["practice"] if isinstance(row["practice"], str) else None
         old_phone = row["phone"] if isinstance(row["phone"], str) else None
         old_email = row["email"] if isinstance(row["email"], str) else None
