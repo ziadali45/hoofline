@@ -29,6 +29,7 @@ from hoofline.health_common import (
     meta_view,
     paged,
     row_by_ref,
+    yard_date,
 )
 from hoofline.health_common import horse_id as _horse_id
 from hoofline.records import Page, new_reference, utc_now_iso
@@ -233,8 +234,6 @@ def _completion_plan(
     ).date()
     computed = add_days(completed_date, clean_interval) if clean_interval else None
     if next_due_on is not None:
-        from hoofline.health_common import yard_date
-
         explicit = yard_date(next_due_on, "next_due_on").isoformat()
         if explicit <= completed_date.isoformat():
             raise ValidationError("next_due_on must be after completion")
