@@ -40,3 +40,40 @@ def set_worm_programme(
         label_value=product, interval_days=interval_days,
         last_on=last_on, next_due_on=next_due_on,
     )
+
+
+def record_vaccination(
+    store: Store, *, actor: str, horse_id: int, vaccine: str,
+    given_on: str, batch: str, given_by: str,
+) -> dict[str, object]:
+    return programmes.record_dose(
+        store, VACCINATION, actor=actor, horse_id=horse_id,
+        label_value=vaccine, given_on=given_on,
+        extra={
+            "batch": require_text(batch, "batch", max_length=80),
+            "given_by": require_text(given_by, "given_by", max_length=120),
+        },
+    )
+
+
+def record_worming(
+    store: Store, *, actor: str, horse_id: int, product: str,
+    given_on: str, dose_mg: int, weight_kg_x10: int,
+) -> dict[str, object]:
+    result = programmes.record_dose(
+        store, WORMING, actor=actor, horse_id=horse_id,
+        label_value=product, given_on=given_on,
+        extra={
+            "dose_mg": require_int(dose_mg, "dose_mg", minimum=1),
+            "weight_kg_x10": require_int(
+                weight_kg_x10, "weight_kg_x10", minimum=500, maximum=20000
+            ),
+        },
+    )
+    record = result["record"]
+    if isinstance(record, dict):
+        # mg per kg x100, integer arithmetic, for audit display.
+        record["dose_mg_per_kg_x100"] = (
+            int(str(record["dose_mg"])) * 1000 // int(str(record["weight_kg_x10"]))
+        )
+    return result
