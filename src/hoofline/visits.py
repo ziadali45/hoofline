@@ -106,3 +106,37 @@ def _professional_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if row["status"] != "active":
         raise ConflictError("professional is archived", detail=str(row["ref"]))
     return row
+
+
+def _insert_visit(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    horse: int,
+    professional_id: int,
+    scheduled_at: str,
+    duration_min: int,
+    kind: str,
+    rescheduled_from_id: int | None,
+    at: str,
+) -> dict[str, object]:
+    ends_at = _ends_at(scheduled_at, duration_min)
+    _check_overlap(
+        conn, horse=horse, professional_id=professional_id,
+        scheduled_at=scheduled_at, ends_at=ends_at,
+        exclude_id=rescheduled_from_id,
+    )
+    ref = new_reference("VIS")
+    conn.execute(
+        "INSERT INTO visits (ref, horse_id, professional_id, scheduled_at,"
+        " ends_at, duration_min, kind, status, rescheduled_from_id,"
+        " created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?)",
+        (ref, horse, professional_id, scheduled_at, ends_at, duration_min,
+         kind, rescheduled_from_id, at, actor, at, actor),
+    )
+    audit(conn, actor, "visit.schedule", "visit", ref,
+          {"horse_id": horse, "professional_id": professional_id,
+           "scheduled_at": scheduled_at, "kind": kind,
+           "rescheduled_from_id": rescheduled_from_id}, at)
+    return row_by_ref(conn, "visits", ref, "visit")
