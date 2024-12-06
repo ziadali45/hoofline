@@ -195,3 +195,48 @@ def record_dose(
         if updated is None:  # updated above in this transaction
             raise ConflictError("programme vanished during record", detail=label)
     return {"record": record, "programme": programme_view(kind, updated)}
+
+
+def list_programmes(
+    store: Store, kind: ProgrammeKind, *, page: Page, sort: str = "next_due_on",
+    horse_id: int | None = None, status: str | None = None,
+) -> dict[str, object]:
+    filters: list[tuple[str, object]] = []
+    if horse_id is not None:
+        filters.append(("horse_id", _horse_id(horse_id)))
+    if status is not None:
+        from hoofline.health_common import PROGRAMME_STATUSES
+        from hoofline.validation import require_choice
+
+        filters.append(("status", require_choice(status, "status", PROGRAMME_STATUSES)))
+    columns = {"next_due_on": "next_due_on", "horse_id": "horse_id",
+               "status": "status", "id": "id", kind.label: kind.label}
+    return paged(store, table=kind.programmes, filters=filters, sort=sort,
+                 columns=columns, page=page,
+                 view=lambda row: programme_view(kind, row))
+
+
+def archive_programme(
+    store: Store, kind: ProgrammeKind, *, actor: str, horse_id: int, label_value: str
+) -> dict[str, object]:
+    who, at = require_actor(actor), utc_now_iso()
+    horse = _horse_id(horse_id)
+    label = require_text(label_value, kind.label, max_length=120)
+    with store.transaction() as conn:
+        row = _find(conn, kind, horse, label)
+        if row is None:
+            raise NotFoundError(f"no {kind.stem} programme", detail=label)
+        if row["status"] != "active":
+            raise ConflictError("programme already archived", detail=label)
+        conn.execute(
+            f"UPDATE {kind.programmes} SET status = 'archived',"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (at, who, row["id"]),
+        )
+        audit(conn, who, f"{kind.stem}.programme.archive",
+              f"{kind.stem}_programme", str(row["id"]),
+              {"horse_id": horse, kind.label: label}, at)
+        updated = _find(conn, kind, horse, label)
+        if updated is None:
+            raise ConflictError("programme vanished during archive", detail=label)
+    return programme_view(kind, updated)
