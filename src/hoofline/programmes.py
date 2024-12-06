@@ -46,3 +46,47 @@ class ProgrammeKind:
     @property
     def records(self) -> str:
         return f"{self.stem}_records"
+
+
+def programme_view(kind: ProgrammeKind, row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "horse_id": int(str(row["horse_id"])),
+        kind.label: str(row[kind.label]),
+        "interval_days": int(str(row["interval_days"])),
+        "last_on": row["last_on"],
+        "next_due_on": str(row["next_due_on"]),
+        "status": str(row["status"]),
+        **meta_view(row),
+    }
+
+
+def _find(
+    conn: sqlite3.Connection, kind: ProgrammeKind, horse: int, label_value: str
+) -> dict[str, object] | None:
+    row = conn.execute(
+        f"SELECT * FROM {kind.programmes} WHERE horse_id = ? AND {kind.label} = ?",
+        (horse, label_value),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def _resolve_due(
+    interval: int, last_on: str | None, next_due_on: str | None
+) -> tuple[str | None, str]:
+    """Next due from last+interval, or explicit; both must agree."""
+    last = yard_date(last_on, "last_on") if last_on is not None else None
+    computed = add_days(last, interval) if last is not None else None
+    if next_due_on is not None:
+        explicit = yard_date(next_due_on, "next_due_on").isoformat()
+        if computed is not None and computed != explicit:
+            raise ValidationError(
+                "next_due_on disagrees with last_on + interval_days",
+                detail=f"{explicit} != {computed}",
+            )
+        if last is not None and explicit <= last.isoformat():
+            raise ValidationError("next_due_on must be after last_on")
+        return (last.isoformat() if last else None), explicit
+    if computed is None or last is None:
+        raise ValidationError("programme needs last_on or next_due_on")
+    return last.isoformat(), computed
