@@ -114,3 +114,37 @@ def list_worm_programmes(
     return programmes.list_programmes(
         store, WORMING, page=page, sort=sort, horse_id=horse_id, status=status
     )
+
+
+def archive_vacc_programme(
+    store: Store, *, actor: str, horse_id: int, vaccine: str
+) -> dict[str, object]:
+    return programmes.archive_programme(
+        store, VACCINATION, actor=actor, horse_id=horse_id, label_value=vaccine
+    )
+
+
+def archive_worm_programme(
+    store: Store, *, actor: str, horse_id: int, product: str
+) -> dict[str, object]:
+    return programmes.archive_programme(
+        store, WORMING, actor=actor, horse_id=horse_id, label_value=product
+    )
+
+
+def list_vacc_records(
+    store: Store, *, page: Page, sort: str = "-given_on",
+    horse_id: int | None = None,
+) -> dict[str, object]:
+    return programmes.list_records(
+        store, VACCINATION, page=page, sort=sort, horse_id=horse_id
+    )
+
+
+def list_worm_records(
+    store: Store, *, page: Page, sort: str = "-given_on",
+    horse_id: int | None = None,
+) -> dict[str, object]:
+    return programmes.list_records(
+        store, WORMING, page=page, sort=sort, horse_id=horse_id
+    )
