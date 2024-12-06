@@ -140,3 +140,37 @@ def _insert_visit(
            "scheduled_at": scheduled_at, "kind": kind,
            "rescheduled_from_id": rescheduled_from_id}, at)
     return row_by_ref(conn, "visits", ref, "visit")
+
+
+def schedule_visit(
+    store: Store,
+    *,
+    actor: str,
+    horse_id_value: int,
+    professional_ref: str,
+    scheduled_at: str,
+    duration_min: int,
+    kind: str,
+) -> dict[str, object]:
+    """Schedule a visit; duration is explicit, never assumed."""
+    who = require_actor(actor)
+    horse = horse_id(horse_id_value)
+    start = parse_iso_datetime(scheduled_at, "scheduled_at")
+    duration = require_int(
+        duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN
+    )
+    clean_kind = require_choice(kind, "kind", VISIT_KINDS)
+    at = utc_now_iso()
+    with store.transaction() as conn:
+        professional = _professional_row(conn, professional_ref)
+        row = _insert_visit(
+            conn, actor=who, horse=horse,
+            professional_id=int(str(professional["id"])),
+            scheduled_at=start, duration_min=duration, kind=clean_kind,
+            rescheduled_from_id=None, at=at,
+        )
+    return visit_view(row)
+
+
+def get_visit(store: Store, ref: str) -> dict[str, object]:
+    return visit_view(row_by_ref(store.conn, "visits", ref, "visit"))
