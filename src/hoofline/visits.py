@@ -25,13 +25,13 @@ from hoofline.health_common import (
     add_days,
     audit,
     check_transition,
-    interval_days,
     meta_view,
     paged,
     row_by_ref,
     yard_date,
 )
 from hoofline.health_common import horse_id as _horse_id
+from hoofline.health_common import interval_days as _interval_days
 from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
@@ -228,7 +228,7 @@ def _completion_plan(
     if not bill and bill_owner_id is not None:
         raise ValidationError("--bill-owner-id needs --bill")
     owner = require_int(bill_owner_id, "bill_owner_id", minimum=1) if bill else None
-    clean_interval = interval_days(interval) if interval is not None else None
+    clean_interval = _interval_days(interval) if interval is not None else None
     completed_date = datetime.fromisoformat(
         completed_at.replace("Z", "+00:00")
     ).date()
@@ -254,7 +254,7 @@ def complete_visit(
     findings: str,
     cost_cents: int,
     completed_at: str | None = None,
-    interval_days_value: int | None = None,
+    interval_days: int | None = None,
     next_due_on: str | None = None,
     bill: bool = False,
     bill_owner_id: int | None = None,
@@ -269,7 +269,7 @@ def complete_visit(
         else utc_now_iso()
     )
     due, owner = _completion_plan(
-        completed_at=done_at, interval=interval_days_value,
+        completed_at=done_at, interval=interval_days,
         next_due_on=next_due_on, bill=bill, bill_owner_id=bill_owner_id,
     )
     with store.transaction() as conn:
@@ -283,7 +283,7 @@ def complete_visit(
             " interval_days = ?, bill_requested = ?, bill_owner_id = ?,"
             " billed_cents = ?, billing_status = ?, updated_at = ?,"
             " updated_by = ? WHERE id = ?",
-            (clean_findings, cost, done_at, due, interval_days_value,
+            (clean_findings, cost, done_at, due, interval_days,
              1 if bill else 0, owner, cost if bill else None,
              "pending_invoice" if bill else "not_billed",
              done_at, who, row["id"]),
