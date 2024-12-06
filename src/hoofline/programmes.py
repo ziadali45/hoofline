@@ -20,13 +20,13 @@ from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.health_common import (
     add_days,
     audit,
-    interval_days,
     meta_view,
     paged,
     window_days,
     yard_date,
 )
 from hoofline.health_common import horse_id as _horse_id
+from hoofline.health_common import interval_days as _interval_days
 from hoofline.records import Page, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_text
@@ -99,7 +99,7 @@ def set_programme(
     actor: str,
     horse_id: int,
     label_value: str,
-    interval_days_value: int,
+    interval_days: int,
     last_on: str | None = None,
     next_due_on: str | None = None,
 ) -> dict[str, object]:
@@ -107,7 +107,7 @@ def set_programme(
     who = require_actor(actor)
     horse = _horse_id(horse_id)
     label = require_text(label_value, kind.label, max_length=120)
-    interval = interval_days(interval_days_value)
+    interval = _interval_days(interval_days)
     last, due = _resolve_due(interval, last_on, next_due_on)
     at = utc_now_iso()
     with store.transaction() as conn:
@@ -131,7 +131,8 @@ def set_programme(
                 (interval, last, due, at, who, existing["id"]),
             )
         row = _find(conn, kind, horse, label)
-        assert row is not None  # just written in this transaction
+        if row is None:  # written above in this transaction
+            raise ConflictError("programme vanished during set", detail=label)
         audit(conn, who, f"{kind.stem}.programme.set", f"{kind.stem}_programme",
               str(row["id"]), {"horse_id": horse, kind.label: label,
                                "interval_days": interval, "next_due_on": due,
