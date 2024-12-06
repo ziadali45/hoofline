@@ -174,3 +174,40 @@ def schedule_visit(
 
 def get_visit(store: Store, ref: str) -> dict[str, object]:
     return visit_view(row_by_ref(store.conn, "visits", ref, "visit"))
+
+
+def _transition(
+    store: Store, *, actor: str, ref: str, target: str,
+    reason: str | None = None,
+) -> dict[str, object]:
+    who, at = require_actor(actor), utc_now_iso()
+    clean_reason = optional_text(reason, "reason")
+    if target == "cancelled" and clean_reason is None:
+        raise ValidationError("cancelling a visit needs a reason", detail=ref)
+    if target != "cancelled" and clean_reason is not None:
+        raise ValidationError("reason only applies to cancellation", detail=ref)
+    with store.transaction() as conn:
+        row = row_by_ref(conn, "visits", ref, "visit")
+        check_transition(VISIT_TRANSITIONS, "visit", str(row["status"]), target)
+        conn.execute(
+            "UPDATE visits SET status = ?, cancellation_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, clean_reason, at, who, row["id"]),
+        )
+        audit(conn, who, f"visit.{target}", "visit", str(row["ref"]),
+              {"from": row["status"], "reason": clean_reason}, at)
+        return visit_view(row_by_ref(conn, "visits", ref, "visit"))
+
+
+def confirm_visit(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    return _transition(store, actor=actor, ref=ref, target="confirmed")
+
+
+def cancel_visit(
+    store: Store, *, actor: str, ref: str, reason: str
+) -> dict[str, object]:
+    return _transition(store, actor=actor, ref=ref, target="cancelled", reason=reason)
+
+
+def no_show_visit(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    return _transition(store, actor=actor, ref=ref, target="no_show")
