@@ -192,4 +192,6 @@ def record_dose(
             f"SELECT * FROM {kind.records} WHERE id = ?", (cur.lastrowid,)
         ).fetchone())
         updated = _find(conn, kind, horse, label)
-    return {"record": record, "programme": programme_view(kind, updated or {})}
+        if updated is None:  # updated above in this transaction
+            raise ConflictError("programme vanished during record", detail=label)
+    return {"record": record, "programme": programme_view(kind, updated)}
