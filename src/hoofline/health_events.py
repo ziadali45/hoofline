@@ -77,3 +77,41 @@ def add_event(
             "SELECT * FROM health_events WHERE id = ?", (cur.lastrowid,)
         ).fetchone())
     return event_view(row)
+
+
+def list_events(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-at",
+    horse_id: int | None = None,
+    kind: str | None = None,
+    min_severity: int | None = None,
+) -> dict[str, object]:
+    """Paged events; severity floor is explicit, never a hidden cut."""
+    if min_severity is not None:
+        require_int(min_severity, "min_severity", minimum=1, maximum=5)
+    filters: list[tuple[str, object]] = []
+    if horse_id is not None:
+        filters.append(("horse_id", _horse_id(horse_id)))
+    if kind is not None:
+        filters.append(("kind", require_choice(kind, "kind", EVENT_KINDS)))
+    columns = {"at": "at", "severity": "severity", "kind": "kind", "id": "id"}
+    if min_severity is None:
+        return paged(store, table="health_events", filters=filters, sort=sort,
+                     columns=columns, page=page, view=event_view)
+    from hoofline.records import page_of, require_sort
+    from hoofline.health_common import total
+
+    field, descending = require_sort(sort, tuple(columns))
+    where = " AND ".join(f"{c} = ?" for c, _ in filters)
+    clause = f" WHERE {where} AND severity >= ?" if where else " WHERE severity >= ?"
+    params = tuple(v for _, v in filters) + (min_severity,)
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"SELECT * FROM health_events{clause}"
+        f" ORDER BY {columns[field]} {direction}, id DESC LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    return page_of([event_view(r) for r in rows],
+                   total(store, "health_events" + clause, params), page)
