@@ -64,3 +64,51 @@ def _completion_plan(
             )
         return explicit, owner
     return computed, owner
+
+
+def complete_visit(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    findings: str,
+    cost_cents: int,
+    completed_at: str | None = None,
+    interval_days: int | None = None,
+    next_due_on: str | None = None,
+    bill: bool = False,
+    bill_owner_id: int | None = None,
+) -> dict[str, object]:
+    """Complete a confirmed visit; cost is explicit USD cents >= 0."""
+    who = require_actor(actor)
+    clean_findings = require_text(findings, "findings", max_length=2000)
+    cost = require_money_cents(cost_cents, "cost_cents")
+    done_at = (
+        parse_iso_datetime(completed_at, "completed_at")
+        if completed_at is not None
+        else utc_now_iso()
+    )
+    due, owner = _completion_plan(
+        completed_at=done_at, interval=interval_days,
+        next_due_on=next_due_on, bill=bill, bill_owner_id=bill_owner_id,
+    )
+    with store.transaction() as conn:
+        row = row_by_ref(conn, "visits", ref, "visit")
+        check_transition(VISIT_TRANSITIONS, "visit", str(row["status"]), "completed")
+        if done_at < str(row["scheduled_at"]):
+            raise ValidationError("completed_at is before scheduled_at", detail=ref)
+        conn.execute(
+            "UPDATE visits SET status = 'completed', findings = ?,"
+            " cost_cents = ?, completed_at = ?, next_due_on = ?,"
+            " interval_days = ?, bill_requested = ?, bill_owner_id = ?,"
+            " billed_cents = ?, billing_status = ?, updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (clean_findings, cost, done_at, due, interval_days,
+             1 if bill else 0, owner, cost if bill else None,
+             "pending_invoice" if bill else "not_billed",
+             done_at, who, row["id"]),
+        )
+        audit(conn, who, "visit.complete", "visit", str(row["ref"]),
+              {"cost_cents": cost, "bill": bill, "bill_owner_id": owner,
+               "next_due_on": due}, done_at)
+        return visit_view(row_by_ref(conn, "visits", ref, "visit"))
