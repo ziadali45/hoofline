@@ -11,8 +11,29 @@ exactly. Mutations require a non-blank ``--actor``; lists take
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 
 from hoofline import health_records as health
+from hoofline.feed_cli import _render
+from hoofline.records import Page
+
+Result = tuple[dict[str, object], str, int]
+
+
+def result_of(payload: dict[str, object]) -> Result:
+    """JSON payload plus its exact text mirror."""
+    return payload, _render(payload), 0
+
+
+def page_of_args(args: argparse.Namespace) -> Page:
+    return Page(limit=args.limit, offset=args.offset)
+
+
+def today_of(args: argparse.Namespace) -> str:
+    """Explicit --today, else current UTC date (echoed in payloads)."""
+    if args.today is not None:
+        return str(args.today)
+    return datetime.now(timezone.utc).date().isoformat()
 
 
 def _actor(parser: argparse.ArgumentParser) -> None:
