@@ -1,14 +1,13 @@
 """Lessons & instructors migrations 45-49 (group 8).
 
 Owners/horses tables already exist, so riders/packages carry real
-foreign keys; lessons.package_id is a plain integer because
-packages land in migration 49, after lessons (47). The service
-validates it in-transaction.
+foreign keys; lessons.package_id gained its foreign key in
+integrity migration 89 (packages land in 49, after lessons in 47).
 """
 
 from __future__ import annotations
 
-from hoofline.schema.base import _META, Migration, _table
+from hoofline.schema.base import _META, LESSONS_DDL_HEAD, LESSONS_DDL_TAIL, Migration, _table
 
 LESSON_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -42,25 +41,9 @@ LESSON_MIGRATIONS: tuple[Migration, ...] = (
         "lessons",
         _table(
             "lessons",
-            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "type_id INTEGER NOT NULL REFERENCES lesson_types (id), "
-            "instructor_id INTEGER NOT NULL REFERENCES instructors (id), "
-            "horse_id INTEGER REFERENCES horses (id), "
-            "package_id INTEGER CHECK (package_id IS NULL OR package_id > 0), "
-            "starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
-            "duration_min INTEGER NOT NULL CHECK (duration_min BETWEEN 5 AND 480), "
-            "status TEXT NOT NULL DEFAULT 'booked' "
-            "CHECK (status IN ('booked', 'completed', 'cancelled', 'no_show')), "
-            "price_cents INTEGER NOT NULL CHECK (price_cents >= 0), "
-            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
-            "tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0), "
-            "instructor_hourly_cents INTEGER NOT NULL "
-            "CHECK (instructor_hourly_cents >= 0), "
-            "credit_state TEXT NOT NULL DEFAULT 'none' CHECK (credit_state IN "
-            "('none', 'reserved', 'consumed', 'refunded', 'forfeited')), "
-            "notes TEXT, cancel_reason TEXT, " + _META + ", "
-            "CHECK (ends_at > starts_at), "
-            "CHECK ((package_id IS NULL) = (credit_state = 'none'))",
+            LESSONS_DDL_HEAD
+            + "package_id INTEGER CHECK (package_id IS NULL OR package_id > 0), "
+            + LESSONS_DDL_TAIL,
             "CREATE INDEX idx_lessons_instructor ON lessons (instructor_id, starts_at, ends_at)",
             "CREATE INDEX idx_lessons_horse ON lessons (horse_id, starts_at, ends_at)",
             "CREATE INDEX idx_lessons_status ON lessons (status, starts_at)",

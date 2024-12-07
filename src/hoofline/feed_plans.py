@@ -91,7 +91,7 @@ def create_plan(
     effective_from: str,
     items: list[PlanItemInput],
 ) -> dict[str, object]:
-    """Create a draft feed plan for a horse (plain integer horse ref)."""
+    """Create a draft feed plan for a horse."""
     who, horse = require_actor(actor), _horse_id(horse_id)
     effective, stamp = parse_iso_date(effective_from, "effective_from"), utc_now_iso()
     with store.transaction() as conn:

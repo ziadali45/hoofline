@@ -2,8 +2,8 @@
 
 Shares are integer basis points summing to exactly 10,000 with
 exactly one primary owner, checked in the same transaction as the
-write. ``owner_id`` is a plain positive integer with no foreign key
-yet (see migration 16); no owner row is invented here. Passports
+write. ``owner_id`` references ``owners(id)`` (foreign key since
+integrity migration 85); no owner row is invented here. Passports
 carry a 15-digit microchip, unique across horses, and a number
 unique per issuer.
 """

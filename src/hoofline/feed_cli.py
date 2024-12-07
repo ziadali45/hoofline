@@ -14,7 +14,7 @@ import argparse
 from hoofline import feed
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.observability import bind_context, configure_logging
+from hoofline.observability import configure_runtime
 from hoofline.records import Page
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
@@ -166,8 +166,9 @@ def add_feed_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[
 
 def _open_store(args: argparse.Namespace) -> Store:
     config = from_env(db_override=args.db)
-    configure_logging(config.log_level)
-    bind_context(command=args.command)
+    configure_runtime(
+        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
+    )
     store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
     apply_migrations(store)
     return store

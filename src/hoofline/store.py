@@ -121,8 +121,15 @@ class _Transaction:
 
     def __exit__(self, *exc: object) -> None:
         conn = self._store.conn
+        failed = bool(exc) and exc[0] is not None
         with _guard("cannot finish transaction"):
-            conn.execute("ROLLBACK" if exc and exc[0] is not None else "COMMIT")
+            conn.execute("ROLLBACK" if failed else "COMMIT")
+        if failed and isinstance(exc[0], type) and issubclass(exc[0], sqlite3.IntegrityError):
+            # Services that map integrity failures to conflicts catch
+            # them inside the block; anything reaching here (for
+            # example a foreign key added by the integrity block)
+            # surfaces as one typed storage error, never a traceback.
+            raise StorageError("integrity constraint failed", detail=str(exc[1])) from None
 
 
 GENESIS_HASH = "0" * 64

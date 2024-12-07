@@ -19,6 +19,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.billing_report import billing_health
+from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
 from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_health
@@ -79,6 +80,13 @@ def get_logger(name: str = "hoofline") -> Any:
 # clear it between CLI invocations.
 bind_context = structlog.contextvars.bind_contextvars
 clear_context = structlog.contextvars.clear_contextvars
+
+
+def configure_runtime(*, log_level: str, sentry_dsn: str | None, command: str) -> None:
+    """One runtime setup for every CLI entry: logging, tracking, context."""
+    configure_logging(log_level)
+    init_error_tracking(sentry_dsn)
+    bind_context(command=command)
 
 
 def log_event(event: str, *, level: str = "info", **fields: object) -> None:
@@ -264,3 +272,34 @@ def health_report(store: Store) -> dict[str, object]:
             "lessons": lessons,
         },
     }
+
+
+def _flatten(prefix: str, value: object, out: dict[str, int]) -> None:
+    if isinstance(value, bool):
+        return
+    if isinstance(value, int):
+        out[prefix] = value
+    elif isinstance(value, dict):
+        for key in sorted(value):
+            _flatten(f"{prefix}_{key}", value[key], out)
+
+
+def metric_counters(store: Store) -> dict[str, int]:
+    """All health counters flattened to one name -> value mapping.
+
+    This is the export surface behind ``hoofline metrics``: horse
+    and yard counters as-is, stock and lesson counters prefixed by
+    their group (``stock_items_active``, ``lessons_lessons_total``).
+    Non-numeric leaves (an uninitialized database's error string)
+    are skipped; the schema health check reports that state.
+    """
+    metrics = health_report(store)["metrics"]
+    out: dict[str, int] = {}
+    if isinstance(metrics, dict):
+        counters = metrics.get("counters")
+        if isinstance(counters, dict):
+            for name in sorted(counters):
+                _flatten(str(name), counters[name], out)
+        for group in ("stock", "lessons"):
+            _flatten(group, metrics.get(group), out)
+    return out

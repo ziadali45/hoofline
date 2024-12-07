@@ -8,12 +8,10 @@ SQL parameters, and appends an audit entry in the same
 
 ## Owner references
 
-The owners block (migrations 10-14) was built in parallel with this
-block, so `horse_owners.owner_id` is a plain positive integer with
-**no foreign key** yet. The service validates owner ids and share
-arithmetic but never invents an owner row. Adding the `owners(id)`
-constraint needs a later migration, backfill-checking existing share
-rows first.
+`horse_owners.owner_id` references `owners(id)` (foreign key since
+integrity migration 85; it shipped as a plain integer while the
+owners block was built in parallel). The service validates share
+arithmetic but never invents an owner row.
 
 ## Lifecycle
 

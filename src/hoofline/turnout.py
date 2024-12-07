@@ -5,8 +5,7 @@ paddocks take no new groups). Group size never exceeds the
 paddock's ``capacity_horses``: the count and the insert run in one
 ``BEGIN IMMEDIATE`` transaction. A horse may belong to several
 groups; simultaneous turnout is prevented at session level (see
-:mod:`hoofline.turnout_sessions`). ``horse_id`` is a plain integer
-(see :mod:`hoofline.yard_common`). Groups move ``active ->
+:mod:`hoofline.turnout_sessions`). Groups move ``active ->
 archived`` (terminal) and keep their membership history.
 """
 

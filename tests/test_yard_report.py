@@ -1,5 +1,8 @@
 """Yard report: occupancy arithmetic, metrics, health invariants."""
 
+import pytest
+
+from conftest import seed_refs
 from hoofline.assignments import assign_box
 from hoofline.boxes import add_box, set_box_status
 from hoofline.paddocks import add_paddock
@@ -7,6 +10,11 @@ from hoofline.store import Store
 from hoofline.turnout import add_horse, create_group
 from hoofline.turnout_sessions import turnout_out
 from hoofline.yard_report import occupancy, yard_health, yard_metrics
+
+
+@pytest.fixture(autouse=True)
+def _seed_horses(yard_store: Store) -> None:
+    seed_refs(yard_store, horses=(7, 8, 9))
 
 
 def _seed(store: Store) -> None:

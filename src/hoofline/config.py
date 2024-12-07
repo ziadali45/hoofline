@@ -19,6 +19,7 @@ ENV_DB = "HOOFLINE_DB"
 ENV_LOG_LEVEL = "HOOFLINE_LOG_LEVEL"
 ENV_BUSY_TIMEOUT_MS = "HOOFLINE_BUSY_TIMEOUT_MS"
 ENV_YARD_NAME = "HOOFLINE_YARD_NAME"
+ENV_SENTRY_DSN = "HOOFLINE_SENTRY_DSN"
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 DEFAULT_BUSY_TIMEOUT_MS = 5000
@@ -34,6 +35,7 @@ class Config:
     log_level: str = "INFO"
     busy_timeout_ms: int = DEFAULT_BUSY_TIMEOUT_MS
     yard_name: str = "Hoofline Yard"
+    sentry_dsn: str | None = None
 
     def __post_init__(self) -> None:
         try:
@@ -47,21 +49,29 @@ class Config:
                 maximum=MAX_BUSY_TIMEOUT_MS,
             )
             object.__setattr__(self, "yard_name", require_text(self.yard_name, "yard name"))
+            if self.sentry_dsn is not None:
+                object.__setattr__(self, "sentry_dsn", require_text(self.sentry_dsn, "sentry dsn"))
         except ValidationError as exc:
             raise ConfigError(exc.message, detail=exc.detail) from None
         if str(self.db_path).strip() in ("", "."):
             raise ConfigError("database path must not be blank")
 
 
-_ENV_NAMES = (ENV_DB, ENV_LOG_LEVEL, ENV_BUSY_TIMEOUT_MS, ENV_YARD_NAME)
+_ENV_NAMES = (ENV_DB, ENV_LOG_LEVEL, ENV_BUSY_TIMEOUT_MS, ENV_YARD_NAME, ENV_SENTRY_DSN)
 
 
 def _values(source: dict[str, str]) -> dict[str, str]:
-    """Stripped values for known names; present-but-blank is an error."""
+    """Stripped values for known names; present-but-blank is an error.
+
+    The one exception is the optional Sentry DSN: blank means the
+    operator copied ``.env.example`` and left tracking off.
+    """
     values: dict[str, str] = {}
     for name in _ENV_NAMES:
         if name in source:
             if not source[name].strip():
+                if name == ENV_SENTRY_DSN:
+                    continue
                 raise ConfigError(f"{name} is set but blank")
             values[name] = source[name].strip()
     return values
@@ -91,4 +101,5 @@ def from_env(
         log_level=values.get(ENV_LOG_LEVEL, "INFO").upper(),
         busy_timeout_ms=timeout,
         yard_name=values.get(ENV_YARD_NAME, "Hoofline Yard"),
+        sentry_dsn=values.get(ENV_SENTRY_DSN),
     )

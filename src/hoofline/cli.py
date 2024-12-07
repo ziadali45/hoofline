@@ -18,6 +18,7 @@ from hoofline.billing_handlers import run_billing_command
 from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
+from hoofline.error_tracking import capture_exception
 from hoofline.errors import HooflineError, StorageError
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
 from hoofline.health_cli import add_health_commands, add_health_subcommands
@@ -26,12 +27,14 @@ from hoofline.lessons_cli import add_lesson_commands
 from hoofline.lessons_handlers import handle_lesson_command
 from hoofline.livery_cli import add_contract_commands
 from hoofline.livery_handlers import run_contract_command
+from hoofline.metrics import render_prometheus
 from hoofline.observability import (
     bind_context,
     clear_context,
-    configure_logging,
+    configure_runtime,
     health_report,
     log_event,
+    metric_counters,
 )
 from hoofline.records import utc_now_iso
 from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
@@ -52,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     health = sub.add_parser("health", help="system health, or health event/due/metrics records")
     add_health_subcommands(health)
     sub.add_parser("healthcheck", help="exit 0 only when health is fully ok")
+    sub.add_parser("metrics", help="export counters in Prometheus text format")
     sub.add_parser("version", help="print the Hoofline version")
     add_owner_commands(sub)
     register_horse_commands(sub)
@@ -73,8 +77,7 @@ def _emit(payload: dict[str, object], *, as_json: bool, text: str) -> None:
 
 def _configured_store(args: argparse.Namespace, command: str) -> tuple[Config, Store]:
     config = from_env(db_override=args.db)
-    configure_logging(config.log_level)
-    bind_context(command=command)
+    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=command)
     return config, Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms)
 
 
@@ -126,6 +129,14 @@ def _cmd_health(args: argparse.Namespace, *, strict: bool) -> Result:
         lines += [f"  {c['name']}: {c['status']} - {c['detail']}" for c in checks]
     exit_code = 0 if report["ok"] or not strict else 6
     return report, "\n".join(lines), exit_code
+
+
+def _cmd_metrics(args: argparse.Namespace) -> Result:
+    _, store = _configured_store(args, "metrics")
+    with store:
+        counters = metric_counters(store)
+    payload: dict[str, object] = {"counters": counters}
+    return payload, render_prometheus(counters).rstrip("\n"), 0
 
 
 def _cmd_horse(args: argparse.Namespace) -> Result:
@@ -182,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         "init": lambda: _cmd_init(args),
         "health": lambda: _cmd_health(args, strict=False),
         "healthcheck": lambda: _cmd_health(args, strict=True),
+        "metrics": lambda: _cmd_metrics(args),
         "version": _cmd_version,
         "owner": lambda: _cmd_owner(args),
         "horse": lambda: _cmd_horse(args),
@@ -211,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
         return err.exit_code
     except BrokenPipeError:
         return 1
+    except Exception as exc:  # unexpected: report, then keep the traceback
+        capture_exception(exc)
+        raise
     finally:
         clear_context()
     _emit(payload, as_json=args.json, text=text)

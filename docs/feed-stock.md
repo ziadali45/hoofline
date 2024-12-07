@@ -21,9 +21,9 @@ No floats touch quantities or money, and nothing is silently
 clamped, defaulted, or skipped: invalid input raises a typed error
 (validation 2, not found 3, conflict 4).
 
-`horse_id` on plans and issue movements is a plain positive integer
-reference with no foreign key yet: the horses block (15-19) was
-built in parallel with this group.
+`horse_id` on plans and issue movements references `horses(id)`
+(foreign key since integrity migration 88, which also keys
+`stock_movements.plan_id` to `feed_plans(id)`).
 
 ## Rules
 
