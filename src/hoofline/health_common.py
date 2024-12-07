@@ -80,7 +80,6 @@ def window_days(value: int) -> int:
     return require_int(value, "window_days", minimum=0, maximum=MAX_WINDOW_DAYS)
 
 
-
 def check_transition(
     table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
 ) -> None:
@@ -125,9 +124,7 @@ def total(store: Store, where: str, params: tuple[object, ...] = ()) -> int:
     return int(str(row["n"])) if row else 0
 
 
-def row_by_ref(
-    conn: sqlite3.Connection, table: str, ref: str, entity: str
-) -> dict[str, object]:
+def row_by_ref(conn: sqlite3.Connection, table: str, ref: str, entity: str) -> dict[str, object]:
     cleaned = require_text(ref, f"{entity} ref", max_length=20)
     row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (cleaned,)).fetchone()
     if row is None:
