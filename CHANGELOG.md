@@ -52,11 +52,24 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   an adjustment movement instead of editing history.
 - `stock` and `feed` CLI commands with `--json` mirroring text
   output, stock health check, and `metrics.stock` in health reports.
+- Livery contracts (migrations 25-29): contracts (`CON-` refs) with
+  real owner/horse foreign keys, co-owner rule, packages
+  (full/part/grass/retirement/rehab), monthly price in USD cents,
+  and a draft/active/suspended/notice/ended/cancelled lifecycle
+  with one live contract per horse; only active/notice bill.
+- Dated contract changes (package/price/notice/end) with pending
+  apply-due and supersede, notice-period enforcement with audited
+  waiver, and half-up proration splitting at month/change bounds.
+- Included service extras, deposits with itemized deductions and
+  over-return conflicts, and a document register with SHA-256.
+- `contract` CLI group with `--json` mirroring text, livery health
+  check, and `metrics.livery` in health reports. Guide:
+  `docs/livery.md`.
 - Pricing and billing (migrations 30-34): versioned price list,
   invoices (`INV-` refs) with exact integer USD-cent line arithmetic
   (qty x100, discount/tax basis points stored per line, half-up
   rounding), and totals summed from lines. `contract_id` is a plain
-  integer, no foreign key yet (livery contracts land separately).
+  integer, no foreign key yet.
 - Idempotent monthly livery generation prorated per calendar-month
   segment (leap February included), issue with explicit terms
   (invoice, argument, or `billing_terms_days` setting; no silent
@@ -105,6 +118,7 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   complete/no-show/note/list/metrics; package sell/balance/list)
   with `--json` mirroring text output, lessons health check, and
   `metrics.lessons` in health reports. Guide: `docs/lessons.md`.
+
 
 ## [0.1.0] - 2026-12-28
 

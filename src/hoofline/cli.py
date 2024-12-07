@@ -24,6 +24,8 @@ from hoofline.health_cli import add_health_commands, add_health_subcommands
 from hoofline.health_handlers import handle_health_command
 from hoofline.lessons_cli import add_lesson_commands
 from hoofline.lessons_handlers import handle_lesson_command
+from hoofline.livery_cli import add_contract_commands
+from hoofline.livery_handlers import run_contract_command
 from hoofline.observability import (
     bind_context,
     clear_context,
@@ -55,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_horse_commands(sub)
     register_yard_commands(sub)
     add_feed_commands(sub)
+    add_contract_commands(sub)
     register_billing_commands(sub)
     add_health_commands(sub)
     add_lesson_commands(sub)
@@ -161,6 +164,17 @@ def _cmd_domain(
         return runner(store, args)
 
 
+def _cmd_contract(args: argparse.Namespace) -> Result:
+    """Livery contract commands; migrations apply idempotently first."""
+    _, store = _configured_store(args, "contract")
+    actor = getattr(args, "actor", None)
+    if actor:
+        bind_context(actor=actor)
+    with store:
+        apply_migrations(store)
+        return run_contract_command(store, args)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
@@ -175,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         **{name: (lambda: _cmd_domain(args, run_billing_command)) for name in BILLING_COMMANDS},
         "stock": lambda: handle_feed_command(args),
         "feed": lambda: handle_feed_command(args),
+        "contract": lambda: _cmd_contract(args),
         "pro": lambda: handle_health_command(args),
         "visit": lambda: handle_health_command(args),
         "vacc": lambda: handle_health_command(args),

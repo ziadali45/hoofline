@@ -23,6 +23,7 @@ from hoofline.feed import stock_metrics
 from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
+from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -211,6 +212,12 @@ def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dic
         return {"error": str(exc)}
 
 
+def check_livery(store: Store) -> Check:
+    """Livery invariants (contracts/deposits) as a health check."""
+    result = livery_health(store)
+    return Check("livery", str(result["status"]), str(result["detail"]))
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     named_checks: tuple[tuple[str, Callable[[Store], Check]], ...] = (
@@ -221,6 +228,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("disk", check_disk),
         ("yard", check_yard),
         ("stock", check_stock),
+        ("livery", check_livery),
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
@@ -236,16 +244,21 @@ def health_report(store: Store) -> dict[str, object]:
     lessons = _safe_metrics(lesson_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
+    livery: dict[str, object] = (
+        livery_metrics(store) if livery_tables_present(store) else {"error": "not migrated"}
+    )
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
+        "livery": livery_health(store),
         "metrics": {
             "counters": counters,
             "durations": horse["durations"],
             "stock": stock,
+            "livery": livery,
             "billing": billing,
             "health_records": records,
             "lessons": lessons,

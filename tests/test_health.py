@@ -21,6 +21,7 @@ def test_health_ok_after_init(yard_store: Store) -> None:
         "disk",
         "yard",
         "stock",
+        "livery",
         "billing",
         "health_records",
         "lessons",
@@ -28,6 +29,7 @@ def test_health_ok_after_init(yard_store: Store) -> None:
     metrics = report["metrics"]
     assert isinstance(metrics, dict)
     assert metrics["stock"]["items_total"] == 0
+    assert metrics["livery"]["contracts_total"] == 0
     assert metrics["billing"]["outstanding_cents"] == 0
     assert metrics["health_records"]["visits_total"] == 0
     assert metrics["health_records"]["vacc_overdue"] == 0
