@@ -44,3 +44,25 @@ def _open_store(args: argparse.Namespace) -> Store:
     store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
     apply_migrations(store)
     return store
+
+
+def _handle_pro(store: Store, args: argparse.Namespace) -> Result:
+    command = args.pro_command
+    if command == "add":
+        return _result(health.add_professional(
+            store, actor=args.actor, kind=args.kind, name=args.name,
+            practice=args.practice, phone=args.phone, email=args.email))
+    if command == "show":
+        return _result(health.get_professional(store, args.ref))
+    if command == "list":
+        return _result(health.list_professionals(
+            store, page=_page(args), sort=args.sort,
+            kind=args.kind, status=args.status))
+    if command == "update":
+        return _result(health.update_professional(
+            store, actor=args.actor, ref=args.ref, name=args.name,
+            practice=args.practice, phone=args.phone, email=args.email))
+    if command == "archive":
+        return _result(health.archive_professional(
+            store, actor=args.actor, ref=args.ref))
+    raise ValidationError(f"unknown pro command: {command}")
