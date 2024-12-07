@@ -53,9 +53,7 @@ def _completion_plan(
         else None
     )
     clean_interval = _interval_days(interval) if interval is not None else None
-    completed_date = datetime.fromisoformat(
-        completed_at.replace("Z", "+00:00")
-    ).date()
+    completed_date = datetime.fromisoformat(completed_at.replace("Z", "+00:00")).date()
     computed = add_days(completed_date, clean_interval) if clean_interval else None
     if next_due_on is not None:
         explicit = yard_date(next_due_on, "next_due_on").isoformat()
@@ -93,8 +91,11 @@ def complete_visit(
         else utc_now_iso()
     )
     due, owner = _completion_plan(
-        completed_at=done_at, interval=interval_days,
-        next_due_on=next_due_on, bill=bill, bill_owner_id=bill_owner_id,
+        completed_at=done_at,
+        interval=interval_days,
+        next_due_on=next_due_on,
+        bill=bill,
+        bill_owner_id=bill_owner_id,
     )
     with store.transaction() as conn:
         row = row_by_ref(conn, "visits", ref, "visit")
@@ -107,12 +108,28 @@ def complete_visit(
             " interval_days = ?, bill_requested = ?, bill_owner_id = ?,"
             " billed_cents = ?, billing_status = ?, updated_at = ?,"
             " updated_by = ? WHERE id = ?",
-            (clean_findings, cost, done_at, due, interval_days,
-             1 if bill else 0, owner, cost if bill else None,
-             "pending_invoice" if bill else "not_billed",
-             done_at, who, row["id"]),
+            (
+                clean_findings,
+                cost,
+                done_at,
+                due,
+                interval_days,
+                1 if bill else 0,
+                owner,
+                cost if bill else None,
+                "pending_invoice" if bill else "not_billed",
+                done_at,
+                who,
+                row["id"],
+            ),
         )
-        audit(conn, who, "visit.complete", "visit", str(row["ref"]),
-              {"cost_cents": cost, "bill": bill, "bill_owner_id": owner,
-               "next_due_on": due}, done_at)
+        audit(
+            conn,
+            who,
+            "visit.complete",
+            "visit",
+            str(row["ref"]),
+            {"cost_cents": cost, "bill": bill, "bill_owner_id": owner, "next_due_on": due},
+            done_at,
+        )
         return visit_view(row_by_ref(conn, "visits", ref, "visit"))
