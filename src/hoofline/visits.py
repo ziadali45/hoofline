@@ -37,7 +37,6 @@ from hoofline.validation import (
     require_actor,
     require_choice,
     require_int,
-    require_text,
 )
 
 

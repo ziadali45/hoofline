@@ -8,7 +8,7 @@ archiving) is the shared engine in :mod:`hoofline.programmes`.
 
 from __future__ import annotations
 
-from hoofline import programmes
+from hoofline import programme_queries, programmes
 from hoofline.programmes import ProgrammeKind
 from hoofline.records import Page
 from hoofline.store import Store
@@ -122,7 +122,7 @@ def record_worming(
 def vacc_due(
     store: Store, *, today: str, window_days: int, horse_id: int | None = None
 ) -> list[dict[str, object]]:
-    return programmes.due_programmes(
+    return programme_queries.due_programmes(
         store, VACCINATION, today=today, window=window_days, horse_id=horse_id
     )
 
@@ -130,7 +130,7 @@ def vacc_due(
 def worm_due(
     store: Store, *, today: str, window_days: int, horse_id: int | None = None
 ) -> list[dict[str, object]]:
-    return programmes.due_programmes(
+    return programme_queries.due_programmes(
         store, WORMING, today=today, window=window_days, horse_id=horse_id
     )
 
@@ -189,7 +189,9 @@ def list_vacc_records(
     sort: str = "-given_on",
     horse_id: int | None = None,
 ) -> dict[str, object]:
-    return programmes.list_records(store, VACCINATION, page=page, sort=sort, horse_id=horse_id)
+    return programme_queries.list_records(
+        store, VACCINATION, page=page, sort=sort, horse_id=horse_id
+    )
 
 
 def list_worm_records(
@@ -199,4 +201,4 @@ def list_worm_records(
     sort: str = "-given_on",
     horse_id: int | None = None,
 ) -> dict[str, object]:
-    return programmes.list_records(store, WORMING, page=page, sort=sort, horse_id=horse_id)
+    return programme_queries.list_records(store, WORMING, page=page, sort=sort, horse_id=horse_id)
