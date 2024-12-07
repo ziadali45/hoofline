@@ -9,32 +9,18 @@ the date used, so nothing is silently assumed in the service layer.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 
 from hoofline import health_records as health
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _render
+from hoofline.health_cli import Result
+from hoofline.health_cli import page_of_args as _page
+from hoofline.health_cli import result_of as _result
+from hoofline.health_cli import today_of as _today
 from hoofline.observability import bind_context, configure_logging
-from hoofline.records import Page
+from hoofline.programme_handlers import handle_programme
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
-
-Result = tuple[dict[str, object], str, int]
-
-
-def _result(payload: dict[str, object]) -> Result:
-    return payload, _render(payload), 0
-
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
-
-
-def _today(args: argparse.Namespace) -> str:
-    if args.today is not None:
-        return str(args.today)
-    return datetime.now(timezone.utc).date().isoformat()
 
 
 def _open_store(args: argparse.Namespace) -> Store:
@@ -102,68 +88,6 @@ def _handle_visit(store: Store, args: argparse.Namespace) -> Result:
     raise ValidationError(f"unknown visit command: {command}")
 
 
-def _handle_programme(store: Store, args: argparse.Namespace, name: str) -> Result:
-    """Shared vacc/worm dispatch; ``name`` selects the wrapper set."""
-    command = getattr(args, f"{name}_command")
-    label = "vaccine" if name == "vacc" else "product"
-    if command == "programme":
-        return _handle_programme_admin(store, args, name, label)
-    if command == "record":
-        if name == "vacc":
-            return _result(health.record_vaccination(
-                store, actor=args.actor, horse_id=args.horse_id,
-                vaccine=args.vaccine, given_on=args.given_on,
-                batch=args.batch, given_by=args.given_by))
-        return _result(health.record_worming(
-            store, actor=args.actor, horse_id=args.horse_id,
-            product=args.product, given_on=args.given_on,
-            dose_mg=args.dose_mg, weight_kg_x10=args.weight_kg_x10))
-    if command == "due":
-        due = health.vacc_due if name == "vacc" else health.worm_due
-        items = due(store, today=_today(args), window_days=args.window_days,
-                    horse_id=args.horse_id)
-        return _result({
-            "today": _today(args), "window_days": args.window_days,
-            "items": items, "total": len(items),
-            "overdue": sum(1 for item in items if item["overdue"]),
-        })
-    if command == "records":
-        listing = health.list_vacc_records if name == "vacc" else health.list_worm_records
-        return _result(listing(
-            store, page=_page(args), sort=args.sort, horse_id=args.horse_id))
-    raise ValidationError(f"unknown {name} command: {command}")
-
-
-def _handle_programme_admin(
-    store: Store, args: argparse.Namespace, name: str, label: str
-) -> Result:
-    command = args.programme_command
-    if command == "set":
-        setter = health.set_vacc_programme if name == "vacc" else health.set_worm_programme
-        return _result(setter(
-            store, actor=args.actor, horse_id=args.horse_id,
-            **{label: getattr(args, label)},
-            interval_days=args.interval_days, last_on=args.last_on,
-            next_due_on=args.next_due_on))
-    if command == "list":
-        listing = (
-            health.list_vacc_programmes if name == "vacc"
-            else health.list_worm_programmes
-        )
-        return _result(listing(
-            store, page=_page(args), sort=args.sort,
-            horse_id=args.horse_id, status=args.status))
-    if command == "archive":
-        archiver = (
-            health.archive_vacc_programme if name == "vacc"
-            else health.archive_worm_programme
-        )
-        return _result(archiver(
-            store, actor=args.actor, horse_id=args.horse_id,
-            **{label: getattr(args, label)}))
-    raise ValidationError(f"unknown programme command: {command}")
-
-
 def _handle_health_records(store: Store, args: argparse.Namespace) -> Result:
     command = args.health_command
     if command == "event":
@@ -195,7 +119,7 @@ def handle_health_command(args: argparse.Namespace) -> Result:
         if args.command == "visit":
             return _handle_visit(store, args)
         if args.command in ("vacc", "worm"):
-            return _handle_programme(store, args, args.command)
+            return handle_programme(store, args, args.command)
         if args.command == "health":
             return _handle_health_records(store, args)
         raise ValidationError(f"unknown health command: {args.command}")
