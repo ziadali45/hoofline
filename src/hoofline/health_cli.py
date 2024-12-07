@@ -140,3 +140,35 @@ def _add_programme_parser(
     records = commands.add_parser("records", help="dose history")
     records.add_argument("--horse-id", type=int)
     _page(records, "-given_on")
+
+
+def add_health_subcommands(health_parser: argparse.ArgumentParser) -> None:
+    """Nest event/due/metrics under the existing ``health`` command."""
+    commands = health_parser.add_subparsers(dest="health_command")
+    event = commands.add_parser("event", help="per-horse health events")
+    event_commands = event.add_subparsers(dest="event_command", required=True)
+    add = event_commands.add_parser("add", help="append a health event")
+    _actor(add)
+    add.add_argument("--horse-id", type=int, required=True)
+    add.add_argument("--kind", required=True, choices=health.EVENT_KINDS)
+    add.add_argument("--detail", required=True)
+    add.add_argument("--severity", type=int, required=True, help="1-5")
+    add.add_argument("--at", help="ISO datetime with timezone")
+    add.add_argument("--visit", help="VIS- reference")
+    listing = event_commands.add_parser("list", help="list health events")
+    listing.add_argument("--horse-id", type=int)
+    listing.add_argument("--kind", choices=health.EVENT_KINDS)
+    listing.add_argument("--min-severity", type=int)
+    _page(listing, "-at")
+    due = commands.add_parser("due", help="vacc, worm, and visit due list")
+    _due_args(due)
+    metrics = commands.add_parser("metrics", help="aggregate health metrics")
+    metrics.add_argument("--today", help="YYYY-MM-DD (default: current UTC date)")
+
+
+def add_health_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``pro``, ``visit``, ``vacc``, and ``worm`` parsers."""
+    _add_pro_parser(sub)
+    _add_visit_parser(sub)
+    _add_programme_parser(sub, "vacc", "vaccine", "vaccination")
+    _add_programme_parser(sub, "worm", "product", "worming")
