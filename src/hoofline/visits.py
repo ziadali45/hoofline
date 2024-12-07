@@ -246,54 +246,6 @@ def no_show_visit(store: Store, *, actor: str, ref: str) -> dict[str, object]:
     return _transition(store, actor=actor, ref=ref, target="no_show")
 
 
-def reschedule_visit(
-    store: Store,
-    *,
-    actor: str,
-    ref: str,
-    scheduled_at: str,
-    duration_min: int,
-    reason: str,
-) -> dict[str, object]:
-    """Cancel the old visit and create its linked replacement atomically."""
-    who = require_actor(actor)
-    start = parse_iso_datetime(scheduled_at, "scheduled_at")
-    duration = require_int(duration_min, "duration_min", minimum=1, maximum=MAX_DURATION_MIN)
-    clean_reason = require_text(reason, "reason")
-    at = utc_now_iso()
-    with store.transaction() as conn:
-        old = row_by_ref(conn, "visits", ref, "visit")
-        check_transition(VISIT_TRANSITIONS, "visit", str(old["status"]), "cancelled")
-        conn.execute(
-            "UPDATE visits SET status = 'cancelled', cancellation_reason = ?,"
-            " updated_at = ?, updated_by = ? WHERE id = ?",
-            (clean_reason, at, who, old["id"]),
-        )
-        audit(
-            conn,
-            who,
-            "visit.cancelled",
-            "visit",
-            str(old["ref"]),
-            {"from": old["status"], "reason": clean_reason, "reschedule": True},
-            at,
-        )
-        row = _insert_visit(
-            conn,
-            actor=who,
-            horse=int(str(old["horse_id"])),
-            professional_id=int(str(old["professional_id"])),
-            scheduled_at=start,
-            duration_min=duration,
-            kind=str(old["kind"]),
-            rescheduled_from_id=int(str(old["id"])),
-            at=at,
-        )
-    result = visit_view(row)
-    result["rescheduled_from_ref"] = str(old["ref"])
-    return result
-
-
 def list_visits(
     store: Store,
     *,
