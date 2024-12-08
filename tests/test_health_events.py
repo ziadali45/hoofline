@@ -94,3 +94,21 @@ def test_combined_due_list_sorted(yard_store: Store) -> None:
     assert result["total"] == 3 and result["overdue"] == 0
     narrow = health.health_due(yard_store, today="2026-03-01", window_days=3)
     assert narrow["total"] == 1  # window reaches 2026-03-04 inclusive
+
+
+def test_health_metrics_counts(yard_store: Store) -> None:
+    seed_due(yard_store)
+    add_event(yard_store)
+    metrics = health.health_metrics(yard_store, today="2026-03-10")
+    assert metrics["professionals_active"] == 1
+    assert metrics["visits_total"] == 1
+    assert metrics["visits_by_status"] == {"completed": 1}
+    assert metrics["completed_cost_cents"] == 9000
+    assert metrics["pending_invoice_cents"] == 9000
+    assert metrics["health_events_total"] == 1
+    assert metrics["vacc_programmes_active"] == 1
+    assert metrics["worm_programmes_active"] == 1
+    # Both programmes are past due by 2026-03-10.
+    assert metrics["vacc_overdue"] == 1 and metrics["worm_overdue"] == 1
+    with pytest.raises(ValidationError, match="today"):
+        health.health_metrics(yard_store, today="10/03/2026")
