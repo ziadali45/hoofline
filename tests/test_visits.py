@@ -67,3 +67,37 @@ def test_schedule_validation(yard_store: Store) -> None:
         schedule(yard_store, pro, kind="checkup")
     with pytest.raises(ValidationError, match="timezone"):
         schedule(yard_store, pro, scheduled_at="2026-03-01T09:00:00")
+
+
+def test_archived_professional_takes_no_visits(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    visit = schedule(yard_store, pro)
+    with pytest.raises(ConflictError, match="open visits"):
+        health.archive_professional(yard_store, actor="jo", ref=pro)
+    health.cancel_visit(yard_store, actor="jo", ref=str(visit["ref"]), reason="off")
+    health.archive_professional(yard_store, actor="jo", ref=pro)
+    with pytest.raises(ConflictError, match="archived"):
+        schedule(yard_store, pro, scheduled_at="2026-03-02T09:00:00Z")
+
+
+def test_lifecycle_transitions_are_explicit(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    visit = schedule(yard_store, pro)
+    ref = str(visit["ref"])
+    # Completion requires confirmation first.
+    with pytest.raises(ConflictError, match="scheduled to completed"):
+        health.complete_visit(
+            yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100
+        )
+    confirmed = health.confirm_visit(yard_store, actor="jo", ref=ref)
+    assert confirmed["status"] == "completed" or confirmed["status"] == "confirmed"
+    with pytest.raises(ConflictError, match="confirmed to no_show"):
+        health.no_show_visit(yard_store, actor="jo", ref=ref)
+    cancelled = health.cancel_visit(yard_store, actor="jo", ref=ref, reason="rain")
+    assert cancelled["cancellation_reason"] == "rain"
+    with pytest.raises(ConflictError, match="cancelled to completed"):
+        health.complete_visit(
+            yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100
+        )
+    with pytest.raises(ValidationError, match="reason"):
+        health.cancel_visit(yard_store, actor="jo", ref=ref, reason=" ")
