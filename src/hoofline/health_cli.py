@@ -12,13 +12,15 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from hoofline import health_records as health
 from hoofline.feed_cli import _render
 from hoofline.records import Page
 
 Result = tuple[dict[str, object], str, int]
-SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
+if TYPE_CHECKING:
+    SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
 
 
 def result_of(payload: dict[str, object]) -> Result:
