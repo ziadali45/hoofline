@@ -90,7 +90,7 @@ def test_lifecycle_transitions_are_explicit(yard_store: Store) -> None:
             yard_store, actor="jo", ref=ref, findings="ok", cost_cents=100
         )
     confirmed = health.confirm_visit(yard_store, actor="jo", ref=ref)
-    assert confirmed["status"] == "completed" or confirmed["status"] == "confirmed"
+    assert confirmed["status"] == "confirmed"
     with pytest.raises(ConflictError, match="confirmed to no_show"):
         health.no_show_visit(yard_store, actor="jo", ref=ref)
     cancelled = health.cancel_visit(yard_store, actor="jo", ref=ref, reason="rain")
@@ -101,3 +101,34 @@ def test_lifecycle_transitions_are_explicit(yard_store: Store) -> None:
         )
     with pytest.raises(ValidationError, match="reason"):
         health.cancel_visit(yard_store, actor="jo", ref=ref, reason=" ")
+
+
+def confirmed_visit(store: Store, pro: str, **over: object) -> str:
+    visit = schedule(store, pro, **over)
+    health.confirm_visit(store, actor="jo", ref=str(visit["ref"]))
+    return str(visit["ref"])
+
+
+def test_complete_with_billing_and_next_due(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    ref = confirmed_visit(yard_store, pro)
+    done = health.complete_visit(
+        yard_store,
+        actor="jo",
+        ref=ref,
+        findings="shod all round",
+        cost_cents=12500,
+        completed_at="2026-03-01T10:05:00Z",
+        interval_days=42,
+        bill=True,
+        bill_owner_id=3,
+    )
+    assert done["status"] == "completed"
+    assert done["cost_cents"] == 12500
+    assert done["billed_cents"] == 12500
+    assert done["billing_status"] == "pending_invoice"
+    assert done["bill_owner_id"] == 3
+    # 2026-03-01 + 42 days crosses the month boundary.
+    assert done["next_due_on"] == "2026-04-12"
+    with pytest.raises(ConflictError, match="completed to cancelled"):
+        health.cancel_visit(yard_store, actor="jo", ref=ref, reason="late")
