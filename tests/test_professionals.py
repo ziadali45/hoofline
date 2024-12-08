@@ -17,8 +17,7 @@ def make_pro(store: Store, name: str = "Pat Farrier", **over: object) -> dict[st
 
 
 def test_add_and_show_professional(yard_store: Store) -> None:
-    pro = make_pro(yard_store, practice="Hoof Co", phone="+441234567890",
-                   email="Pat@Example.COM")
+    pro = make_pro(yard_store, practice="Hoof Co", phone="+441234567890", email="Pat@Example.COM")
     assert str(pro["ref"]).startswith("PRO-")
     assert pro["email"] == "pat@example.com"
     assert pro["status"] == "active"
@@ -67,9 +66,7 @@ def test_list_filter_sort_and_page(yard_store: Store) -> None:
 def test_update_and_archive_professional(yard_store: Store) -> None:
     pro = make_pro(yard_store)
     ref = str(pro["ref"])
-    updated = health.update_professional(
-        yard_store, actor="jo", ref=ref, phone="+441234567890"
-    )
+    updated = health.update_professional(yard_store, actor="jo", ref=ref, phone="+441234567890")
     assert updated["phone"] == "+441234567890"
     assert updated["name"] == pro["name"]
     with pytest.raises(ValidationError, match="at least one"):
@@ -78,7 +75,7 @@ def test_update_and_archive_professional(yard_store: Store) -> None:
         health.update_professional(yard_store, actor="jo", ref=ref, name=" ")
     archived = health.archive_professional(yard_store, actor="jo", ref=ref)
     assert archived["status"] == "archived"
-    with pytest.raises(ConflictError, match="archived -> archived"):
+    with pytest.raises(ConflictError, match="archived to archived"):
         health.archive_professional(yard_store, actor="jo", ref=ref)
     with pytest.raises(ConflictError, match="archived"):
         health.update_professional(yard_store, actor="jo", ref=ref, name="New")
