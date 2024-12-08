@@ -22,6 +22,7 @@ import structlog
 from hoofline import __version__
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
+from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_stats
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -205,10 +206,8 @@ def check_disk(store: Store) -> Check:
 
 
 def _horses_table_exists(store: Store) -> bool:
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
-    )
-    return table is not None
+    sql = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'horses'"
+    return store.query_one(sql) is not None
 
 
 def check_horses(store: Store) -> Check:
@@ -216,11 +215,8 @@ def check_horses(store: Store) -> Check:
     if not _horses_table_exists(store):
         return Check("horses", "warn", "horses table missing; run init")
     stats = horse_stats(store)
-    risk = (
-        int(str(stats["passport_missing"]))
-        + int(str(stats["passport_expired"]))
-        + int(str(stats["passport_expires_soon"]))
-    )
+    risk_keys = ("passport_missing", "passport_expired", "passport_expires_soon")
+    risk = sum(int(str(stats[key])) for key in risk_keys)
     detail = (
         f"{stats['total']} horses, {stats['active_flags']} active flags, {risk} passport warnings"
     )
@@ -275,6 +271,7 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("disk", lambda: check_disk(store)),
         _run_check("yard", lambda: check_yard(store)),
         _run_check("stock", lambda: check_stock(store)),
+        _run_check("health_records", lambda: Check("health_records", *health_check(store))),
     ]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
@@ -283,13 +280,19 @@ def health_report(store: Store) -> dict[str, object]:
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
     try:
         stock: dict[str, object] = stock_metrics(store)
+        records: dict[str, object] = health_metrics(store, today=utc_today())
     except Exception as exc:  # uninitialized database: schema check says so
-        stock = {"error": str(exc)}
+        stock = records = {"error": str(exc)}
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"], "stock": stock},
+        "metrics": {
+            "counters": counters,
+            "durations": horse["durations"],
+            "stock": stock,
+            "health_records": records,
+        },
     }
