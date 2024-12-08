@@ -49,3 +49,30 @@ def test_due_arithmetic_leap_and_month_boundaries(yard_store: Store) -> None:
         set_vacc(yard_store, vaccine="tetanus", last_on=None)
     with pytest.raises(ValidationError, match="interval_days"):
         set_vacc(yard_store, vaccine="tetanus", interval_days=0)
+
+
+def test_record_dose_advances_from_given_date(yard_store: Store) -> None:
+    set_vacc(yard_store, interval_days=365, last_on="2025-03-01")
+    # Given 10 days late: next due is given + interval, not old due + interval.
+    result = health.record_vaccination(
+        yard_store, actor="jo", horse_id=7, vaccine="flu",
+        given_on="2026-03-11", batch="B-123", given_by="Dr Vera",
+    )
+    programme = result["programme"]
+    assert isinstance(programme, dict)
+    assert programme["last_on"] == "2026-03-11"
+    assert programme["next_due_on"] == "2027-03-11"
+    record = result["record"]
+    assert isinstance(record, dict)
+    assert record["batch"] == "B-123" and record["given_by"] == "Dr Vera"
+    assert health.list_vacc_records(yard_store, page=Page())["total"] == 1
+    with pytest.raises(ConflictError, match="before the last"):
+        health.record_vaccination(
+            yard_store, actor="jo", horse_id=7, vaccine="flu",
+            given_on="2026-03-10", batch="B-124", given_by="Dr Vera",
+        )
+    with pytest.raises(NotFoundError, match="programme"):
+        health.record_vaccination(
+            yard_store, actor="jo", horse_id=7, vaccine="rabies",
+            given_on="2026-03-11", batch="B-1", given_by="Dr Vera",
+        )
