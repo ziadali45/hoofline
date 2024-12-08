@@ -161,3 +161,44 @@ def test_complete_validation_paths(yard_store: Store) -> None:
     )
     assert done["cost_cents"] == 0 and done["billed_cents"] is None
     assert done["next_due_on"] == "2026-04-12"
+
+
+def test_reschedule_links_replacement(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    visit = schedule(yard_store, pro)
+    moved = health.reschedule_visit(
+        yard_store,
+        actor="jo",
+        ref=str(visit["ref"]),
+        scheduled_at="2026-03-03T09:00:00Z",
+        duration_min=45,
+        reason="horse lame",
+    )
+    assert moved["status"] == "scheduled"
+    assert moved["rescheduled_from_id"] == visit["id"]
+    assert moved["rescheduled_from_ref"] == visit["ref"]
+    assert moved["ends_at"] == "2026-03-03T09:45:00Z"
+    old = health.get_visit(yard_store, str(visit["ref"]))
+    assert old["status"] == "cancelled"
+    # Rescheduling onto a busy slot rolls the whole move back.
+    schedule(yard_store, pro, horse_id=9, scheduled_at="2026-03-04T09:00:00Z")
+    with pytest.raises(ConflictError, match="professional"):
+        health.reschedule_visit(
+            yard_store, actor="jo", ref=str(moved["ref"]),
+            scheduled_at="2026-03-04T09:30:00Z", duration_min=60, reason="x",
+        )
+    assert health.get_visit(yard_store, str(moved["ref"]))["status"] == "scheduled"
+
+
+def test_list_visits_filters(yard_store: Store) -> None:
+    pro = make_pro(yard_store)
+    schedule(yard_store, pro)
+    schedule(yard_store, pro, horse_id=8, scheduled_at="2026-03-01T11:00:00Z",
+             kind="emergency")
+    assert health.list_visits(yard_store, page=Page())["total"] == 2
+    assert health.list_visits(yard_store, page=Page(), horse_id=8)["total"] == 1
+    assert health.list_visits(
+        yard_store, page=Page(), professional_ref=pro, kind="emergency"
+    )["total"] == 1
+    with pytest.raises(ValidationError, match="sort"):
+        health.list_visits(yard_store, page=Page(), sort="findings")
