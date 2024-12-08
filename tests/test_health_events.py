@@ -37,3 +37,21 @@ def test_add_and_list_events(yard_store: Store) -> None:
     assert items[0]["kind"] == "injury"  # newest first by default sort
     severe = health.list_events(yard_store, page=Page(), min_severity=4)
     assert severe["total"] == 2
+
+
+def test_event_validation_and_visit_link(yard_store: Store) -> None:
+    with pytest.raises(ValidationError, match="severity"):
+        add_event(yard_store, severity=0)
+    with pytest.raises(ValidationError, match="severity"):
+        add_event(yard_store, severity=6)
+    with pytest.raises(ValidationError, match="kind"):
+        add_event(yard_store, kind="note")
+    pro = health.add_professional(yard_store, actor="jo", kind="vet", name="Vera")
+    visit = health.schedule_visit(
+        yard_store, actor="jo", horse_id=7, professional_ref=str(pro["ref"]),
+        scheduled_at="2026-03-01T09:00:00Z", duration_min=60, kind="emergency",
+    )
+    linked = add_event(yard_store, visit_ref=str(visit["ref"]))
+    assert linked["visit_id"] == visit["id"]
+    with pytest.raises(ValidationError, match="different horse"):
+        add_event(yard_store, horse_id=8, visit_ref=str(visit["ref"]))
