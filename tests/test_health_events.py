@@ -55,3 +55,42 @@ def test_event_validation_and_visit_link(yard_store: Store) -> None:
     assert linked["visit_id"] == visit["id"]
     with pytest.raises(ValidationError, match="different horse"):
         add_event(yard_store, horse_id=8, visit_ref=str(visit["ref"]))
+
+
+def seed_due(store: Store) -> None:
+    health.set_vacc_programme(
+        store, actor="jo", horse_id=7, vaccine="flu", interval_days=365,
+        last_on="2025-03-05",
+    )
+    health.set_worm_programme(
+        store, actor="jo", horse_id=7, product="ivermectin",
+        interval_days=84, last_on="2025-12-10",
+    )
+    pro = health.add_professional(store, actor="jo", kind="farrier", name="Pat")
+    visit = health.schedule_visit(
+        store, actor="jo", horse_id=7, professional_ref=str(pro["ref"]),
+        scheduled_at="2026-02-01T09:00:00Z", duration_min=60, kind="routine",
+    )
+    health.confirm_visit(store, actor="jo", ref=str(visit["ref"]))
+    health.complete_visit(
+        store, actor="jo", ref=str(visit["ref"]), findings="shod",
+        cost_cents=9000, completed_at="2026-02-01T10:00:00Z",
+        interval_days=42, bill=True, bill_owner_id=3,
+    )
+
+
+def test_combined_due_list_sorted(yard_store: Store) -> None:
+    seed_due(yard_store)
+    result = health.health_due(yard_store, today="2026-03-01", window_days=14)
+    assert result["today"] == "2026-03-01" and result["window_days"] == 14
+    items = result["items"]
+    assert isinstance(items, list)
+    kinds = [(item["programme_kind"], item["next_due_on"]) for item in items]
+    assert kinds == [
+        ("worming", "2026-03-04"),
+        ("vaccination", "2026-03-05"),
+        ("visit", "2026-03-15"),
+    ]
+    assert result["total"] == 3 and result["overdue"] == 0
+    narrow = health.health_due(yard_store, today="2026-03-01", window_days=3)
+    assert narrow["total"] == 1  # window reaches 2026-03-04 inclusive
