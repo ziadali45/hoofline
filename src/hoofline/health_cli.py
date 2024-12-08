@@ -18,6 +18,7 @@ from hoofline.feed_cli import _render
 from hoofline.records import Page
 
 Result = tuple[dict[str, object], str, int]
+SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
 
 
 def result_of(payload: dict[str, object]) -> Result:
@@ -52,7 +53,7 @@ def _due_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--horse-id", type=int)
 
 
-def _add_pro_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def _add_pro_parser(sub: SubParsers) -> None:
     pro = sub.add_parser("pro", help="farriers, vets, dentists, physios")
     commands = pro.add_subparsers(dest="pro_command", required=True)
     add = commands.add_parser("add", help="add a professional")
@@ -80,16 +81,14 @@ def _add_pro_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[ty
     archive.add_argument("ref")
 
 
-def _visit_ref(
-    commands: argparse._SubParsersAction, name: str, help_text: str
-) -> argparse.ArgumentParser:  # type: ignore[type-arg]
-    parser = commands.add_parser(name, help=help_text)
+def _visit_ref(commands: SubParsers, name: str, help_text: str) -> argparse.ArgumentParser:
+    parser: argparse.ArgumentParser = commands.add_parser(name, help=help_text)
     _actor(parser)
     parser.add_argument("ref")
     return parser
 
 
-def _add_visit_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def _add_visit_parser(sub: SubParsers) -> None:
     visit = sub.add_parser("visit", help="professional visits")
     commands = visit.add_subparsers(dest="visit_command", required=True)
     schedule = commands.add_parser("schedule", help="schedule a visit")
@@ -131,12 +130,7 @@ def _programme_args(parser: argparse.ArgumentParser, label: str) -> None:
     parser.add_argument(f"--{label}", required=True)
 
 
-def _add_programme_parser(
-    sub: argparse._SubParsersAction,
-    name: str,
-    label: str,
-    help_text: str,  # type: ignore[type-arg]
-) -> None:
+def _add_programme_parser(sub: SubParsers, name: str, label: str, help_text: str) -> None:
     root = sub.add_parser(name, help=help_text)
     commands = root.add_subparsers(dest=f"{name}_command", required=True)
     programme = commands.add_parser("programme", help=f"{help_text} programmes")
@@ -192,7 +186,7 @@ def add_health_subcommands(health_parser: argparse.ArgumentParser) -> None:
     metrics.add_argument("--today", help="YYYY-MM-DD (default: current UTC date)")
 
 
-def add_health_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+def add_health_commands(sub: SubParsers) -> None:
     """Register ``pro``, ``visit``, ``vacc``, and ``worm`` parsers."""
     _add_pro_parser(sub)
     _add_visit_parser(sub)
