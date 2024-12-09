@@ -83,3 +83,34 @@ defaults to the current UTC date there; both are echoed in the
 payload, and the service layer always takes them explicitly.
 `health due` merges vaccination, worming, and completed-visit
 next-due dates into one sorted list.
+
+## CLI
+
+Global flags come before the subcommand. Every command supports
+`--json`; text output mirrors the JSON fields exactly, with money
+in USD cents in both. Mutations require a non-blank `--actor`.
+List commands take `--limit/--offset/--sort` with an allow-list of
+sort fields. Bare `hoofline health` still prints the system health
+report; health records live under `health event|due|metrics`.
+
+```bash
+hoofline --db yard.db pro add --actor sam --kind farrier --name Pat
+hoofline --db yard.db visit schedule --actor sam --horse-id 7 \
+  --professional PRO-ABC123 --scheduled-at 2026-03-01T09:00:00Z \
+  --duration-min 60 --kind routine
+hoofline --db yard.db visit confirm VIS-ABC123 --actor sam
+hoofline --db yard.db visit complete VIS-ABC123 --actor sam \
+  --findings "shod all round" --cost-cents 9000 --interval-days 42 \
+  --bill --bill-owner-id 3
+hoofline --db yard.db vacc programme set --actor sam --horse-id 7 \
+  --vaccine flu --interval-days 365 --last-on 2025-03-01
+hoofline --db yard.db worm record --actor sam --horse-id 7 \
+  --product ivermectin --given-on 2026-03-26 --dose-mg 6000 \
+  --weight-kg-x10 5000
+hoofline --db yard.db --json health due --window-days 14
+hoofline --db yard.db health metrics
+```
+
+The top-level health report includes a `health_records` check
+(overdue programmes warn, with counts as detail) and a
+`metrics.health_records` block in its JSON form.
