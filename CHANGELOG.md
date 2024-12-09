@@ -52,6 +52,23 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   an adjustment movement instead of editing history.
 - `stock` and `feed` CLI commands with `--json` mirroring text
   output, stock health check, and `metrics.stock` in health reports.
+- Visits and health records (migrations 40-44): professionals
+  (`PRO-` refs) with unique normalized email and archive guard,
+  visits (`VIS-` refs) with scheduled/confirmed/completed lifecycle,
+  half-open overlap checks for horse and professional, reschedule
+  as cancel plus linked replacement, and completion cost in USD
+  cents with explicit `--bill` recording a `pending_invoice` amount
+  until billing (group 5) merges.
+- Append-only health events with severity 1-5 and optional visit
+  link; vaccination and worming programmes on one shared engine,
+  where recording a dose advances the next due date from the given
+  date (no drift debt), worming dose-per-kg in integer arithmetic,
+  and due lists with an inclusive window boundary.
+- `pro`, `visit`, `vacc`, and `worm` CLI commands plus
+  `health event|due|metrics` nested under the existing `health`
+  command (bare `health` still reports system health), all
+  `--json`-mirrored and actor-audited; `health_records` check and
+  `metrics.health_records` in health reports.
 
 ## [0.1.0] - 2024-12-28
 
