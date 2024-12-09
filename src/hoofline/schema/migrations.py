@@ -443,6 +443,24 @@ MIGRATIONS: tuple[Migration, ...] = (
             ),
         ),
     ),
+    Migration(
+        29,
+        "contract_documents",
+        _table(
+            "contract_documents",
+            "id INTEGER PRIMARY KEY, " + _fk("contract_id", "contracts")
+            + "kind TEXT NOT NULL "
+            + _in("kind", ("signed_contract", "id_proof", "insurance", "other"))
+            + ", title TEXT NOT NULL, location TEXT NOT NULL, "
+            "sha256 TEXT CHECK (sha256 IS NULL OR length(sha256) = 64), "
+            "signed_on TEXT, status TEXT NOT NULL DEFAULT 'recorded' "
+            + _in("status", ("recorded", "void"))
+            + ", void_reason TEXT, " + _META + ", "
+            "CHECK (status != 'void' OR void_reason IS NOT NULL)",
+            "CREATE INDEX idx_contract_documents_contract ON contract_documents "
+            "(contract_id, status, kind)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
