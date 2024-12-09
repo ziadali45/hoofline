@@ -63,3 +63,42 @@ TRANSPORT_MIGRATIONS: tuple[Migration, ...] = (
                 "CREATE INDEX idx_transport_status ON transport_bookings "
                 "(status, starts_at)",
             ),
+            *_table(
+                "booking_horses",
+                "booking_id INTEGER NOT NULL REFERENCES transport_bookings (id), "
+                "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+                "added_at TEXT NOT NULL, added_by TEXT NOT NULL, "
+                "PRIMARY KEY (booking_id, horse_id)",
+                "CREATE INDEX idx_booking_horses_horse ON booking_horses "
+                "(horse_id, booking_id)",
+            ),
+        ),
+    ),
+    Migration(
+        62,
+        "hire_boxes",
+        (
+            *_table(
+                "hire_boxes",
+                "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+                "name TEXT NOT NULL UNIQUE, "
+                "capacity_horses INTEGER NOT NULL "
+                "CHECK (capacity_horses BETWEEN 1 AND 4), "
+                "daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0), "
+                "status TEXT NOT NULL DEFAULT 'available' "
+                "CHECK (status IN ('available', 'maintenance', 'retired')), "
+                + _META,
+                "CREATE INDEX idx_hire_boxes_status ON hire_boxes (status, name)",
+            ),
+            *_table(
+                "transport_booking_boxes",
+                "booking_id INTEGER NOT NULL REFERENCES transport_bookings (id), "
+                "hire_box_id INTEGER NOT NULL REFERENCES hire_boxes (id), "
+                "daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0), "
+                "added_at TEXT NOT NULL, added_by TEXT NOT NULL, "
+                "PRIMARY KEY (booking_id, hire_box_id)",
+                "CREATE INDEX idx_booking_boxes_box ON transport_booking_boxes "
+                "(hire_box_id, booking_id)",
+            ),
+        ),
+    ),
