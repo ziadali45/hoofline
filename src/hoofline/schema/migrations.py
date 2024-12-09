@@ -389,6 +389,27 @@ MIGRATIONS: tuple[Migration, ...] = (
             "(contract_id, status, code)",
         ),
     ),
+    Migration(
+        27,
+        "contract_changes",
+        _table(
+            "contract_changes",
+            "id INTEGER PRIMARY KEY, "
+            "contract_id INTEGER NOT NULL REFERENCES contracts (id), "
+            "effective_on TEXT NOT NULL, field TEXT NOT NULL "
+            + _in("field", ("package", "monthly_cents", "notice_days", "ends_on"))
+            + ", old_value TEXT, new_value TEXT, reason TEXT NOT NULL, "
+            "status TEXT NOT NULL DEFAULT 'pending' "
+            + _in("status", ("pending", "applied", "superseded"))
+            + ", applied_at TEXT, " + _META + ", "
+            "CHECK (status != 'applied' OR applied_at IS NOT NULL), "
+            "CHECK (old_value IS NOT NULL OR new_value IS NOT NULL)",
+            "CREATE INDEX idx_contract_changes_contract ON contract_changes "
+            "(contract_id, effective_on, id)",
+            "CREATE INDEX idx_contract_changes_pending ON contract_changes "
+            "(status, effective_on)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
