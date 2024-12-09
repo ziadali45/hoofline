@@ -41,6 +41,12 @@ def _table(name: str, columns: str, *indexes: str) -> tuple[str, ...]:
     return (f"CREATE TABLE {name} ({columns})", *indexes)
 
 
+def _in(column: str, values: tuple[str, ...]) -> str:
+    """``CHECK (column IN (...))`` for an enum column, written once."""
+    listed = ", ".join(f"'{value}'" for value in values)
+    return f"CHECK ({column} IN ({listed}))"
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         1,
@@ -339,13 +345,14 @@ MIGRATIONS: tuple[Migration, ...] = (
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "horse_id INTEGER NOT NULL REFERENCES horses (id), "
             "owner_id INTEGER NOT NULL REFERENCES owners (id), "
-            "package TEXT NOT NULL CHECK (package IN "
-            "('full', 'part', 'grass', 'retirement', 'rehab')), "
-            "monthly_cents INTEGER NOT NULL CHECK (monthly_cents > 0), "
+            "package TEXT NOT NULL "
+            + _in("package", ("full", "part", "grass", "retirement", "rehab"))
+            + ", monthly_cents INTEGER NOT NULL CHECK (monthly_cents > 0), "
             "starts_on TEXT NOT NULL, ends_on TEXT, "
             "notice_days INTEGER NOT NULL CHECK (notice_days BETWEEN 0 AND 365), "
-            "status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN "
-            "('draft', 'active', 'suspended', 'notice', 'ended', 'cancelled')), "
+            "status TEXT NOT NULL DEFAULT 'draft' "
+            + _in("status", ("draft", "active", "suspended", "notice", "ended", "cancelled"))
+            + ", "
             "notice_given_on TEXT, termination_on TEXT, ended_on TEXT, "
             "notice_waived INTEGER NOT NULL DEFAULT 0 "
             "CHECK (notice_waived IN (0, 1)), notice_waiver_reason TEXT, "
@@ -372,7 +379,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             "unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0), "
             "effective_from TEXT NOT NULL, effective_to TEXT, "
             "status TEXT NOT NULL DEFAULT 'active' "
-            "CHECK (status IN ('active', 'removed')), " + _META + ", "
+            + _in("status", ("active", "removed"))
+            + ", " + _META + ", "
             "CHECK (effective_to IS NULL OR effective_to > effective_from), "
             "CHECK (status != 'removed' OR effective_to IS NOT NULL)",
             "CREATE UNIQUE INDEX idx_contract_services_code ON contract_services "
