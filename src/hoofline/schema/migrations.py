@@ -327,6 +327,39 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
         ),
     ),
+    # Livery block 25-29. Owners (10-14) and horses (15-19) are on
+    # main, so contracts carry real foreign keys to both. The block
+    # sits before feed (35-39) to keep versions ascending; databases
+    # that already applied 35-39 simply pick these up as pending.
+    Migration(
+        25,
+        "contracts",
+        _table(
+            "contracts",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "package TEXT NOT NULL CHECK (package IN "
+            "('full', 'part', 'grass', 'retirement', 'rehab')), "
+            "monthly_cents INTEGER NOT NULL CHECK (monthly_cents > 0), "
+            "starts_on TEXT NOT NULL, ends_on TEXT, "
+            "notice_days INTEGER NOT NULL CHECK (notice_days BETWEEN 0 AND 365), "
+            "status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN "
+            "('draft', 'active', 'suspended', 'notice', 'ended', 'cancelled')), "
+            "notice_given_on TEXT, termination_on TEXT, ended_on TEXT, "
+            "notice_waived INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (notice_waived IN (0, 1)), notice_waiver_reason TEXT, "
+            + _META
+            + ", CHECK (ends_on IS NULL OR ends_on > starts_on), "
+            "CHECK (termination_on IS NULL OR notice_given_on IS NOT NULL), "
+            "CHECK (status != 'ended' OR ended_on IS NOT NULL)",
+            "CREATE UNIQUE INDEX idx_contracts_one_live ON contracts (horse_id) "
+            "WHERE status IN ('active', 'suspended', 'notice')",
+            "CREATE INDEX idx_contracts_owner ON contracts (owner_id, status)",
+            "CREATE INDEX idx_contracts_horse ON contracts (horse_id, status)",
+            "CREATE INDEX idx_contracts_starts ON contracts (starts_on, status)",
+        ),
+    ),
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
     # built in parallel. A later migration can add FKs.
