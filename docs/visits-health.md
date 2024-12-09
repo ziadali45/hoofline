@@ -57,3 +57,29 @@ an explicit `--next-due-on` must agree with it when both are given.
 Billing happens only on completion with `--bill` plus an explicit
 `--bill-owner-id`; either flag without the other is a validation
 error, never ignored.
+
+## Health events and programmes
+
+Health events are append-only (a correction is a new event) with
+severity 1-5 and an optional link to the visit that found them; a
+linked visit must belong to the same horse.
+
+Vaccination and worming share one programme engine. A programme
+is one (horse, vaccine/product) pair with an interval in days.
+Setting a programme creates or explicitly updates it and reports
+`created`; `next_due_on` comes from `last_on + interval_days` or an
+explicit date, and the two must agree when both are given.
+Recording a dose requires an active programme, rejects a
+`given_on` before the last dose, and advances `next_due_on` by the
+interval **from `given_on`**, so a late dose carries no drift debt.
+Vaccination doses record batch and given-by; worming doses record
+`dose_mg` (> 0) and `weight_kg_x10`, with dose-per-kg reported in
+x100 round-half-up integer arithmetic.
+
+Due lists are `next_due_on <= today + window` with the boundary
+inclusive; overdue is `next_due_on < today`. The window defaults
+to 14 days at the CLI edge (`--window-days`) and `--today`
+defaults to the current UTC date there; both are echoed in the
+payload, and the service layer always takes them explicitly.
+`health due` merges vaccination, worming, and completed-visit
+next-due dates into one sorted list.
