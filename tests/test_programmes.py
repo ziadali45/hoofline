@@ -38,13 +38,22 @@ def test_due_arithmetic_leap_and_month_boundaries(yard_store: Store) -> None:
     assert leap["next_due_on"] == "2024-03-01"
     # Explicit next due without a last dose.
     worm = health.set_worm_programme(
-        yard_store, actor="jo", horse_id=7, product="ivermectin",
-        interval_days=84, next_due_on="2026-01-31",
+        yard_store,
+        actor="jo",
+        horse_id=7,
+        product="ivermectin",
+        interval_days=84,
+        next_due_on="2026-01-31",
     )
     assert worm["last_on"] is None and worm["next_due_on"] == "2026-01-31"
     with pytest.raises(ValidationError, match="disagrees"):
-        set_vacc(yard_store, vaccine="tetanus", interval_days=365,
-                 last_on="2025-03-01", next_due_on="2026-03-02")
+        set_vacc(
+            yard_store,
+            vaccine="tetanus",
+            interval_days=365,
+            last_on="2025-03-01",
+            next_due_on="2026-03-02",
+        )
     with pytest.raises(ValidationError, match="last_on or next_due_on"):
         set_vacc(yard_store, vaccine="tetanus", last_on=None)
     with pytest.raises(ValidationError, match="interval_days"):
@@ -55,8 +64,13 @@ def test_record_dose_advances_from_given_date(yard_store: Store) -> None:
     set_vacc(yard_store, interval_days=365, last_on="2025-03-01")
     # Given 10 days late: next due is given + interval, not old due + interval.
     result = health.record_vaccination(
-        yard_store, actor="jo", horse_id=7, vaccine="flu",
-        given_on="2026-03-11", batch="B-123", given_by="Dr Vera",
+        yard_store,
+        actor="jo",
+        horse_id=7,
+        vaccine="flu",
+        given_on="2026-03-11",
+        batch="B-123",
+        given_by="Dr Vera",
     )
     programme = result["programme"]
     assert isinstance(programme, dict)
@@ -68,24 +82,43 @@ def test_record_dose_advances_from_given_date(yard_store: Store) -> None:
     assert health.list_vacc_records(yard_store, page=Page())["total"] == 1
     with pytest.raises(ConflictError, match="before the last"):
         health.record_vaccination(
-            yard_store, actor="jo", horse_id=7, vaccine="flu",
-            given_on="2026-03-10", batch="B-124", given_by="Dr Vera",
+            yard_store,
+            actor="jo",
+            horse_id=7,
+            vaccine="flu",
+            given_on="2026-03-10",
+            batch="B-124",
+            given_by="Dr Vera",
         )
     with pytest.raises(NotFoundError, match="programme"):
         health.record_vaccination(
-            yard_store, actor="jo", horse_id=7, vaccine="rabies",
-            given_on="2026-03-11", batch="B-1", given_by="Dr Vera",
+            yard_store,
+            actor="jo",
+            horse_id=7,
+            vaccine="rabies",
+            given_on="2026-03-11",
+            batch="B-1",
+            given_by="Dr Vera",
         )
 
 
 def test_worming_dose_and_weight(yard_store: Store) -> None:
     health.set_worm_programme(
-        yard_store, actor="jo", horse_id=7, product="ivermectin",
-        interval_days=84, last_on="2026-01-01",
+        yard_store,
+        actor="jo",
+        horse_id=7,
+        product="ivermectin",
+        interval_days=84,
+        last_on="2026-01-01",
     )
     result = health.record_worming(
-        yard_store, actor="jo", horse_id=7, product="ivermectin",
-        given_on="2026-03-26", dose_mg=6000, weight_kg_x10=5000,
+        yard_store,
+        actor="jo",
+        horse_id=7,
+        product="ivermectin",
+        given_on="2026-03-26",
+        dose_mg=6000,
+        weight_kg_x10=5000,
     )
     record = result["record"]
     assert isinstance(record, dict)
@@ -96,23 +129,38 @@ def test_worming_dose_and_weight(yard_store: Store) -> None:
     assert programme["next_due_on"] == "2026-06-18"
     with pytest.raises(ValidationError, match="dose_mg"):
         health.record_worming(
-            yard_store, actor="jo", horse_id=7, product="ivermectin",
-            given_on="2026-06-18", dose_mg=0, weight_kg_x10=5000,
+            yard_store,
+            actor="jo",
+            horse_id=7,
+            product="ivermectin",
+            given_on="2026-06-18",
+            dose_mg=0,
+            weight_kg_x10=5000,
         )
     with pytest.raises(ValidationError, match="weight_kg_x10"):
         health.record_worming(
-            yard_store, actor="jo", horse_id=7, product="ivermectin",
-            given_on="2026-06-18", dose_mg=6000, weight_kg_x10=100,
+            yard_store,
+            actor="jo",
+            horse_id=7,
+            product="ivermectin",
+            given_on="2026-06-18",
+            dose_mg=6000,
+            weight_kg_x10=100,
         )
 
 
 def test_due_window_boundary_inclusive_and_overdue(yard_store: Store) -> None:
     set_vacc(yard_store, interval_days=30, last_on="2026-02-01")  # due 2026-03-03
-    set_vacc(yard_store, vaccine="tetanus", interval_days=30,
-             last_on="2026-02-02")  # due 2026-03-04
+    set_vacc(
+        yard_store, vaccine="tetanus", interval_days=30, last_on="2026-02-02"
+    )  # due 2026-03-04
     health.set_worm_programme(
-        yard_store, actor="jo", horse_id=7, product="ivermectin",
-        interval_days=84, last_on="2025-12-01",  # due 2026-02-23, overdue
+        yard_store,
+        actor="jo",
+        horse_id=7,
+        product="ivermectin",
+        interval_days=84,
+        last_on="2025-12-01",  # due 2026-02-23, overdue
     )
     # Window 14 from 2026-02-17 reaches 2026-03-03 inclusive, not 03-04.
     due = health.vacc_due(yard_store, today="2026-02-17", window_days=14)
@@ -127,15 +175,18 @@ def test_due_window_boundary_inclusive_and_overdue(yard_store: Store) -> None:
 
 def test_archive_programme_blocks_record_and_reset(yard_store: Store) -> None:
     set_vacc(yard_store)
-    archived = health.archive_vacc_programme(
-        yard_store, actor="jo", horse_id=7, vaccine="flu"
-    )
+    archived = health.archive_vacc_programme(yard_store, actor="jo", horse_id=7, vaccine="flu")
     assert archived["status"] == "archived"
     assert health.vacc_due(yard_store, today="2026-03-01", window_days=365) == []
     with pytest.raises(ConflictError, match="archived"):
         health.record_vaccination(
-            yard_store, actor="jo", horse_id=7, vaccine="flu",
-            given_on="2026-03-01", batch="B-1", given_by="Dr Vera",
+            yard_store,
+            actor="jo",
+            horse_id=7,
+            vaccine="flu",
+            given_on="2026-03-01",
+            batch="B-1",
+            given_by="Dr Vera",
         )
     with pytest.raises(ConflictError, match="archived"):
         set_vacc(yard_store, last_on="2026-03-01")
