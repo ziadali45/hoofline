@@ -131,11 +131,13 @@ def test_health_records_cli_and_bare_health(
     assert due["total"] == 1
     metrics = run(db, capsys, "health", "metrics", "--today", "2026-03-01")
     assert metrics["health_events_total"] == 1
-    # Bare health still prints the system health report.
+    # Bare health still prints the system health report; the flu
+    # programme above is overdue by the real current date, so the
+    # health_records check warns instead of passing silently.
     report = run(db, capsys, "health")
-    assert report["ok"] is True
-    names = {check["name"] for check in report["checks"]}  # type: ignore[union-attr]
-    assert "health_records" in names
+    checks = {check["name"]: check for check in report["checks"]}  # type: ignore[union-attr]
+    assert checks["health_records"]["status"] == "warn"
+    assert "overdue" in checks["health_records"]["detail"]
     # Text output mirrors JSON fields.
     assert main(["--db", db, "health", "metrics", "--today", "2026-03-01"]) == 0
     text = capsys.readouterr().out
