@@ -414,10 +414,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
     # Health block 40-44 lives in schema/health_migrations.py so this
     # registry stays within the file-size budget.
-    *(
-        Migration(version, name, statements)
-        for version, name, statements in HEALTH_MIGRATION_SPECS
-    ),
+    *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
