@@ -39,6 +39,33 @@ def add_pro(db: str, capsys: pytest.CaptureFixture[str]) -> str:
     return str(pro["ref"])
 
 
+def schedule_cli(
+    db: str,
+    capsys: pytest.CaptureFixture[str],
+    pro: str,
+    scheduled_at: str = "2026-03-01T09:00:00Z",
+    kind: str = "routine",
+) -> dict[str, object]:
+    return run(
+        db,
+        capsys,
+        "visit",
+        "schedule",
+        "--actor",
+        "jo",
+        "--horse-id",
+        "7",
+        "--professional",
+        pro,
+        "--scheduled-at",
+        scheduled_at,
+        "--duration-min",
+        "60",
+        "--kind",
+        kind,
+    )
+
+
 def test_pro_cli_round_trip(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     ref = add_pro(db, capsys)
     shown = run(db, capsys, "pro", "show", ref)
@@ -53,24 +80,7 @@ def test_pro_cli_round_trip(db: str, capsys: pytest.CaptureFixture[str]) -> None
 
 def test_visit_cli_lifecycle_and_billing(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     pro = add_pro(db, capsys)
-    visit = run(
-        db,
-        capsys,
-        "visit",
-        "schedule",
-        "--actor",
-        "jo",
-        "--horse-id",
-        "7",
-        "--professional",
-        pro,
-        "--scheduled-at",
-        "2026-03-01T09:00:00Z",
-        "--duration-min",
-        "60",
-        "--kind",
-        "routine",
-    )
+    visit = schedule_cli(db, capsys, pro)
     ref = str(visit["ref"])
     assert run(db, capsys, "visit", "confirm", ref, "--actor", "jo")["status"] == ("confirmed")
     done = run(
@@ -123,24 +133,7 @@ def test_visit_cli_lifecycle_and_billing(db: str, capsys: pytest.CaptureFixture[
 
 def test_visit_cli_no_show_cancel_reschedule(db: str, capsys: pytest.CaptureFixture[str]) -> None:
     pro = add_pro(db, capsys)
-    visit = run(
-        db,
-        capsys,
-        "visit",
-        "schedule",
-        "--actor",
-        "jo",
-        "--horse-id",
-        "7",
-        "--professional",
-        pro,
-        "--scheduled-at",
-        "2026-03-01T09:00:00Z",
-        "--duration-min",
-        "60",
-        "--kind",
-        "routine",
-    )
+    visit = schedule_cli(db, capsys, pro)
     moved = run(
         db,
         capsys,
@@ -161,24 +154,7 @@ def test_visit_cli_no_show_cancel_reschedule(db: str, capsys: pytest.CaptureFixt
     assert shown["duration_min"] == 30
     no_show = run(db, capsys, "visit", "no-show", str(moved["ref"]), "--actor", "jo")
     assert no_show["status"] == "no_show"
-    second = run(
-        db,
-        capsys,
-        "visit",
-        "schedule",
-        "--actor",
-        "jo",
-        "--horse-id",
-        "7",
-        "--professional",
-        pro,
-        "--scheduled-at",
-        "2026-03-03T09:00:00Z",
-        "--duration-min",
-        "60",
-        "--kind",
-        "followup",
-    )
+    second = schedule_cli(db, capsys, pro, "2026-03-03T09:00:00Z", "followup")
     cancelled = run(
         db,
         capsys,
