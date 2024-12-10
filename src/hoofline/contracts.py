@@ -10,13 +10,16 @@ changes are dated rows (see :mod:`hoofline.contract_changes`).
 
 from __future__ import annotations
 
+import sqlite3
+
 from hoofline import contract_common as cc
-from hoofline.errors import ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.horses import fetch_horse
 from hoofline.owners import fetch_owner
 from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
+    optional_text,
     parse_iso_date,
     require_actor,
     require_choice,
@@ -131,3 +134,47 @@ def list_contracts(
     )
     views = [cc.contract_view(row) for row in rows]
     return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
+
+
+def transition_contract(
+    store: Store, *, actor: str, ref: str, target: str, reason: str | None = None
+) -> dict[str, object]:
+    """Move a contract to active/suspended/cancelled along the table.
+
+    Notice and ending carry dates and live in
+    :mod:`hoofline.contract_lifecycle`; asking for them here is a
+    validation error, never a silent shortcut.
+    """
+    who = require_actor(actor)
+    clean_target = require_choice(target, "status", cc.STATUSES)
+    if clean_target in ("notice", "ended", "draft"):
+        raise ValidationError(
+            f"use the dedicated command to reach {clean_target}", detail=clean_target
+        )
+    clean_reason = optional_text(reason, "reason")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        contract = cc.fetch_contract(conn, ref)
+        cc.require_transition(contract, clean_target)
+        if clean_target == "active":
+            _check_activation(conn, contract)
+        conn.execute(
+            "UPDATE contracts SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_target, stamp, who, contract["id"]),
+        )
+        view = cc.fetch_view(conn, ref)
+        detail: dict[str, object] = {"from": contract["status"], "to": clean_target}
+        if clean_reason is not None:
+            detail["reason"] = clean_reason
+        cc.audit_contract(conn, who, f"contract.{clean_target}", view, detail, stamp)
+    return view
+
+
+def _check_activation(conn: sqlite3.Connection, contract: dict[str, object]) -> None:
+    """Activation re-checks parties and the one-live-contract rule."""
+    cc.check_parties(conn, int(str(contract["horse_id"])), int(str(contract["owner_id"])))
+    live = cc.live_contract_for_horse(
+        conn, int(str(contract["horse_id"])), exclude_id=int(str(contract["id"]))
+    )
+    if live is not None:
+        raise ConflictError("horse already has a live contract", detail=str(live["ref"]))
