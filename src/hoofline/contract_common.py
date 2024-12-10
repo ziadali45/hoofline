@@ -45,6 +45,7 @@ def yard_today(today: date | None = None) -> str:
     """Today as a yard-local ISO date (injected in tests)."""
     return resolve_today(today).isoformat()
 
+
 def fetch_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """One contract row by ``CON-`` reference, or NotFoundError."""
     cleaned = require_text(ref, "contract ref", max_length=20)
@@ -155,9 +156,7 @@ def check_parties(
             detail=f"{owner['ref']} / {horse['ref']}",
         )
     if owner["status"] != "active":
-        raise ConflictError(
-            f"owner is {owner['status']}, not active", detail=str(owner["ref"])
-        )
+        raise ConflictError(f"owner is {owner['status']}, not active", detail=str(owner["ref"]))
     if horse["status"] in ("retired", "deceased"):
         raise ConflictError(
             f"a {horse['status']} horse cannot take a contract",
@@ -240,9 +239,18 @@ def insert_contract(
                 " starts_on, ends_on, notice_days, status, created_at, created_by,"
                 " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)",
                 (
-                    ref, horse["id"], owner["id"], terms["package"], terms["monthly_cents"],
-                    terms["starts_on"], terms["ends_on"], terms["notice_days"],
-                    stamp, who, stamp, who,
+                    ref,
+                    horse["id"],
+                    owner["id"],
+                    terms["package"],
+                    terms["monthly_cents"],
+                    terms["starts_on"],
+                    terms["ends_on"],
+                    terms["notice_days"],
+                    stamp,
+                    who,
+                    stamp,
+                    who,
                 ),
             )
             return ref
