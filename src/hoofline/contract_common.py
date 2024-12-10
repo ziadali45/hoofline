@@ -11,9 +11,10 @@ an audit entry in the same transaction. See ``docs/livery.md``.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.errors import ConflictError, NotFoundError
+from hoofline.horses import resolve_today
 from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_text
@@ -40,14 +41,9 @@ MAX_MONTHLY_CENTS = 100_000_000
 MAX_NOTICE_DAYS = 365
 
 
-def resolve_today(today: date | None) -> date:
-    """Yard-local today; an injected date must be a plain date."""
-    if today is None:
-        return date.today()
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("today must be a date", detail=repr(today))
-    return today
-
+def yard_today(today: date | None = None) -> str:
+    """Today as a yard-local ISO date (injected in tests)."""
+    return resolve_today(today).isoformat()
 
 def fetch_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """One contract row by ``CON-`` reference, or NotFoundError."""
