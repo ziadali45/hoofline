@@ -178,3 +178,34 @@ def _check_activation(conn: sqlite3.Connection, contract: dict[str, object]) -> 
     )
     if live is not None:
         raise ConflictError("horse already has a live contract", detail=str(live["ref"]))
+
+
+def activate_contract(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    """Draft (or suspended) to active, with the activation guard."""
+    return transition_contract(store, actor=actor, ref=ref, target="active")
+
+
+def suspend_contract(
+    store: Store, *, actor: str, ref: str, reason: str
+) -> dict[str, object]:
+    """Active to suspended; a reason is required and audited.
+
+    A suspended contract is not billable (see BILLABLE_STATUSES).
+    """
+    return transition_contract(
+        store, actor=actor, ref=ref, target="suspended", reason=reason
+    )
+
+
+def resume_contract(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    """Suspended back to active; parties are re-checked."""
+    return transition_contract(store, actor=actor, ref=ref, target="active")
+
+
+def cancel_contract(
+    store: Store, *, actor: str, ref: str, reason: str
+) -> dict[str, object]:
+    """Draft to cancelled (terminal); live contracts give notice."""
+    return transition_contract(
+        store, actor=actor, ref=ref, target="cancelled", reason=reason
+    )
