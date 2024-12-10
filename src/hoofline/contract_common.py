@@ -15,7 +15,7 @@ from datetime import date
 
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.horses import resolve_today
-from hoofline.records import Page, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, page_of, require_sort
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_text
 
@@ -177,3 +177,47 @@ def live_contract_for_horse(
         (horse_id, *LIVE_STATUSES, exclude_id, exclude_id),
     ).fetchone()
     return dict(row) if row is not None else None
+
+
+# Child tables listable through list_child; sort allow-lists per table.
+CHILD_SORTS: dict[str, tuple[str, ...]] = {
+    "contract_services": ("id", "code", "effective_from", "status"),
+    "contract_changes": ("id", "effective_on", "field", "status"),
+    "deposits": ("id", "held_on", "status", "amount_cents"),
+    "contract_documents": ("id", "kind", "status", "signed_on"),
+}
+
+
+def list_child(
+    store: Store,
+    table: str,
+    contract_id: int,
+    *,
+    page: Page,
+    sort: str,
+    status: str | None = None,
+) -> dict[str, object]:
+    """One bounded page of a contract child table, sort allow-listed."""
+    allowed = CHILD_SORTS.get(table)
+    if allowed is None:
+        raise ConflictError("unknown contract child table", detail=table)
+    field, descending = require_sort(sort, allowed)
+    clause, params = "contract_id = ?", [contract_id]
+    if status is not None:
+        clause += " AND status = ?"
+        params.append(require_text(status, "status", max_length=20))
+    total_row = store.query_one(f"SELECT COUNT(*) AS n FROM {table} WHERE {clause}", tuple(params))
+    rows = store.query(
+        f"SELECT * FROM {table} WHERE {clause} ORDER BY {field} "
+        f"{'DESC' if descending else 'ASC'}, id ASC LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    return page_of(rows, int(str(total_row["n"])) if total_row else 0, page)
+
+
+def touch_contract(conn: sqlite3.Connection, contract_id: int, actor: str, stamp: str) -> None:
+    """Stamp ``updated_at/by`` on the contract inside ``conn``."""
+    conn.execute(
+        "UPDATE contracts SET updated_at = ?, updated_by = ? WHERE id = ?",
+        (stamp, require_actor(actor), contract_id),
+    )
