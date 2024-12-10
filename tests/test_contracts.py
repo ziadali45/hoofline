@@ -2,7 +2,17 @@
 
 import pytest
 
-from hoofline.contracts import create_contract, get_contract
+from hoofline.contracts import (
+    activate_contract,
+    cancel_contract,
+    create_contract,
+    get_contract,
+    list_contracts,
+    resume_contract,
+    suspend_contract,
+    transition_contract,
+)
+from hoofline.records import Page
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horse_records import set_shares
 from hoofline.horses import add_horse
@@ -91,3 +101,43 @@ def test_invalid_terms_rejected(yard_store: Store, over: dict) -> None:
     horse_ref, owner_ref, _ = seed(yard_store)
     with pytest.raises(ValidationError):
         draft(yard_store, horse_ref, owner_ref, **over)
+
+
+def test_lifecycle_and_one_live_contract(yard_store: Store) -> None:
+    horse_ref, owner_ref, _ = seed(yard_store)
+    first = draft(yard_store, horse_ref, owner_ref)
+    second = draft(yard_store, horse_ref, owner_ref, package="part")
+    active = activate_contract(yard_store, actor="jo", ref=str(first["ref"]))
+    assert active["status"] == "active" and active["billable"] is True
+    with pytest.raises(ConflictError, match="already has a live contract"):
+        activate_contract(yard_store, actor="jo", ref=str(second["ref"]))
+    suspended = suspend_contract(
+        yard_store, actor="jo", ref=str(first["ref"]), reason="owner travelling"
+    )
+    assert suspended["billable"] is False
+    with pytest.raises(ConflictError, match="already has a live contract"):
+        activate_contract(yard_store, actor="jo", ref=str(second["ref"]))
+    assert resume_contract(yard_store, actor="jo", ref=str(first["ref"]))["billable"]
+    with pytest.raises(ConflictError, match="active to cancelled"):
+        cancel_contract(yard_store, actor="jo", ref=str(first["ref"]), reason="x")
+    cancelled = cancel_contract(
+        yard_store, actor="jo", ref=str(second["ref"]), reason="changed mind"
+    )
+    assert cancelled["status"] == "cancelled"
+    with pytest.raises(ConflictError, match="cancelled to active"):
+        activate_contract(yard_store, actor="jo", ref=str(second["ref"]))
+
+
+def test_transition_guards_and_list(yard_store: Store) -> None:
+    horse_ref, owner_ref, _ = seed(yard_store)
+    contract = draft(yard_store, horse_ref, owner_ref)
+    ref = str(contract["ref"])
+    with pytest.raises(ValidationError, match="dedicated command"):
+        transition_contract(yard_store, actor="jo", ref=ref, target="notice")
+    with pytest.raises(ValidationError, match="reason is required"):
+        transition_contract(yard_store, actor="jo", ref=ref, target="cancelled")
+    page = list_contracts(yard_store, page=Page(limit=10), status="draft")
+    assert page["total"] == 1 and page["items"][0]["ref"] == ref
+    assert list_contracts(yard_store, page=Page(), package="grass")["total"] == 0
+    with pytest.raises(ValidationError, match="sort must be one of"):
+        list_contracts(yard_store, page=Page(), sort="owner_name")
