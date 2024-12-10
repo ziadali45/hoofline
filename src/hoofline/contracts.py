@@ -14,7 +14,7 @@ from hoofline import contract_common as cc
 from hoofline.errors import ValidationError
 from hoofline.horses import fetch_horse
 from hoofline.owners import fetch_owner
-from hoofline.records import utc_now_iso
+from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
@@ -79,3 +79,55 @@ def create_contract(
         view = cc.fetch_view(conn, ref)
         cc.audit_contract(conn, who, "contract.create", view, {"package": terms["package"]}, stamp)
     return view
+
+
+def get_contract(store: Store, ref: str) -> dict[str, object]:
+    """One contract view by reference (read path)."""
+    return cc.fetch_view(store.conn, ref)
+
+
+_SORTS = {
+    "ref": "c.ref", "starts_on": "c.starts_on", "ends_on": "c.ends_on",
+    "monthly_cents": "c.monthly_cents", "status": "c.status",
+    "package": "c.package", "created_at": "c.created_at",
+}
+
+
+def list_contracts(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "starts_on",
+    status: str | None = None,
+    package: str | None = None,
+    horse_ref: str | None = None,
+    owner_ref: str | None = None,
+) -> dict[str, object]:
+    """Bounded contract page; filters are exact, never fuzzy."""
+    field, descending = require_sort(sort, tuple(_SORTS))
+    clauses: list[str] = []
+    params: list[object] = []
+    for column, value, choices in (
+        ("c.status", status, cc.STATUSES),
+        ("c.package", package, cc.PACKAGES),
+    ):
+        if value is not None:
+            clauses.append(f"{column} = ?")
+            params.append(require_choice(value, column[2:], choices))
+    for column, value in (("h.ref", horse_ref), ("o.ref", owner_ref)):
+        if value is not None:
+            clauses.append(f"{column} = ?")
+            params.append(value)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    total_row = store.query_one(
+        f"SELECT COUNT(*) AS n FROM contracts c JOIN horses h ON h.id = c.horse_id"
+        f" JOIN owners o ON o.id = c.owner_id{where}",
+        tuple(params),
+    )
+    rows = store.query(
+        cc.VIEW_SELECT + where + f" ORDER BY {_SORTS[field]} "
+        f"{'DESC' if descending else 'ASC'}, c.id ASC LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    views = [cc.contract_view(row) for row in rows]
+    return page_of(views, int(str(total_row["n"])) if total_row else 0, page)
