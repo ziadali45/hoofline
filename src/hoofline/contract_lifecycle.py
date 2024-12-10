@@ -52,3 +52,58 @@ def give_notice(
             detail["reason"] = clean_reason
         cc.audit_contract(conn, who, "contract.notice", view, detail, stamp)
     return view
+
+
+def _check_termination(
+    contract: dict[str, object], termination: str, given: date, waived: bool
+) -> None:
+    """Termination date against start, fixed end, and notice period."""
+    if termination <= str(contract["starts_on"]):
+        raise ValidationError(
+            "termination_on must be after starts_on", detail=termination
+        )
+    ends_on = contract["ends_on"]
+    if ends_on is not None and termination > str(ends_on):
+        raise ValidationError(
+            "termination_on is after the contract ends_on", detail=termination
+        )
+    earliest = given + timedelta(days=int(str(contract["notice_days"])))
+    if not waived and date.fromisoformat(termination) < earliest:
+        raise ConflictError(
+            "termination is inside the notice period",
+            detail=f"earliest {earliest.isoformat()} ({contract['notice_days']} days)",
+        )
+    if date.fromisoformat(termination) < given:
+        raise ValidationError("termination_on is in the past", detail=termination)
+
+
+def end_contract(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    ended_on: str,
+    today: date | None = None,
+) -> dict[str, object]:
+    """Notice to ended, on or after the termination date only."""
+    who = require_actor(actor)
+    ended = parse_iso_date(ended_on, "ended_on")
+    if date.fromisoformat(ended) > cc.resolve_today(today):
+        raise ValidationError("ended_on must not be in the future", detail=ended)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        contract = cc.fetch_contract(conn, ref)
+        cc.require_transition(contract, "ended")
+        if ended < str(contract["termination_on"]):
+            raise ConflictError(
+                "contract cannot end before its termination date",
+                detail=f"{ended} < {contract['termination_on']}",
+            )
+        conn.execute(
+            "UPDATE contracts SET status = 'ended', ended_on = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (ended, stamp, who, contract["id"]),
+        )
+        view = cc.fetch_view(conn, ref)
+        cc.audit_contract(conn, who, "contract.ended", view, {"ended_on": ended}, stamp)
+    return view
