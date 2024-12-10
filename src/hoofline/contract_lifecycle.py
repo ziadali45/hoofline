@@ -43,8 +43,15 @@ def give_notice(
             "UPDATE contracts SET status = 'notice', notice_given_on = ?,"
             " termination_on = ?, notice_waived = ?, notice_waiver_reason = ?,"
             " updated_at = ?, updated_by = ? WHERE id = ?",
-            (given.isoformat(), termination, int(waive_notice), clean_reason, stamp, who,
-             contract["id"]),
+            (
+                given.isoformat(),
+                termination,
+                int(waive_notice),
+                clean_reason,
+                stamp,
+                who,
+                contract["id"],
+            ),
         )
         view = cc.fetch_view(conn, ref)
         detail: dict[str, object] = {"termination_on": termination, "waived": waive_notice}
@@ -59,14 +66,10 @@ def _check_termination(
 ) -> None:
     """Termination date against start, fixed end, and notice period."""
     if termination <= str(contract["starts_on"]):
-        raise ValidationError(
-            "termination_on must be after starts_on", detail=termination
-        )
+        raise ValidationError("termination_on must be after starts_on", detail=termination)
     ends_on = contract["ends_on"]
     if ends_on is not None and termination > str(ends_on):
-        raise ValidationError(
-            "termination_on is after the contract ends_on", detail=termination
-        )
+        raise ValidationError("termination_on is after the contract ends_on", detail=termination)
     earliest = given + timedelta(days=int(str(contract["notice_days"])))
     if not waived and date.fromisoformat(termination) < earliest:
         raise ConflictError(
