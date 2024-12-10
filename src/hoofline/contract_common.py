@@ -128,3 +128,52 @@ def fetch_view(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if row is None:
         raise NotFoundError("contract not found", detail=cleaned)
     return contract_view(dict(row))
+
+
+def check_parties(
+    conn: sqlite3.Connection, horse_id: int, owner_id: int
+) -> tuple[dict[str, object], dict[str, object]]:
+    """Horse and owner rows, enforcing the contract party rules.
+
+    The owner must be a (co-)owner of the horse, the owner must be
+    active, and a retired or deceased horse takes no new contract.
+    """
+    horse_row = conn.execute("SELECT * FROM horses WHERE id = ?", (horse_id,)).fetchone()
+    if horse_row is None:
+        raise NotFoundError("horse not found", detail=str(horse_id))
+    owner_row = conn.execute("SELECT * FROM owners WHERE id = ?", (owner_id,)).fetchone()
+    if owner_row is None:
+        raise NotFoundError("owner not found", detail=str(owner_id))
+    horse, owner = dict(horse_row), dict(owner_row)
+    share = conn.execute(
+        "SELECT share_bp FROM horse_owners WHERE horse_id = ? AND owner_id = ?",
+        (horse_id, owner_id),
+    ).fetchone()
+    if share is None:
+        raise ConflictError(
+            "contract owner is not a (co-)owner of the horse",
+            detail=f"{owner['ref']} / {horse['ref']}",
+        )
+    if owner["status"] != "active":
+        raise ConflictError(
+            f"owner is {owner['status']}, not active", detail=str(owner["ref"])
+        )
+    if horse["status"] in ("retired", "deceased"):
+        raise ConflictError(
+            f"a {horse['status']} horse cannot take a contract",
+            detail=str(horse["ref"]),
+        )
+    return horse, owner
+
+
+def live_contract_for_horse(
+    conn: sqlite3.Connection, horse_id: int, *, exclude_id: int | None = None
+) -> dict[str, object] | None:
+    """The horse's live contract row, if one occupies it already."""
+    marks = ", ".join("?" for _ in LIVE_STATUSES)
+    row = conn.execute(
+        f"SELECT * FROM contracts WHERE horse_id = ? AND status IN ({marks})"
+        " AND (? IS NULL OR id != ?)",
+        (horse_id, *LIVE_STATUSES, exclude_id, exclude_id),
+    ).fetchone()
+    return dict(row) if row is not None else None
