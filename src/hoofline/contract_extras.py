@@ -138,3 +138,30 @@ def remove_service(
         view = _service_view(dict(updated), ref)
         cc.audit_contract(conn, who, "contract.service.remove", contract, view, stamp)
     return view
+
+
+def list_services(
+    store: Store, *, ref: str, page: Page, sort: str = "code", status: str | None = None
+) -> dict[str, object]:
+    """Bounded page of extras with the active monthly total."""
+    contract = cc.fetch_contract(store.conn, ref)
+    result = cc.list_child(
+        store, "contract_services", int(str(contract["id"])),
+        page=page, sort=sort, status=status,
+    )
+    items = result["items"]
+    assert isinstance(items, list)
+    result["items"] = [_service_view(item, ref) for item in items]
+    result["active_monthly_cents"] = services_monthly_cents(store, ref)
+    return result
+
+
+def services_monthly_cents(store: Store, ref: str) -> int:
+    """Sum of active extras, ``qty * unit_cents``, in USD cents."""
+    contract = cc.fetch_contract(store.conn, ref)
+    row = store.query_one(
+        "SELECT COALESCE(SUM(qty * unit_cents), 0) AS total FROM contract_services"
+        " WHERE contract_id = ? AND status = 'active'",
+        (contract["id"],),
+    )
+    return int(str(row["total"])) if row else 0
