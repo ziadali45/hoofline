@@ -15,7 +15,7 @@ from datetime import date
 
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.horses import resolve_today
-from hoofline.records import Page, page_of, require_sort
+from hoofline.records import Page, new_reference, page_of, require_sort
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_text
 
@@ -221,3 +221,31 @@ def touch_contract(conn: sqlite3.Connection, contract_id: int, actor: str, stamp
         "UPDATE contracts SET updated_at = ?, updated_by = ? WHERE id = ?",
         (stamp, require_actor(actor), contract_id),
     )
+
+
+def insert_contract(
+    conn: sqlite3.Connection,
+    who: str,
+    stamp: str,
+    horse: dict[str, object],
+    owner: dict[str, object],
+    terms: dict[str, object],
+) -> str:
+    """Insert a draft contract row, retrying only ref collisions."""
+    for _attempt in range(5):
+        ref = new_reference("CON")
+        try:
+            conn.execute(
+                "INSERT INTO contracts (ref, horse_id, owner_id, package, monthly_cents,"
+                " starts_on, ends_on, notice_days, status, created_at, created_by,"
+                " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?)",
+                (
+                    ref, horse["id"], owner["id"], terms["package"], terms["monthly_cents"],
+                    terms["starts_on"], terms["ends_on"], terms["notice_days"],
+                    stamp, who, stamp, who,
+                ),
+            )
+            return ref
+        except sqlite3.IntegrityError:
+            continue
+    raise ConflictError("could not allocate a unique contract reference")
