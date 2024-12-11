@@ -9,8 +9,9 @@ field supersedes a pending one, which stays readable as history.
 
 from __future__ import annotations
 
+import calendar
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, ValidationError
@@ -220,3 +221,31 @@ def list_changes(
     assert isinstance(items, list)
     result["items"] = [_change_view(item, ref) for item in items]
     return result
+
+
+def _monthly_timeline(store: Store, contract: dict[str, object]) -> list[tuple[str, int]]:
+    """(effective_on, monthly_cents) points, earliest first.
+
+    The base rate is the first change's old value when changes
+    exist, else the contract's current rate; superseded rows are
+    history only and never price a period.
+    """
+    rows = store.query(
+        "SELECT effective_on, old_value, new_value FROM contract_changes"
+        " WHERE contract_id = ? AND field = 'monthly_cents' AND status != 'superseded'"
+        " ORDER BY effective_on, id",
+        (contract["id"],),
+    )
+    if not rows:
+        return [(str(contract["starts_on"]), int(str(contract["monthly_cents"])))]
+    points = [(str(contract["starts_on"]), int(str(rows[0]["old_value"])))]
+    points += [(str(row["effective_on"]), int(str(row["new_value"]))) for row in rows]
+    return points
+
+
+def _rate_on(points: list[tuple[str, int]], day: date) -> int:
+    rate = points[0][1]
+    for effective, cents in points:
+        if date.fromisoformat(effective) <= day:
+            rate = cents
+    return rate
