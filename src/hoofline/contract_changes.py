@@ -57,8 +57,7 @@ def _validate_value(field: str, value: str | None) -> str | None:
             raise ValidationError("monthly_cents must be positive", detail=str(cents))
         return str(cents)
     if field == "notice_days":
-        days = require_int(_as_int(value, field), field, minimum=0,
-                           maximum=cc.MAX_NOTICE_DAYS)
+        days = require_int(_as_int(value, field), field, minimum=0, maximum=cc.MAX_NOTICE_DAYS)
         return str(days)
     return parse_iso_date(value, "ends_on") if value is not None else None
 
@@ -84,8 +83,9 @@ def _change_view(row: dict[str, object], contract_ref: str) -> dict[str, object]
     }
 
 
-def _apply(conn: sqlite3.Connection, contract_id: int, field: str,
-           value: str | None, who: str, stamp: str) -> None:
+def _apply(
+    conn: sqlite3.Connection, contract_id: int, field: str, value: str | None, who: str, stamp: str
+) -> None:
     """Write one validated field onto the contract row (allow-list)."""
     if field not in FIELDS:
         raise ConflictError("unknown contract field", detail=field)
@@ -121,8 +121,11 @@ def change_contract(
             raise ValidationError(f"{clean_field} is already {new_value!r}", detail=ref)
         if effective < str(contract["starts_on"]):
             raise ValidationError("effective_on before starts_on", detail=effective)
-        if clean_field == "ends_on" and new_value is not None \
-                and new_value <= str(contract["starts_on"]):
+        if (
+            clean_field == "ends_on"
+            and new_value is not None
+            and new_value <= str(contract["starts_on"])
+        ):
             raise ValidationError("ends_on must be after starts_on", detail=new_value)
         conn.execute(
             "UPDATE contract_changes SET status = 'superseded', updated_at = ?,"
@@ -134,8 +137,20 @@ def change_contract(
             "INSERT INTO contract_changes (contract_id, effective_on, field, old_value,"
             " new_value, reason, status, applied_at, created_at, created_by,"
             " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (contract["id"], effective, clean_field, old_value, new_value, clean_reason,
-             "applied" if due else "pending", stamp if due else None, stamp, who, stamp, who),
+            (
+                contract["id"],
+                effective,
+                clean_field,
+                old_value,
+                new_value,
+                clean_reason,
+                "applied" if due else "pending",
+                stamp if due else None,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
         if due:
             _apply(conn, int(str(contract["id"])), clean_field, new_value, who, stamp)
