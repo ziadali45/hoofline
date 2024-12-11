@@ -43,3 +43,20 @@ def test_add_list_total_remove(yard_store: Store) -> None:
     assert services_monthly_cents(yard_store, ref) == 1000
     again = add(yard_store, ref, effective_from="2026-03-01")
     assert again["status"] == "active"
+
+
+def test_extra_rejections(yard_store: Store) -> None:
+    ref = ref_of(yard_store)
+    add(yard_store, ref)
+    with pytest.raises(ConflictError, match="already exists"):
+        add(yard_store, ref)
+    with pytest.raises(ValidationError, match="code must be"):
+        add(yard_store, ref, code="bad code!")
+    with pytest.raises(ValidationError, match="before starts_on"):
+        add(yard_store, ref, code="X1", effective_from="2025-12-01")
+    with pytest.raises(NotFoundError):
+        remove_service(yard_store, actor="jo", ref=ref, code="NOPE",
+                       effective_to="2026-03-01")
+    cancel_contract(yard_store, actor="jo", ref=ref, reason="no longer needed")
+    with pytest.raises(ConflictError, match="terminal"):
+        add(yard_store, ref, code="LATE")
