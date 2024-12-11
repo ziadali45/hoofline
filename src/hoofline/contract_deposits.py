@@ -24,8 +24,7 @@ from hoofline.validation import (
 
 def _deductions_cents(conn: sqlite3.Connection, deposit_id: int) -> int:
     row = conn.execute(
-        "SELECT COALESCE(SUM(amount_cents), 0) FROM deposit_deductions"
-        " WHERE deposit_id = ?",
+        "SELECT COALESCE(SUM(amount_cents), 0) FROM deposit_deductions WHERE deposit_id = ?",
         (deposit_id,),
     ).fetchone()
     return int(row[0])
@@ -87,10 +86,7 @@ def hold_deposit(
 def get_deposit(store: Store, deposit_id: int) -> dict[str, object]:
     """One deposit view with its contract reference."""
     deposit = _fetch_deposit(store.conn, deposit_id)
-    contract = store.query_one(
-        "SELECT ref FROM contracts WHERE id = ?", (deposit["contract_id"],)
-    )
-    return _deposit_view(store.conn, deposit, str(contract["ref"]) if contract else "")
+    return _deposit_view(store.conn, deposit, _contract_ref(store.conn, deposit))
 
 
 def deduct_deposit(
