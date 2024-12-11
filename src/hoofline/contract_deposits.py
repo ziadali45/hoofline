@@ -91,3 +91,53 @@ def get_deposit(store: Store, deposit_id: int) -> dict[str, object]:
         "SELECT ref FROM contracts WHERE id = ?", (deposit["contract_id"],)
     )
     return _deposit_view(store.conn, deposit, str(contract["ref"]) if contract else "")
+
+
+def deduct_deposit(
+    store: Store,
+    *,
+    actor: str,
+    deposit_id: int,
+    code: str,
+    description: str,
+    amount_cents: int,
+    deducted_on: str,
+) -> dict[str, object]:
+    """Itemize one deduction; it may not exceed the returnable sum."""
+    who = require_actor(actor)
+    clean_code = require_text(code, "code", max_length=32).upper()
+    clean_desc = require_text(description, "description", max_length=MAX_NAME)
+    amount = require_money_cents(amount_cents, "amount_cents")
+    if amount == 0:
+        raise ValidationError("amount_cents must be positive", detail="0")
+    deducted = parse_iso_date(deducted_on, "deducted_on")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        deposit = _fetch_deposit(conn, deposit_id)
+        contract = cc.fetch_contract(conn, _contract_ref(conn, deposit))
+        view_before = _deposit_view(conn, deposit, str(contract["ref"]))
+        if deducted < str(deposit["held_on"]):
+            raise ValidationError("deducted_on is before held_on", detail=deducted)
+        if amount > int(str(view_before["returnable_cents"])):
+            raise ConflictError(
+                "deduction exceeds the returnable deposit balance",
+                detail=f"{amount} > {view_before['returnable_cents']}",
+            )
+        conn.execute(
+            "INSERT INTO deposit_deductions (deposit_id, code, description,"
+            " amount_cents, deducted_on, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (deposit["id"], clean_code, clean_desc, amount, deducted, stamp, who, stamp, who),
+        )
+        view = _deposit_view(conn, _fetch_deposit(conn, deposit_id), str(contract["ref"]))
+        cc.audit_contract(conn, who, "contract.deposit.deduct", contract, view, stamp)
+    return view
+
+
+def _contract_ref(conn: sqlite3.Connection, deposit: dict[str, object]) -> str:
+    row = conn.execute(
+        "SELECT ref FROM contracts WHERE id = ?", (deposit["contract_id"],)
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("contract not found", detail=str(deposit["contract_id"]))
+    return str(row[0])
