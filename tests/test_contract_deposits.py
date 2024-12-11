@@ -44,3 +44,16 @@ def test_hold_deduct_return(yard_store: Store) -> None:
     assert get_deposit(yard_store, deposit_id)["returned_cents"] == 85000
     page = list_deposits(yard_store, ref=ref, page=Page())
     assert page["held_cents"] == 100000 and page["returnable_cents"] == 0
+
+
+def test_deposit_rejections(yard_store: Store) -> None:
+    ref = ref_of(yard_store)
+    with pytest.raises(ValidationError, match="positive"):
+        hold_deposit(yard_store, actor="jo", ref=ref, amount_cents=0,
+                     held_on="2026-01-01")
+    deposit = hold_deposit(yard_store, actor="jo", ref=ref,
+                           amount_cents=1000, held_on="2026-01-01")
+    with pytest.raises(ConflictError, match="deduction exceeds"):
+        deduct_deposit(yard_store, actor="jo", deposit_id=int(str(deposit["id"])),
+                       code="X", description="Too much", amount_cents=1001,
+                       deducted_on="2026-01-02")
