@@ -190,9 +190,14 @@ def apply_due_changes(
             if str(row["contract_status"]) in cc.TERMINAL_STATUSES:
                 blocked.append(str(row["contract_ref"]))
                 continue
-            _apply(conn, int(str(row["contract_id"])), str(row["field"]),
-                   row["new_value"] if row["new_value"] is None else str(row["new_value"]),
-                   who, stamp)
+            _apply(
+                conn,
+                int(str(row["contract_id"])),
+                str(row["field"]),
+                row["new_value"] if row["new_value"] is None else str(row["new_value"]),
+                who,
+                stamp,
+            )
             conn.execute(
                 "UPDATE contract_changes SET status = 'applied', applied_at = ?,"
                 " updated_at = ?, updated_by = ? WHERE id = ?",
@@ -201,21 +206,34 @@ def apply_due_changes(
             row["status"], row["applied_at"] = "applied", stamp
             view = _change_view(row, str(row["contract_ref"]))
             applied.append(view)
-            cc.audit_contract(conn, who, "contract.change.apply",
-                              {"ref": row["contract_ref"]}, view, stamp)
-    return {"as_of": cutoff, "applied_count": len(applied),
-            "applied": applied, "blocked_terminal": blocked}
+            cc.audit_contract(
+                conn, who, "contract.change.apply", {"ref": row["contract_ref"]}, view, stamp
+            )
+    return {
+        "as_of": cutoff,
+        "applied_count": len(applied),
+        "applied": applied,
+        "blocked_terminal": blocked,
+    }
 
 
 def list_changes(
-    store: Store, *, ref: str, page: Page, sort: str = "effective_on",
+    store: Store,
+    *,
+    ref: str,
+    page: Page,
+    sort: str = "effective_on",
     status: str | None = None,
 ) -> dict[str, object]:
     """Bounded change history for one contract, oldest first."""
     contract = cc.fetch_contract(store.conn, ref)
     result = cc.list_child(
-        store, "contract_changes", int(str(contract["id"])),
-        page=page, sort=sort, status=status,
+        store,
+        "contract_changes",
+        int(str(contract["id"])),
+        page=page,
+        sort=sort,
+        status=status,
     )
     items = result["items"]
     assert isinstance(items, list)
@@ -267,17 +285,16 @@ def charge_for_period(
         raise ValidationError("period_end must be after period_start", detail=period_end)
     contract = cc.fetch_contract(store.conn, ref)
     if str(contract["status"]) not in cc.BILLABLE_STATUSES:
-        raise ConflictError(
-            f"a {contract['status']} contract is not billable", detail=ref
-        )
+        raise ConflictError(f"a {contract['status']} contract is not billable", detail=ref)
     if start < date.fromisoformat(str(contract["starts_on"])):
         raise ValidationError("period starts before the contract", detail=period_start)
     points = _monthly_timeline(store, contract)
     segments: list[dict[str, object]] = []
     cursor = start
     while cursor < end:
-        month_end = date(cursor.year, cursor.month,
-                         calendar.monthrange(cursor.year, cursor.month)[1])
+        month_end = date(
+            cursor.year, cursor.month, calendar.monthrange(cursor.year, cursor.month)[1]
+        )
         seg_end = min(end, month_end + timedelta(days=1))
         for effective, _cents in points:
             boundary = date.fromisoformat(effective)
@@ -286,11 +303,16 @@ def charge_for_period(
         days = (seg_end - cursor).days
         dim = calendar.monthrange(cursor.year, cursor.month)[1]
         rate = _rate_on(points, cursor)
-        segments.append({
-            "from": cursor.isoformat(), "to": seg_end.isoformat(), "days": days,
-            "days_in_month": dim, "monthly_cents": rate,
-            "amount_cents": prorate_monthly(rate, days, dim),
-        })
+        segments.append(
+            {
+                "from": cursor.isoformat(),
+                "to": seg_end.isoformat(),
+                "days": days,
+                "days_in_month": dim,
+                "monthly_cents": rate,
+                "amount_cents": prorate_monthly(rate, days, dim),
+            }
+        )
         cursor = seg_end
     return {
         "contract_ref": ref,
