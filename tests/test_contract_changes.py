@@ -39,15 +39,27 @@ def test_prorate_half_up() -> None:
 def test_immediate_and_pending_change(yard_store: Store) -> None:
     ref = active(yard_store)
     applied = change_contract(
-        yard_store, actor="jo", ref=ref, field="package", value="part",
-        effective_on="2026-01-10", reason="owner request", today=TODAY,
+        yard_store,
+        actor="jo",
+        ref=ref,
+        field="package",
+        value="part",
+        effective_on="2026-01-10",
+        reason="owner request",
+        today=TODAY,
     )
     assert applied["status"] == "applied"
     assert applied["old_value"] == "full" and applied["new_value"] == "part"
     assert get_contract(yard_store, ref)["package"] == "part"
     pending = change_contract(
-        yard_store, actor="jo", ref=ref, field="monthly_cents", value="70000",
-        effective_on="2026-02-01", reason="annual rise", today=TODAY,
+        yard_store,
+        actor="jo",
+        ref=ref,
+        field="monthly_cents",
+        value="70000",
+        effective_on="2026-02-01",
+        reason="annual rise",
+        today=TODAY,
     )
     assert pending["status"] == "pending"
     assert get_contract(yard_store, ref)["monthly_cents"] == 65000
@@ -61,12 +73,26 @@ def test_immediate_and_pending_change(yard_store: Store) -> None:
 
 def test_supersede_and_charge_boundary(yard_store: Store) -> None:
     ref = active(yard_store)
-    change_contract(yard_store, actor="jo", ref=ref, field="monthly_cents",
-                    value="70000", effective_on="2026-01-16",
-                    reason="rise", today=TODAY)
-    change_contract(yard_store, actor="jo", ref=ref, field="monthly_cents",
-                    value="72000", effective_on="2026-01-16",
-                    reason="corrected rise", today=TODAY)
+    change_contract(
+        yard_store,
+        actor="jo",
+        ref=ref,
+        field="monthly_cents",
+        value="70000",
+        effective_on="2026-01-16",
+        reason="rise",
+        today=TODAY,
+    )
+    change_contract(
+        yard_store,
+        actor="jo",
+        ref=ref,
+        field="monthly_cents",
+        value="72000",
+        effective_on="2026-01-16",
+        reason="corrected rise",
+        today=TODAY,
+    )
     history = list_changes(yard_store, ref=ref, page=Page(), sort="id")
     assert [item["status"] for item in history["items"]] == ["superseded", "pending"]
     charge = charge_for_period(
@@ -74,14 +100,18 @@ def test_supersede_and_charge_boundary(yard_store: Store) -> None:
     )
     # 15 days at 65000 + 16 days at 72000, January has 31 days.
     assert [seg["days"] for seg in charge["segments"]] == [15, 16]
-    assert charge["total_cents"] == prorate_monthly(65000, 15, 31) + prorate_monthly(
-        72000, 16, 31
-    )
+    assert charge["total_cents"] == prorate_monthly(65000, 15, 31) + prorate_monthly(72000, 16, 31)
     suspend_contract(yard_store, actor="jo", ref=ref, reason="away")
     with pytest.raises(ConflictError, match="not billable"):
-        charge_for_period(yard_store, ref=ref, period_start="2026-01-01",
-                          period_end="2026-02-01")
+        charge_for_period(yard_store, ref=ref, period_start="2026-01-01", period_end="2026-02-01")
     with pytest.raises(ValidationError, match="already"):
-        change_contract(yard_store, actor="jo", ref=ref, field="package",
-                        value="full", effective_on="2026-01-10",
-                        reason="noop", today=TODAY)
+        change_contract(
+            yard_store,
+            actor="jo",
+            ref=ref,
+            field="package",
+            value="full",
+            effective_on="2026-01-10",
+            reason="noop",
+            today=TODAY,
+        )
