@@ -10,8 +10,9 @@ from hoofline.contract_changes import (
     list_changes,
     prorate_monthly,
 )
-from hoofline.contracts import activate_contract, get_contract
-from hoofline.errors import ValidationError
+from hoofline.contract_charge import charge_for_period
+from hoofline.contracts import activate_contract, get_contract, suspend_contract
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
 from tests.livery_fixtures import draft, seed
@@ -56,3 +57,31 @@ def test_immediate_and_pending_change(yard_store: Store) -> None:
     again = apply_due_changes(yard_store, actor="jo", as_of="2026-02-01")
     assert again["applied_count"] == 0
     assert list_changes(yard_store, ref=ref, page=Page())["total"] == 2
+
+
+def test_supersede_and_charge_boundary(yard_store: Store) -> None:
+    ref = active(yard_store)
+    change_contract(yard_store, actor="jo", ref=ref, field="monthly_cents",
+                    value="70000", effective_on="2026-01-16",
+                    reason="rise", today=TODAY)
+    change_contract(yard_store, actor="jo", ref=ref, field="monthly_cents",
+                    value="72000", effective_on="2026-01-16",
+                    reason="corrected rise", today=TODAY)
+    history = list_changes(yard_store, ref=ref, page=Page(), sort="id")
+    assert [item["status"] for item in history["items"]] == ["superseded", "pending"]
+    charge = charge_for_period(
+        yard_store, ref=ref, period_start="2026-01-01", period_end="2026-02-01"
+    )
+    # 15 days at 65000 + 16 days at 72000, January has 31 days.
+    assert [seg["days"] for seg in charge["segments"]] == [15, 16]
+    assert charge["total_cents"] == prorate_monthly(65000, 15, 31) + prorate_monthly(
+        72000, 16, 31
+    )
+    suspend_contract(yard_store, actor="jo", ref=ref, reason="away")
+    with pytest.raises(ConflictError, match="not billable"):
+        charge_for_period(yard_store, ref=ref, period_start="2026-01-01",
+                          period_end="2026-02-01")
+    with pytest.raises(ValidationError, match="already"):
+        change_contract(yard_store, actor="jo", ref=ref, field="package",
+                        value="full", effective_on="2026-01-10",
+                        reason="noop", today=TODAY)
