@@ -94,3 +94,54 @@ def _apply(conn: sqlite3.Connection, contract_id: int, field: str,
         f"UPDATE contracts SET {field} = ?, updated_at = ?, updated_by = ? WHERE id = ?",
         (stored, stamp, who, contract_id),
     )
+
+
+def change_contract(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    field: str,
+    value: str | None,
+    effective_on: str,
+    reason: str,
+    today: date | None = None,
+) -> dict[str, object]:
+    """Record a dated change; apply now if effective, else pend it."""
+    who = require_actor(actor)
+    clean_field = require_choice(field, "field", FIELDS)
+    new_value = _validate_value(clean_field, value)
+    effective = parse_iso_date(effective_on, "effective_on")
+    clean_reason = require_text(reason, "reason")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        contract = cc.mutable_contract(conn, ref)
+        old_value = _current_text(contract, clean_field)
+        if new_value == old_value:
+            raise ValidationError(f"{clean_field} is already {new_value!r}", detail=ref)
+        if effective < str(contract["starts_on"]):
+            raise ValidationError("effective_on before starts_on", detail=effective)
+        if clean_field == "ends_on" and new_value is not None \
+                and new_value <= str(contract["starts_on"]):
+            raise ValidationError("ends_on must be after starts_on", detail=new_value)
+        conn.execute(
+            "UPDATE contract_changes SET status = 'superseded', updated_at = ?,"
+            " updated_by = ? WHERE contract_id = ? AND field = ? AND status = 'pending'",
+            (stamp, who, contract["id"], clean_field),
+        )
+        due = effective <= cc.resolve_today(today).isoformat()
+        cursor = conn.execute(
+            "INSERT INTO contract_changes (contract_id, effective_on, field, old_value,"
+            " new_value, reason, status, applied_at, created_at, created_by,"
+            " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (contract["id"], effective, clean_field, old_value, new_value, clean_reason,
+             "applied" if due else "pending", stamp if due else None, stamp, who, stamp, who),
+        )
+        if due:
+            _apply(conn, int(str(contract["id"])), clean_field, new_value, who, stamp)
+        row = conn.execute(
+            "SELECT * FROM contract_changes WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+        view = _change_view(dict(row), ref)
+        cc.audit_contract(conn, who, "contract.change", contract, view, stamp)
+    return view
