@@ -54,13 +54,6 @@ def _service_view(row: dict[str, object], contract_ref: str) -> dict[str, object
     }
 
 
-def _mutable_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
-    contract = cc.fetch_contract(conn, ref)
-    if str(contract["status"]) in cc.TERMINAL_STATUSES:
-        raise ConflictError(f"a {contract['status']} contract is terminal", detail=ref)
-    return contract
-
-
 def add_service(
     store: Store,
     *,
@@ -81,7 +74,7 @@ def add_service(
     starts = parse_iso_date(effective_from, "effective_from")
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        contract = _mutable_contract(conn, ref)
+        contract = cc.mutable_contract(conn, ref)
         if starts < str(contract["starts_on"]):
             raise ValidationError("effective_from before starts_on", detail=starts)
         clash = conn.execute(
@@ -126,7 +119,7 @@ def remove_service(
     ends = parse_iso_date(effective_to, "effective_to")
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        contract = _mutable_contract(conn, ref)
+        contract = cc.mutable_contract(conn, ref)
         row = conn.execute(
             "SELECT * FROM contract_services WHERE contract_id = ? AND code = ?"
             " AND status = 'active'",
