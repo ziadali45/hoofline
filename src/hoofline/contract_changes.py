@@ -160,3 +160,47 @@ def change_contract(
         view = _change_view(dict(row), ref)
         cc.audit_contract(conn, who, "contract.change", contract, view, stamp)
     return view
+
+
+def apply_due_changes(
+    store: Store, *, actor: str, as_of: str | None = None, today: date | None = None
+) -> dict[str, object]:
+    """Apply every pending change effective on or before ``as_of``.
+
+    Idempotent: applied rows leave the pending set, so a second run
+    applies zero. Terminal contracts keep their pending rows pending
+    and are reported, never silently skipped.
+    """
+    who = require_actor(actor)
+    cutoff = parse_iso_date(as_of, "as_of") if as_of else cc.resolve_today(today).isoformat()
+    stamp = utc_now_iso()
+    applied: list[dict[str, object]] = []
+    blocked: list[str] = []
+    with store.transaction() as conn:
+        rows = conn.execute(
+            "SELECT ch.*, c.ref AS contract_ref, c.status AS contract_status"
+            " FROM contract_changes ch JOIN contracts c ON c.id = ch.contract_id"
+            " WHERE ch.status = 'pending' AND ch.effective_on <= ?"
+            " ORDER BY ch.effective_on, ch.id",
+            (cutoff,),
+        ).fetchall()
+        for raw in rows:
+            row = dict(raw)
+            if str(row["contract_status"]) in cc.TERMINAL_STATUSES:
+                blocked.append(str(row["contract_ref"]))
+                continue
+            _apply(conn, int(str(row["contract_id"])), str(row["field"]),
+                   row["new_value"] if row["new_value"] is None else str(row["new_value"]),
+                   who, stamp)
+            conn.execute(
+                "UPDATE contract_changes SET status = 'applied', applied_at = ?,"
+                " updated_at = ?, updated_by = ? WHERE id = ?",
+                (stamp, stamp, who, row["id"]),
+            )
+            row["status"], row["applied_at"] = "applied", stamp
+            view = _change_view(row, str(row["contract_ref"]))
+            applied.append(view)
+            cc.audit_contract(conn, who, "contract.change.apply",
+                              {"ref": row["contract_ref"]}, view, stamp)
+    return {"as_of": cutoff, "applied_count": len(applied),
+            "applied": applied, "blocked_terminal": blocked}
