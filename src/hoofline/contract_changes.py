@@ -204,3 +204,19 @@ def apply_due_changes(
                               {"ref": row["contract_ref"]}, view, stamp)
     return {"as_of": cutoff, "applied_count": len(applied),
             "applied": applied, "blocked_terminal": blocked}
+
+
+def list_changes(
+    store: Store, *, ref: str, page: Page, sort: str = "effective_on",
+    status: str | None = None,
+) -> dict[str, object]:
+    """Bounded change history for one contract, oldest first."""
+    contract = cc.fetch_contract(store.conn, ref)
+    result = cc.list_child(
+        store, "contract_changes", int(str(contract["id"])),
+        page=page, sort=sort, status=status,
+    )
+    items = result["items"]
+    assert isinstance(items, list)
+    result["items"] = [_change_view(item, ref) for item in items]
+    return result
