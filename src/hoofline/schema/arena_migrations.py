@@ -30,4 +30,40 @@ ARENA_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_arenas_surface ON arenas (surface, indoor, name)",
         ),
     ),
+    Migration(
+        51,
+        "arena_bookings",
+        (
+            *_table(
+                "arena_bookings",
+                "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+                "arena_id INTEGER NOT NULL REFERENCES arenas (id), "
+                "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+                "series_id INTEGER CHECK (series_id IS NULL OR series_id > 0), "
+                "starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
+                "duration_min INTEGER NOT NULL "
+                "CHECK (duration_min BETWEEN 15 AND 720), "
+                "purpose TEXT NOT NULL CHECK (purpose IN "
+                "('lesson', 'schooling', 'clinic', 'event')), "
+                "riders_count INTEGER NOT NULL "
+                "CHECK (riders_count BETWEEN 1 AND 200), "
+                "status TEXT NOT NULL DEFAULT 'held' CHECK (status IN "
+                "('held', 'confirmed', 'completed', 'cancelled', 'expired')), "
+                "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
+                "fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0), "
+                "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
+                "tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0), "
+                "hold_expires_at TEXT, cancel_reason TEXT, notes TEXT, " + _META + ", "
+                "CHECK (ends_at > starts_at), "
+                "CHECK ((status = 'held') = (hold_expires_at IS NOT NULL))",
+                "CREATE INDEX idx_arena_bookings_arena "
+                "ON arena_bookings (arena_id, starts_at, ends_at)",
+                "CREATE INDEX idx_arena_bookings_owner ON arena_bookings (owner_id, starts_at)",
+                "CREATE INDEX idx_arena_bookings_status ON arena_bookings (status, starts_at)",
+                "CREATE INDEX idx_arena_bookings_series ON arena_bookings (series_id, starts_at)",
+            ),
+            "ALTER TABLE lessons ADD COLUMN arena_id INTEGER REFERENCES arenas (id)",
+            "CREATE INDEX idx_lessons_arena ON lessons (arena_id, starts_at, ends_at)",
+        ),
+    ),
 )
