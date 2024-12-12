@@ -53,3 +53,48 @@ def _run_main(store: Store, args: argparse.Namespace, command: str) -> dict[str,
     if command == "metrics":
         return livery.livery_metrics(store)
     return _run_lifecycle(store, args, command)
+
+
+def _run_lifecycle(
+    store: Store, args: argparse.Namespace, command: str
+) -> dict[str, object]:
+    if command == "activate":
+        return livery.activate_contract(store, actor=args.actor, ref=args.ref)
+    if command == "resume":
+        return livery.resume_contract(store, actor=args.actor, ref=args.ref)
+    if command == "suspend":
+        return livery.suspend_contract(
+            store, actor=args.actor, ref=args.ref, reason=args.reason
+        )
+    if command == "cancel":
+        return livery.cancel_contract(
+            store, actor=args.actor, ref=args.ref, reason=args.reason
+        )
+    if command == "change":
+        if args.clear and args.value is not None:
+            raise ValidationError("--clear and --value are mutually exclusive")
+        if args.clear and args.field != "ends_on":
+            raise ValidationError("--clear only applies to ends_on", detail=args.field)
+        if not args.clear and args.value is None:
+            raise ValidationError("--value is required unless --clear is given")
+        return livery.change_contract(
+            store, actor=args.actor, ref=args.ref, field=args.field,
+            value=None if args.clear else args.value,
+            effective_on=args.effective_on, reason=args.reason,
+        )
+    if command == "notice":
+        return livery.give_notice(
+            store, actor=args.actor, ref=args.ref,
+            termination_on=args.termination_on,
+            waive_notice=args.waive_notice, reason=args.reason,
+        )
+    if command == "end":
+        return livery.end_contract(
+            store, actor=args.actor, ref=args.ref, ended_on=args.ended_on
+        )
+    if command == "charge":
+        return livery.charge_for_period(
+            store, ref=args.ref, period_start=args.period_start,
+            period_end=args.period_end,
+        )
+    raise ValidationError("unknown contract command", detail=command)
