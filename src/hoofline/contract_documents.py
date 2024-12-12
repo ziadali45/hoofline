@@ -52,3 +52,39 @@ def _fetch_document(conn: sqlite3.Connection, document_id: int) -> dict[str, obj
     if row is None:
         raise NotFoundError("contract document not found", detail=str(clean))
     return dict(row)
+
+
+def record_document(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    kind: str,
+    title: str,
+    location: str,
+    sha256: str | None = None,
+    signed_on: str | None = None,
+) -> dict[str, object]:
+    """Register one document against a non-terminal contract."""
+    who = require_actor(actor)
+    clean_kind = require_choice(kind, "kind", KINDS)
+    clean_title = require_text(title, "title", max_length=MAX_NAME)
+    clean_location = require_text(location, "location")
+    clean_sha = optional_text(sha256, "sha256", max_length=64)
+    if clean_sha is not None and not _SHA256.match(clean_sha.lower()):
+        raise ValidationError("sha256 must be 64 hex characters", detail=clean_sha)
+    clean_signed = parse_iso_date(signed_on, "signed_on") if signed_on else None
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        contract = cc.mutable_contract(conn, ref)
+        cursor = conn.execute(
+            "INSERT INTO contract_documents (contract_id, kind, title, location,"
+            " sha256, signed_on, status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, 'recorded', ?, ?, ?, ?)",
+            (contract["id"], clean_kind, clean_title, clean_location,
+             clean_sha.lower() if clean_sha else None, clean_signed, stamp, who, stamp, who),
+        )
+        cc.touch_contract(conn, int(str(contract["id"])), who, stamp)
+        view = _document_view(_fetch_document(conn, int(cursor.lastrowid or 0)), ref)
+        cc.audit_contract(conn, who, "contract.document.record", contract, view, stamp)
+    return view
