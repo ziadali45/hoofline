@@ -46,9 +46,7 @@ def _document_view(row: dict[str, object], contract_ref: str) -> dict[str, objec
 
 def _fetch_document(conn: sqlite3.Connection, document_id: int) -> dict[str, object]:
     clean = require_int(document_id, "document_id", minimum=1)
-    row = conn.execute(
-        "SELECT * FROM contract_documents WHERE id = ?", (clean,)
-    ).fetchone()
+    row = conn.execute("SELECT * FROM contract_documents WHERE id = ?", (clean,)).fetchone()
     if row is None:
         raise NotFoundError("contract document not found", detail=str(clean))
     return dict(row)
@@ -81,8 +79,18 @@ def record_document(
             "INSERT INTO contract_documents (contract_id, kind, title, location,"
             " sha256, signed_on, status, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, 'recorded', ?, ?, ?, ?)",
-            (contract["id"], clean_kind, clean_title, clean_location,
-             clean_sha.lower() if clean_sha else None, clean_signed, stamp, who, stamp, who),
+            (
+                contract["id"],
+                clean_kind,
+                clean_title,
+                clean_location,
+                clean_sha.lower() if clean_sha else None,
+                clean_signed,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
         cc.touch_contract(conn, int(str(contract["id"])), who, stamp)
         view = _document_view(_fetch_document(conn, int(cursor.lastrowid or 0)), ref)
@@ -90,9 +98,7 @@ def record_document(
     return view
 
 
-def void_document(
-    store: Store, *, actor: str, document_id: int, reason: str
-) -> dict[str, object]:
+def void_document(store: Store, *, actor: str, document_id: int, reason: str) -> dict[str, object]:
     """Void a recorded document with a reason; the row stays."""
     who = require_actor(actor)
     clean_reason = require_text(reason, "reason")
@@ -124,8 +130,12 @@ def list_documents(
     """Bounded documents for one contract."""
     contract = cc.fetch_contract(store.conn, ref)
     result = cc.list_child(
-        store, "contract_documents", int(str(contract["id"])),
-        page=page, sort=sort, status=status,
+        store,
+        "contract_documents",
+        int(str(contract["id"])),
+        page=page,
+        sort=sort,
+        status=status,
     )
     items = result["items"]
     assert isinstance(items, list)
