@@ -56,3 +56,54 @@ def livery_metrics(store: Store, *, today: date | None = None) -> dict[str, obje
         "notice_ending_30d": int(str(alerts["notice_soon"])) if alerts else 0,
         "pending_changes_due": int(str(alerts["pending_due"])) if alerts else 0,
     }
+
+
+def livery_tables_present(store: Store) -> bool:
+    """True once migration 25 has created the contracts table."""
+    row = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'contracts'"
+    )
+    return row is not None
+
+
+def livery_health(store: Store) -> dict[str, object]:
+    """Invariant check: violations mean direct database edits."""
+    if not livery_tables_present(store):
+        return {"status": "warn", "detail": "contracts table missing; run init",
+                "violations": []}
+    checks = {
+        "multiple live contracts per horse": (
+            "SELECT COUNT(*) AS n FROM (SELECT horse_id FROM contracts"
+            " WHERE status IN ('active', 'suspended', 'notice')"
+            " GROUP BY horse_id HAVING COUNT(*) > 1)"
+        ),
+        "contract owner not a co-owner": (
+            "SELECT COUNT(*) AS n FROM contracts c WHERE NOT EXISTS"
+            " (SELECT 1 FROM horse_owners h WHERE h.horse_id = c.horse_id"
+            " AND h.owner_id = c.owner_id)"
+        ),
+        "deposit over-returned": (
+            "SELECT COUNT(*) AS n FROM deposits d WHERE d.returned_cents +"
+            " (SELECT COALESCE(SUM(amount_cents), 0) FROM deposit_deductions x"
+            " WHERE x.deposit_id = d.id) > d.amount_cents"
+        ),
+        "ended without ended_on": "SELECT COUNT(*) AS n FROM contracts"
+        " WHERE status = 'ended' AND ended_on IS NULL",
+        "notice without termination_on": "SELECT COUNT(*) AS n FROM contracts"
+        " WHERE status = 'notice' AND termination_on IS NULL",
+    }
+    violations = [
+        f"{label}: {row['n']}"
+        for label, sql in checks.items()
+        if (row := store.query_one(sql)) and int(str(row["n"]))
+    ]
+    metrics = livery_metrics(store)
+    detail = (
+        f"{metrics['contracts_total']} contracts, "
+        f"{metrics['billable_contracts']} billable, "
+        f"monthly {metrics['monthly_total_cents']} USD cents"
+    )
+    if violations:
+        detail += "; " + "; ".join(violations)
+    return {"status": "error" if violations else "ok", "detail": detail,
+            "violations": violations, "metrics": metrics}
