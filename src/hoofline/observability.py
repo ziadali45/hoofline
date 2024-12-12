@@ -26,6 +26,7 @@ from hoofline.horse_queries import horse_stats
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
+from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.yard_report import yard_health, yard_metrics, yard_tables_present
 
 _configured = False
@@ -265,6 +266,12 @@ def check_stock(store: Store) -> Check:
     )
 
 
+def check_livery(store: Store) -> Check:
+    """Livery invariants (contracts/deposits) as a health check."""
+    result = livery_health(store)
+    return Check("livery", str(result["status"]), str(result["detail"]))
+
+
 def health_report(store: Store) -> dict[str, object]:
     """Aggregate all checks; ``ok`` only when every check passes."""
     checks = [
@@ -275,6 +282,7 @@ def health_report(store: Store) -> dict[str, object]:
         _run_check("disk", lambda: check_disk(store)),
         _run_check("yard", lambda: check_yard(store)),
         _run_check("stock", lambda: check_stock(store)),
+        _run_check("livery", lambda: check_livery(store)),
     ]
     yard = yard_health(store)
     yard_counters = yard_metrics(store)["counters"] if yard_tables_present(store) else {}
@@ -285,11 +293,20 @@ def health_report(store: Store) -> dict[str, object]:
         stock: dict[str, object] = stock_metrics(store)
     except Exception as exc:  # uninitialized database: schema check says so
         stock = {"error": str(exc)}
+    livery: dict[str, object] = (
+        livery_metrics(store) if livery_tables_present(store) else {"error": "not migrated"}
+    )
     return {
         "ok": all(check.status == "ok" for check in checks),
         "version": __version__,
         "database": str(store.path),
         "checks": [check.to_dict() for check in checks],
         "yard": yard,
-        "metrics": {"counters": counters, "durations": horse["durations"], "stock": stock},
+        "livery": livery_health(store),
+        "metrics": {
+            "counters": counters,
+            "durations": horse["durations"],
+            "stock": stock,
+            "livery": livery,
+        },
     }
