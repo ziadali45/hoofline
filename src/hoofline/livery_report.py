@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
+from hoofline.contract_common import resolve_today
 from hoofline.store import Store
 
 
@@ -10,8 +13,9 @@ def _counts(store: Store, column: str) -> dict[str, int]:
     return {str(row["key"]): int(str(row["n"])) for row in rows}
 
 
-def livery_metrics(store: Store) -> dict[str, object]:
-    """Aggregate contract, revenue, and deposit counters."""
+def livery_metrics(store: Store, *, today: date | None = None) -> dict[str, object]:
+    """Aggregate contract, revenue, deposit, and notice counters."""
+    day = resolve_today(today)
     billable = store.query_one(
         "SELECT COUNT(*) AS n, COALESCE(SUM(monthly_cents), 0) AS cents"
         " FROM contracts WHERE status IN ('active', 'notice')"
@@ -27,6 +31,14 @@ def livery_metrics(store: Store) -> dict[str, object]:
         " (SELECT COALESCE(SUM(amount_cents), 0) FROM deposit_deductions) AS deducted"
         " FROM deposits"
     )
+    soon = (day + timedelta(days=30)).isoformat()
+    alerts = store.query_one(
+        "SELECT (SELECT COUNT(*) FROM contracts WHERE status = 'notice'"
+        " AND termination_on <= ?) AS notice_soon,"
+        " (SELECT COUNT(*) FROM contract_changes WHERE status = 'pending'"
+        " AND effective_on <= ?) AS pending_due",
+        (soon, day.isoformat()),
+    )
     by_status = _counts(store, "status")
     base = int(str(billable["cents"])) if billable else 0
     extras_cents = int(str(extras["cents"])) if extras else 0
@@ -41,4 +53,6 @@ def livery_metrics(store: Store) -> dict[str, object]:
         "monthly_total_cents": base + extras_cents,
         "deposits_held_cents": held,
         "deposits_returnable_cents": held - returned - deducted,
+        "notice_ending_30d": int(str(alerts["notice_soon"])) if alerts else 0,
+        "pending_changes_due": int(str(alerts["pending_due"])) if alerts else 0,
     }
