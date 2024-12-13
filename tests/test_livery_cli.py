@@ -264,33 +264,43 @@ def test_contract_cli_document_apply_end(
 
     db, horse, owner = seeded(tmp_path)
     ref = create(capsys, db, horse, owner)
-    run(capsys, db, "contract", "activate", ref, "--actor", "jo")
-    doc = run(
-        capsys, db, "contract", "document", "add", ref, "--actor", "jo",
-        "--kind", "other", "--title", "Note", "--location", "files/n.pdf",
+    cmd(capsys, db, "activate", ref, "--actor", "jo")
+    doc = cmd(
+        capsys,
+        db,
+        "document add",
+        ref,
+        "--actor",
+        "jo",
+        "--kind",
+        "other",
+        "--title",
+        "Note",
+        "--location",
+        "files/n.pdf",
     )
-    run(
-        capsys, db, "contract", "document", "void", str(doc["id"]),
-        "--actor", "jo", "--reason", "wrong file",
-    )
-    assert run(capsys, db, "contract", "document", "list", ref)["total"] == 1
-    applied = run(
-        capsys, db, "contract", "changes", "apply-due", "--actor", "jo",
-        "--as-of", "2026-01-01",
-    )
+    cmd(capsys, db, "document void", str(doc["id"]), "--actor", "jo", "--reason", "wrong file")
+    assert cmd(capsys, db, "document list", ref)["total"] == 1
+    applied = cmd(capsys, db, "changes apply-due", "--actor", "jo", "--as-of", "2026-01-01")
     assert applied["applied_count"] == 0
     today = date.today().isoformat()
-    run(
-        capsys, db, "contract", "notice", ref, "--actor", "jo",
-        "--termination-on", today, "--waive-notice", "--reason", "sold",
+    cmd(
+        capsys,
+        db,
+        "notice",
+        ref,
+        "--actor",
+        "jo",
+        "--termination-on",
+        today,
+        "--waive-notice",
+        "--reason",
+        "sold",
     )
-    ended = run(
-        capsys, db, "contract", "end", ref, "--actor", "jo", "--ended-on", today
-    )
+    ended = cmd(capsys, db, "end", ref, "--actor", "jo", "--ended-on", today)
     assert ended["status"] == "ended"
     cancelled_ref = create(capsys, db, horse, owner)
-    cancelled = run(
-        capsys, db, "contract", "cancel", cancelled_ref, "--actor", "jo",
-        "--reason", "changed mind",
+    cancelled = cmd(
+        capsys, db, "cancel", cancelled_ref, "--actor", "jo", "--reason", "changed mind"
     )
     assert cancelled["status"] == "cancelled"
