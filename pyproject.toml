@@ -21,6 +21,7 @@ classifiers = [
 dependencies = ["structlog>=23.3"]
 
 [project.optional-dependencies]
+sentry = ["sentry-sdk>=2.0"]
 dev = [
   "pytest>=7.4",
   "pytest-cov>=4.1",
