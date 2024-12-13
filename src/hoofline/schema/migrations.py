@@ -425,13 +425,40 @@ def apply_migrations(store: Store) -> list[int]:
     for migration in MIGRATIONS:
         if migration.version in applied:
             continue
+        _apply_one(store, migration)
+        done.append(migration.version)
+    return done
+
+
+def _apply_one(store: Store, migration: Migration) -> None:
+    """Apply one migration atomically; see Migration for guard/rebuild."""
+    if migration.rebuild:
+        # No-op inside a transaction, so toggle before BEGIN.
+        store.conn.execute("PRAGMA foreign_keys=OFF")
+    try:
         with store.transaction() as conn:
+            if migration.guard is not None:
+                row = conn.execute(migration.guard).fetchone()
+                orphans = int(row[0]) if row else 0
+                if orphans:
+                    raise StorageError(
+                        "orphan rows block migration; fix references first",
+                        detail=f"{migration.name}: {orphans} orphan rows",
+                    )
             for statement in migration.statements:
                 conn.execute(statement)
+            if migration.rebuild:
+                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    raise StorageError(
+                        "foreign key check failed after rebuild",
+                        detail=f"{migration.name}: {len(violations)} violations",
+                    )
             conn.execute(
                 "INSERT INTO schema_migrations (version, name, checksum, applied_at)"
                 " VALUES (?, ?, ?, ?)",
                 (migration.version, migration.name, migration.checksum, utc_now_iso()),
             )
-        done.append(migration.version)
-    return done
+    finally:
+        if migration.rebuild:
+            store.conn.execute("PRAGMA foreign_keys=ON")

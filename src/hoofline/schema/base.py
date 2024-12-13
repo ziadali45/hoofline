@@ -10,11 +10,22 @@ from hoofline.errors import StorageError
 
 @dataclass(frozen=True)
 class Migration:
-    """One immutable, numbered schema step."""
+    """One immutable, numbered schema step.
+
+    ``guard`` is an optional SELECT returning one orphan-row count;
+    a nonzero count refuses the migration loudly before any DDL
+    runs. ``rebuild`` marks table-rebuild migrations (the SQLite
+    way to add a foreign key): the runner disables FK enforcement
+    around the transaction and verifies ``foreign_key_check``
+    inside it, so a bad rebuild rolls back whole. Neither field
+    feeds the checksum, which covers the statements alone.
+    """
 
     version: int
     name: str
     statements: tuple[str, ...]
+    guard: str | None = None
+    rebuild: bool = False
 
     def __post_init__(self) -> None:
         if self.version < 1:

@@ -73,9 +73,7 @@ def lesson_setup(store: Store) -> dict[str, str]:
     }
 
 
-def seed_refs(
-    store: Store, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()
-) -> None:
+def seed_refs(store: Store, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()) -> None:
     """Insert bare horse/owner rows with fixed ids for FK references.
 
     Yard/feed tests address horses by raw id; since the integrity
@@ -102,9 +100,7 @@ def seed_refs(
             )
 
 
-def seed_db_refs(
-    db: str, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()
-) -> None:
+def seed_db_refs(db: str, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()) -> None:
     """seed_refs against a CLI database path (already migrated)."""
     with Store(Path(db)) as store:
         seed_refs(store, horses=horses, owners=owners)
