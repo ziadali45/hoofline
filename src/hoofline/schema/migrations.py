@@ -5,6 +5,7 @@ from __future__ import annotations
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
 from hoofline.schema.base import _META, _ROLES, Migration, _table
+from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.store import Store
 
@@ -381,6 +382,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         ),
     ),
     *LESSON_MIGRATIONS,
+    *INTEGRITY_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
