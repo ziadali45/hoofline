@@ -119,4 +119,60 @@ INTEGRITY_MIGRATIONS: tuple[Migration, ...] = (
         ),
         rebuild=True,
     ),
+    Migration(
+        88,
+        "fk_feed_horses",
+        (
+            *_rebuild(
+                "feed_plans",
+                ("id", "ref", "horse_id", "effective_from", "status", *_META_COLS),
+                "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+                "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+                "effective_from TEXT NOT NULL, "
+                "status TEXT NOT NULL DEFAULT 'draft' "
+                "CHECK (status IN ('draft', 'active', 'superseded')), " + _META,
+                "CREATE UNIQUE INDEX idx_feed_plans_one_active "
+                "ON feed_plans (horse_id) WHERE status = 'active'",
+                "CREATE INDEX idx_feed_plans_horse "
+                "ON feed_plans (horse_id, status, effective_from)",
+            ),
+            *_rebuild(
+                "stock_movements",
+                (
+                    "id",
+                    "item_id",
+                    "kind",
+                    "qty_x100",
+                    "unit_cost_cents",
+                    "at",
+                    "actor",
+                    "note",
+                    "horse_id",
+                    "plan_id",
+                    "issue_date",
+                ),
+                "id INTEGER PRIMARY KEY, "
+                "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
+                "kind TEXT NOT NULL "
+                "CHECK (kind IN ('receipt', 'issue', 'waste', 'adjustment')), "
+                "qty_x100 INTEGER NOT NULL CHECK (qty_x100 != 0), "
+                "unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0), "
+                "at TEXT NOT NULL, actor TEXT NOT NULL, note TEXT, "
+                "horse_id INTEGER REFERENCES horses (id), "
+                "plan_id INTEGER REFERENCES feed_plans (id), "
+                "issue_date TEXT",
+                "CREATE INDEX idx_stock_movements_item ON stock_movements (item_id, id)",
+                "CREATE INDEX idx_stock_movements_at ON stock_movements (at, kind)",
+                "CREATE UNIQUE INDEX idx_stock_movements_daily_issue "
+                "ON stock_movements (plan_id, issue_date, item_id) "
+                "WHERE kind = 'issue' AND plan_id IS NOT NULL AND issue_date IS NOT NULL",
+            ),
+        ),
+        guard=_orphans(
+            ("feed_plans", "horse_id", "horses"),
+            ("stock_movements", "horse_id", "horses"),
+            ("stock_movements", "plan_id", "feed_plans"),
+        ),
+        rebuild=True,
+    ),
 )
