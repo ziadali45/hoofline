@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import seed_db_refs
 from hoofline.cli import main
 
 
@@ -25,6 +26,7 @@ PADDOCK = "paddock add --actor sam --name Top --area-m2 8000 --capacity-horses 4
 def test_box_cli_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = str(tmp_path / "yard.db")
     _run(db, capsys, "init --actor sam")
+    seed_db_refs(db, horses=(7,))
     box = _run(
         db, capsys, "box add --actor sam --barn North --name B1 --size-m2-x10 144 --kind standard"
     )
@@ -52,6 +54,7 @@ def test_box_cli_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
 def test_turnout_cli_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = str(tmp_path / "yard.db")
     _run(db, capsys, "init --actor sam")
+    seed_db_refs(db, horses=(7,))
     paddock = _run(db, capsys, PADDOCK)
     group = _run(
         db, capsys, f"turnout group create --actor sam --name Morning --paddock-id {paddock['id']}"

@@ -102,6 +102,14 @@ def seed_refs(
             )
 
 
+def seed_db_refs(
+    db: str, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()
+) -> None:
+    """seed_refs against a CLI database path (already migrated)."""
+    with Store(Path(db)) as store:
+        seed_refs(store, horses=horses, owners=owners)
+
+
 @pytest.fixture()
 def yard_store(tmp_path: Path) -> Store:
     """An open store with foundation migrations applied."""

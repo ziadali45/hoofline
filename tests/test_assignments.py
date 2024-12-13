@@ -2,11 +2,17 @@
 
 import pytest
 
+from conftest import seed_refs
 from hoofline.assignments import assign_box, list_assignments, unassign_box
 from hoofline.boxes import add_box, set_box_status
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+
+
+@pytest.fixture(autouse=True)
+def _seed_horses(yard_store: Store) -> None:
+    seed_refs(yard_store, horses=(7, 8, 9))
 
 
 def _box(store: Store, name: str, kind: str = "standard") -> int:

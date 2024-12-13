@@ -2,12 +2,18 @@
 
 import pytest
 
+from conftest import seed_refs
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.paddocks import add_paddock, set_paddock_status
 from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.turnout import add_horse, create_group, remove_horse
 from hoofline.turnout_sessions import get_session, list_sessions, turnout_in, turnout_out
+
+
+@pytest.fixture(autouse=True)
+def _seed_horses(yard_store: Store) -> None:
+    seed_refs(yard_store, horses=(7, 8, 9))
 
 
 def _group(store: Store, name: str, paddock_name: str, horses: list[int]) -> int:

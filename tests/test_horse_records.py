@@ -2,11 +2,17 @@
 
 import pytest
 
+from conftest import seed_refs
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horse_queries import show_horse
 from hoofline.horse_records import get_passport, set_passport, set_shares, validate_shares
 from hoofline.store import Store
 from test_horses import TODAY, make
+
+
+@pytest.fixture(autouse=True)
+def _seed_owners(yard_store: Store) -> None:
+    seed_refs(yard_store, owners=(11, 12, 13))
 
 
 def test_set_shares_split_and_replace(yard_store: Store) -> None:
