@@ -12,8 +12,8 @@ from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, utc_now_iso
 from hoofline.store import Store
+from hoofline.validation import MAX_NAME as _MAX_NAME
 from hoofline.validation import (
-    MAX_NAME as _MAX_NAME,
     parse_iso_date,
     require_actor,
     require_int,
