@@ -52,6 +52,19 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   an adjustment movement instead of editing history.
 - `stock` and `feed` CLI commands with `--json` mirroring text
   output, stock health check, and `metrics.stock` in health reports.
+- Livery contracts (migrations 25-29): contracts (`CON-` refs) with
+  real owner/horse foreign keys, co-owner rule, packages
+  (full/part/grass/retirement/rehab), monthly price in USD cents,
+  and a draft/active/suspended/notice/ended/cancelled lifecycle
+  with one live contract per horse; only active/notice bill.
+- Dated contract changes (package/price/notice/end) with pending
+  apply-due and supersede, notice-period enforcement with audited
+  waiver, and half-up proration splitting at month/change bounds.
+- Included service extras, deposits with itemized deductions and
+  over-return conflicts, and a document register with SHA-256.
+- `contract` CLI group with `--json` mirroring text, livery health
+  check, and `metrics.livery` in health reports. Guide:
+  `docs/livery.md`.
 
 ## [0.1.0] - 2024-12-28
 
