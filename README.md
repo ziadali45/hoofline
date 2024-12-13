@@ -24,7 +24,8 @@ named actor and written to an append-only audit chain.
 
 Foundation release `v0.1.0` plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
-and turnout (migrations 20-24), and feed stock (migrations 35-39).
+and turnout (migrations 20-24), livery contracts (migrations
+25-29), and feed stock (migrations 35-39).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -47,8 +48,15 @@ Feed: stock items and a signed movement ledger that can never go
 negative, weighted average cost in USD cents, per-horse feed plans
 with idempotent daily issue, stock counts with variance adjustments,
 reorder lists, and stock health/metrics. See
-[docs/feed-stock.md](docs/feed-stock.md). Remaining domain modules
-land in later slices on this base.
+[docs/feed-stock.md](docs/feed-stock.md).
+
+Livery: contracts (`CON-` refs, real owner/horse foreign keys) with
+a draft/active/suspended/notice/ended/cancelled lifecycle, one live
+contract per horse, dated package/price changes with proration,
+included extras, deposits with itemized deductions, and a document
+register, under `hoofline contract ...`. See
+[docs/livery.md](docs/livery.md). Remaining domain modules land in
+later slices on this base.
 
 ## Quick start
 
@@ -94,7 +102,8 @@ src/hoofline/
   records.py        timestamps, references, pagination, sorting
   store.py          SQLite, transactions, hash-chained audit log
   schema/           numbered migrations (foundation 1-9, owners
-                    10-14, horses 15-19, yard 20-24, feed 35-39)
+                    10-14, horses 15-19, yard 20-24, livery 25-29,
+                    feed 35-39)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -117,6 +126,18 @@ src/hoofline/
   stock_counts.py   stock counts and metrics
   feed.py           facade re-exporting the stock surface
   feed_cli.py       stock and feed CLI commands
+  contract_common.py shared contract helpers (25-29)
+  contracts.py      contract creation, reads, lifecycle
+  contract_lifecycle.py notice and ending
+  contract_extras.py included service extras
+  contract_changes.py dated changes, proration base
+  contract_charge.py prorated period charge
+  contract_deposits.py deposits and deductions
+  contract_documents.py document register
+  livery_report.py  livery metrics, invariant health
+  livery.py         facade re-exporting the contract surface
+  livery_cli.py     contract argparse wiring
+  livery_handlers.py contract command handlers
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -125,9 +146,9 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (livery, visits, lessons, rotas,
-transport, competitions, tack, billing, reports) land as services
-above this foundation, each with its own migration block.
+Remaining domain modules (visits, lessons, rotas, transport,
+competitions, tack, billing, reports) land as services above this
+foundation, each with its own migration block.
 
 ## Development
 
