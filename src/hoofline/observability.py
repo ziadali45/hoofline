@@ -23,10 +23,10 @@ from hoofline import __version__
 from hoofline.errors import ValidationError
 from hoofline.feed import stock_metrics
 from hoofline.horse_queries import horse_stats
+from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.validation import require_text
-from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.yard_report import yard_health, yard_metrics, yard_tables_present
 
 _configured = False

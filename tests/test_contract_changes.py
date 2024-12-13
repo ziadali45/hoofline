@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+from tests.livery_fixtures import draft, seed
 
 from hoofline.contract_changes import (
     apply_due_changes,
@@ -15,7 +16,6 @@ from hoofline.contracts import activate_contract, get_contract, suspend_contract
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
-from tests.livery_fixtures import draft, seed
 
 TODAY = date(2026, 1, 10)
 

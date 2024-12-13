@@ -1,6 +1,8 @@
 """Livery contracts: creation rules, lifecycle, one-live rule."""
 
 import pytest
+from tests.conftest import make_owner
+from tests.livery_fixtures import draft, seed
 
 from hoofline.contracts import (
     activate_contract,
@@ -14,8 +16,6 @@ from hoofline.contracts import (
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
-from tests.conftest import make_owner
-from tests.livery_fixtures import draft, seed
 
 
 def test_create_draft_contract(yard_store: Store) -> None:

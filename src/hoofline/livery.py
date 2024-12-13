@@ -11,13 +11,13 @@ lifecycle), :mod:`hoofline.contract_lifecycle` (notice/ending),
 
 from __future__ import annotations
 
-from hoofline.contract_charge import charge_for_period
 from hoofline.contract_changes import (
     apply_due_changes,
     change_contract,
     list_changes,
     prorate_monthly,
 )
+from hoofline.contract_charge import charge_for_period
 from hoofline.contract_common import (
     BILLABLE_STATUSES,
     LIVE_STATUSES,
@@ -51,7 +51,6 @@ from hoofline.contracts import (
     transition_contract,
 )
 from hoofline.livery_report import livery_health, livery_metrics
-
 
 __all__ = [
     "BILLABLE_STATUSES",

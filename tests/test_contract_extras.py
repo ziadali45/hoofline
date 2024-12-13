@@ -1,6 +1,7 @@
 """Contract extras: add, duplicate, remove, totals."""
 
 import pytest
+from tests.livery_fixtures import draft, seed
 
 from hoofline.contract_extras import (
     add_service,
@@ -12,7 +13,6 @@ from hoofline.contracts import cancel_contract
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
-from tests.livery_fixtures import draft, seed
 
 
 def ref_of(store: Store) -> str:
