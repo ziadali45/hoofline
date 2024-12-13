@@ -164,3 +164,43 @@ def test_contract_cli_change_notice_document(
     assert notice["status"] == "notice"
     changes = run(capsys, db, "contract", "changes", "list", ref)
     assert changes["total"] == 1
+
+
+def test_contract_cli_remaining_commands(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db, horse, owner = seeded(tmp_path)
+    ref = create(capsys, db, horse, owner)
+    run(capsys, db, "contract", "activate", ref, "--actor", "jo")
+    suspended = run(
+        capsys, db, "contract", "suspend", ref, "--actor", "jo", "--reason", "away"
+    )
+    assert suspended["billable"] is False
+    assert run(capsys, db, "contract", "resume", ref, "--actor", "jo")["billable"]
+    run(
+        capsys, db, "contract", "service", "add", ref, "--actor", "jo",
+        "--code", "CLIP", "--description", "Clipping", "--qty", "1",
+        "--unit-cents", "2500", "--effective-from", "2026-01-01",
+    )
+    removed = run(
+        capsys, db, "contract", "service", "remove", ref, "--actor", "jo",
+        "--code", "CLIP", "--effective-to", "2026-02-01",
+    )
+    assert removed["status"] == "removed"
+    assert run(capsys, db, "contract", "service", "list", ref)["total"] == 1
+    deposit = run(
+        capsys, db, "contract", "deposit", "hold", ref, "--actor", "jo",
+        "--amount-cents", "10000", "--held-on", "2026-01-01",
+    )
+    deposit_id = str(deposit["id"])
+    run(
+        capsys, db, "contract", "deposit", "deduct", deposit_id, "--actor", "jo",
+        "--code", "DAMAGE", "--description", "Rail", "--amount-cents", "1000",
+        "--deducted-on", "2026-01-02",
+    )
+    returned = run(
+        capsys, db, "contract", "deposit", "return", deposit_id, "--actor", "jo",
+        "--amount-cents", "9000", "--returned-on", "2026-01-03",
+    )
+    assert returned["status"] == "returned"
+    assert run(capsys, db, "contract", "deposit", "list", ref)["total"] == 1
