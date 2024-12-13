@@ -121,11 +121,20 @@ def test_suspend_and_archive_blocked_by_open_obligations(yard_store: Store) -> N
     owner = _add(yard_store)
     ref, oid = str(owner["ref"]), owner["id"]
     with yard_store.transaction() as conn:
+        # Contracts (25-29) and invoices (30-34) are both real tables.
         conn.execute(
-            "CREATE TABLE contracts (id INTEGER PRIMARY KEY, owner_id INTEGER, status TEXT)"
+            "INSERT INTO horses (id, ref, name, breed, sex, birth_date, colour,"
+            " height_cm, status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (1, 'HRS-TEST01', 'Test', 'Cob', 'mare', '2018-01-01', 'bay',"
+            " 150, 'resident', 't', 'jo', 't', 'jo')"
         )
-        conn.execute("INSERT INTO contracts VALUES (1, ?, 'active')", (oid,))
-        # Invoices are a real table since migrations 30-34.
+        conn.execute(
+            "INSERT INTO contracts (id, ref, horse_id, owner_id, package,"
+            " monthly_cents, starts_on, notice_days, status, created_at,"
+            " created_by, updated_at, updated_by) VALUES (1, 'CON-TEST01', 1, ?,"
+            " 'full', 65000, '2026-01-01', 30, 'active', 't', 'jo', 't', 'jo')",
+            (oid,),
+        )
         conn.execute(
             "INSERT INTO invoices (ref, owner_id, kind, period_start, period_end,"
             " status, subtotal_cents, tax_cents, total_cents, paid_cents,"
@@ -139,7 +148,7 @@ def test_suspend_and_archive_blocked_by_open_obligations(yard_store: Store) -> N
     with pytest.raises(ConflictError, match="unpaid invoice"):
         transition_owner(yard_store, actor="jo", ref=ref, to_status="archived")
     with yard_store.transaction() as conn:
-        conn.execute("UPDATE contracts SET status = 'ended'")
+        conn.execute("UPDATE contracts SET status = 'ended', ended_on = '2026-02-01'")
         conn.execute("UPDATE invoices SET paid_cents = total_cents")
     assert (
         transition_owner(yard_store, actor="jo", ref=ref, to_status="suspended")["status"]

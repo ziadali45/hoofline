@@ -42,3 +42,24 @@ def table_ddl(name: str, columns: str, *indexes: str) -> tuple[str, ...]:
 
 
 _table = table_ddl
+table = table_ddl
+
+
+def enum_check(column: str, values: tuple[str, ...]) -> str:
+    """``CHECK (column IN (...))`` for an enum column, written once."""
+    listed = ", ".join(f"'{value}'" for value in values)
+    return f"CHECK ({column} IN ({listed}))"
+
+
+def fk(column: str, table_name: str) -> str:
+    """A non-null foreign-key column definition, written once."""
+    return f"{column} INTEGER NOT NULL REFERENCES {table_name} (id), "
+
+
+def index(
+    name: str, table_name: str, columns: str, *, unique: bool = False, where: str = ""
+) -> str:
+    """One CREATE INDEX statement; ``where`` adds a partial predicate."""
+    kind = "UNIQUE INDEX" if unique else "INDEX"
+    tail = f" WHERE {where}" if where else ""
+    return f"CREATE {kind} {name} ON {table_name} ({columns}){tail}"

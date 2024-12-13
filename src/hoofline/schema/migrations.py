@@ -8,6 +8,7 @@ from hoofline.schema.base import _META, _ROLES, Migration, _table
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
+from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.store import Store
 
 __all__ = ["MIGRATIONS", "SCHEMA_VERSION", "Migration", "apply_migrations", "current_version"]
@@ -298,6 +299,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
         ),
     ),
+    *LIVERY_MIGRATIONS,
     *BILLING_MIGRATIONS,
     # Feed stock block 35-39. horse_id/plan_id columns are plain
     # integers with no foreign key: the horses block (15-19) was
