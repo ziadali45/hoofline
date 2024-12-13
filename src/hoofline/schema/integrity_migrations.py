@@ -61,4 +61,62 @@ INTEGRITY_MIGRATIONS: tuple[Migration, ...] = (
         guard=_orphans(("horse_owners", "owner_id", "owners")),
         rebuild=True,
     ),
+    Migration(
+        86,
+        "fk_box_assignments_horse",
+        _rebuild(
+            "box_assignments",
+            (
+                "id",
+                "box_id",
+                "horse_id",
+                "from_date",
+                "to_date",
+                "horse_isolation",
+                "status",
+                *_META_COLS,
+            ),
+            "id INTEGER PRIMARY KEY, "
+            "box_id INTEGER NOT NULL REFERENCES boxes (id), "
+            "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+            "from_date TEXT NOT NULL, to_date TEXT, "
+            "horse_isolation INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (horse_isolation IN (0, 1)), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'ended')), " + _META + ", "
+            "CHECK (to_date IS NULL OR to_date > from_date)",
+            "CREATE INDEX idx_assign_box ON box_assignments (box_id, from_date, to_date)",
+            "CREATE INDEX idx_assign_horse ON box_assignments (horse_id, from_date, to_date)",
+        ),
+        guard=_orphans(("box_assignments", "horse_id", "horses")),
+        rebuild=True,
+    ),
+    Migration(
+        87,
+        "fk_turnout_horses",
+        (
+            *_rebuild(
+                "turnout_group_members",
+                ("group_id", "horse_id", "added_at", "added_by"),
+                "group_id INTEGER NOT NULL REFERENCES turnout_groups (id), "
+                "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+                "added_at TEXT NOT NULL, added_by TEXT NOT NULL, "
+                "PRIMARY KEY (group_id, horse_id)",
+                "CREATE INDEX idx_members_horse ON turnout_group_members (horse_id, group_id)",
+            ),
+            *_rebuild(
+                "turnout_session_horses",
+                ("session_id", "horse_id"),
+                "session_id INTEGER NOT NULL REFERENCES turnout_sessions (id), "
+                "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+                "PRIMARY KEY (session_id, horse_id)",
+                "CREATE INDEX idx_session_horses ON turnout_session_horses (horse_id, session_id)",
+            ),
+        ),
+        guard=_orphans(
+            ("turnout_group_members", "horse_id", "horses"),
+            ("turnout_session_horses", "horse_id", "horses"),
+        ),
+        rebuild=True,
+    ),
 )
