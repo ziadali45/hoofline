@@ -14,11 +14,17 @@ def test_metrics_and_health(yard_store: Store) -> None:
     contract = draft(yard_store, horse_ref, owner_ref)
     ref = str(contract["ref"])
     livery.activate_contract(yard_store, actor="jo", ref=ref)
-    livery.add_service(yard_store, actor="jo", ref=ref, code="CLIP",
-                       description="Clipping", qty=1, unit_cents=2500,
-                       effective_from="2026-01-01")
-    livery.hold_deposit(yard_store, actor="jo", ref=ref,
-                        amount_cents=100000, held_on="2026-01-01")
+    livery.add_service(
+        yard_store,
+        actor="jo",
+        ref=ref,
+        code="CLIP",
+        description="Clipping",
+        qty=1,
+        unit_cents=2500,
+        effective_from="2026-01-01",
+    )
+    livery.hold_deposit(yard_store, actor="jo", ref=ref, amount_cents=100000, held_on="2026-01-01")
     metrics = livery.livery_metrics(yard_store, today=date(2026, 1, 10))
     assert metrics["contracts_total"] == 1
     assert metrics["by_status"] == {"active": 1}
