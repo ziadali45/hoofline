@@ -7,6 +7,22 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Integrity block (migrations 85-89): foreign keys for references
+  that shipped as plain integers — `horse_owners.owner_id`,
+  box/turnout/feed `horse_id`, `stock_movements.plan_id`, and
+  `lessons.package_id` — via data-preserving table rebuilds that
+  refuse loudly over orphan rows. Schema version is now 89.
+- Optional Sentry error tracking (`hoofline[sentry]` extra,
+  `HOOFLINE_SENTRY_DSN`): off by default, PII-scrubbed events,
+  loud configuration error when a DSN is set without the extra.
+- `hoofline metrics`: health counters exported in Prometheus
+  text format (`--json` mirrors the counter mapping).
+- `uv.lock` pinning the full dependency set (structlog runtime,
+  sentry/dev extras), Dependabot for uv and GitHub Actions, and
+  CI installing/auditing from the lockfile (`pip install -e .`).
+- `docs/threat-model.md`: assets, actors, trust boundaries,
+  STRIDE analysis, abuse cases, and PII retention guidance,
+  linked from README and SECURITY.
 - Owners and contacts (migrations 10-14): person/business owners
   (`OWN-` refs) with legal-name rules, unique normalized email,
   E.164-ish phone, and a prospect/active/suspended/archived lifecycle
