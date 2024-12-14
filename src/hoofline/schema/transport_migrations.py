@@ -102,3 +102,40 @@ TRANSPORT_MIGRATIONS: tuple[Migration, ...] = (
             ),
         ),
     ),
+    Migration(
+        63,
+        "journey_legs",
+        _table(
+            "journey_legs",
+            "id INTEGER PRIMARY KEY, "
+            "booking_id INTEGER NOT NULL REFERENCES transport_bookings (id), "
+            "seq INTEGER NOT NULL CHECK (seq >= 1), "
+            "from_place TEXT NOT NULL, to_place TEXT NOT NULL, "
+            "distance_km_x10 INTEGER NOT NULL "
+            "CHECK (distance_km_x10 BETWEEN 1 AND 100000), "
+            "depart_at TEXT NOT NULL, arrive_at TEXT NOT NULL, " + _META + ", "
+            "UNIQUE (booking_id, seq), CHECK (arrive_at > depart_at)",
+            "CREATE INDEX idx_legs_booking ON journey_legs (booking_id, seq)",
+        ),
+    ),
+    Migration(
+        64,
+        "transport_charges",
+        _table(
+            "transport_charges",
+            "id INTEGER PRIMARY KEY, "
+            "booking_id INTEGER NOT NULL REFERENCES transport_bookings (id), "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "code TEXT NOT NULL "
+            "CHECK (code IN ('share', 'cancellation_fee', 'no_show_fee')), "
+            "amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0), "
+            "bp INTEGER CHECK (bp IS NULL OR bp BETWEEN 0 AND 10000), "
+            + _META
+            + ", UNIQUE (booking_id, owner_id, code)",
+            "CREATE INDEX idx_transport_charges_booking ON transport_charges "
+            "(booking_id, code)",
+            "CREATE INDEX idx_transport_charges_owner ON transport_charges "
+            "(owner_id, booking_id)",
+        ),
+    ),
+)
