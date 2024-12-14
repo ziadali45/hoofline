@@ -55,3 +55,56 @@ BOOKING_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "cancelled": (),
     "no_show": (),
 }
+
+MAX_VEHICLE_CAPACITY = 20
+MAX_HIRE_BOX_CAPACITY = 4
+MAX_DISTANCE_KM_X10 = 100_000
+FREE_CANCEL_HOURS = 48
+LATE_CANCEL_BP = 5_000
+NO_SHOW_BP = 10_000
+# Bookings that still occupy their vehicle/horses/boxes.
+LIVE_STATUSES = ("requested", "confirmed", "in_transit", "completed")
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    _audit(conn, actor, action, "transport", entity_id, detail, stamp)
+
+
+def check_transition(
+    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
+) -> None:
+    if target not in table.get(current, ()):
+        raise ConflictError(
+            f"{entity} cannot move from {current} to {target}",
+            detail=f"{current} -> {target}",
+        )
+
+
+def stamp(at: str | None) -> str:
+    from hoofline.records import utc_now_iso
+
+    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
+
+
+def parse_stamp(value: str, field: str) -> datetime:
+    return datetime.fromisoformat(parse_iso_datetime(value, field).replace("Z", "+00:00"))
+
+
+def format_stamp(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def hire_days(starts_at: str, ends_at: str) -> int:
+    """Whole hire days spanned, rounding any part-day up (min 1)."""
+    seconds = int((parse_stamp(ends_at, "ends_at") - parse_stamp(starts_at, "starts_at"))
+                  .total_seconds())
+    if seconds <= 0:
+        raise ValidationError("ends_at must be after starts_at", detail=ends_at)
+    return max(1, -(-seconds // 86_400))
