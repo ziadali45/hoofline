@@ -16,6 +16,7 @@ from hoofline import __version__
 from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
+from hoofline.error_tracking import capture_exception
 from hoofline.errors import HooflineError, StorageError
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
 from hoofline.lessons_cli import add_lesson_commands
@@ -23,7 +24,7 @@ from hoofline.lessons_handlers import handle_lesson_command
 from hoofline.observability import (
     bind_context,
     clear_context,
-    configure_logging,
+    configure_runtime,
     health_report,
     log_event,
 )
@@ -63,8 +64,7 @@ def _emit(payload: dict[str, object], *, as_json: bool, text: str) -> None:
 
 def _configured_store(args: argparse.Namespace, command: str) -> tuple[Config, Store]:
     config = from_env(db_override=args.db)
-    configure_logging(config.log_level)
-    bind_context(command=command)
+    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=command)
     return config, Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms)
 
 
@@ -180,6 +180,9 @@ def main(argv: list[str] | None = None) -> int:
         return err.exit_code
     except BrokenPipeError:
         return 1
+    except Exception as exc:  # unexpected: report, then keep the traceback
+        capture_exception(exc)
+        raise
     finally:
         clear_context()
     _emit(payload, as_json=args.json, text=text)
