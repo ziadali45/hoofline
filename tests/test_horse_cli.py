@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import seed_db_refs
 from hoofline.cli import main
 
 
@@ -71,6 +72,7 @@ def test_cli_add_show_list_owner_passport(
 ) -> None:
     db = tmp_path / "yard.db"
     ref = add_amber(db, capsys)
+    seed_db_refs(str(db), owners=(11, 12))
     owners = run(
         db,
         capsys,
