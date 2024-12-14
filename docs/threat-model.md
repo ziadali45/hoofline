@@ -49,3 +49,59 @@ rather than mitigated. It complements [SECURITY.md](../SECURITY.md).
 4. **Network.** None at runtime by default. Setting
    `HOOFLINE_SENTRY_DSN` crosses this boundary deliberately:
    scrubbed error events leave the machine (see below).
+
+## STRIDE analysis
+
+### Spoofing
+
+`--actor` can name anyone. Mitigation is procedural, not
+technical: one OS account per person, shell history, and the
+audit chain making spoofed entries visible after the fact.
+Binding the actor to the OS user is a possible future hardening;
+it is not claimed today.
+
+### Tampering
+
+Direct SQLite edits bypass services and audit. Defences: the
+hash-chained `audit_log` (each entry links to its predecessor, so
+edited or deleted history breaks verification), migration
+checksums verified on every run, foreign keys (integrity block
+85-89) and CHECK constraints limiting what a tampered row can
+look like, and `PRAGMA integrity_check` / `foreign_key_check` in
+`hoofline health`. A tamperer with write access can recompute the
+whole chain; the chain detects casual edits, not a determined
+insider with time. Keep an off-machine backup to compare against.
+
+### Repudiation
+
+Mutations record actor, timestamp, and a detail payload in the
+same transaction as the change, so a committed change without an
+audit entry should not exist. Anonymous writes are rejected.
+Repudiation of *identity* remains possible via actor spoofing
+(above); repudiation of *the change happening* is not.
+
+### Information disclosure
+
+The database and backups are plaintext. Controls: `0600` file
+permissions, private directory, encrypted backups (operator's
+responsibility — see retention below), structured logs that carry
+ids and counts rather than owner PII, and Sentry events scrubbed
+of PII-shaped keys and email-shaped strings with
+`send_default_pii` off. `hoofline metrics` exports counts only.
+SQL is parameterized throughout; there is no query surface for
+untrusted input beyond CLI arguments validated by typed parsers.
+
+### Denial of service
+
+Local-only, so DoS is mostly accidental: a full disk (health
+warns under 10 MiB free), a locked database (`busy_timeout`,
+WAL mode), or a corrupt file (integrity check in health).
+There is no rate limiting because there is no remote caller.
+
+### Elevation of privilege
+
+No privilege boundary exists inside the process: whoever runs
+the CLI can run every command, including `init` migrations.
+Separation of duties relies on OS accounts and file permissions.
+A future multi-user deployment would need real authentication
+before exposing Hoofline beyond one trusted shell.
