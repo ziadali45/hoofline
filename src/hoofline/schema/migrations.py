@@ -17,6 +17,7 @@ from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
+from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
 from hoofline.store import Store
 
 __all__ = ["MIGRATIONS", "SCHEMA_VERSION", "Migration", "apply_migrations", "current_version"]
@@ -381,6 +382,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
+    # Transport block 60-64; arena (50-54) and rotas (55-59) land in
+    # parallel slices and splice in before it, integrity stays last.
+    *TRANSPORT_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 
