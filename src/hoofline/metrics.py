@@ -6,9 +6,10 @@ Extracted from :mod:`hoofline.observability`, which re-exports
 
 from __future__ import annotations
 
+import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 
 from hoofline.errors import ValidationError
@@ -68,3 +69,23 @@ class Metrics:
         lines = [f"{name} {value}" for name, value in counters.items()]
         lines += [f"{name}_ms_total {stats['total_ms']}" for name, stats in durations.items()]
         return "\n".join(lines)
+
+    def render_prometheus(self) -> str:
+        counters, _ = self._aggregates()
+        return render_prometheus(counters)
+
+
+def render_prometheus(counters: Mapping[str, int | float]) -> str:
+    """Prometheus text exposition for point-in-time counters.
+
+    Names are prefixed ``hoofline_`` and sanitized to the
+    exposition alphabet; every series is a gauge because the
+    values are read from the database at export time, not
+    accumulated by a long-running process.
+    """
+    lines: list[str] = []
+    for name in sorted(counters):
+        metric = "hoofline_" + re.sub(r"[^a-zA-Z0-9_:]", "_", name)
+        lines.append(f"# TYPE {metric} gauge")
+        lines.append(f"{metric} {counters[name]}")
+    return "\n".join(lines) + ("\n" if lines else "")

@@ -73,6 +73,39 @@ def lesson_setup(store: Store) -> dict[str, str]:
     }
 
 
+def seed_refs(store: Store, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()) -> None:
+    """Insert bare horse/owner rows with fixed ids for FK references.
+
+    Yard/feed tests address horses by raw id; since the integrity
+    block (migrations 85-89) those ids must exist. Rows are minimal
+    and inserted directly, bypassing audit, as test fixtures only.
+    """
+    stamp = "2026-01-01T00:00:00Z"
+    with store.transaction() as conn:
+        for horse_id in horses:
+            conn.execute(
+                "INSERT OR IGNORE INTO horses (id, ref, name, breed, sex,"
+                " birth_date, colour, height_cm, status, created_at,"
+                " created_by, updated_at, updated_by) VALUES (?, ?, ?,"
+                " 'Arabian', 'mare', '2020-05-01', 'bay', 152, 'resident',"
+                " ?, 'seed', ?, 'seed')",
+                (horse_id, f"HRS-SEED{horse_id}", f"Seed {horse_id}", stamp, stamp),
+            )
+        for owner_id in owners:
+            conn.execute(
+                "INSERT OR IGNORE INTO owners (id, ref, kind, display_name,"
+                " status, created_at, created_by, updated_at, updated_by)"
+                " VALUES (?, ?, 'person', ?, 'active', ?, 'seed', ?, 'seed')",
+                (owner_id, f"OWN-SEED{owner_id}", f"Seed {owner_id}", stamp, stamp),
+            )
+
+
+def seed_db_refs(db: str, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()) -> None:
+    """seed_refs against a CLI database path (already migrated)."""
+    with Store(Path(db)) as store:
+        seed_refs(store, horses=horses, owners=owners)
+
+
 @pytest.fixture()
 def yard_store(tmp_path: Path) -> Store:
     """An open store with foundation migrations applied."""

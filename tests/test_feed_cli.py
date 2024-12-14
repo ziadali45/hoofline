@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import seed_db_refs
 from hoofline.cli import main
 
 
@@ -46,6 +47,7 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, st
         "--unit-cost-cents",
         "250",
     )
+    seed_db_refs(db, horses=(7,))
     return db, ref
 
 

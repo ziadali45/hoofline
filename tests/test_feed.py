@@ -2,10 +2,16 @@
 
 import pytest
 
+from conftest import seed_refs
 from hoofline import feed
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+
+
+@pytest.fixture(autouse=True)
+def _seed_horses(yard_store: Store) -> None:
+    seed_refs(yard_store, horses=(7, 8))
 
 
 def _item(store: Store, name: str = "Oats", reorder: int = 500) -> str:

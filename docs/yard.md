@@ -14,15 +14,13 @@ USD cents as everywhere in Hoofline.
 
 ## The `horse_id` convention (parallel domains)
 
-Owners (migrations 10-14) and horses (15-19) were built in parallel
-with this block. Every `horse_id` here is therefore a **plain
-positive integer with no foreign key** yet. Services reject
+Every `horse_id` here references `horses(id)` (foreign keys since
+integrity migrations 86-87; they shipped as plain integers while
+the horses block was built in parallel). Services also reject
 `horse_id < 1`, booleans, and non-integers, and never clamp. Horse
 facts are asserted by the caller — notably the isolation flag
-(`--horse-isolation` on `box assign`, stored on the assignment).
-A follow-up migration can add real foreign keys and replace the
-asserted flag with a lookup; the
-stored `horse_isolation` column keeps history readable either way.
+(`--horse-isolation` on `box assign`, stored on the assignment);
+the stored `horse_isolation` column keeps history readable.
 `owner_id` does not appear in this group at all.
 
 ## Boxes and assignments

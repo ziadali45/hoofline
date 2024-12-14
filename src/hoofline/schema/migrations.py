@@ -4,9 +4,17 @@ from __future__ import annotations
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
-from hoofline.schema.base import _META, _ROLES, Migration, _table
+from hoofline.schema.base import (
+    _META,
+    _ROLES,
+    STOCK_MOVEMENTS_DDL_HEAD,
+    STOCK_MOVEMENTS_INDEXES,
+    Migration,
+    _table,
+)
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
+from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.store import Store
@@ -122,11 +130,9 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_notes_owner ON owner_notes (owner_id, pinned DESC, id DESC)",
         ),
     ),
-    # Horses block 15-19. owner_id (migration 16) is a plain integer
-    # with no foreign key to owners(id): the blocks were built in
-    # parallel, and adding that constraint needs a later migration.
-    # Until then the service validates owner ids as positive integers
-    # and never invents an owner row.
+    # Horses block 15-19. horse_owners.owner_id shipped as a plain
+    # integer (blocks built in parallel); integrity migration 85
+    # adds the foreign key to owners(id).
     Migration(
         15,
         "horses",
@@ -206,10 +212,8 @@ MIGRATIONS: tuple[Migration, ...] = (
             ),
         ),
     ),
-    # Yard block 20-24. horse_id columns are plain integers with no
-    # foreign key: the horses block (15-19) was built in parallel, so
-    # no FK was declared. Services validate horse_id > 0; a later
-    # migration can add FKs. See docs/yard.md.
+    # Yard block 20-24. horse_id columns shipped as plain integers;
+    # integrity migrations 86-87 add the FKs. See docs/yard.md.
     Migration(
         20,
         "boxes",
@@ -301,9 +305,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
     *LIVERY_MIGRATIONS,
     *BILLING_MIGRATIONS,
-    # Feed stock block 35-39. horse_id/plan_id columns are plain
-    # integers with no foreign key: the horses block (15-19) was
-    # built in parallel. A later migration can add FKs.
+    # Feed stock block 35-39. horse_id/plan_id shipped as plain
+    # integers; integrity migration 88 adds the FKs.
     Migration(
         35,
         "stock_items",
@@ -325,21 +328,10 @@ MIGRATIONS: tuple[Migration, ...] = (
         "stock_movements",
         _table(
             "stock_movements",
-            "id INTEGER PRIMARY KEY, "
-            "item_id INTEGER NOT NULL REFERENCES stock_items (id), "
-            "kind TEXT NOT NULL "
-            "CHECK (kind IN ('receipt', 'issue', 'waste', 'adjustment')), "
-            "qty_x100 INTEGER NOT NULL CHECK (qty_x100 != 0), "
-            "unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0), "
-            "at TEXT NOT NULL, actor TEXT NOT NULL, note TEXT, "
-            "horse_id INTEGER CHECK (horse_id IS NULL OR horse_id > 0), "
+            STOCK_MOVEMENTS_DDL_HEAD + "horse_id INTEGER CHECK (horse_id IS NULL OR horse_id > 0), "
             "plan_id INTEGER CHECK (plan_id IS NULL OR plan_id > 0), "
             "issue_date TEXT",
-            "CREATE INDEX idx_stock_movements_item ON stock_movements (item_id, id)",
-            "CREATE INDEX idx_stock_movements_at ON stock_movements (at, kind)",
-            "CREATE UNIQUE INDEX idx_stock_movements_daily_issue "
-            "ON stock_movements (plan_id, issue_date, item_id) "
-            "WHERE kind = 'issue' AND plan_id IS NOT NULL AND issue_date IS NOT NULL",
+            *STOCK_MOVEMENTS_INDEXES,
         ),
     ),
     Migration(
@@ -389,6 +381,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
+    *INTEGRITY_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
@@ -433,13 +426,40 @@ def apply_migrations(store: Store) -> list[int]:
     for migration in MIGRATIONS:
         if migration.version in applied:
             continue
+        _apply_one(store, migration)
+        done.append(migration.version)
+    return done
+
+
+def _apply_one(store: Store, migration: Migration) -> None:
+    """Apply one migration atomically; see Migration for guard/rebuild."""
+    if migration.rebuild:
+        # No-op inside a transaction, so toggle before BEGIN.
+        store.conn.execute("PRAGMA foreign_keys=OFF")
+    try:
         with store.transaction() as conn:
+            if migration.guard is not None:
+                row = conn.execute(migration.guard).fetchone()
+                orphans = int(row[0]) if row else 0
+                if orphans:
+                    raise StorageError(
+                        "orphan rows block migration; fix references first",
+                        detail=f"{migration.name}: {orphans} orphan rows",
+                    )
             for statement in migration.statements:
                 conn.execute(statement)
+            if migration.rebuild:
+                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    raise StorageError(
+                        "foreign key check failed after rebuild",
+                        detail=f"{migration.name}: {len(violations)} violations",
+                    )
             conn.execute(
                 "INSERT INTO schema_migrations (version, name, checksum, applied_at)"
                 " VALUES (?, ?, ?, ?)",
                 (migration.version, migration.name, migration.checksum, utc_now_iso()),
             )
-        done.append(migration.version)
-    return done
+    finally:
+        if migration.rebuild:
+            store.conn.execute("PRAGMA foreign_keys=ON")

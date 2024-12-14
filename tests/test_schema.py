@@ -15,11 +15,11 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
     with Store(tmp_path / "yard.db") as store:
         assert current_version(store) == 0
         assert apply_migrations(store) == VERSIONS
-        assert current_version(store) == VERSIONS[-1] == 49
+        assert current_version(store) == VERSIONS[-1] == 89
         tables = {
             r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
         }
-        assert SCHEMA_VERSION == 49
+        assert SCHEMA_VERSION == 89
         assert {
             "users",
             "audit_log",
