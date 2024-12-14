@@ -1,12 +1,10 @@
 """Shared helpers for the yard domain (boxes, paddocks, turnout).
 
-``horse_id`` is a plain positive integer throughout this domain: the
-horses block (migrations 15-19) was built in parallel, so no foreign
-key references it yet. Callers assert horse facts (for example the
-isolation flag); see
-``docs/yard.md``. Every mutation runs in ``BEGIN IMMEDIATE`` (via
-``Store.transaction``) with bound parameters and an audit entry in
-the same transaction.
+``horse_id`` references ``horses(id)`` (foreign key since integrity
+migration 86/87). Callers still assert horse facts (for example the
+isolation flag); see ``docs/yard.md``. Every mutation runs in
+``BEGIN IMMEDIATE`` (via ``Store.transaction``) with bound
+parameters and an audit entry in the same transaction.
 """
 
 from __future__ import annotations

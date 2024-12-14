@@ -4,8 +4,8 @@ Assignments are ``[from_date, to_date)`` with ``to_date`` null
 meaning open-ended; touching ranges do not conflict. One horse per
 box and one box per horse are checked inside ``BEGIN IMMEDIATE``.
 Isolation boxes require the caller to assert the horse's isolation
-flag (``horse_id`` is a plain integer; see
-:mod:`hoofline.yard_common`). Assignment state: ``active -> ended``.
+flag (see :mod:`hoofline.yard_common`). Assignment state:
+``active -> ended``.
 """
 
 from __future__ import annotations
