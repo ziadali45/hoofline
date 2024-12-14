@@ -13,6 +13,7 @@ from hoofline.schema.base import (
     _table,
 )
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
+from hoofline.schema.competition_migrations import COMPETITION_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
@@ -381,6 +382,10 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
+    # Competitions block 65-69; arena/rotas/transport (50-64) land
+    # in parallel branches and splice in before this block. The
+    # integrity block (85-89) stays last, so SCHEMA_VERSION is 89.
+    *COMPETITION_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 
