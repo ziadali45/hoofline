@@ -22,9 +22,9 @@ floats touch either. Nothing is silently clamped, defaulted, or
 skipped: invalid input raises a typed error (validation 2, not
 found 3, conflict 4). Owners and horses already exist on this base,
 so riders and packages carry real foreign keys. `lessons.package_id`
-is a plain integer because packages land in migration 49, after
-lessons (47); the service validates it inside the booking
-transaction.
+references `lesson_packages(id)` since integrity migration 89
+(packages land in migration 49, after lessons in 47); the service
+also validates it inside the booking transaction.
 
 ## Booking rules
 
