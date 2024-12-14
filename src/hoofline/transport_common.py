@@ -13,13 +13,15 @@ See ``docs/transport.md``.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
 from hoofline.records import Page, require_sort
 from hoofline.stock import _audit, round_half_up_div
 from hoofline.store import Store
-from hoofline.validation import parse_iso_datetime, require_int, require_text
+from hoofline.validation import require_int, require_text
+
+__all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
 
 VEHICLE_KINDS = ("lorry", "trailer")
 VEHICLE_STATUSES = ("active", "maintenance", "retired")
@@ -75,30 +77,6 @@ def audit(
     stamp: str,
 ) -> None:
     _audit(conn, actor, action, "transport", entity_id, detail, stamp)
-
-
-def check_transition(
-    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
-) -> None:
-    if target not in table.get(current, ()):
-        raise ConflictError(
-            f"{entity} cannot move from {current} to {target}",
-            detail=f"{current} -> {target}",
-        )
-
-
-def stamp(at: str | None) -> str:
-    from hoofline.records import utc_now_iso
-
-    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
-
-
-def parse_stamp(value: str, field: str) -> datetime:
-    return datetime.fromisoformat(parse_iso_datetime(value, field).replace("Z", "+00:00"))
-
-
-def format_stamp(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def hire_days(starts_at: str, ends_at: str) -> int:
