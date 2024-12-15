@@ -17,8 +17,8 @@ import sqlite3
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
 from hoofline.records import Page, require_sort
-from hoofline.stock import _audit, round_half_up_div
-from hoofline.store import Store
+from hoofline.stock import round_half_up_div
+from hoofline.store import Store, append_audit
 from hoofline.validation import require_int, require_text
 
 __all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
@@ -68,15 +68,11 @@ NO_SHOW_BP = 10_000
 LIVE_STATUSES = ("requested", "confirmed", "in_transit", "completed")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-) -> None:
-    _audit(conn, actor, action, "transport", entity_id, detail, stamp)
+def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
+          detail: dict[str, object], at: str) -> None:
+    """Audit one transport mutation inside its transaction."""
+    append_audit(conn, actor=actor, action=action, entity_type="transport",
+                 entity_id=entity_id, detail=detail, at=at)
 
 
 def hire_days(starts_at: str, ends_at: str) -> int:
