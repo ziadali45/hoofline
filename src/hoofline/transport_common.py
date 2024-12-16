@@ -82,3 +82,51 @@ def hire_days(starts_at: str, ends_at: str) -> int:
     if seconds <= 0:
         raise ValidationError("ends_at must be after starts_at", detail=ends_at)
     return max(1, -(-seconds // 86_400))
+
+
+_TABLES = {
+    "vehicle": "vehicles",
+    "hire box": "hire_boxes",
+    "transport booking": "transport_bookings",
+    "owner": "owners",
+    "horse": "horses",
+}
+
+
+def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def meta(row: dict[str, object]) -> dict[str, object]:
+    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+
+
+def vehicle_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "kind": str(row["kind"]),
+        "capacity_horses": int(str(row["capacity_horses"])),
+        "plate": str(row["plate"]),
+        "status": str(row["status"]),
+        "base_cents": int(str(row["base_cents"])),
+        "per_km_cents": int(str(row["per_km_cents"])),
+        **meta(row),
+    }
+
+
+def hire_box_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "capacity_horses": int(str(row["capacity_horses"])),
+        "daily_cents": int(str(row["daily_cents"])),
+        "status": str(row["status"]),
+        **meta(row),
+    }
