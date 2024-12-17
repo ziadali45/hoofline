@@ -130,3 +130,53 @@ def hire_box_view(row: dict[str, object]) -> dict[str, object]:
         "status": str(row["status"]),
         **meta(row),
     }
+
+
+def mileage_cents(per_km_cents: int, total_km_x10: int) -> int:
+    """``round_half_up(per_km_cents * total_km_x10 / 10)``, exact.
+
+    Distance is tenths of a kilometre, so a 12.5 km leg at 80 cents
+    per km is ``round_half_up(80 * 125 / 10) = 1000`` cents; a half
+    cent (e.g. 85 * 1 / 10 = 8.5) rounds up to 9.
+    """
+    require_int(per_km_cents, "per_km_cents", minimum=0)
+    require_int(total_km_x10, "total_km_x10", minimum=0)
+    return round_half_up_div(per_km_cents * total_km_x10, 10)
+
+
+def bp_share_cents(amount_cents: int, bp: int) -> int:
+    """Basis-point share of a non-negative amount, half-up.
+
+    ``(amount * bp + 5000) // 10000``: the stored bp is what a
+    reprint uses, so fees never drift from the rule that made them.
+    """
+    require_int(amount_cents, "amount_cents", minimum=0)
+    require_int(bp, "bp", minimum=0, maximum=10_000)
+    return (amount_cents * bp + 5_000) // 10_000
+
+
+def split_cents(total_cents: int, owner_refs: list[str]) -> list[tuple[str, int]]:
+    """Split equally among owners; remainder to the first by ref.
+
+    Deterministic and documented: owners are sorted by ref, each
+    gets ``total // n``, and the first owner in ref order also gets
+    the ``total % n`` remainder cents, so shares always sum exactly
+    to the total. Duplicate refs collapse to one share.
+    """
+    require_int(total_cents, "total_cents", minimum=0)
+    refs = sorted(set(owner_refs))
+    if not refs:
+        raise ValidationError("split needs at least one owner")
+    base, remainder = divmod(total_cents, len(refs))
+    return [(ref, base + (remainder if index == 0 else 0)) for index, ref in enumerate(refs)]
+
+
+def cancellation_bp(starts_at: str, at: str) -> int:
+    """Fee bp for cancelling at ``at``: free at/over 48h before start."""
+    from datetime import timedelta
+
+    start = parse_stamp(starts_at, "starts_at")
+    moment = parse_stamp(at, "at")
+    if moment <= start - timedelta(hours=FREE_CANCEL_HOURS):
+        return 0
+    return LATE_CANCEL_BP
