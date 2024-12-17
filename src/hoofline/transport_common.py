@@ -180,3 +180,52 @@ def cancellation_bp(starts_at: str, at: str) -> int:
     if moment <= start - timedelta(hours=FREE_CANCEL_HOURS):
         return 0
     return LATE_CANCEL_BP
+
+
+_LIVE = "status IN ('requested', 'confirmed', 'in_transit', 'completed')"
+_OVERLAP = "starts_at < ? AND ends_at > ?"
+
+
+def _clash(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> str | None:
+    row = conn.execute(sql, params).fetchone()
+    return str(row[0]) if row is not None else None
+
+
+def check_vehicle_free(conn: sqlite3.Connection, vehicle_id: int, starts: str, ends: str,
+                       *, exclude_booking_id: int = 0) -> None:
+    ref = _clash(
+        conn,
+        f"SELECT ref FROM transport_bookings WHERE vehicle_id = ? AND id != ?"
+        f" AND {_LIVE} AND {_OVERLAP} LIMIT 1",
+        (vehicle_id, exclude_booking_id, ends, starts),
+    )
+    if ref is not None:
+        raise ConflictError("vehicle already booked then", detail=ref)
+
+
+def check_horse_free(conn: sqlite3.Connection, horse_id: int, starts: str, ends: str,
+                     *, exclude_booking_id: int = 0) -> None:
+    ref = _clash(
+        conn,
+        "SELECT b.ref FROM transport_bookings b"
+        " JOIN booking_horses h ON h.booking_id = b.id"
+        f" WHERE h.horse_id = ? AND b.id != ? AND b.{_LIVE}"
+        " AND b.starts_at < ? AND b.ends_at > ? LIMIT 1",
+        (horse_id, exclude_booking_id, ends, starts),
+    )
+    if ref is not None:
+        raise ConflictError("horse already travelling then", detail=ref)
+
+
+def check_hire_box_free(conn: sqlite3.Connection, hire_box_id: int, starts: str, ends: str,
+                        *, exclude_booking_id: int = 0) -> None:
+    ref = _clash(
+        conn,
+        "SELECT b.ref FROM transport_bookings b"
+        " JOIN transport_booking_boxes x ON x.booking_id = b.id"
+        f" WHERE x.hire_box_id = ? AND b.id != ? AND b.{_LIVE}"
+        " AND b.starts_at < ? AND b.ends_at > ? LIMIT 1",
+        (hire_box_id, exclude_booking_id, ends, starts),
+    )
+    if ref is not None:
+        raise ConflictError("hire box already booked then", detail=ref)
