@@ -12,12 +12,18 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from datetime import date
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, require_sort, utc_now_iso
-from hoofline.store import Store, audit_entry
+from hoofline.errors import ValidationError
+from hoofline.health_common import meta_view, paged, row_by_ref, total
+from hoofline.records import utc_now_iso
+from hoofline.stock import _check_transition
+from hoofline.store import audit_entry
 from hoofline.validation import parse_iso_date, require_text, round_half_up_div
+
+__all__ = ["meta_view", "paged", "row_by_ref", "total"]
+
+# Generic transition guard and paging already exist; reuse, never copy.
+check_transition = _check_transition
 
 COMPETITION_STATUSES = ("draft", "open", "closed", "running", "finished", "cancelled")
 ENTRY_STATUSES = ("entered", "withdrawn", "started", "placed", "eliminated", "retired")
@@ -44,3 +50,36 @@ ENTRY_TRANSITIONS: dict[str, tuple[str, ...]] = {
 
 MAX_ENTRIES_LIMIT = 1000
 _CODE = re.compile(r"^[A-Z0-9][A-Z0-9-]{0,30}$")
+
+
+def refund_bp_for(*, today: str, entries_close_on: str, starts_on: str) -> int:
+    """Withdrawal tier: 100% through close date, 50% after close
+    but before the start date, 0% from the start date onward."""
+    day = parse_iso_date(today, "today")
+    if day <= entries_close_on:
+        return 10000
+    return 5000 if day < starts_on else 0
+
+
+def refund_cents_for(fee_cents: int, refund_bp: int) -> int:
+    """Half-up bp share of a fee snapshot, in USD cents."""
+    return round_half_up_div(fee_cents * refund_bp, 10000)
+
+
+def class_code(value: str) -> str:
+    """Class codes normalize to upper case; shape is validated."""
+    cleaned = require_text(value, "class code", max_length=31).upper()
+    if not _CODE.match(cleaned):
+        raise ValidationError("class code must be letters, digits, and dashes", detail=cleaned)
+    return cleaned
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str | None = None,
+) -> None:
+    audit_entry(conn, actor, action, "competition", entity_id, detail, stamp or utc_now_iso())
