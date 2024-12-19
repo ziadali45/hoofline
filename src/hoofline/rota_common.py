@@ -45,3 +45,27 @@ ASSIGNMENT_STATUSES = ("planned", "worked", "absent", "swapped")
 ENTRY_STATUSES = ("open", "closed", "approved")
 LEAVE_KINDS = ("annual", "sick", "unpaid")
 LEAVE_STATUSES = ("requested", "approved", "declined", "cancelled")
+
+# Explicit state machines: any pair not listed is a ConflictError.
+STAFF_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "active": ("inactive",),
+    "inactive": ("active",),
+}
+ASSIGNMENT_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "planned": ("worked", "absent", "swapped"),
+    "worked": (),
+    "absent": (),
+    "swapped": (),
+}
+LEAVE_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "requested": ("approved", "declined"),
+    "approved": ("cancelled",),
+    "declined": (),
+    "cancelled": (),
+}
+
+REST_MINUTES = 11 * 60
+MAX_SHIFT_MINUTES = 960
+MAX_BREAK_MINUTES = 240
+MAX_WEEK_HOURS_X100 = 16800
+_TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
