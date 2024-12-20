@@ -83,3 +83,36 @@ def audit(
     stamp: str | None = None,
 ) -> None:
     audit_entry(conn, actor, action, "competition", entity_id, detail, stamp or utc_now_iso())
+
+
+def competition_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "venue": str(row["venue"]),
+        "starts_on": str(row["starts_on"]),
+        "ends_on": str(row["ends_on"]),
+        "entries_close_on": str(row["entries_close_on"]),
+        "status": str(row["status"]),
+        "notes": row["notes"],
+        **meta_view(row),
+    }
+
+
+def class_view(row: dict[str, object]) -> dict[str, object]:
+    view: dict[str, object] = {
+        "id": int(str(row["id"])),
+        "competition_id": int(str(row["competition_id"])),
+        "code": str(row["code"]),
+        "name": str(row["name"]),
+        "entry_fee_cents": int(str(row["entry_fee_cents"])),
+        "max_entries": int(str(row["max_entries"])),
+        **meta_view(row),
+    }
+    if "competition_ref" in row:
+        view["competition_ref"] = str(row["competition_ref"])
+    if "entries_live" in row:
+        view["entries_live"] = int(str(row["entries_live"]))
+        view["places_left"] = int(str(row["max_entries"])) - int(str(row["entries_live"]))
+    return view
