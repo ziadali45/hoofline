@@ -123,3 +123,56 @@ def staff_view(row: dict[str, object]) -> dict[str, object]:
         "status": str(row["status"]),
         **meta(row),
     }
+
+
+def parse_time(value: str, field: str) -> time:
+    """Strict yard-local ``HH:MM`` wall time; no seconds, no 24:00."""
+    cleaned = require_text(value, field, max_length=5)
+    match = _TIME.match(cleaned)
+    if match is None:
+        raise ValidationError(f"{field} must be HH:MM", detail=cleaned)
+    return time(int(match.group(1)), int(match.group(2)))
+
+
+def shift_minutes(starts: time, ends: time, break_min: int, overnight: bool) -> int:
+    """Paid minutes: gross window minus break, overnight wraps +24h.
+
+    The ``overnight`` flag is explicit and must agree with the wall
+    times: a non-overnight shift ends after it starts, an overnight
+    shift ends at or before its start on the following day.
+    """
+    start_min = starts.hour * 60 + starts.minute
+    end_min = ends.hour * 60 + ends.minute
+    if overnight:
+        if end_min > start_min:
+            raise ValidationError("overnight shift must end at or before its start time")
+        gross = end_min + 24 * 60 - start_min
+    else:
+        if end_min <= start_min:
+            raise ValidationError("shift must end after it starts, or set overnight")
+        gross = end_min - start_min
+    paid = gross - break_min
+    if paid < 1 or paid > MAX_SHIFT_MINUTES:
+        raise ValidationError(
+            "paid shift minutes out of range", detail=f"{paid} not in 1..{MAX_SHIFT_MINUTES}"
+        )
+    return paid
+
+
+def shift_view(row: dict[str, object]) -> dict[str, object]:
+    starts = parse_time(str(row["starts_time"]), "starts_time")
+    ends = parse_time(str(row["ends_time"]), "ends_time")
+    return {
+        "id": int(str(row["id"])),
+        "code": str(row["code"]),
+        "name": str(row["name"]),
+        "starts_time": str(row["starts_time"]),
+        "ends_time": str(row["ends_time"]),
+        "break_min": int(str(row["break_min"])),
+        "overnight": bool(int(str(row["overnight"]))),
+        "minutes": shift_minutes(
+            starts, ends, int(str(row["break_min"])), bool(int(str(row["overnight"])))
+        ),
+        "status": str(row["status"]),
+        **meta(row),
+    }
