@@ -116,3 +116,48 @@ def class_view(row: dict[str, object]) -> dict[str, object]:
         view["entries_live"] = int(str(row["entries_live"]))
         view["places_left"] = int(str(row["max_entries"])) - int(str(row["entries_live"]))
     return view
+
+
+def _opt_int(row: dict[str, object], key: str) -> int | None:
+    return None if row[key] is None else int(str(row[key]))
+
+
+def entry_view(row: dict[str, object]) -> dict[str, object]:
+    view: dict[str, object] = {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "class_id": int(str(row["class_id"])),
+        "horse_id": int(str(row["horse_id"])),
+        "rider_name": str(row["rider_name"]),
+        "owner_id": int(str(row["owner_id"])),
+        "status": str(row["status"]),
+        "fee_cents": int(str(row["fee_cents"])),
+        "entered_on": str(row["entered_on"]),
+        "withdrawn_on": row["withdrawn_on"],
+        "refund_bp": _opt_int(row, "refund_bp"),
+        "refund_cents": _opt_int(row, "refund_cents"),
+        "withdraw_reason": row["withdraw_reason"],
+        **meta_view(row),
+    }
+    for key in ("competition_ref", "class_code", "horse_ref", "owner_ref"):
+        if key in row:
+            view[key] = str(row[key])
+    return view
+
+
+def result_view(row: dict[str, object]) -> dict[str, object]:
+    view: dict[str, object] = {
+        "id": int(str(row["id"])),
+        "entry_id": int(str(row["entry_id"])),
+        "class_id": int(str(row["class_id"])),
+        "placing": _opt_int(row, "placing"),
+        "score_x100": _opt_int(row, "score_x100"),
+        "prize_cents": int(str(row["prize_cents"])),
+        "tied": bool(int(str(row["tied"]))),
+        "notes": row["notes"],
+        **meta_view(row),
+    }
+    for key in ("entry_ref", "class_code", "horse_ref", "rider_name", "entry_status"):
+        if key in row:
+            view[key] = str(row[key])
+    return view
