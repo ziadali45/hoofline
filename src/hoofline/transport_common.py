@@ -229,3 +229,58 @@ def check_hire_box_free(conn: sqlite3.Connection, hire_box_id: int, starts: str,
     )
     if ref is not None:
         raise ConflictError("hire box already booked then", detail=ref)
+
+
+def booking_horses(conn: sqlite3.Connection, booking_id: int) -> list[dict[str, object]]:
+    rows = conn.execute(
+        "SELECT h.id, h.ref, h.name, h.status FROM booking_horses bh"
+        " JOIN horses h ON h.id = bh.horse_id WHERE bh.booking_id = ? ORDER BY h.ref",
+        (booking_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def booking_boxes(conn: sqlite3.Connection, booking_id: int) -> list[dict[str, object]]:
+    rows = conn.execute(
+        "SELECT x.hire_box_id, x.daily_cents, hb.ref, hb.name, hb.capacity_horses"
+        " FROM transport_booking_boxes x JOIN hire_boxes hb ON hb.id = x.hire_box_id"
+        " WHERE x.booking_id = ? ORDER BY hb.ref",
+        (booking_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def booking_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
+    vehicle = conn.execute(
+        "SELECT ref, name, plate FROM vehicles WHERE id = ?", (row["vehicle_id"],)
+    ).fetchone()
+    owner = conn.execute(
+        "SELECT ref, display_name FROM owners WHERE id = ?", (row["owner_id"],)
+    ).fetchone()
+    driver = None
+    if row["driver_user_id"] is not None:
+        user = conn.execute(
+            "SELECT username, display_name, role FROM users WHERE id = ?",
+            (row["driver_user_id"],),
+        ).fetchone()
+        driver = dict(user) if user is not None else None
+    horses = booking_horses(conn, int(str(row["id"])))
+    boxes = booking_boxes(conn, int(str(row["id"])))
+    return {
+        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        "vehicle_ref": str(vehicle[0]) if vehicle else None,
+        "vehicle_name": str(vehicle[1]) if vehicle else None,
+        "vehicle_plate": str(vehicle[2]) if vehicle else None,
+        "owner_ref": str(owner[0]) if owner else None,
+        "owner_name": str(owner[1]) if owner else None,
+        "driver": driver, "external_driver": row["external_driver"],
+        "starts_at": str(row["starts_at"]), "ends_at": str(row["ends_at"]),
+        "purpose": str(row["purpose"]), "status": str(row["status"]),
+        "base_cents": int(str(row["base_cents"])),
+        "per_km_cents": int(str(row["per_km_cents"])),
+        "horses": [{"ref": str(h["ref"]), "name": str(h["name"])} for h in horses],
+        "hire_boxes": [{"ref": str(b["ref"]), "name": str(b["name"]),
+                        "daily_cents": int(str(b["daily_cents"]))} for b in boxes],
+        "cancel_reason": row["cancel_reason"], "cancelled_at": row["cancelled_at"],
+        "fee_bp": row["fee_bp"], **meta(row),
+    }
