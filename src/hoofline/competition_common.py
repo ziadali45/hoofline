@@ -161,3 +161,46 @@ def result_view(row: dict[str, object]) -> dict[str, object]:
         if key in row:
             view[key] = str(row[key])
     return view
+
+
+def fee_view(row: dict[str, object]) -> dict[str, object]:
+    amount = int(str(row["amount_cents"]))
+    refund = int(str(row["refund_cents"]))
+    return {
+        "id": int(str(row["id"])),
+        "entry_id": int(str(row["entry_id"])),
+        "owner_id": int(str(row["owner_id"])),
+        "amount_cents": amount,
+        "refund_bp": int(str(row["refund_bp"])),
+        "refund_cents": refund,
+        "net_cents": amount - refund,
+        "status": str(row["status"]),
+        "invoice_id": _opt_int(row, "invoice_id"),
+        **meta_view(row),
+    }
+
+
+_TABLES = {
+    "competition": "competitions",
+    "entry": "competition_entries",
+    "horse": "horses",
+    "owner": "owners",
+    "invoice": "invoices",
+}
+
+
+def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    """One ref lookup for every entity; NotFound names the entity."""
+    return row_by_ref(conn, _TABLES[entity], ref, entity)
+
+
+def validate_dates(starts_on: str, ends_on: str, entries_close_on: str) -> tuple[str, str, str]:
+    """Yard dates with close <= start <= end, all explicit."""
+    starts = parse_iso_date(starts_on, "starts_on")
+    ends = parse_iso_date(ends_on, "ends_on")
+    close = parse_iso_date(entries_close_on, "entries_close_on")
+    if ends < starts:
+        raise ValidationError("ends_on is before starts_on", detail=f"{starts}..{ends}")
+    if close > starts:
+        raise ValidationError("entries_close_on is after starts_on", detail=f"{close} > {starts}")
+    return starts, ends, close
