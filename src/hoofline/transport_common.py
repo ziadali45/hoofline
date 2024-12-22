@@ -16,9 +16,8 @@ import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
-from hoofline.records import Page, require_sort
 from hoofline.stock import round_half_up_div
-from hoofline.store import Store, append_audit
+from hoofline.store import append_audit
 from hoofline.validation import require_int, require_text
 
 __all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
