@@ -12,12 +12,15 @@ See ``docs/arena.md``.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import utc_now_iso
+from hoofline.lesson_common import check_transition, format_stamp, meta, paged, parse_stamp
+from hoofline.lesson_common import stamp, total
 from hoofline.store import audit_entry
 from hoofline.validation import parse_iso_datetime, require_text, round_half_up_div
+
+__all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 
 ARENA_SURFACES = ("sand", "grass", "woodchip", "all_weather")
 ARENA_STATUSES = ("active", "maintenance", "retired")
@@ -56,3 +59,27 @@ MAX_BLOCK_MIN = 10080
 MAX_CAPACITY, MAX_RIDERS = 100, 200
 HOLD_HOURS = 48
 MAX_SERIES_OCCURRENCES = 260
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    audit_entry(conn, actor, action, "arena", entity_id, detail, stamp)
+
+
+def add_minutes(starts_at: str, minutes: int) -> str:
+    return format_stamp(parse_stamp(starts_at, "starts_at") + timedelta(minutes=minutes))
+
+
+def fee_cents(hourly_cents: int, minutes: int) -> int:
+    """``round_half_up(hourly_cents * minutes / 60)`` in USD cents."""
+    return round_half_up_div(hourly_cents * minutes, 60)
+
+
+def tax_cents(fee: int, tax_bp: int) -> int:
+    return round_half_up_div(fee * tax_bp, 10000)
