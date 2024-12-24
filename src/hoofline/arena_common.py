@@ -14,11 +14,18 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import check_transition, format_stamp, meta, paged, parse_stamp
-from hoofline.lesson_common import stamp, total
+from hoofline.errors import ConflictError, NotFoundError
+from hoofline.lesson_common import (
+    check_transition,
+    format_stamp,
+    meta,
+    paged,
+    parse_stamp,
+    stamp,
+    total,
+)
 from hoofline.store import audit_entry
-from hoofline.validation import parse_iso_datetime, require_text, round_half_up_div
+from hoofline.validation import require_text, round_half_up_div
 
 __all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 
@@ -83,3 +90,44 @@ def fee_cents(hourly_cents: int, minutes: int) -> int:
 
 def tax_cents(fee: int, tax_bp: int) -> int:
     return round_half_up_div(fee * tax_bp, 10000)
+
+
+_TABLES = {
+    "arena": "arenas",
+    "owner": "owners",
+    "booking": "arena_bookings",
+    "block": "arena_blocks",
+    "series": "booking_series",
+}
+
+
+def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def active_arena(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    arena = fetch_ref(conn, "arena", ref)
+    if arena["status"] != "active":
+        raise ConflictError(f"arena is {arena['status']}", detail=str(arena["ref"]))
+    return arena
+
+
+def usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    owner = fetch_ref(conn, "owner", ref)
+    if owner["status"] == "archived":
+        raise ConflictError("archived owner cannot book an arena", detail=str(owner["ref"]))
+    return owner
+
+
+def fetch_rate(conn: sqlite3.Connection, arena_id: int, purpose: str) -> dict[str, object]:
+    row = conn.execute(
+        "SELECT * FROM arena_rates WHERE arena_id = ? AND purpose = ?",
+        (arena_id, purpose),
+    ).fetchone()
+    if row is None:
+        raise NotFoundError("arena rate not set for purpose", detail=purpose)
+    return dict(row)
