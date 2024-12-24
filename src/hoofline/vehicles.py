@@ -62,3 +62,50 @@ def add_vehicle(
     base = require_money_cents(base_cents, "base_cents")
     per_km = require_money_cents(per_km_cents, "per_km_cents")
     stamp = utc_now_iso()
+    with store.transaction() as conn:
+        clash = conn.execute(
+            "SELECT ref FROM vehicles WHERE plate = ?", (clean_plate,)
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError("plate already registered", detail=str(clash[0]))
+        ref = new_reference("VEH")
+        conn.execute(
+            "INSERT INTO vehicles (ref, name, kind, capacity_horses, plate, status,"
+            " base_cents, per_km_cents, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)",
+            (ref, clean_name, clean_kind, capacity, clean_plate, base, per_km,
+             stamp, who, stamp, who),
+        )
+        audit(conn, who, "vehicle.add", ref,
+              {"plate": clean_plate, "kind": clean_kind, "capacity_horses": capacity}, stamp)
+        row = fetch_ref(conn, "vehicle", ref)
+    return vehicle_view(row)
+
+
+def get_vehicle(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return vehicle_view(fetch_ref(conn, "vehicle", ref))
+
+
+_SORTS = {"ref": "ref", "name": "name", "status": "status", "plate": "plate",
+          "capacity_horses": "capacity_horses"}
+
+
+def list_vehicles(
+    store: Store, *, page: Page, sort: str = "name",
+    status: str | None = None, kind: str | None = None,
+) -> dict[str, object]:
+    """Paged vehicles; exact status/kind filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", VEHICLE_STATUSES))
+    if kind is not None:
+        clauses.append("kind = ?")
+        params.append(require_choice(kind, "kind", VEHICLE_KINDS))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(store, select="SELECT *", from_where=f"vehicles{where}",
+                 params=tuple(params), order="id", page=page, sort=sort, sorts=_SORTS)
+    count = total(store, f"vehicles{where}", tuple(params))
+    return page_of([vehicle_view(r) for r in rows], count, page)
