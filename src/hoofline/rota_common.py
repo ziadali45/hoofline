@@ -217,3 +217,52 @@ def shift_view(row: dict[str, object]) -> dict[str, object]:
         "status": str(row["status"]),
         **meta(row),
     }
+
+
+def assignment_view(row: dict[str, object]) -> dict[str, object]:
+    """Assignment with joined staff/shift labels when present."""
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "staff_id": int(str(row["staff_id"])),
+        "staff_ref": row.get("staff_ref"),
+        "staff_name": row.get("staff_name"),
+        "shift_id": int(str(row["shift_id"])),
+        "shift_code": row.get("shift_code"),
+        "date": str(row["date"]),
+        "starts_at": str(row["starts_at"]),
+        "ends_at": str(row["ends_at"]),
+        "minutes": int(str(row["minutes"])),
+        "break_min": int(str(row["break_min"])),
+        "hourly_cents": int(str(row["hourly_cents"])),
+        "status": str(row["status"]),
+        "overtime": bool(int(str(row["overtime"]))),
+        "overtime_reason": row["overtime_reason"],
+        "swapped_from_id": row["swapped_from_id"],
+        "swap_reason": row["swap_reason"],
+        "absent_reason": row["absent_reason"],
+        **meta(row),
+    }
+
+
+def leave_view(row: dict[str, object]) -> dict[str, object]:
+    days = (
+        date.fromisoformat(str(row["to_date"])) - date.fromisoformat(str(row["from_date"]))
+    ).days + 1
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "staff_id": int(str(row["staff_id"])),
+        "staff_ref": row.get("staff_ref"),
+        "staff_name": row.get("staff_name"),
+        "from_date": str(row["from_date"]),
+        "to_date": str(row["to_date"]),
+        "days": days,
+        "kind": str(row["kind"]),
+        "status": str(row["status"]),
+        "reason": row["reason"],
+        "decided_by": row["decided_by"],
+        "decided_at": row["decided_at"],
+        "cancel_reason": row["cancel_reason"],
+        **meta(row),
+    }
