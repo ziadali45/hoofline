@@ -266,3 +266,44 @@ def leave_view(row: dict[str, object]) -> dict[str, object]:
         "cancel_reason": row["cancel_reason"],
         **meta(row),
     }
+
+
+def entry_view(row: dict[str, object]) -> dict[str, object]:
+    elapsed = None
+    if row["clock_out"] is not None:
+        start = parse_clock(str(row["clock_in"]), "clock_in")
+        end = parse_clock(str(row["clock_out"]), "clock_out")
+        elapsed = int((end - start).total_seconds()) // 60
+    return {
+        "id": int(str(row["id"])),
+        "assignment_id": int(str(row["assignment_id"])),
+        "assignment_ref": row.get("assignment_ref"),
+        "staff_ref": row.get("staff_ref"),
+        "clock_in": str(row["clock_in"]),
+        "clock_out": row["clock_out"],
+        "elapsed_minutes": elapsed,
+        "status": str(row["status"]),
+        "approved_minutes": row["approved_minutes"],
+        "approved_by": row["approved_by"],
+        "approved_at": row["approved_at"],
+        "hourly_cents": int(str(row["hourly_cents"])),
+        **meta(row),
+    }
+
+
+ASSIGNMENT_SELECT = (
+    "SELECT a.*, s.ref AS staff_ref, s.name AS staff_name, sh.code AS shift_code"
+)
+ASSIGNMENT_FROM = (
+    "rota_assignments a JOIN staff s ON s.id = a.staff_id"
+    " JOIN shifts sh ON sh.id = a.shift_id"
+)
+LEAVE_SELECT = "SELECT l.*, s.ref AS staff_ref, s.name AS staff_name"
+LEAVE_FROM = "leave_requests l JOIN staff s ON s.id = l.staff_id"
+ENTRY_SELECT = (
+    "SELECT e.*, a.ref AS assignment_ref, s.ref AS staff_ref"
+)
+ENTRY_FROM = (
+    "time_entries e JOIN rota_assignments a ON a.id = e.assignment_id"
+    " JOIN staff s ON s.id = a.staff_id"
+)
