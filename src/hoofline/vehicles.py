@@ -109,3 +109,57 @@ def list_vehicles(
                  params=tuple(params), order="id", page=page, sort=sort, sorts=_SORTS)
     count = total(store, f"vehicles{where}", tuple(params))
     return page_of([vehicle_view(r) for r in rows], count, page)
+
+
+def set_vehicle_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
+    """Move active/maintenance/retired; retiring is terminal.
+
+    A vehicle with live future bookings cannot leave ``active``:
+    the bookings would strand horses, so cancel or complete them
+    first. Past completed bookings never block a status change.
+    """
+    who = require_actor(actor)
+    target = require_choice(status, "status", VEHICLE_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "vehicle", ref)
+        check_transition(VEHICLE_TRANSITIONS, "vehicle", str(row["status"]), target)
+        if target != "active":
+            live = conn.execute(
+                "SELECT ref FROM transport_bookings WHERE vehicle_id = ?"
+                " AND status IN ('requested', 'confirmed', 'in_transit')"
+                " AND ends_at > ? ORDER BY starts_at LIMIT 1",
+                (row["id"], stamp),
+            ).fetchone()
+            if live is not None:
+                raise ConflictError("vehicle has live bookings", detail=str(live[0]))
+        conn.execute(
+            "UPDATE vehicles SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"vehicle.{target}", str(row["ref"]), {}, stamp)
+        updated = fetch_ref(conn, "vehicle", str(row["ref"]))
+    return vehicle_view(updated)
+
+
+def set_vehicle_rates(
+    store: Store, *, actor: str, ref: str, base_cents: int, per_km_cents: int
+) -> dict[str, object]:
+    """Update current rates; booked journeys keep their snapshot."""
+    who = require_actor(actor)
+    base = require_money_cents(base_cents, "base_cents")
+    per_km = require_money_cents(per_km_cents, "per_km_cents")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "vehicle", ref)
+        if row["status"] == "retired":
+            raise ConflictError("retired vehicle rates are frozen", detail=str(row["ref"]))
+        conn.execute(
+            "UPDATE vehicles SET base_cents = ?, per_km_cents = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (base, per_km, stamp, who, row["id"]),
+        )
+        audit(conn, who, "vehicle.rates", str(row["ref"]),
+              {"base_cents": base, "per_km_cents": per_km}, stamp)
+        updated = fetch_ref(conn, "vehicle", str(row["ref"]))
+    return vehicle_view(updated)
