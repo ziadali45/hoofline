@@ -19,7 +19,7 @@ from datetime import date, datetime, time, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import check_transition, paged, total, type_code
-from hoofline.store import Store, audit_entry
+from hoofline.store import audit_entry
 from hoofline.validation import parse_iso_date, parse_iso_datetime, require_text
 
 __all__ = [
@@ -307,3 +307,26 @@ ENTRY_FROM = (
     "time_entries e JOIN rota_assignments a ON a.id = e.assignment_id"
     " JOIN staff s ON s.id = a.staff_id"
 )
+
+
+def fetch_joined(
+    conn: sqlite3.Connection, select: str, from_where: str, ref_column: str, entity: str, ref: str
+) -> dict[str, object]:
+    """One joined row by reference, or a typed NotFoundError."""
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"{select} FROM {from_where} WHERE {ref_column} = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def fetch_assignment(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    return fetch_joined(conn, ASSIGNMENT_SELECT, ASSIGNMENT_FROM, "a.ref", "assignment", ref)
+
+
+def fetch_leave(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    return fetch_joined(conn, LEAVE_SELECT, LEAVE_FROM, "l.ref", "leave", ref)
+
+
+def fetch_entry(conn: sqlite3.Connection, assignment_ref: str) -> dict[str, object]:
+    return fetch_joined(conn, ENTRY_SELECT, ENTRY_FROM, "a.ref", "time entry", assignment_ref)
