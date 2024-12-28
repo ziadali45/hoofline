@@ -14,22 +14,11 @@ from hoofline.errors import ConflictError
 from hoofline.lesson_common import paged, total
 from hoofline.records import Page, new_reference, page_of, utc_now_iso
 from hoofline.store import Store
-from hoofline.transport_common import (
-    HIRE_BOX_STATUSES,
-    HIRE_BOX_TRANSITIONS,
-    MAX_HIRE_BOX_CAPACITY,
-    audit,
-    check_transition,
-    fetch_ref,
-    hire_box_view,
-)
-from hoofline.validation import (
-    require_actor,
-    require_choice,
-    require_int,
-    require_money_cents,
-    require_text,
-)
+from hoofline.transport_common import HIRE_BOX_STATUSES, HIRE_BOX_TRANSITIONS
+from hoofline.transport_common import MAX_HIRE_BOX_CAPACITY, audit, check_transition
+from hoofline.transport_common import fetch_ref, hire_box_view
+from hoofline.validation import require_actor, require_choice, require_int
+from hoofline.validation import require_money_cents, require_text
 
 
 def add_hire_box(
