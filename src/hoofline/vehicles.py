@@ -9,9 +9,7 @@ unique across the fleet, normalized to upper case without spaces.
 
 from __future__ import annotations
 
-import sqlite3
-
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.lesson_common import paged, total
 from hoofline.records import Page, new_reference, page_of, utc_now_iso
 from hoofline.store import Store
@@ -37,7 +35,7 @@ from hoofline.validation import (
 def _plate(value: str) -> str:
     cleaned = require_text(value, "plate", max_length=20).upper().replace(" ", "")
     if not cleaned.isalnum():
-        raise ConflictError("plate must be letters and digits", detail=cleaned)
+        raise ValidationError("plate must be letters and digits", detail=cleaned)
     return cleaned
 
 
