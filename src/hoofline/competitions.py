@@ -18,9 +18,25 @@ from hoofline.competition_common import (
     paged,
     validate_dates,
 )
+from hoofline.errors import ConflictError
 from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_choice, require_text
+
+
+def _clean_fields(
+    name: str, venue: str, starts_on: str, ends_on: str, close_on: str, notes: str | None
+) -> tuple[str, str, str, str, str, str | None]:
+    """The one validation path shared by create and draft update."""
+    starts, ends, close = validate_dates(starts_on, ends_on, close_on)
+    return (
+        require_text(name, "name", max_length=120),
+        require_text(venue, "venue", max_length=120),
+        starts,
+        ends,
+        close,
+        optional_text(notes, "notes"),
+    )
 
 
 def create_competition(
@@ -36,10 +52,8 @@ def create_competition(
 ) -> dict[str, object]:
     """Create a draft competition with a fresh ``CMP-`` reference."""
     who = require_actor(actor)
-    clean_name = require_text(name, "name", max_length=120)
-    clean_venue = require_text(venue, "venue", max_length=120)
-    starts, ends, close = validate_dates(starts_on, ends_on, entries_close_on)
-    clean_notes = optional_text(notes, "notes")
+    fields = _clean_fields(name, venue, starts_on, ends_on, entries_close_on, notes)
+    clean_name, clean_venue, starts, ends, close, clean_notes = fields
     stamp = utc_now_iso()
     with store.transaction() as conn:
         ref = new_reference("CMP")
@@ -92,3 +106,36 @@ def list_competitions(
         page=page,
         view=competition_view,
     )
+
+
+def update_competition(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    name: str,
+    venue: str,
+    starts_on: str,
+    ends_on: str,
+    entries_close_on: str,
+    notes: str | None = None,
+) -> dict[str, object]:
+    """Replace draft fields; once open, dates and venue are frozen
+    because entries were accepted against them."""
+    who = require_actor(actor)
+    fields = _clean_fields(name, venue, starts_on, ends_on, entries_close_on, notes)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "competition", ref)
+        if row["status"] != "draft":
+            raise ConflictError(
+                "only a draft competition can be updated", detail=str(row["status"])
+            )
+        conn.execute(
+            "UPDATE competitions SET name = ?, venue = ?, starts_on = ?, ends_on = ?,"
+            " entries_close_on = ?, notes = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (*fields, stamp, who, row["id"]),
+        )
+        audit(conn, who, "competition.update", str(row["ref"]), {"name": fields[0]}, stamp)
+        updated = fetch_ref(conn, "competition", str(row["ref"]))
+    return competition_view(updated)
