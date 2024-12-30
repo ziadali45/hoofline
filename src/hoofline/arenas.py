@@ -65,3 +65,44 @@ def add_arena(
         )
         audit(conn, who, "arena.add", ref, {"name": clean_name}, stamp)
         return arena_view(fetch_ref(conn, "arena", ref))
+
+
+def get_arena(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return arena_view(fetch_ref(conn, "arena", ref))
+
+
+_SORTS = {"ref": "ref", "name": "name", "status": "status", "capacity_horses": "capacity_horses"}
+
+
+def list_arenas(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    status: str | None = None,
+    surface: str | None = None,
+) -> dict[str, object]:
+    """Paged arenas; optional exact status/surface filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", ARENA_STATUSES))
+    if surface is not None:
+        clauses.append("surface = ?")
+        params.append(require_choice(surface, "surface", ARENA_SURFACES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where=f"arenas{where}",
+        params=tuple(params),
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    return page_of(
+        [arena_view(r) for r in rows], total(store, f"arenas{where}", tuple(params)), page
+    )
