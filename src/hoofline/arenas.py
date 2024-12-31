@@ -106,3 +106,19 @@ def list_arenas(
     return page_of(
         [arena_view(r) for r in rows], total(store, f"arenas{where}", tuple(params)), page
     )
+
+
+def set_arena_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
+    """Move active <-> maintenance, or retire; bookings are kept."""
+    who = require_actor(actor)
+    target = require_choice(status, "status", ARENA_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "arena", ref)
+        check_transition(ARENA_TRANSITIONS, "arena", str(row["status"]), target)
+        conn.execute(
+            "UPDATE arenas SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"arena.{target}", str(row["ref"]), {}, stamp)
+        return arena_view(fetch_ref(conn, "arena", str(row["ref"])))
