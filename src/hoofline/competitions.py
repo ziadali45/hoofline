@@ -10,9 +10,13 @@ Entries live in :mod:`hoofline.competition_entries`.
 
 from __future__ import annotations
 
+import sqlite3
+
 from hoofline.competition_common import (
     COMPETITION_STATUSES,
+    COMPETITION_TRANSITIONS,
     audit,
+    check_transition,
     competition_view,
     fetch_ref,
     paged,
@@ -21,7 +25,13 @@ from hoofline.competition_common import (
 from hoofline.errors import ConflictError
 from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import optional_text, require_actor, require_choice, require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_text,
+)
 
 
 def _clean_fields(
@@ -137,5 +147,49 @@ def update_competition(
             (*fields, stamp, who, row["id"]),
         )
         audit(conn, who, "competition.update", str(row["ref"]), {"name": fields[0]}, stamp)
+        updated = fetch_ref(conn, "competition", str(row["ref"]))
+    return competition_view(updated)
+
+
+def _count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
+    row = conn.execute(sql, params).fetchone()
+    return int(row[0]) if row else 0
+
+
+def transition_competition(
+    store: Store, *, actor: str, ref: str, target: str, today: str | None = None
+) -> dict[str, object]:
+    """State machine move: open needs a class, running needs today
+    in [starts_on, ends_on], finished needs terminal entries.
+    Cancellation is separate because it refunds entry fees."""
+    who = require_actor(actor)
+    goal = require_choice(target, "target", COMPETITION_STATUSES)
+    day = parse_iso_date(today, "today") if today is not None else None
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "competition", ref)
+        check_transition(COMPETITION_TRANSITIONS, "competition", str(row["status"]), goal)
+        if goal == "open" and not _count(
+            conn, "SELECT COUNT(*) FROM competition_classes WHERE competition_id = ?", (row["id"],)
+        ):
+            raise ConflictError("competition has no classes to open", detail=str(row["ref"]))
+        if goal == "running" and (day is None or not row["starts_on"] <= day <= row["ends_on"]):
+            raise ConflictError(
+                "competition can only run between starts_on and ends_on",
+                detail=f"today={day} starts_on={row['starts_on']} ends_on={row['ends_on']}",
+            )
+        if goal == "finished" and _count(
+            conn,
+            "SELECT COUNT(*) FROM competition_entries e"
+            " JOIN competition_classes c ON c.id = e.class_id"
+            " WHERE c.competition_id = ? AND e.status IN ('entered', 'started')",
+            (row["id"],),
+        ):
+            raise ConflictError("entries still await an outcome", detail=str(row["ref"]))
+        conn.execute(
+            "UPDATE competitions SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (goal, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"competition.{goal}", str(row["ref"]), {"today": day}, stamp)
         updated = fetch_ref(conn, "competition", str(row["ref"]))
     return competition_view(updated)
