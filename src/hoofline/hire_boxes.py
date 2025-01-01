@@ -77,3 +77,56 @@ def list_hire_boxes(
                  params=params, order="id", page=page, sort=sort, sorts=_SORTS)
     count = total(store, f"hire_boxes{where}", params)
     return page_of([hire_box_view(r) for r in rows], count, page)
+
+
+def set_hire_box_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
+    """Move available/maintenance/retired; retiring is terminal.
+
+    A box attached to a live future booking cannot leave
+    ``available``; cancel or complete that booking first.
+    """
+    who = v.require_actor(actor)
+    target = v.require_choice(status, "status", HIRE_BOX_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "hire box", ref)
+        check_transition(HIRE_BOX_TRANSITIONS, "hire box", str(row["status"]), target)
+        if target != "available":
+            live = conn.execute(
+                "SELECT b.ref FROM transport_bookings b"
+                " JOIN transport_booking_boxes x ON x.booking_id = b.id"
+                " WHERE x.hire_box_id = ?"
+                " AND b.status IN ('requested', 'confirmed', 'in_transit')"
+                " AND b.ends_at > ? ORDER BY b.starts_at LIMIT 1",
+                (row["id"], stamp),
+            ).fetchone()
+            if live is not None:
+                raise ConflictError("hire box has live bookings", detail=str(live[0]))
+        conn.execute(
+            "UPDATE hire_boxes SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"hire_box.{target}", str(row["ref"]), {}, stamp)
+        updated = fetch_ref(conn, "hire box", str(row["ref"]))
+    return hire_box_view(updated)
+
+
+def set_hire_box_rate(
+    store: Store, *, actor: str, ref: str, daily_cents: int
+) -> dict[str, object]:
+    """Update the daily rate; attached bookings keep their snapshot."""
+    who = v.require_actor(actor)
+    daily = v.require_money_cents(daily_cents, "daily_cents")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "hire box", ref)
+        if row["status"] == "retired":
+            raise ConflictError("retired hire box rate is frozen", detail=str(row["ref"]))
+        conn.execute(
+            "UPDATE hire_boxes SET daily_cents = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?",
+            (daily, stamp, who, row["id"]),
+        )
+        audit(conn, who, "hire_box.rate", str(row["ref"]), {"daily_cents": daily}, stamp)
+        updated = fetch_ref(conn, "hire box", str(row["ref"]))
+    return hire_box_view(updated)
