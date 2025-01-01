@@ -65,3 +65,43 @@ def add_staff(
         audit(conn, who, "staff.add", ref, {"name": clean[0], "role": clean[1]}, stamp)
         row = fetch_ref(conn, "staff", ref)
     return staff_view(row)
+
+
+def get_staff(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return staff_view(fetch_ref(conn, "staff", ref))
+
+
+_SORTS = {"ref": "ref", "name": "name", "role": "role", "status": "status"}
+
+
+def list_staff(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    status: str | None = None,
+    role: str | None = None,
+) -> dict[str, object]:
+    """Paged staff; optional exact status/role filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(require_choice(status, "status", STAFF_STATUSES))
+    if role is not None:
+        clauses.append("role = ?")
+        params.append(require_choice(role, "role", STAFF_ROLES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where=f"staff{where}",
+        params=tuple(params),
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    count = total(store, f"staff{where}", tuple(params))
+    return page_of([staff_view(row) for row in rows], count, page)
