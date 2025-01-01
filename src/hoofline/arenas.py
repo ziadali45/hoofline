@@ -14,6 +14,7 @@ from hoofline.arena_common import (
     ARENA_STATUSES,
     ARENA_SURFACES,
     ARENA_TRANSITIONS,
+    BOOKING_PURPOSES,
     MAX_CAPACITY,
     arena_view,
     audit,
@@ -122,3 +123,49 @@ def set_arena_status(store: Store, *, actor: str, ref: str, status: str) -> dict
         )
         audit(conn, who, f"arena.{target}", str(row["ref"]), {}, stamp)
         return arena_view(fetch_ref(conn, "arena", str(row["ref"])))
+
+
+_RATE_SELECT = (
+    "SELECT r.*, a.ref AS arena_ref, a.name AS arena_name"
+    " FROM arena_rates r JOIN arenas a ON a.id = r.arena_id"
+)
+
+
+def _rate_row(conn: sqlite3.Connection, arena_id: int, purpose: str) -> dict[str, object]:
+    row = conn.execute(
+        _RATE_SELECT + " WHERE r.arena_id = ? AND r.purpose = ?", (arena_id, purpose)
+    ).fetchone()
+    assert row is not None
+    return dict(row)
+
+
+def set_arena_rate(
+    store: Store,
+    *,
+    actor: str,
+    arena_ref: str,
+    purpose: str,
+    hourly_cents: int,
+    tax_bp: int,
+) -> dict[str, object]:
+    """Create or update one purpose rate; bookings keep snapshots."""
+    who = require_actor(actor)
+    clean_purpose = require_choice(purpose, "purpose", BOOKING_PURPOSES)
+    hourly = require_money_cents(hourly_cents, "hourly_cents")
+    tax = require_int(tax_bp, "tax_bp", minimum=0, maximum=10000)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        arena = fetch_ref(conn, "arena", arena_ref)
+        if arena["status"] == "retired":
+            raise ConflictError("retired arena takes no rates", detail=str(arena["ref"]))
+        conn.execute(
+            "INSERT INTO arena_rates (arena_id, purpose, hourly_cents, tax_bp,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(arena_id, purpose) DO UPDATE SET"
+            " hourly_cents = excluded.hourly_cents, tax_bp = excluded.tax_bp,"
+            " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+            (arena["id"], clean_purpose, hourly, tax, stamp, who, stamp, who),
+        )
+        audit(conn, who, "arena.rate_set", str(arena["ref"]), {"purpose": clean_purpose}, stamp)
+        return rate_view(_rate_row(conn, int(str(arena["id"])), clean_purpose))
