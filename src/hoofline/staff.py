@@ -105,3 +105,46 @@ def list_staff(
     )
     count = total(store, f"staff{where}", tuple(params))
     return page_of([staff_view(row) for row in rows], count, page)
+
+
+def update_staff(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    name: str,
+    role: str,
+    hourly_cents: int,
+    max_hours_week_x100: int,
+) -> dict[str, object]:
+    """Replace editable fields; existing assignments keep snapshots."""
+    who = require_actor(actor)
+    clean = _validate(name, role, hourly_cents, max_hours_week_x100)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "staff", ref)
+        conn.execute(
+            "UPDATE staff SET name = ?, role = ?, hourly_cents = ?,"
+            " max_hours_week_x100 = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (*clean, stamp, who, row["id"]),
+        )
+        audit(conn, who, "staff.update", str(row["ref"]), {"role": clean[1]}, stamp)
+        updated = fetch_ref(conn, "staff", str(row["ref"]))
+    return staff_view(updated)
+
+
+def set_staff_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
+    """Move active <-> inactive; planned assignments are left as-is."""
+    who = require_actor(actor)
+    target = require_choice(status, "status", STAFF_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "staff", ref)
+        check_transition(STAFF_TRANSITIONS, "staff", str(row["status"]), target)
+        conn.execute(
+            "UPDATE staff SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"staff.{target}", str(row["ref"]), {}, stamp)
+        updated = fetch_ref(conn, "staff", str(row["ref"]))
+    return staff_view(updated)
