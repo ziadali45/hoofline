@@ -53,3 +53,46 @@ def _driver_id(conn: sqlite3.Connection, username: str | None,
             "driver must be staff with role manager or instructor", detail=cleaned
         )
     return int(row[0]), None
+
+
+def _usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    owner = fetch_ref(conn, "owner", ref)
+    if owner["status"] == "archived":
+        raise ConflictError("archived owner cannot book transport", detail=str(owner["ref"]))
+    return owner
+
+
+def _usable_horses(conn: sqlite3.Connection, refs: list[str]) -> list[dict[str, object]]:
+    if not refs:
+        raise ValidationError("booking needs at least one horse")
+    if len(set(refs)) != len(refs):
+        raise ValidationError("duplicate horse in booking", detail=", ".join(refs))
+    horses = []
+    for ref in refs:
+        horse = fetch_ref(conn, "horse", ref)
+        if horse["status"] in ("retired", "deceased", "expected"):
+            raise ConflictError(
+                f"{horse['status']} horse cannot travel", detail=str(horse["ref"])
+            )
+        horses.append(horse)
+    return horses
+
+
+def _usable_boxes(conn: sqlite3.Connection, refs: list[str]) -> list[dict[str, object]]:
+    if len(set(refs)) != len(refs):
+        raise ValidationError("duplicate hire box in booking", detail=", ".join(refs))
+    boxes = []
+    for ref in refs:
+        box = fetch_ref(conn, "hire box", ref)
+        if box["status"] != "available":
+            raise ConflictError("hire box is not available", detail=str(box["ref"]))
+        boxes.append(box)
+    return boxes
+
+
+def _window(starts_at: str, ends_at: str) -> tuple[str, str]:
+    starts = v.parse_iso_datetime(starts_at, "starts_at")
+    ends = v.parse_iso_datetime(ends_at, "ends_at")
+    if parse_stamp(ends, "ends_at") <= parse_stamp(starts, "starts_at"):
+        raise ValidationError("ends_at must be after starts_at", detail=f"{starts}..{ends}")
+    return starts, ends
