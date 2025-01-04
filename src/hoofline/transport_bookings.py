@@ -96,3 +96,46 @@ def _window(starts_at: str, ends_at: str) -> tuple[str, str]:
     if parse_stamp(ends, "ends_at") <= parse_stamp(starts, "starts_at"):
         raise ValidationError("ends_at must be after starts_at", detail=f"{starts}..{ends}")
     return starts, ends
+
+
+def book_transport(
+    store: Store,
+    *,
+    actor: str,
+    vehicle_ref: str,
+    owner_ref: str,
+    starts_at: str,
+    ends_at: str,
+    purpose: str,
+    horse_refs: list[str],
+    driver_username: str | None = None,
+    external_driver: str | None = None,
+    hire_box_refs: list[str] | None = None,
+) -> dict[str, object]:
+    """Create a ``requested`` booking; see module docstring for rules."""
+    who = v.require_actor(actor)
+    clean_purpose = v.require_choice(purpose, "purpose", PURPOSES)
+    starts, ends = _window(starts_at, ends_at)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        vehicle = fetch_ref(conn, "vehicle", vehicle_ref)
+        if vehicle["status"] != "active":
+            raise ConflictError("vehicle is not active", detail=str(vehicle["ref"]))
+        owner = _usable_owner(conn, owner_ref)
+        horses = _usable_horses(conn, horse_refs)
+        boxes = _usable_boxes(conn, hire_box_refs or [])
+        driver_id, external = _driver_id(conn, driver_username, external_driver)
+        capacity = int(str(vehicle["capacity_horses"])) + sum(
+            int(str(box["capacity_horses"])) for box in boxes
+        )
+        if len(horses) > capacity:
+            raise ConflictError(
+                "horses exceed vehicle plus hire box capacity",
+                detail=f"{len(horses)} horses, capacity {capacity}",
+            )
+        check_vehicle_free(conn, int(str(vehicle["id"])), starts, ends)
+        for horse in horses:
+            check_horse_free(conn, int(str(horse["id"])), starts, ends)
+        for box in boxes:
+            check_hire_box_free(conn, int(str(box["id"])), starts, ends)
+        ref = new_reference("TRN")
