@@ -57,3 +57,46 @@ _SELECT = (
     " JOIN owners o ON o.id = b.owner_id"
     " LEFT JOIN booking_series s ON s.id = b.series_id"
 )
+
+
+def booking_view(row: dict[str, object]) -> dict[str, object]:
+    fee, tax = int(str(row["fee_cents"])), int(str(row["tax_cents"]))
+    riders, capacity = int(str(row["riders_count"])), int(str(row["arena_capacity"]))
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "arena_ref": str(row["arena_ref"]),
+        "arena_name": str(row["arena_name"]),
+        "owner_ref": str(row["owner_ref"]),
+        "series_ref": row["series_ref"],
+        "starts_at": str(row["starts_at"]),
+        "ends_at": str(row["ends_at"]),
+        "duration_min": int(str(row["duration_min"])),
+        "purpose": str(row["purpose"]),
+        "riders_count": riders,
+        "capacity_horses": capacity,
+        "capacity_warning": riders > capacity,
+        "status": str(row["status"]),
+        "hourly_cents": int(str(row["hourly_cents"])),
+        "fee_cents": fee,
+        "tax_bp": int(str(row["tax_bp"])),
+        "tax_cents": tax,
+        "total_cents": fee + tax,
+        "hold_expires_at": row["hold_expires_at"],
+        "cancel_reason": row["cancel_reason"],
+        "notes": row["notes"],
+        **meta(row),
+    }
+
+
+def booking_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "booking ref", max_length=20)
+    row = conn.execute(_SELECT + " WHERE b.ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("booking not found", detail=cleaned)
+    return dict(row)
+
+
+def get_booking(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return booking_view(booking_row(conn, ref))
