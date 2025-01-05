@@ -139,3 +139,38 @@ def book_transport(
         for box in boxes:
             check_hire_box_free(conn, int(str(box["id"])), starts, ends)
         ref = new_reference("TRN")
+        conn.execute(
+            "INSERT INTO transport_bookings (ref, vehicle_id, owner_id, driver_user_id,"
+            " external_driver, starts_at, ends_at, purpose, status, base_cents,"
+            " per_km_cents, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?)",
+            (ref, vehicle["id"], owner["id"], driver_id, external, starts, ends,
+             clean_purpose, vehicle["base_cents"], vehicle["per_km_cents"],
+             stamp, who, stamp, who),
+        )
+        booking_id = int(conn.execute(
+            "SELECT id FROM transport_bookings WHERE ref = ?", (ref,)
+        ).fetchone()[0])
+        for horse in horses:
+            conn.execute(
+                "INSERT INTO booking_horses (booking_id, horse_id, added_at, added_by)"
+                " VALUES (?, ?, ?, ?)",
+                (booking_id, horse["id"], stamp, who),
+            )
+        for box in boxes:
+            conn.execute(
+                "INSERT INTO transport_booking_boxes"
+                " (booking_id, hire_box_id, daily_cents, added_at, added_by)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (booking_id, box["id"], box["daily_cents"], stamp, who),
+            )
+        audit(conn, who, "transport.book", ref,
+              {"vehicle": str(vehicle["ref"]), "horses": len(horses),
+               "hire_boxes": len(boxes), "purpose": clean_purpose}, stamp)
+        row = fetch_ref(conn, "transport booking", ref)
+        return booking_view(conn, row)
+
+
+def get_booking(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return booking_view(conn, fetch_ref(conn, "transport booking", ref))
