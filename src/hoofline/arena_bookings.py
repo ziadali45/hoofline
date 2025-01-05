@@ -100,3 +100,59 @@ def booking_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 def get_booking(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return booking_view(booking_row(conn, ref))
+
+
+def insert_booking(
+    conn: sqlite3.Connection,
+    *,
+    arena: dict[str, object],
+    owner: dict[str, object],
+    series_id: int | None,
+    starts: str,
+    ends: str,
+    minutes: int,
+    purpose: str,
+    riders: int,
+    status: str,
+    rate: dict[str, object],
+    notes: str | None,
+    stamp_now: str,
+    who: str,
+) -> str:
+    """Insert one booking with fee/tax snapshots; caller checked overlap."""
+    hourly, tax_bp = int(str(rate["hourly_cents"])), int(str(rate["tax_bp"]))
+    fee = fee_cents(hourly, minutes)
+    hold = None
+    if status == "held":
+        hold = format_stamp(parse_stamp(stamp_now, "at") + timedelta(hours=HOLD_HOURS))
+    ref = new_reference("ABK")
+    conn.execute(
+        "INSERT INTO arena_bookings (ref, arena_id, owner_id, series_id, starts_at,"
+        " ends_at, duration_min, purpose, riders_count, status, hourly_cents,"
+        " fee_cents, tax_bp, tax_cents, hold_expires_at, notes, created_at,"
+        " created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            ref,
+            arena["id"],
+            owner["id"],
+            series_id,
+            starts,
+            ends,
+            minutes,
+            purpose,
+            riders,
+            status,
+            hourly,
+            fee,
+            tax_bp,
+            tax_cents(fee, tax_bp),
+            hold,
+            notes,
+            stamp_now,
+            who,
+            stamp_now,
+            who,
+        ),
+    )
+    return ref
