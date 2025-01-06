@@ -174,3 +174,37 @@ def book_transport(
 def get_booking(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return booking_view(conn, fetch_ref(conn, "transport booking", ref))
+
+
+_SORTS = {"ref": "b.ref", "starts_at": "b.starts_at", "ends_at": "b.ends_at",
+          "status": "b.status", "purpose": "b.purpose"}
+
+
+def list_bookings(
+    store: Store, *, page: Page, sort: str = "starts_at",
+    status: str | None = None, vehicle_ref: str | None = None,
+    owner_ref: str | None = None,
+) -> dict[str, object]:
+    """Paged bookings; exact status/vehicle/owner filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("b.status = ?")
+        params.append(v.require_choice(status, "status", BOOKING_STATUSES))
+    if vehicle_ref is not None:
+        clauses.append("veh.ref = ?")
+        params.append(v.require_text(vehicle_ref, "vehicle ref", max_length=20))
+    if owner_ref is not None:
+        clauses.append("own.ref = ?")
+        params.append(v.require_text(owner_ref, "owner ref", max_length=20))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = (
+        "transport_bookings b JOIN vehicles veh ON veh.id = b.vehicle_id"
+        f" JOIN owners own ON own.id = b.owner_id{where}"
+    )
+    rows = paged(store, select="SELECT b.*", from_where=from_where,
+                 params=tuple(params), order="b.id", page=page, sort=sort, sorts=_SORTS)
+    count = total(store, from_where, tuple(params))
+    with store.transaction() as conn:
+        items = [booking_view(conn, row) for row in rows]
+    return page_of(items, count, page)
