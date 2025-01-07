@@ -156,3 +156,52 @@ def insert_booking(
         ),
     )
     return ref
+
+
+def book_arena(
+    store: Store,
+    *,
+    actor: str,
+    arena_ref: str,
+    owner_ref: str,
+    starts_at: str,
+    ends_at: str,
+    purpose: str,
+    riders_count: int,
+    confirm: bool = False,
+    notes: str | None = None,
+    at: str | None = None,
+) -> dict[str, object]:
+    """Hold (default) or confirm one arena booking atomically."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    starts, ends, minutes = clean_interval(starts_at, ends_at)
+    clean_purpose = require_choice(purpose, "purpose", BOOKING_PURPOSES)
+    riders = require_int(riders_count, "riders_count", minimum=1, maximum=MAX_RIDERS)
+    if not isinstance(confirm, bool):
+        raise ValidationError("confirm must be true or false", detail=repr(confirm))
+    clean_notes = optional_text(notes, "notes")
+    with store.transaction() as conn:
+        arena = active_arena(conn, arena_ref)
+        owner = usable_owner(conn, owner_ref)
+        check_capacity(arena, clean_purpose, riders)
+        rate = fetch_rate(conn, int(str(arena["id"])), clean_purpose)
+        check_arena_free(conn, int(str(arena["id"])), starts, ends)
+        status = "confirmed" if confirm else "held"
+        ref = insert_booking(
+            conn,
+            arena=arena,
+            owner=owner,
+            series_id=None,
+            starts=starts,
+            ends=ends,
+            minutes=minutes,
+            purpose=clean_purpose,
+            riders=riders,
+            status=status,
+            rate=rate,
+            notes=clean_notes,
+            stamp_now=stamp_now,
+            who=who,
+        )
+        audit(conn, who, f"arena_booking.{status}", ref, {"purpose": clean_purpose}, stamp_now)
+        return booking_view(booking_row(conn, ref))
