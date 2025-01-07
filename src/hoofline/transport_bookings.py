@@ -208,3 +208,56 @@ def list_bookings(
     with store.transaction() as conn:
         items = [booking_view(conn, row) for row in rows]
     return page_of(items, count, page)
+
+
+def _editable(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    row = fetch_ref(conn, "transport booking", ref)
+    if row["status"] not in ("requested", "confirmed"):
+        raise ConflictError(
+            f"booking in {row['status']} cannot change horses or boxes",
+            detail=str(row["ref"]),
+        )
+    return row
+
+
+def _capacity(conn: sqlite3.Connection, booking: dict[str, object]) -> int:
+    vehicle = conn.execute(
+        "SELECT capacity_horses FROM vehicles WHERE id = ?", (booking["vehicle_id"],)
+    ).fetchone()
+    boxes = conn.execute(
+        "SELECT COALESCE(SUM(hb.capacity_horses), 0) FROM transport_booking_boxes x"
+        " JOIN hire_boxes hb ON hb.id = x.hire_box_id WHERE x.booking_id = ?",
+        (booking["id"],),
+    ).fetchone()
+    return int(vehicle[0]) + int(boxes[0])
+
+
+def add_booking_horse(
+    store: Store, *, actor: str, ref: str, horse_ref: str
+) -> dict[str, object]:
+    """Add one horse to a requested/confirmed booking, capacity-checked."""
+    who = v.require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        booking = _editable(conn, ref)
+        horse = _usable_horses(conn, [horse_ref])[0]
+        present = conn.execute(
+            "SELECT COUNT(*) FROM booking_horses WHERE booking_id = ?", (booking["id"],)
+        ).fetchone()[0]
+        if int(present) + 1 > _capacity(conn, booking):
+            raise ConflictError("horses exceed vehicle plus hire box capacity",
+                                detail=str(booking["ref"]))
+        check_horse_free(conn, int(str(horse["id"])), str(booking["starts_at"]),
+                         str(booking["ends_at"]),
+                         exclude_booking_id=int(str(booking["id"])))
+        try:
+            conn.execute(
+                "INSERT INTO booking_horses (booking_id, horse_id, added_at, added_by)"
+                " VALUES (?, ?, ?, ?)",
+                (booking["id"], horse["id"], stamp, who),
+            )
+        except sqlite3.IntegrityError:
+            raise ConflictError("horse already on booking", detail=str(horse["ref"])) from None
+        audit(conn, who, "transport.add_horse", str(booking["ref"]),
+              {"horse": str(horse["ref"])}, stamp)
+        return booking_view(conn, fetch_ref(conn, "transport booking", ref))
