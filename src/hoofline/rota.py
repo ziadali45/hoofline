@@ -1,0 +1,48 @@
+"""Staff rotas: public facade over the rota modules.
+
+Implementation lives in :mod:`hoofline.staff`, :mod:`hoofline.shifts`,
+:mod:`hoofline.rota_assignments`, :mod:`hoofline.time_entries`,
+:mod:`hoofline.leave`, and :mod:`hoofline.rota_report`; shared
+helpers and state machines are in :mod:`hoofline.rota_common`.
+See ``docs/staff-rotas.md``.
+"""
+
+from __future__ import annotations
+
+from hoofline.rota_common import (
+    ASSIGNMENT_STATUSES,
+    ASSIGNMENT_TRANSITIONS,
+    ENTRY_STATUSES,
+    LEAVE_KINDS,
+    LEAVE_STATUSES,
+    LEAVE_TRANSITIONS,
+    REST_MINUTES,
+    STAFF_ROLES,
+    STAFF_STATUSES,
+    STAFF_TRANSITIONS,
+)
+from hoofline.staff import (
+    add_staff,
+    get_staff,
+    list_staff,
+    set_staff_status,
+    update_staff,
+)
+
+__all__ = [
+    "ASSIGNMENT_STATUSES",
+    "ASSIGNMENT_TRANSITIONS",
+    "ENTRY_STATUSES",
+    "LEAVE_KINDS",
+    "LEAVE_STATUSES",
+    "LEAVE_TRANSITIONS",
+    "REST_MINUTES",
+    "STAFF_ROLES",
+    "STAFF_STATUSES",
+    "STAFF_TRANSITIONS",
+    "add_staff",
+    "get_staff",
+    "list_staff",
+    "set_staff_status",
+    "update_staff",
+]
