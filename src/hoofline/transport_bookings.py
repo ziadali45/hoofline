@@ -261,3 +261,35 @@ def add_booking_horse(
         audit(conn, who, "transport.add_horse", str(booking["ref"]),
               {"horse": str(horse["ref"])}, stamp)
         return booking_view(conn, fetch_ref(conn, "transport booking", ref))
+
+
+def add_booking_box(
+    store: Store, *, actor: str, ref: str, hire_box_ref: str
+) -> dict[str, object]:
+    """Attach one hire box to a requested/confirmed booking.
+
+    The box's daily rate snapshots onto the booking-box row, its
+    capacity joins the booking's effective capacity, and its own
+    half-open overlap is re-checked inside the transaction.
+    """
+    who = v.require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        booking = _editable(conn, ref)
+        box = _usable_boxes(conn, [hire_box_ref])[0]
+        check_hire_box_free(conn, int(str(box["id"])), str(booking["starts_at"]),
+                            str(booking["ends_at"]),
+                            exclude_booking_id=int(str(booking["id"])))
+        try:
+            conn.execute(
+                "INSERT INTO transport_booking_boxes"
+                " (booking_id, hire_box_id, daily_cents, added_at, added_by)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (booking["id"], box["id"], box["daily_cents"], stamp, who),
+            )
+        except sqlite3.IntegrityError:
+            raise ConflictError("hire box already on booking",
+                                detail=str(box["ref"])) from None
+        audit(conn, who, "transport.add_box", str(booking["ref"]),
+              {"hire_box": str(box["ref"])}, stamp)
+        return booking_view(conn, fetch_ref(conn, "transport booking", ref))
