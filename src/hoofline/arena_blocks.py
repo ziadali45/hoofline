@@ -39,3 +39,33 @@ _SELECT = (
     "SELECT b.*, a.ref AS arena_ref, a.name AS arena_name"
     " FROM arena_blocks b JOIN arenas a ON a.id = b.arena_id"
 )
+
+
+def block_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "arena_ref": str(row["arena_ref"]),
+        "arena_name": str(row["arena_name"]),
+        "starts_at": str(row["starts_at"]),
+        "ends_at": str(row["ends_at"]),
+        "duration_min": int(str(row["duration_min"])),
+        "kind": str(row["kind"]),
+        "reason": str(row["reason"]),
+        "status": str(row["status"]),
+        "cancel_reason": row["cancel_reason"],
+        **meta(row),
+    }
+
+
+def block_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "block ref", max_length=20)
+    row = conn.execute(_SELECT + " WHERE b.ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("block not found", detail=cleaned)
+    return dict(row)
+
+
+def get_block(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return block_view(block_row(conn, ref))
