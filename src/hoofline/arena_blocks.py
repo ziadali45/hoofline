@@ -113,3 +113,28 @@ def add_block(
         )
         audit(conn, who, "arena_block.add", ref, {"kind": clean_kind}, stamp_now)
         return block_view(block_row(conn, ref))
+
+
+def cancel_block(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    at: str | None = None,
+    reason: str | None = None,
+) -> dict[str, object]:
+    """Cancel an active block, freeing its interval."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    clean_reason = optional_text(reason, "reason")
+    with store.transaction() as conn:
+        row = block_row(conn, ref)
+        check_transition(BLOCK_TRANSITIONS, "block", str(row["status"]), "cancelled")
+        conn.execute(
+            "UPDATE arena_blocks SET status = 'cancelled', cancel_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_reason, stamp_now, who, row["id"]),
+        )
+        audit(
+            conn, who, "arena_block.cancelled", str(row["ref"]), {"reason": clean_reason}, stamp_now
+        )
+        return block_view(block_row(conn, str(row["ref"])))
