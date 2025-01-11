@@ -69,3 +69,47 @@ def block_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 def get_block(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return block_view(block_row(conn, ref))
+
+
+def add_block(
+    store: Store,
+    *,
+    actor: str,
+    arena_ref: str,
+    starts_at: str,
+    ends_at: str,
+    kind: str,
+    reason: str,
+    at: str | None = None,
+) -> dict[str, object]:
+    """Block an arena interval; overlap with live use conflicts."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    starts, ends, minutes = clean_interval(starts_at, ends_at, max_minutes=MAX_BLOCK_MIN)
+    clean_kind = require_choice(kind, "kind", BLOCK_KINDS)
+    clean_reason = require_text(reason, "reason")
+    with store.transaction() as conn:
+        arena = fetch_ref(conn, "arena", arena_ref)
+        if arena["status"] == "retired":
+            raise ConflictError("retired arena takes no blocks", detail=str(arena["ref"]))
+        check_arena_free(conn, int(str(arena["id"])), starts, ends)
+        ref = new_reference("BLK")
+        conn.execute(
+            "INSERT INTO arena_blocks (ref, arena_id, starts_at, ends_at, duration_min,"
+            " kind, reason, status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+            (
+                ref,
+                arena["id"],
+                starts,
+                ends,
+                minutes,
+                clean_kind,
+                clean_reason,
+                stamp_now,
+                who,
+                stamp_now,
+                who,
+            ),
+        )
+        audit(conn, who, "arena_block.add", ref, {"kind": clean_kind}, stamp_now)
+        return block_view(block_row(conn, ref))
