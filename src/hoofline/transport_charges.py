@@ -98,3 +98,59 @@ def stored_charges(conn: sqlite3.Connection, booking_id: int) -> list[dict[str, 
         (booking_id,),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+def finalize_charges(
+    conn: sqlite3.Connection,
+    booking: dict[str, object],
+    *,
+    actor: str,
+    stamp: str,
+    code: str,
+    bp: int | None,
+) -> int:
+    """Write final per-owner rows in the caller's transaction.
+
+    ``share`` finalizes the full total; fee codes finalize the bp
+    share. Stored rows are immutable: finalizing twice conflicts.
+    """
+    existing = stored_charges(conn, int(str(booking["id"])))
+    if existing:
+        raise ConflictError("charges already finalized", detail=str(booking["ref"]))
+    total = charge_components(conn, booking)["total_cents"]
+    amount = total if bp is None else bp_share_cents(total, bp)
+    owners = split_owners(conn, booking)
+    by_ref = {str(owner["ref"]): owner for owner in owners}
+    for ref, cents in split_cents(amount, list(by_ref)):
+        conn.execute(
+            "INSERT INTO transport_charges (booking_id, owner_id, code, amount_cents, bp,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (booking["id"], by_ref[ref]["id"], code, cents, bp,
+             stamp, actor, stamp, actor),
+        )
+    audit(conn, actor, f"transport.charge.{code}", str(booking["ref"]),
+          {"amount_cents": amount, "bp": bp, "owners": len(owners)}, stamp)
+    return amount
+
+
+def show_charge(store: Store, ref: str) -> dict[str, object]:
+    """Charge breakdown: preview before terminal, stored rows after."""
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        components = charge_components(conn, booking)
+        stored = stored_charges(conn, int(str(booking["id"])))
+        if stored:
+            shares = [{"owner_ref": str(row["owner_ref"]),
+                       "owner_name": str(row["owner_name"]),
+                       "amount_cents": int(str(row["amount_cents"]))} for row in stored]
+            code, bp, finalized = str(stored[0]["code"]), stored[0]["bp"], True
+            amount = sum(int(str(row["amount_cents"])) for row in stored)
+        else:
+            shares = preview_shares(conn, booking, components["total_cents"])
+            code, amount, bp, finalized = "share", components["total_cents"], None, False
+    return {
+        "booking_ref": str(booking["ref"]), "status": str(booking["status"]),
+        **components, "code": code, "bp": bp, "amount_cents": amount,
+        "finalized": finalized, "shares": shares,
+    }
