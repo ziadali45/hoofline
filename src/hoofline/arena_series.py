@@ -56,3 +56,42 @@ _SELECT = (
     " JOIN owners o ON o.id = s.owner_id"
 )
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def series_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
+    counts = conn.execute(
+        "SELECT status, COUNT(*) FROM arena_bookings WHERE series_id = ? GROUP BY status",
+        (row["id"],),
+    ).fetchall()
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "arena_ref": str(row["arena_ref"]),
+        "arena_name": str(row["arena_name"]),
+        "owner_ref": str(row["owner_ref"]),
+        "purpose": str(row["purpose"]),
+        "weekday": int(str(row["weekday"])),
+        "start_time": str(row["start_time"]),
+        "duration_min": int(str(row["duration_min"])),
+        "from_date": str(row["from_date"]),
+        "to_date": str(row["to_date"]),
+        "riders_count": int(str(row["riders_count"])),
+        "status": str(row["status"]),
+        "bookings_by_status": {str(r[0]): int(r[1]) for r in counts},
+        "cancel_reason": row["cancel_reason"],
+        "notes": row["notes"],
+        **meta(row),
+    }
+
+
+def series_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "series ref", max_length=20)
+    row = conn.execute(_SELECT + " WHERE s.ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("series not found", detail=cleaned)
+    return dict(row)
+
+
+def get_series(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return series_view(conn, series_row(conn, ref))
