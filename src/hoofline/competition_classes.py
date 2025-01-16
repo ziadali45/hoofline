@@ -117,3 +117,54 @@ def get_class(store: Store, *, competition_ref: str, code: str) -> dict[str, obj
         row = fetch_class(conn, competition, code)
     rows = store.query(f"{_CLASS_SELECT} WHERE c.id = ?", (row["id"],))
     return class_view(rows[0])
+
+
+def _update_class(
+    store: Store, *, actor: str, competition_ref: str, code: str, column: str, value: int
+) -> dict[str, object]:
+    """The one class-update path; ``column`` is a fixed internal name."""
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        competition = fetch_ref(conn, "competition", competition_ref)
+        require_classes_editable(competition)
+        row = fetch_class(conn, competition, code)
+        if column == "max_entries":
+            live = conn.execute(
+                "SELECT COUNT(*) FROM competition_entries"
+                " WHERE class_id = ? AND status != 'withdrawn'",
+                (row["id"],),
+            ).fetchone()
+            if live is not None and value < int(live[0]):
+                raise ConflictError(
+                    "capacity is below live entries", detail=f"{value} < {int(live[0])}"
+                )
+        conn.execute(
+            f"UPDATE competition_classes SET {column} = ?, updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (value, stamp, who, row["id"]),
+        )
+        detail = {"code": str(row["code"]), column: value}
+        audit(conn, who, f"competition.class_{column}", str(competition["ref"]), detail, stamp)
+    return get_class(store, competition_ref=competition_ref, code=code)
+
+
+def set_class_fee(
+    store: Store, *, actor: str, competition_ref: str, code: str, entry_fee_cents: int
+) -> dict[str, object]:
+    """Reprice a class; entered fee snapshots do not follow."""
+    fee = require_money_cents(entry_fee_cents, "entry_fee_cents")
+    return _update_class(
+        store, actor=actor, competition_ref=competition_ref, code=code,
+        column="entry_fee_cents", value=fee,
+    )
+
+
+def set_class_capacity(
+    store: Store, *, actor: str, competition_ref: str, code: str, max_entries: int
+) -> dict[str, object]:
+    cap = require_int(max_entries, "max_entries", minimum=1, maximum=MAX_ENTRIES_LIMIT)
+    return _update_class(
+        store, actor=actor, competition_ref=competition_ref, code=code,
+        column="max_entries", value=cap,
+    )
