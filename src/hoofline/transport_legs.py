@@ -56,3 +56,53 @@ def add_leg(
         raise ValidationError("arrive_at must be after depart_at",
                               detail=f"{depart}..{arrive}")
     stamp = utc_now_iso()
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        if booking["status"] not in ("requested", "confirmed"):
+            raise ConflictError(
+                f"booking in {booking['status']} cannot take legs",
+                detail=str(booking["ref"]),
+            )
+        if depart < str(booking["starts_at"]) or arrive > str(booking["ends_at"]):
+            raise ValidationError(
+                "leg must sit inside the booking window",
+                detail=f"{booking['starts_at']}..{booking['ends_at']}",
+            )
+        previous = conn.execute(
+            "SELECT seq, arrive_at FROM journey_legs WHERE booking_id = ?"
+            " ORDER BY seq DESC LIMIT 1",
+            (booking["id"],),
+        ).fetchone()
+        if previous is not None and depart < str(previous[1]):
+            raise ConflictError(
+                "leg departs before previous leg arrives", detail=str(previous[1])
+            )
+        seq = int(previous[0]) + 1 if previous is not None else 1
+        conn.execute(
+            "INSERT INTO journey_legs (booking_id, seq, from_place, to_place,"
+            " distance_km_x10, depart_at, arrive_at,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (booking["id"], seq, origin, destination, distance, depart, arrive,
+             stamp, who, stamp, who),
+        )
+        audit(conn, who, "transport.add_leg", str(booking["ref"]),
+              {"seq": seq, "distance_km_x10": distance}, stamp)
+        legs = list_legs(conn, int(str(booking["id"])))
+    return {
+        "booking_ref": str(booking["ref"]),
+        "legs": legs,
+        "total_km_x10": sum(int(str(leg["distance_km_x10"])) for leg in legs),
+    }
+
+
+def booking_legs(store: Store, ref: str) -> dict[str, object]:
+    """All legs of one booking with the summed distance."""
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        legs = list_legs(conn, int(str(booking["id"])))
+    return {
+        "booking_ref": str(booking["ref"]),
+        "legs": legs,
+        "total_km_x10": sum(int(str(leg["distance_km_x10"])) for leg in legs),
+    }
