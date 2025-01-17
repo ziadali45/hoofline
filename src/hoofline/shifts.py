@@ -9,7 +9,7 @@ midnight under an explicit flag. See ``docs/staff-rotas.md``.
 
 from __future__ import annotations
 
-from hoofline.errors import ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, page_of, utc_now_iso
 from hoofline.rota_common import (
     MAX_BREAK_MINUTES,
@@ -62,7 +62,9 @@ def define_shift(
 ) -> dict[str, object]:
     """Create or redefine a shift by code, validating the window."""
     who = require_actor(actor)
-    clean_code, values, minutes = _validate(code, name, starts_time, ends_time, break_min, overnight)
+    clean_code, values, minutes = _validate(
+        code, name, starts_time, ends_time, break_min, overnight
+    )
     stamp = utc_now_iso()
     with store.transaction() as conn:
         existing = conn.execute("SELECT id FROM shifts WHERE code = ?", (clean_code,)).fetchone()
@@ -125,8 +127,6 @@ def set_shift_status(store: Store, *, actor: str, code: str, status: str) -> dic
     with store.transaction() as conn:
         row = fetch_shift(conn, code)
         if str(row["status"]) == target:
-            from hoofline.errors import ConflictError
-
             raise ConflictError(f"shift is already {target}", detail=str(row["code"]))
         conn.execute(
             "UPDATE shifts SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
