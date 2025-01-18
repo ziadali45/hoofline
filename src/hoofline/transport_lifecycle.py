@@ -1,0 +1,57 @@
+"""Transport booking lifecycle: confirm, start, complete, cancel.
+
+State machine: ``requested -> confirmed -> in_transit -> completed``,
+``requested|confirmed -> cancelled``, ``confirmed -> no_show``.
+Any other pair is a ConflictError naming from/to states. Completion
+finalizes the full charge as per-owner ``share`` rows. Cancellation
+at least 48h before start is free; inside 48h the fee is 5000 bp
+(50%) of the total; no-show is 10000 bp (100%). The bp used is
+stored on the booking and on each fee row, so reprints never drift.
+Cancelled/no-show bookings free vehicle, horses, and hire boxes.
+"""
+
+from __future__ import annotations
+
+from hoofline import validation as v
+from hoofline.errors import ValidationError
+from hoofline.store import Store
+from hoofline.transport_charges import finalize_charges
+from hoofline.transport_common import (
+    BOOKING_TRANSITIONS,
+    NO_SHOW_BP,
+    audit,
+    booking_view,
+    cancellation_bp,
+    check_transition,
+    fetch_ref,
+    stamp,
+)
+
+
+def _move(store: Store, *, actor: str, ref: str, target: str,
+          at: str | None) -> dict[str, object]:
+    who = v.require_actor(actor)
+    moment = stamp(at)
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        check_transition(BOOKING_TRANSITIONS, "transport booking",
+                         str(booking["status"]), target)
+        conn.execute(
+            "UPDATE transport_bookings SET status = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?",
+            (target, moment, who, booking["id"]),
+        )
+        audit(conn, who, f"transport.{target}", str(booking["ref"]), {}, moment)
+        return booking_view(conn, fetch_ref(conn, "transport booking", ref))
+
+
+def confirm_booking(store: Store, *, actor: str, ref: str,
+                    at: str | None = None) -> dict[str, object]:
+    """``requested -> confirmed``: the yard commits vehicle and driver."""
+    return _move(store, actor=actor, ref=ref, target="confirmed", at=at)
+
+
+def start_booking(store: Store, *, actor: str, ref: str,
+                  at: str | None = None) -> dict[str, object]:
+    """``confirmed -> in_transit``: horses loaded, route freezes."""
+    return _move(store, actor=actor, ref=ref, target="in_transit", at=at)
