@@ -55,3 +55,55 @@ def start_booking(store: Store, *, actor: str, ref: str,
                   at: str | None = None) -> dict[str, object]:
     """``confirmed -> in_transit``: horses loaded, route freezes."""
     return _move(store, actor=actor, ref=ref, target="in_transit", at=at)
+
+
+def complete_booking(store: Store, *, actor: str, ref: str,
+                     at: str | None = None) -> dict[str, object]:
+    """``in_transit -> completed``; finalizes the full charge split."""
+    who = v.require_actor(actor)
+    moment = stamp(at)
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        check_transition(BOOKING_TRANSITIONS, "transport booking",
+                         str(booking["status"]), "completed")
+        amount = finalize_charges(conn, booking, actor=who, stamp=moment,
+                                  code="share", bp=None)
+        conn.execute(
+            "UPDATE transport_bookings SET status = 'completed',"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (moment, who, booking["id"]),
+        )
+        audit(conn, who, "transport.completed", str(booking["ref"]),
+              {"amount_cents": amount}, moment)
+        view = booking_view(conn, fetch_ref(conn, "transport booking", ref))
+    view["amount_cents"] = amount
+    return view
+
+
+def _end_with_fee(store: Store, *, actor: str, ref: str, target: str,
+                  at: str | None, reason: str | None) -> dict[str, object]:
+    who = v.require_actor(actor)
+    moment = stamp(at)
+    clean_reason = v.optional_text(reason, "reason")
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        check_transition(BOOKING_TRANSITIONS, "transport booking",
+                         str(booking["status"]), target)
+        if target == "no_show":
+            bp, code = NO_SHOW_BP, "no_show_fee"
+        else:
+            bp = cancellation_bp(str(booking["starts_at"]), moment)
+            code = "cancellation_fee"
+        amount = finalize_charges(conn, booking, actor=who, stamp=moment,
+                                  code=code, bp=bp)
+        conn.execute(
+            "UPDATE transport_bookings SET status = ?, cancel_reason = ?,"
+            " cancelled_at = ?, fee_bp = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?",
+            (target, clean_reason, moment, bp, moment, who, booking["id"]),
+        )
+        audit(conn, who, f"transport.{target}", str(booking["ref"]),
+              {"fee_bp": bp, "amount_cents": amount, "reason": clean_reason}, moment)
+        view = booking_view(conn, fetch_ref(conn, "transport booking", ref))
+    view["fee_cents"] = amount
+    return view
