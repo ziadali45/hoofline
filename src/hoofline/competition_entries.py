@@ -42,3 +42,37 @@ def _check_vaccination(conn: sqlite3.Connection, horse: dict[str, object], start
             "vaccination not current on competition start",
             detail=f"next due {row[1]} < {starts_on}",
         )
+
+
+def _check_window(competition: dict[str, object], today: str) -> None:
+    if competition["status"] != "open":
+        raise ConflictError("competition is not open for entries", detail=str(competition["status"]))
+    if today > str(competition["entries_close_on"]):
+        raise ConflictError(
+            "entries have closed",
+            detail=f"today {today} > close {competition['entries_close_on']}",
+        )
+
+
+def _check_capacity(conn: sqlite3.Connection, klass: dict[str, object]) -> None:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM competition_entries WHERE class_id = ? AND status != 'withdrawn'",
+        (klass["id"],),
+    ).fetchone()
+    live = int(row[0]) if row else 0
+    if live >= int(str(klass["max_entries"])):
+        raise ConflictError(
+            "class is full", detail=f"{live} live entries, cap {klass['max_entries']}"
+        )
+
+
+def _check_not_entered(
+    conn: sqlite3.Connection, klass: dict[str, object], horse: dict[str, object]
+) -> None:
+    row = conn.execute(
+        "SELECT ref FROM competition_entries"
+        " WHERE class_id = ? AND horse_id = ? AND status != 'withdrawn'",
+        (klass["id"], horse["id"]),
+    ).fetchone()
+    if row is not None:
+        raise ConflictError("horse already entered in this class", detail=str(row[0]))
