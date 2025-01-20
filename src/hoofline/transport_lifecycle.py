@@ -107,3 +107,46 @@ def _end_with_fee(store: Store, *, actor: str, ref: str, target: str,
         view = booking_view(conn, fetch_ref(conn, "transport booking", ref))
     view["fee_cents"] = amount
     return view
+
+
+def cancel_booking(store: Store, *, actor: str, ref: str,
+                   at: str | None = None, reason: str | None = None) -> dict[str, object]:
+    """``requested|confirmed -> cancelled`` with the 48h fee rule.
+
+    Exactly 48h before start still counts as free; one second
+    inside the window charges 5000 bp of the total charge.
+    """
+    return _end_with_fee(store, actor=actor, ref=ref, target="cancelled",
+                         at=at, reason=reason)
+
+
+def no_show_booking(store: Store, *, actor: str, ref: str,
+                    at: str | None = None, reason: str | None = None) -> dict[str, object]:
+    """``confirmed -> no_show``; the full charge (10000 bp) is due."""
+    return _end_with_fee(store, actor=actor, ref=ref, target="no_show",
+                         at=at, reason=reason)
+
+
+def note_booking(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    """Record why a booking ended, without changing its state.
+
+    Only cancelled/no-show bookings take an end note; the reason is
+    required text, never blanked silently.
+    """
+    who = v.require_actor(actor)
+    clean = v.require_text(reason, "reason")
+    moment = stamp(None)
+    with store.transaction() as conn:
+        booking = fetch_ref(conn, "transport booking", ref)
+        if booking["status"] not in ("cancelled", "no_show"):
+            raise ValidationError(
+                "only cancelled or no-show bookings take an end note",
+                detail=str(booking["status"]),
+            )
+        conn.execute(
+            "UPDATE transport_bookings SET cancel_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean, moment, who, booking["id"]),
+        )
+        audit(conn, who, "transport.note", str(booking["ref"]), {"reason": clean}, moment)
+        return booking_view(conn, fetch_ref(conn, "transport booking", ref))
