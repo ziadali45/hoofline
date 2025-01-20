@@ -176,3 +176,95 @@ def _materialize(
             )
         )
     return created, skipped
+
+
+def create_series(
+    store: Store,
+    *,
+    actor: str,
+    arena_ref: str,
+    owner_ref: str,
+    purpose: str,
+    weekday: int,
+    start_time: str,
+    duration_min: int,
+    from_date: str,
+    to_date: str,
+    riders_count: int,
+    skip_conflicts: bool = False,
+    notes: str | None = None,
+    at: str | None = None,
+) -> dict[str, object]:
+    """Create a series and its confirmed bookings in one transaction."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    clean_purpose = require_choice(purpose, "purpose", BOOKING_PURPOSES)
+    clean_weekday = require_int(weekday, "weekday", minimum=0, maximum=6)
+    clean_time = clean_start_time(start_time)
+    duration = require_int(
+        duration_min, "duration_min", minimum=MIN_DURATION_MIN, maximum=MAX_DURATION_MIN
+    )
+    riders = require_int(riders_count, "riders_count", minimum=1, maximum=MAX_RIDERS)
+    if not isinstance(skip_conflicts, bool):
+        raise ValidationError("skip_conflicts must be true or false", detail=repr(skip_conflicts))
+    clean_notes = optional_text(notes, "notes")
+    clean_from = parse_iso_date(from_date, "from_date")
+    clean_to = parse_iso_date(to_date, "to_date")
+    dates = occurrence_dates(clean_weekday, clean_from, clean_to)
+    with store.transaction() as conn:
+        arena = active_arena(conn, arena_ref)
+        owner = usable_owner(conn, owner_ref)
+        check_capacity(arena, clean_purpose, riders)
+        rate = fetch_rate(conn, int(str(arena["id"])), clean_purpose)
+        ref = new_reference("SER")
+        cur = conn.execute(
+            "INSERT INTO booking_series (ref, arena_id, owner_id, purpose, weekday,"
+            " start_time, duration_min, from_date, to_date, riders_count, status,"
+            " notes, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)",
+            (
+                ref,
+                arena["id"],
+                owner["id"],
+                clean_purpose,
+                clean_weekday,
+                clean_time,
+                duration,
+                clean_from,
+                clean_to,
+                riders,
+                clean_notes,
+                stamp_now,
+                who,
+                stamp_now,
+                who,
+            ),
+        )
+        assert cur.lastrowid is not None
+        created, skipped = _materialize(
+            conn,
+            arena=arena,
+            owner=owner,
+            series_id=cur.lastrowid,
+            dates=dates,
+            start_time=clean_time,
+            duration_min=duration,
+            purpose=clean_purpose,
+            riders=riders,
+            rate=rate,
+            notes=clean_notes,
+            skip_conflicts=skip_conflicts,
+            stamp_now=stamp_now,
+            who=who,
+        )
+        audit(
+            conn,
+            who,
+            "arena_series.create",
+            ref,
+            {"created": len(created), "skipped": len(skipped)},
+            stamp_now,
+        )
+        view = series_view(conn, series_row(conn, ref))
+        view["created"] = [booking_view(booking_row(conn, r)) for r in created]
+        view["skipped"] = skipped
+        return view
