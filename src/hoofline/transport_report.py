@@ -107,3 +107,31 @@ def transport_metrics(store: Store) -> dict[str, object]:
             " WHERE x.booking_id = b.id), 0)",
         ),
     }
+
+
+def transport_tables_present(store: Store) -> bool:
+    row = store.query_one(
+        "SELECT COUNT(*) AS n FROM sqlite_master"
+        " WHERE type = 'table' AND name = 'transport_bookings'"
+    )
+    return bool(row and int(str(row["n"])))
+
+
+def transport_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not transport_tables_present(store):
+        return {"status": "error", "detail": "transport tables not migrated; run init"}
+    metrics = transport_metrics(store)
+    broken = int(str(metrics["overlapping_live_bookings"])) + int(
+        str(metrics["over_capacity_bookings"])
+    )
+    if broken:
+        return {"status": "error", "detail": f"{broken} transport invariant violations"}
+    return {
+        "status": "ok",
+        "detail": (
+            f"{metrics['vehicles_active']} active vehicles, "
+            f"{metrics['bookings_total']} bookings, "
+            f"{metrics['total_km_x10']} km x10 driven"
+        ),
+    }
