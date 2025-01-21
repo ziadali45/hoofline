@@ -52,3 +52,58 @@ def manifest(store: Store, ref: str) -> dict[str, object]:
         "total_cents": components["total_cents"],
         "finalized_cents": sum(int(str(row["amount_cents"])) for row in stored),
     }
+
+
+def _sum(store: Store, sql: str) -> int:
+    row = store.query_one(sql)
+    return int(str(row["n"])) if row and row["n"] is not None else 0
+
+
+_LIVE = "status IN ('requested', 'confirmed', 'in_transit', 'completed')"
+
+
+def transport_metrics(store: Store) -> dict[str, object]:
+    """Aggregate transport counters for health/metrics reporting."""
+    by_status = {
+        str(row["status"]): int(str(row["n"]))
+        for row in store.query(
+            "SELECT status, COUNT(*) AS n FROM transport_bookings GROUP BY status"
+        )
+    }
+    return {
+        "vehicles_active": total(store, "vehicles WHERE status = 'active'"),
+        "vehicles_total": total(store, "vehicles"),
+        "hire_boxes_available": total(store, "hire_boxes WHERE status = 'available'"),
+        "hire_boxes_total": total(store, "hire_boxes"),
+        "bookings_total": total(store, "transport_bookings"),
+        "bookings_by_status": by_status,
+        "horses_booked": total(store, "booking_horses"),
+        "legs_total": total(store, "journey_legs"),
+        "total_km_x10": _sum(store, "SELECT SUM(distance_km_x10) AS n FROM journey_legs"),
+        "charges_finalized_cents": _sum(
+            store, "SELECT SUM(amount_cents) AS n FROM transport_charges"
+        ),
+        "fees_finalized_cents": _sum(
+            store,
+            "SELECT SUM(amount_cents) AS n FROM transport_charges"
+            " WHERE code IN ('cancellation_fee', 'no_show_fee')",
+        ),
+        "overlapping_live_bookings": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM transport_bookings a"
+            " JOIN transport_bookings b ON a.id < b.id"
+            " AND a.vehicle_id = b.vehicle_id"
+            f" AND a.{_LIVE} AND b.{_LIVE}"
+            " AND a.starts_at < b.ends_at AND b.starts_at < a.ends_at",
+        ),
+        "over_capacity_bookings": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM transport_bookings b"
+            " JOIN vehicles veh ON veh.id = b.vehicle_id"
+            " WHERE (SELECT COUNT(*) FROM booking_horses bh WHERE bh.booking_id = b.id)"
+            " > veh.capacity_horses + COALESCE(("
+            " SELECT SUM(hb.capacity_horses) FROM transport_booking_boxes x"
+            " JOIN hire_boxes hb ON hb.id = x.hire_box_id"
+            " WHERE x.booking_id = b.id), 0)",
+        ),
+    }
