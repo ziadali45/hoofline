@@ -39,3 +39,32 @@ from hoofline.store import Store
 from hoofline.validation import optional_text, parse_iso_date, require_actor, require_choice
 
 _LIVE = "status IN ('planned', 'worked')"
+
+
+def check_window(
+    conn: sqlite3.Connection,
+    staff_id: int,
+    starts: datetime,
+    ends: datetime,
+    *,
+    exclude_id: int = 0,
+) -> None:
+    """Overlap (half-open) and 11-hour rest against live assignments."""
+    rows = conn.execute(
+        f"SELECT ref, starts_at, ends_at FROM rota_assignments"
+        f" WHERE staff_id = ? AND id != ? AND {_LIVE} ORDER BY starts_at",
+        (staff_id, exclude_id),
+    ).fetchall()
+    for row in rows:
+        other_start = datetime.fromisoformat(str(row[1]))
+        other_end = datetime.fromisoformat(str(row[2]))
+        if starts < other_end and other_start < ends:
+            raise ConflictError("assignment overlaps an existing assignment", detail=str(row[0]))
+        gap = (
+            (starts - other_end) if starts >= other_end else (other_start - ends)
+        ).total_seconds() // 60
+        if gap < REST_MINUTES:
+            raise ConflictError(
+                "less than 11 hours rest between assignments",
+                detail=f"{row[0]}: {int(gap)} minutes rest",
+            )
