@@ -11,16 +11,14 @@ held/confirmed bookings and keeps completed history.
 
 from __future__ import annotations
 
-import re
 import sqlite3
-from datetime import date, timedelta
+from datetime import date
 
 from hoofline.arena_bookings import booking_row, booking_view, insert_booking
 from hoofline.arena_common import (
     BOOKING_PURPOSES,
     MAX_DURATION_MIN,
     MAX_RIDERS,
-    MAX_SERIES_OCCURRENCES,
     MIN_DURATION_MIN,
     SERIES_STATUSES,
     SERIES_TRANSITIONS,
@@ -30,9 +28,11 @@ from hoofline.arena_common import (
     audit,
     check_capacity,
     check_transition,
+    clean_start_time,
     fetch_rate,
     fetch_ref,
     meta,
+    occurrence_dates,
     paged,
     stamp,
     total,
@@ -55,7 +55,6 @@ _SELECT = (
     " FROM booking_series s JOIN arenas a ON a.id = s.arena_id"
     " JOIN owners o ON o.id = s.owner_id"
 )
-_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def series_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
@@ -95,35 +94,6 @@ def series_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 def get_series(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return series_view(conn, series_row(conn, ref))
-
-
-def occurrence_dates(weekday: int, from_date: str, to_date: str) -> list[date]:
-    """Every ``weekday`` (Monday 0) in the inclusive date range."""
-    start = date.fromisoformat(parse_iso_date(from_date, "from_date"))
-    end = date.fromisoformat(parse_iso_date(to_date, "to_date"))
-    if end < start:
-        raise ValidationError("to_date is before from_date", detail=f"{start}..{end}")
-    first = start + timedelta(days=(weekday - start.weekday()) % 7)
-    dates: list[date] = []
-    current = first
-    while current <= end:
-        dates.append(current)
-        current += timedelta(days=7)
-    if not dates:
-        raise ValidationError("series range contains no such weekday", detail=f"weekday {weekday}")
-    if len(dates) > MAX_SERIES_OCCURRENCES:
-        raise ValidationError(
-            "series has too many occurrences",
-            detail=f"{len(dates)} > {MAX_SERIES_OCCURRENCES}",
-        )
-    return dates
-
-
-def clean_start_time(value: str) -> str:
-    cleaned = require_text(value, "start_time", max_length=5)
-    if not _TIME.match(cleaned):
-        raise ValidationError("start_time must be HH:MM (UTC)", detail=cleaned)
-    return cleaned
 
 
 def _materialize(
