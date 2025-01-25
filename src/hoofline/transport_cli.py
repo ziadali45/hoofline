@@ -50,3 +50,42 @@ def _add_vehicle_parser(sub: argparse._SubParsersAction) -> None:  # type: ignor
     rates.add_argument("ref")
     rates.add_argument("--base-cents", type=int, required=True)
     rates.add_argument("--per-km-cents", type=int, required=True)
+
+
+def _add_hire_box_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    box = sub.add_parser("hire-box", help="travelling hire boxes")
+    commands = box.add_subparsers(dest="hire_box_command", required=True)
+    add = commands.add_parser("add", help="add a hire box")
+    _actor(add)
+    add.add_argument("--name", required=True)
+    add.add_argument("--capacity-horses", type=int, required=True)
+    add.add_argument("--daily-cents", type=int, required=True)
+    listing = commands.add_parser("list", help="list hire boxes")
+    listing.add_argument("--status", choices=transport.HIRE_BOX_STATUSES)
+    _page_args(listing, "name")
+    show = commands.add_parser("show", help="show one hire box")
+    show.add_argument("ref")
+    for name in ("available", "maintenance", "retire"):
+        change = commands.add_parser(name, help=f"move hire box to {name}")
+        _actor(change)
+        change.add_argument("ref")
+    rate = commands.add_parser("rate", help="update the daily rate")
+    _actor(rate)
+    rate.add_argument("ref")
+    rate.add_argument("--daily-cents", type=int, required=True)
+
+
+def _add_book_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    book = commands.add_parser("book", help="book transport")
+    _actor(book)
+    book.add_argument("--vehicle", required=True, help="vehicle ref, e.g. VEH-ABC123")
+    book.add_argument("--owner", required=True, help="booking owner ref")
+    book.add_argument("--starts-at", required=True, help="ISO datetime with timezone")
+    book.add_argument("--ends-at", required=True, help="ISO datetime with timezone")
+    book.add_argument("--purpose", required=True, choices=transport.PURPOSES)
+    book.add_argument("--horse", action="append", required=True,
+                      help="horse ref; repeatable")
+    book.add_argument("--driver", help="yard username with manager/instructor role")
+    book.add_argument("--external-driver", help="named external driver")
+    book.add_argument("--hire-box", action="append", default=[],
+                      help="hire box ref; repeatable")
