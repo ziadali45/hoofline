@@ -135,3 +135,25 @@ def _add_leg_charge_parsers(commands: argparse._SubParsersAction) -> None:  # ty
     manifest = commands.add_parser("manifest", help="driver's sheet")
     manifest.add_argument("ref")
     commands.add_parser("metrics", help="aggregate transport metrics")
+
+
+def _add_transport_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    parser = sub.add_parser("transport", help="transport bookings and charges")
+    commands = parser.add_subparsers(dest="transport_command", required=True)
+    _add_book_parser(commands)
+    listing = commands.add_parser("list", help="list bookings")
+    listing.add_argument("--status", choices=transport.BOOKING_STATUSES)
+    listing.add_argument("--vehicle", help="vehicle ref filter")
+    listing.add_argument("--owner", help="owner ref filter")
+    _page_args(listing, "starts_at")
+    show = commands.add_parser("show", help="show one booking")
+    show.add_argument("ref")
+    _add_transport_actions(commands)
+    _add_leg_charge_parsers(commands)
+
+
+def add_transport_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``vehicle``, ``hire-box``, and ``transport`` parsers."""
+    _add_vehicle_parser(sub)
+    _add_hire_box_parser(sub)
+    _add_transport_parser(sub)
