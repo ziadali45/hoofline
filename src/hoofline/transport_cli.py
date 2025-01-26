@@ -89,3 +89,49 @@ def _add_book_parser(commands: argparse._SubParsersAction) -> None:  # type: ign
     book.add_argument("--external-driver", help="named external driver")
     book.add_argument("--hire-box", action="append", default=[],
                       help="hire box ref; repeatable")
+
+
+def _add_transport_actions(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    for name in ("confirm", "start", "complete"):
+        action = commands.add_parser(name, help=f"{name} a booking")
+        _actor(action)
+        action.add_argument("ref")
+        action.add_argument("--at", help="ISO datetime with timezone")
+    for name in ("cancel", "no-show"):
+        action = commands.add_parser(name, help=f"mark a booking {name}")
+        _actor(action)
+        action.add_argument("ref")
+        action.add_argument("--at", help="ISO datetime with timezone")
+        action.add_argument("--reason")
+    note = commands.add_parser("note", help="set the end reason")
+    _actor(note)
+    note.add_argument("ref")
+    note.add_argument("--reason", required=True)
+    add_horse = commands.add_parser("add-horse", help="add a horse to a booking")
+    _actor(add_horse)
+    add_horse.add_argument("ref")
+    add_horse.add_argument("--horse", required=True)
+    add_box = commands.add_parser("add-box", help="attach a hire box")
+    _actor(add_box)
+    add_box.add_argument("ref")
+    add_box.add_argument("--hire-box", required=True)
+
+
+def _add_leg_charge_parsers(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    leg = commands.add_parser("add-leg", help="append a journey leg")
+    _actor(leg)
+    leg.add_argument("ref")
+    leg.add_argument("--from", dest="from_place", required=True)
+    leg.add_argument("--to", dest="to_place", required=True)
+    leg.add_argument("--distance-km-x10", type=int, required=True)
+    leg.add_argument("--depart-at", required=True, help="ISO datetime with timezone")
+    leg.add_argument("--arrive-at", required=True, help="ISO datetime with timezone")
+    legs = commands.add_parser("legs", help="list journey legs")
+    legs.add_argument("ref")
+    charge = commands.add_parser("charge", help="transport charges")
+    charge_commands = charge.add_subparsers(dest="charge_command", required=True)
+    show = charge_commands.add_parser("show", help="charge breakdown and split")
+    show.add_argument("ref")
+    manifest = commands.add_parser("manifest", help="driver's sheet")
+    manifest.add_argument("ref")
+    commands.add_parser("metrics", help="aggregate transport metrics")
