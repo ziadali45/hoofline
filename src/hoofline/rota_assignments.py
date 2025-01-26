@@ -17,9 +17,9 @@ from datetime import date, datetime, timedelta
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, new_reference, page_of, utc_now_iso
 from hoofline.rota_common import (
+    ASSIGNMENT_FROM,
     ASSIGNMENT_SELECT,
     ASSIGNMENT_STATUSES,
-    ASSIGNMENT_FROM,
     ASSIGNMENT_TRANSITIONS,
     REST_MINUTES,
     active_staff,
@@ -68,3 +68,58 @@ def check_window(
                 "less than 11 hours rest between assignments",
                 detail=f"{row[0]}: {int(gap)} minutes rest",
             )
+
+
+def check_leave(conn: sqlite3.Connection, staff_id: int, starts: datetime, ends: datetime) -> None:
+    """No assignment window may intersect approved leave dates."""
+    rows = conn.execute(
+        "SELECT ref, from_date, to_date FROM leave_requests"
+        " WHERE staff_id = ? AND status = 'approved' ORDER BY from_date",
+        (staff_id,),
+    ).fetchall()
+    for row in rows:
+        first = date.fromisoformat(str(row[1]))
+        leave_start = datetime.combine(first, datetime.min.time())
+        leave_end = leave_start + timedelta(days=(date.fromisoformat(str(row[2])) - first).days + 1)
+        if starts < leave_end and leave_start < ends:
+            raise ConflictError("assignment overlaps approved leave", detail=str(row[0]))
+
+
+def weekly_minutes(
+    conn: sqlite3.Connection, staff_id: int, day: str, *, exclude_id: int = 0
+) -> int:
+    """Live assigned minutes in the Monday-Sunday week of ``day``."""
+    monday, sunday = week_bounds(day)
+    row = conn.execute(
+        f"SELECT COALESCE(SUM(minutes), 0) FROM rota_assignments"
+        f" WHERE staff_id = ? AND id != ? AND {_LIVE} AND date BETWEEN ? AND ?",
+        (staff_id, exclude_id, monday, sunday),
+    ).fetchone()
+    return int(row[0])
+
+
+def overtime_decision(
+    staff: dict[str, object],
+    current_minutes: int,
+    new_minutes: int,
+    overtime: bool,
+    reason: str | None,
+) -> tuple[bool, str | None]:
+    """Weekly cap in hundredths; overtime is explicit or rejected."""
+    if not isinstance(overtime, bool):
+        raise ValidationError("overtime must be a boolean", detail=repr(overtime))
+    clean_reason = optional_text(reason, "overtime_reason")
+    cap_x100 = int(str(staff["max_hours_week_x100"])) * 60
+    over = (current_minutes + new_minutes) * 100 > cap_x100
+    if over and not overtime:
+        raise ConflictError(
+            "weekly hours cap exceeded; pass overtime with a reason",
+            detail=f"{current_minutes + new_minutes} minutes in week",
+        )
+    if overtime and not over:
+        raise ValidationError("overtime flag set but weekly cap is not exceeded")
+    if overtime and clean_reason is None:
+        raise ValidationError("overtime requires a reason")
+    if clean_reason is not None and not overtime:
+        raise ValidationError("overtime reason without the overtime flag")
+    return overtime, clean_reason
