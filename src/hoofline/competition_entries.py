@@ -142,3 +142,17 @@ def add_entry(
         audit(conn, who, "competition.entry_add", ref, {"fee_cents": fee}, stamp)
         row = fetch_ref(conn, "entry", ref)
     return entry_view(row)
+
+
+def entry_competition(
+    conn: sqlite3.Connection, entry: dict[str, object]
+) -> dict[str, object]:
+    """The competition an entry belongs to, via its class."""
+    row = conn.execute(
+        "SELECT comp.* FROM competitions comp"
+        " JOIN competition_classes c ON c.competition_id = comp.id WHERE c.id = ?",
+        (entry["class_id"],),
+    ).fetchone()
+    if row is None:  # foreign keys make this unreachable in practice
+        raise ConflictError("entry class has no competition", detail=str(entry["ref"]))
+    return dict(row)
