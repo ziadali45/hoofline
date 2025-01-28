@@ -30,7 +30,6 @@ from hoofline.arena_common import (
     check_transition,
     clean_start_time,
     fetch_rate,
-    fetch_ref,
     meta,
     occurrence_dates,
     paged,
@@ -226,14 +225,8 @@ def create_series(
             stamp_now=stamp_now,
             who=who,
         )
-        audit(
-            conn,
-            who,
-            "arena_series.create",
-            ref,
-            {"created": len(created), "skipped": len(skipped)},
-            stamp_now,
-        )
+        detail = {"created": len(created), "skipped": len(skipped)}
+        audit(conn, who, "arena_series.create", ref, detail, stamp_now)
         view = series_view(conn, series_row(conn, ref))
         view["created"] = [booking_view(booking_row(conn, r)) for r in created]
         view["skipped"] = skipped
