@@ -94,3 +94,54 @@ def _handle_book_list_show(store: Store, args: argparse.Namespace) -> Result:
     if command == "charge":
         return _result(transport.show_charge(store, args.ref))
     raise ValidationError(f"unknown transport command: {command}")
+
+
+def _handle_transport_action(store: Store, args: argparse.Namespace) -> Result:
+    command = args.transport_command
+    if command == "confirm":
+        return _result(transport.confirm_booking(
+            store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "start":
+        return _result(transport.start_booking(
+            store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "complete":
+        return _result(transport.complete_booking(
+            store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "cancel":
+        return _result(transport.cancel_booking(
+            store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason))
+    if command == "no-show":
+        return _result(transport.no_show_booking(
+            store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason))
+    if command == "note":
+        return _result(transport.note_booking(
+            store, actor=args.actor, ref=args.ref, reason=args.reason))
+    if command == "add-horse":
+        return _result(transport.add_booking_horse(
+            store, actor=args.actor, ref=args.ref, horse_ref=args.horse))
+    if command == "add-box":
+        return _result(transport.add_booking_box(
+            store, actor=args.actor, ref=args.ref, hire_box_ref=args.hire_box))
+    if command == "add-leg":
+        return _result(transport.add_leg(
+            store, actor=args.actor, ref=args.ref, from_place=args.from_place,
+            to_place=args.to_place, distance_km_x10=args.distance_km_x10,
+            depart_at=args.depart_at, arrive_at=args.arrive_at))
+    return _handle_book_list_show(store, args)
+
+
+def handle_transport_command(args: argparse.Namespace) -> Result:
+    """Dispatch a ``vehicle``/``hire-box``/``transport`` invocation."""
+    config = load_config(db_override=args.db)
+    configure(log_level=config.log_level, sentry_dsn=config.sentry_dsn,
+              command=args.command)
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        migrate(store)
+        if args.command == "vehicle":
+            return _handle_vehicle(store, args)
+        if args.command == "hire-box":
+            return _handle_hire_box(store, args)
+        return _handle_transport_action(store, args)
+    finally:
+        store.close()
