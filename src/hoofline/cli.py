@@ -39,6 +39,8 @@ from hoofline.observability import (
 from hoofline.records import utc_now_iso
 from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
 from hoofline.store import Store, append_audit
+from hoofline.transport_cli import add_transport_commands
+from hoofline.transport_handlers import handle_transport_command
 from hoofline.validation import require_actor
 from hoofline.yard_cli import YARD_COMMANDS, register_yard_commands, run_yard_command
 
@@ -65,6 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_billing_commands(sub)
     add_health_commands(sub)
     add_lesson_commands(sub)
+    add_transport_commands(sub)
     return parser
 
 
@@ -208,6 +211,9 @@ def main(argv: list[str] | None = None) -> int:
         "worm": lambda: handle_health_command(args),
         "instructor": lambda: handle_lesson_command(args),
         "lesson": lambda: handle_lesson_command(args),
+        "vehicle": lambda: handle_transport_command(args),
+        "hire-box": lambda: handle_transport_command(args),
+        "transport": lambda: handle_transport_command(args),
     }
     try:
         handler = handlers.get(args.command)
