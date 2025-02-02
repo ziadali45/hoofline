@@ -256,3 +256,31 @@ def list_assignments(
     )
     count = total(store, f"{ASSIGNMENT_FROM}{where}", tuple(params))
     return page_of([assignment_view(row) for row in rows], count, page)
+
+
+def rota_week(store: Store, *, staff_ref: str, date: str) -> dict[str, object]:
+    """One staff member's Monday-Sunday rota with cap arithmetic."""
+    monday, sunday = week_bounds(date)
+    with store.transaction() as conn:
+        staff = fetch_ref(conn, "staff", staff_ref)
+        rows = conn.execute(
+            f"{ASSIGNMENT_SELECT} FROM {ASSIGNMENT_FROM}"
+            " WHERE a.staff_id = ? AND a.date BETWEEN ? AND ?"
+            " ORDER BY a.starts_at, a.id",
+            (staff["id"], monday, sunday),
+        ).fetchall()
+        live = weekly_minutes(conn, int(str(staff["id"])), monday)
+    assignments = [assignment_view(dict(row)) for row in rows]
+    cap_x100 = int(str(staff["max_hours_week_x100"])) * 60
+    return {
+        "staff_ref": str(staff["ref"]),
+        "staff_name": str(staff["name"]),
+        "week_start": monday,
+        "week_end": sunday,
+        "max_hours_week_x100": int(str(staff["max_hours_week_x100"])),
+        "assigned_minutes": live,
+        "cap_minutes_x100": cap_x100,
+        "remaining_minutes_x100": cap_x100 - live * 100,
+        "overtime_assignments": sum(1 for item in assignments if item["overtime"]),
+        "assignments": assignments,
+    }
