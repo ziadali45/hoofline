@@ -49,14 +49,16 @@ from hoofline.validation import (
     require_text,
 )
 
-_SELECT = (
-    "SELECT b.*, a.ref AS arena_ref, a.name AS arena_name,"
-    " a.capacity_horses AS arena_capacity, o.ref AS owner_ref,"
-    " s.ref AS series_ref FROM arena_bookings b"
-    " JOIN arenas a ON a.id = b.arena_id"
+BOOKING_FROM = (
+    "arena_bookings b JOIN arenas a ON a.id = b.arena_id"
     " JOIN owners o ON o.id = b.owner_id"
     " LEFT JOIN booking_series s ON s.id = b.series_id"
 )
+BOOKING_SELECT = (
+    "SELECT b.*, a.ref AS arena_ref, a.name AS arena_name,"
+    " a.capacity_horses AS arena_capacity, o.ref AS owner_ref, s.ref AS series_ref"
+)
+_SELECT = f"{BOOKING_SELECT} FROM {BOOKING_FROM}"
 
 
 def booking_view(row: dict[str, object]) -> dict[str, object]:
