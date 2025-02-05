@@ -65,3 +65,55 @@ def list_bookings(
         sorts=_SORTS,
     )
     return page_of([booking_view(r) for r in rows], total(store, from_where, tuple(params)), page)
+
+
+_TIMETABLE_SQL = (
+    "SELECT 'booking' AS kind, ref, starts_at, ends_at, status,"
+    " purpose AS detail FROM arena_bookings WHERE arena_id = ?"
+    " AND status IN ('held', 'confirmed', 'completed')"
+    " AND starts_at < ? AND ends_at > ?"
+    " UNION ALL SELECT 'block', ref, starts_at, ends_at, status, kind"
+    " FROM arena_blocks WHERE arena_id = ? AND status = 'active'"
+    " AND starts_at < ? AND ends_at > ?"
+    " UNION ALL SELECT 'lesson', l.ref, l.starts_at, l.ends_at, l.status,"
+    " t.code FROM lessons l JOIN lesson_arena la ON la.lesson_id = l.id"
+    " JOIN lesson_types t ON t.id = l.type_id WHERE la.arena_id = ?"
+    " AND l.status IN ('booked', 'completed')"
+    " AND l.starts_at < ? AND l.ends_at > ?"
+)
+
+
+def timetable(
+    store: Store,
+    *,
+    arena_ref: str,
+    on_date: str,
+    page: Page,
+    sort: str = "starts_at",
+) -> dict[str, object]:
+    """One UTC date's live arena use, ordered and paged."""
+    day = parse_iso_date(on_date, "date")
+    start = f"{day}T00:00:00Z"
+    end = f"{(date.fromisoformat(day) + timedelta(days=1)).isoformat()}T00:00:00Z"
+    field, descending = require_sort(sort, ("starts_at", "kind"))
+    with store.transaction() as conn:
+        arena = fetch_ref(conn, "arena", arena_ref)
+        rows = conn.execute(_TIMETABLE_SQL, (arena["id"], end, start) * 3).fetchall()
+    entries = [
+        {
+            "kind": str(r[0]),
+            "ref": str(r[1]),
+            "starts_at": str(r[2]),
+            "ends_at": str(r[3]),
+            "status": str(r[4]),
+            "detail": str(r[5]),
+        }
+        for r in rows
+    ]
+    entries.sort(
+        key=lambda e: (str(e[field]), str(e["starts_at"]), str(e["ref"])), reverse=descending
+    )
+    page_rows = entries[page.offset : page.offset + page.limit]
+    result = page_of(page_rows, len(entries), page)
+    result.update({"arena_ref": str(arena["ref"]), "date": day})
+    return result
