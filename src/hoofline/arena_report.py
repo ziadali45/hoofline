@@ -117,3 +117,62 @@ def timetable(
     result = page_of(page_rows, len(entries), page)
     result.update({"arena_ref": str(arena["ref"]), "date": day})
     return result
+
+
+def _sum(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
+    row = store.query_one(sql, params)
+    return int(str(row["n"])) if row and row["n"] is not None else 0
+
+
+def _by(store: Store, sql: str) -> dict[str, int]:
+    return {str(r["k"]): int(str(r["n"])) for r in store.query(sql)}
+
+
+def arena_metrics(store: Store, *, at: str | None = None) -> dict[str, object]:
+    """Aggregate arena counters for health/metrics reporting."""
+    stamp_now = stamp(at)
+    live = "status IN ('held', 'confirmed', 'completed')"
+    return {
+        "arenas_total": total(store, "arenas"),
+        "arenas_by_status": _by(
+            store, "SELECT status AS k, COUNT(*) AS n FROM arenas GROUP BY status"
+        ),
+        "bookings_total": total(store, "arena_bookings"),
+        "bookings_by_status": _by(
+            store, "SELECT status AS k, COUNT(*) AS n FROM arena_bookings GROUP BY status"
+        ),
+        "bookings_by_purpose": _by(
+            store, "SELECT purpose AS k, COUNT(*) AS n FROM arena_bookings GROUP BY purpose"
+        ),
+        "blocks_active": total(store, "arena_blocks WHERE status = 'active'"),
+        "series_active": total(store, "booking_series WHERE status = 'active'"),
+        "rates_total": total(store, "arena_rates"),
+        "expired_holds_pending": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM arena_bookings"
+            " WHERE status = 'held' AND hold_expires_at <= ?",
+            (stamp_now,),
+        ),
+        "confirmed_fee_cents": _sum(
+            store,
+            "SELECT SUM(fee_cents) AS n FROM arena_bookings"
+            " WHERE status IN ('confirmed', 'completed')",
+        ),
+        "confirmed_tax_cents": _sum(
+            store,
+            "SELECT SUM(tax_cents) AS n FROM arena_bookings"
+            " WHERE status IN ('confirmed', 'completed')",
+        ),
+        "overlapping_live_bookings": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM arena_bookings a JOIN arena_bookings b"
+            f" ON a.id < b.id AND a.arena_id = b.arena_id AND a.{live} AND b.{live}"
+            " AND a.starts_at < b.ends_at AND b.starts_at < a.ends_at",
+        ),
+        "over_capacity_bookings": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM arena_bookings b JOIN arenas a ON a.id = b.arena_id"
+            " WHERE b.purpose IN ('lesson', 'clinic', 'event')"
+            f" AND b.{live} AND b.riders_count > a.capacity_horses",
+        ),
+    }
