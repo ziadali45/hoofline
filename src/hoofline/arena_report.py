@@ -169,6 +169,20 @@ def arena_metrics(store: Store, *, at: str | None = None) -> dict[str, object]:
             f" ON a.id < b.id AND a.arena_id = b.arena_id AND a.{live} AND b.{live}"
             " AND a.starts_at < b.ends_at AND b.starts_at < a.ends_at",
         ),
+        "booking_block_overlaps": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM arena_bookings b JOIN arena_blocks k"
+            " ON k.arena_id = b.arena_id AND k.status = 'active'"
+            f" AND b.{live} AND b.starts_at < k.ends_at AND k.starts_at < b.ends_at",
+        ),
+        "booking_lesson_overlaps": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM arena_bookings b"
+            " JOIN lesson_arena la ON la.arena_id = b.arena_id"
+            " JOIN lessons l ON l.id = la.lesson_id"
+            " AND l.status IN ('booked', 'completed')"
+            f" AND b.{live} AND b.starts_at < l.ends_at AND l.starts_at < b.ends_at",
+        ),
         "over_capacity_bookings": _sum(
             store,
             "SELECT COUNT(*) AS n FROM arena_bookings b JOIN arenas a ON a.id = b.arena_id"
