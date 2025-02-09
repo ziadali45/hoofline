@@ -1,9 +1,10 @@
 """Lessons (migrations 47-48): booking, riders, lifecycle.
 
 Booking runs in one ``BEGIN IMMEDIATE`` transaction that re-checks
-rider capacity, instructor/horse overlap (half-open), and package
-credit before inserting, so concurrent bookings cannot oversell.
-Terminal lessons are immutable except notes.
+rider capacity, instructor/horse overlap (half-open), package
+credit, and optional arena overlap before inserting, so concurrent
+bookings cannot oversell. Terminal lessons are immutable except
+notes. The arena link lives in ``lesson_arena`` (migration 51).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Sequence
 
+from hoofline.arena_common import active_arena, check_arena_free
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
     active_instructor,
@@ -38,13 +40,15 @@ RiderInput = tuple[str, str, str | None]
 
 _COLUMNS = (
     "SELECT l.*, t.code AS type_code, i.ref AS instructor_ref, i.name AS instructor_name,"
-    " h.ref AS horse_ref, p.ref AS package_ref"
+    " h.ref AS horse_ref, p.ref AS package_ref, a.ref AS arena_ref"
 )
 _FROM = (
     "lessons l JOIN lesson_types t ON t.id = l.type_id"
     " JOIN instructors i ON i.id = l.instructor_id"
     " LEFT JOIN horses h ON h.id = l.horse_id"
     " LEFT JOIN lesson_packages p ON p.id = l.package_id"
+    " LEFT JOIN lesson_arena la ON la.lesson_id = l.id"
+    " LEFT JOIN arenas a ON a.id = la.arena_id"
 )
 _SELECT = f"{_COLUMNS} FROM {_FROM}"
 
@@ -78,6 +82,7 @@ def _view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]
         "instructor_name": str(row["instructor_name"]),
         "horse_ref": row["horse_ref"],
         "package_ref": row["package_ref"],
+        "arena_ref": row["arena_ref"],
         "starts_at": str(row["starts_at"]),
         "ends_at": str(row["ends_at"]),
         "duration_min": int(str(row["duration_min"])),
