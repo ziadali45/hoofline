@@ -103,3 +103,47 @@ def test_vehicle_with_live_booking_cannot_leave_active(yard_store: Store) -> Non
     moved = transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref,
                                          status="maintenance")
     assert moved["status"] == "maintenance"
+
+
+def test_add_hire_box(yard_store: Store) -> None:
+    box = make_box(yard_store)
+    assert str(box["ref"]).startswith("HBX-")
+    assert box["status"] == "available"
+    assert box["capacity_horses"] == 2
+    assert box["daily_cents"] == 1500
+    with pytest.raises(ConflictError, match="name already used"):
+        make_box(yard_store)
+    with pytest.raises(ValidationError, match="capacity_horses is above maximum"):
+        make_box(yard_store, name="Huge", capacity_horses=5)
+    with pytest.raises(ValidationError, match="daily_cents must not be negative"):
+        make_box(yard_store, name="Cheap", daily_cents=-5)
+
+
+def test_hire_box_lifecycle_and_rate(yard_store: Store) -> None:
+    box = make_box(yard_store)
+    ref = str(box["ref"])
+    rated = transport.set_hire_box_rate(yard_store, actor="jo", ref=ref, daily_cents=2000)
+    assert rated["daily_cents"] == 2000
+    moved = transport.set_hire_box_status(
+        yard_store, actor="jo", ref=ref, status="maintenance")
+    assert moved["status"] == "maintenance"
+    back = transport.set_hire_box_status(yard_store, actor="jo", ref=ref, status="available")
+    assert back["status"] == "available"
+    transport.set_hire_box_status(yard_store, actor="jo", ref=ref, status="retired")
+    with pytest.raises(ConflictError, match="cannot move from retired to available"):
+        transport.set_hire_box_status(yard_store, actor="jo", ref=ref, status="available")
+    with pytest.raises(ConflictError, match="rate is frozen"):
+        transport.set_hire_box_rate(yard_store, actor="jo", ref=ref, daily_cents=1)
+
+
+def test_list_hire_boxes(yard_store: Store) -> None:
+    make_box(yard_store)
+    make_box(yard_store, name="Travelling Box 2", daily_cents=1200)
+    page = transport.list_hire_boxes(yard_store, page=Page(), sort="daily_cents")
+    assert page["total"] == 2
+    assert [item["daily_cents"] for item in page["items"]] == [1200, 1500]  # type: ignore[union-attr]
+    available = transport.list_hire_boxes(
+        yard_store, page=Page(), status="available")
+    assert available["total"] == 2
+    with pytest.raises(NotFoundError, match="hire box not found"):
+        transport.get_hire_box(yard_store, "HBX-NOPE00")
