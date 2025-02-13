@@ -121,3 +121,43 @@ def decide_leave(
         audit(conn, who, f"leave.{target}", str(row["ref"]), {}, stamp)
         updated = fetch_leave(conn, str(row["ref"]))
     return leave_view(updated)
+
+
+def get_leave(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return leave_view(fetch_leave(conn, ref))
+
+
+_SORTS = {"from_date": "l.from_date", "ref": "l.ref", "status": "l.status"}
+
+
+def list_leave(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "from_date",
+    staff_ref: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """Paged leave requests; exact filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if staff_ref is not None:
+        clauses.append("s.ref = ?")
+        params.append(staff_ref)
+    if status is not None:
+        clauses.append("l.status = ?")
+        params.append(require_choice(status, "status", LEAVE_STATUSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(
+        store,
+        select=LEAVE_SELECT,
+        from_where=f"{LEAVE_FROM}{where}",
+        params=tuple(params),
+        order="l.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    count = total(store, f"{LEAVE_FROM}{where}", tuple(params))
+    return page_of([leave_view(row) for row in rows], count, page)
