@@ -130,7 +130,10 @@ def test_booking_validation(yard_store: Store) -> None:
 
 def test_unusable_parties(yard_store: Store) -> None:
     refs = transport_setup(yard_store)
-    retired = make_horse(yard_store, "Old Tom", status="retired")
+    retired = make_horse(yard_store, "Old Tom")
+    from hoofline.horses import transition_horse
+
+    transition_horse(yard_store, str(retired["ref"]), actor="jo", to_status="retired")
     with pytest.raises(ConflictError, match="retired horse cannot travel"):
         book(yard_store, refs, horse_refs=[retired["ref"]])
     archived = make_owner(yard_store, "Gone", status="archived")
