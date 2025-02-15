@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import sqlite3
 
+from hoofline.competition_common import result_view
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.validation import require_int, require_money_cents
+from hoofline.records import Page, page_of, require_sort
+from hoofline.store import Store
+from hoofline.validation import require_int, require_money_cents, require_text
 
 
 def validate_result(
@@ -51,3 +54,48 @@ def check_placing_free(
             "placing already taken in this class",
             detail=f"placing {placing}; ties need tied=1 on both entries",
         )
+
+
+_RESULT_SELECT = (
+    "SELECT r.*, e.ref AS entry_ref, e.rider_name, e.status AS entry_status,"
+    " c.code AS class_code, h.ref AS horse_ref FROM competition_results r"
+    " JOIN competition_entries e ON e.id = r.entry_id"
+    " JOIN competition_classes c ON c.id = r.class_id"
+    " JOIN competitions comp ON comp.id = c.competition_id"
+    " JOIN horses h ON h.id = e.horse_id"
+)
+_RESULT_SORTS = {"placing": "r.placing", "score_x100": "r.score_x100", "id": "r.id"}
+
+
+def list_results(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "placing",
+    competition_ref: str | None = None,
+    class_code: str | None = None,
+) -> dict[str, object]:
+    """Paged results; competition/class filters, allow-list sort."""
+    field, descending = require_sort(sort, tuple(_RESULT_SORTS))
+    clauses: list[str] = []
+    params: tuple[object, ...] = ()
+    if competition_ref is not None:
+        clauses.append("comp.ref = ?")
+        params += (require_text(competition_ref, "competition ref", max_length=20),)
+    if class_code is not None:
+        clauses.append("c.code = ?")
+        params += (require_text(class_code, "class code", max_length=31).upper(),)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"{_RESULT_SELECT}{where} ORDER BY {_RESULT_SORTS[field]} {direction}, r.id"
+        " LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    count = store.query_one(
+        "SELECT COUNT(*) AS n FROM competition_results r"
+        " JOIN competition_classes c ON c.id = r.class_id"
+        f" JOIN competitions comp ON comp.id = c.competition_id{where}",
+        params,
+    )
+    return page_of([result_view(r) for r in rows], int(str(count["n"])) if count else 0, page)
