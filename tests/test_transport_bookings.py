@@ -136,7 +136,10 @@ def test_unusable_parties(yard_store: Store) -> None:
     transition_horse(yard_store, str(retired["ref"]), actor="jo", to_status="retired")
     with pytest.raises(ConflictError, match="retired horse cannot travel"):
         book(yard_store, refs, horse_refs=[retired["ref"]])
-    archived = make_owner(yard_store, "Gone", status="archived")
+    archived = make_owner(yard_store, "Gone")
+    from hoofline.owners import transition_owner
+
+    transition_owner(yard_store, str(archived["ref"]), actor="jo", to_status="archived")
     with pytest.raises(ConflictError, match="archived owner"):
         book(yard_store, refs, owner_ref=archived["ref"])
     vehicle_ref = str(refs["vehicle"]["ref"])  # type: ignore[index]
