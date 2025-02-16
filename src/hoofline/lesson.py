@@ -23,6 +23,7 @@ from hoofline.lesson_common import (
     LESSON_TRANSITIONS,
 )
 from hoofline.lesson_lifecycle import (
+    add_rider,
     cancel_lesson,
     complete_lesson,
     list_lessons,
@@ -32,7 +33,7 @@ from hoofline.lesson_lifecycle import (
 from hoofline.lesson_packages import list_packages, package_balance, sell_package
 from hoofline.lesson_report import instructor_pay, lesson_health, lesson_metrics
 from hoofline.lesson_types import get_lesson_type, list_lesson_types, set_lesson_type
-from hoofline.lessons import RiderInput, add_rider, book_lesson, get_lesson
+from hoofline.lessons import RiderInput, book_lesson, get_lesson
 
 __all__ = [
     "CANCEL_REFUND_HOURS",
