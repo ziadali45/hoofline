@@ -139,7 +139,7 @@ def test_unusable_parties(yard_store: Store) -> None:
     archived = make_owner(yard_store, "Gone")
     from hoofline.owners import transition_owner
 
-    transition_owner(yard_store, str(archived["ref"]), actor="jo", to_status="archived")
+    transition_owner(yard_store, actor="jo", ref=str(archived["ref"]), to_status="archived")
     with pytest.raises(ConflictError, match="archived owner"):
         book(yard_store, refs, owner_ref=archived["ref"])
     vehicle_ref = str(refs["vehicle"]["ref"])  # type: ignore[index]
