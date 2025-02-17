@@ -129,6 +129,7 @@ def _handle_lesson(store: Store, args: argparse.Namespace) -> Result:
                 riders=_parse_riders(args.rider),
                 horse_ref=args.horse,
                 package_ref=args.package,
+                arena_ref=args.arena,
                 notes=args.notes,
             )
         )
