@@ -45,3 +45,57 @@ def test_hire_days_rounds_part_day_up() -> None:
     assert transport.hire_days("2027-02-01T08:00:00Z", "2027-02-02T08:00:00Z") == 1
     assert transport.hire_days("2027-02-01T08:00:00Z", "2027-02-02T08:00:01Z") == 2
     assert transport.hire_days("2027-02-01T08:00:00Z", "2027-02-04T09:00:00Z") == 4
+
+
+def test_charge_preview_base_plus_mileage(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    booking = book(yard_store, refs)
+    ref = str(booking["ref"])
+    add_leg(yard_store, ref)  # 12.5 km
+    add_leg(yard_store, ref, from_place="Showground", to_place="Yard",
+            distance_km_x10=125, depart_at="2027-02-01T16:00:00Z",
+            arrive_at="2027-02-01T17:30:00Z")
+    charge = transport.show_charge(yard_store, ref)
+    assert charge["base_cents"] == 5000
+    assert charge["total_km_x10"] == 250
+    assert charge["mileage_cents"] == 2000  # 25.0 km * 80
+    assert charge["hire_cents"] == 0
+    assert charge["total_cents"] == 7000
+    assert charge["finalized"] is False
+    assert charge["code"] == "share"
+    shares = charge["shares"]
+    assert isinstance(shares, list) and len(shares) == 2
+    assert sum(int(share["amount_cents"]) for share in shares) == 7000
+    assert {share["amount_cents"] for share in shares} == {3500}
+
+
+def test_charge_includes_hire_box_rent(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    box = make_box(yard_store)  # 1500/day
+    booking = book(yard_store, refs, hire_box_refs=[box["ref"]],
+                   ends_at="2027-02-03T09:00:00Z")  # 2 days + 1h -> 3 hire days
+    charge = transport.show_charge(yard_store, str(booking["ref"]))
+    assert charge["hire_days"] == 3
+    assert charge["hire_cents"] == 4500
+    assert charge["total_cents"] == 5000 + 4500
+
+
+def test_split_remainder_across_three_owners(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    owner_c = make_owner(yard_store, "Cleo Hart")
+    horse_c = make_horse(yard_store, "Clover")
+    own_horse(yard_store, str(horse_c["ref"]), int(str(owner_c["id"])))
+    booking = book(
+        yard_store, refs,
+        horse_refs=[refs["horse_a"]["ref"], refs["horse_b"]["ref"],  # type: ignore[index]
+                    horse_c["ref"]],
+    )
+    charge = transport.show_charge(yard_store, str(booking["ref"]))
+    assert charge["total_cents"] == 5000  # no legs yet
+    shares = charge["shares"]
+    assert isinstance(shares, list) and len(shares) == 3
+    amounts = sorted(int(share["amount_cents"]) for share in shares)
+    assert amounts == [1666, 1666, 1668]  # remainder 2 to first by ref
+    first_ref = min(str(share["owner_ref"]) for share in shares)
+    first = next(share for share in shares if share["owner_ref"] == first_ref)
+    assert first["amount_cents"] == 1668
