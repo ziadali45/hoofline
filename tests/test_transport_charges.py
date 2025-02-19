@@ -99,3 +99,50 @@ def test_split_remainder_across_three_owners(yard_store: Store) -> None:
     first_ref = min(str(share["owner_ref"]) for share in shares)
     first = next(share for share in shares if share["owner_ref"] == first_ref)
     assert first["amount_cents"] == 1668
+
+
+def test_same_owner_two_horses_one_share(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    # Both horses primary-owned by owner A: one share, full total.
+    own_horse(yard_store, str(refs["horse_b"]["ref"]),  # type: ignore[index]
+              int(str(refs["owner_a"]["id"])))  # type: ignore[index]
+    booking = book(yard_store, refs)
+    charge = transport.show_charge(yard_store, str(booking["ref"]))
+    shares = charge["shares"]
+    assert isinstance(shares, list) and len(shares) == 1
+    assert shares[0]["amount_cents"] == 5000
+    assert shares[0]["owner_ref"] == refs["owner_a"]["ref"]  # type: ignore[index]
+
+
+def test_horse_without_primary_falls_back_to_booking_owner(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    stray = make_horse(yard_store, "Stray")  # no ownership shares
+    booking = book(yard_store, refs, horse_refs=[stray["ref"]])
+    charge = transport.show_charge(yard_store, str(booking["ref"]))
+    shares = charge["shares"]
+    assert isinstance(shares, list) and len(shares) == 1
+    assert shares[0]["owner_ref"] == refs["owner_a"]["ref"]  # type: ignore[index]
+
+
+def test_completed_charge_finalizes_and_freezes(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    booking = book(yard_store, refs)
+    ref = str(booking["ref"])
+    add_leg(yard_store, ref)
+    transport.confirm_booking(yard_store, actor="jo", ref=ref)
+    transport.start_booking(yard_store, actor="jo", ref=ref)
+    done = transport.complete_booking(yard_store, actor="jo", ref=ref)
+    assert done["amount_cents"] == 6000  # 5000 base + 1000 mileage
+    charge = transport.show_charge(yard_store, ref)
+    assert charge["finalized"] is True
+    assert charge["amount_cents"] == 6000
+    assert charge["bp"] is None
+    shares = charge["shares"]
+    assert isinstance(shares, list)
+    assert sum(int(share["amount_cents"]) for share in shares) == 6000
+    # Rate changes after completion never rewrite the stored rows.
+    transport.set_vehicle_rates(yard_store, actor="jo",
+                                ref=str(refs["vehicle"]["ref"]),  # type: ignore[index]
+                                base_cents=1, per_km_cents=1)
+    again = transport.show_charge(yard_store, ref)
+    assert again["amount_cents"] == 6000
