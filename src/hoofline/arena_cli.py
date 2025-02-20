@@ -77,3 +77,42 @@ def _add_booking_parser(commands: argparse._SubParsersAction) -> None:  # type: 
     _page_args(listing, "starts_at")
     show = commands.add_parser("booking", help="show one booking")
     show.add_argument("ref")
+
+
+def _add_booking_actions(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    for name in ("confirm", "complete"):
+        action = commands.add_parser(name, help=f"{name} a booking")
+        _actor(action)
+        action.add_argument("ref")
+        action.add_argument("--at", help="ISO datetime with timezone")
+    cancel = commands.add_parser("cancel", help="cancel a booking")
+    _actor(cancel)
+    cancel.add_argument("ref")
+    cancel.add_argument("--at", help="ISO datetime with timezone")
+    cancel.add_argument("--reason")
+    sweep = commands.add_parser("sweep-holds", help="expire holds past 48 hours")
+    _actor(sweep)
+    sweep.add_argument("--at", help="ISO datetime with timezone")
+
+
+def _add_block_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    block = commands.add_parser("block", help="maintenance, event, closure blocks")
+    block_commands = block.add_subparsers(dest="block_command", required=True)
+    add = block_commands.add_parser("add", help="block an arena interval")
+    _actor(add)
+    add.add_argument("--arena", required=True, help="arena ref")
+    add.add_argument("--starts-at", required=True, help="ISO datetime with timezone")
+    add.add_argument("--ends-at", required=True, help="ISO datetime with timezone")
+    add.add_argument("--kind", required=True, choices=arena.BLOCK_KINDS)
+    add.add_argument("--reason", required=True)
+    listing = block_commands.add_parser("list", help="list blocks")
+    listing.add_argument("--arena", help="arena ref filter")
+    listing.add_argument("--status", choices=arena.BLOCK_STATUSES)
+    listing.add_argument("--kind", choices=arena.BLOCK_KINDS)
+    _page_args(listing, "starts_at")
+    show = block_commands.add_parser("show", help="show one block")
+    show.add_argument("ref")
+    cancel = block_commands.add_parser("cancel", help="cancel a block")
+    _actor(cancel)
+    cancel.add_argument("ref")
+    cancel.add_argument("--reason")
