@@ -120,3 +120,50 @@ def list_results(
         params,
     )
     return page_of([result_view(r) for r in rows], int(str(count["n"])) if count else 0, page)
+
+
+def record_result(
+    store: Store,
+    *,
+    actor: str,
+    entry_ref: str,
+    outcome: str,
+    placing: int | None = None,
+    score_x100: int | None = None,
+    prize_cents: int = 0,
+    tied: bool = False,
+    notes: str | None = None,
+) -> dict[str, object]:
+    """Record the single result for a started entry, atomically."""
+    who = require_actor(actor)
+    goal = require_choice(outcome, "outcome", RESULT_OUTCOMES)
+    clean_placing, clean_score, prize = validate_result(
+        goal, placing, score_x100, prize_cents, tied
+    )
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        entry = fetch_ref(conn, "entry", entry_ref)
+        check_transition(ENTRY_TRANSITIONS, "entry", str(entry["status"]), goal)
+        competition = entry_competition(conn, entry)
+        if competition["status"] != "running":
+            raise ConflictError("competition is not running", detail=str(competition["status"]))
+        check_placing_free(conn, entry["class_id"], clean_placing, tied)
+        cursor = conn.execute(
+            "INSERT INTO competition_results (entry_id, class_id, placing, score_x100,"
+            " prize_cents, tied, notes, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                entry["id"], entry["class_id"], clean_placing, clean_score, prize,
+                1 if tied else 0, optional_text(notes, "notes"), stamp, who, stamp, who,
+            ),
+        )
+        conn.execute(
+            "UPDATE competition_entries SET status = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?",
+            (goal, stamp, who, entry["id"]),
+        )
+        detail = {"outcome": goal, "placing": clean_placing, "prize_cents": prize}
+        audit(conn, who, "competition.result_record", str(entry["ref"]), detail, stamp)
+        result_id = cursor.lastrowid
+    rows = store.query(f"{_RESULT_SELECT} WHERE r.id = ?", (result_id,))
+    return result_view(rows[0])
