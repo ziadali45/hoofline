@@ -28,6 +28,7 @@ from hoofline.rota_assignments import (
     list_assignments,
     rota_week,
 )
+from hoofline.rota_changes import mark_absent, swap_assignment
 from hoofline.shifts import (
     SHIFT_STATUSES,
     define_shift,
@@ -67,9 +68,11 @@ __all__ = [
     "list_leave",
     "list_shifts",
     "list_staff",
+    "mark_absent",
     "request_leave",
     "rota_week",
     "set_shift_status",
     "set_staff_status",
+    "swap_assignment",
     "update_staff",
 ]
