@@ -109,3 +109,54 @@ def _handle_booking(store: Store, args: argparse.Namespace) -> Result:
     if command == "booking":
         return _result(arena.get_booking(store, args.ref))
     raise ValidationError(f"unknown arena booking command: {command}")
+
+
+def _handle_booking_action(store: Store, args: argparse.Namespace) -> Result:
+    command = args.arena_command
+    if command == "confirm":
+        return _result(arena.confirm_booking(store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "complete":
+        return _result(arena.complete_booking(store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "cancel":
+        return _result(
+            arena.cancel_booking(
+                store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason
+            )
+        )
+    if command == "sweep-holds":
+        return _result(arena.sweep_holds(store, actor=args.actor, at=args.at))
+    raise ValidationError(f"unknown arena booking action: {command}")
+
+
+def _handle_block(store: Store, args: argparse.Namespace) -> Result:
+    command = args.block_command
+    if command == "add":
+        return _result(
+            arena.add_block(
+                store,
+                actor=args.actor,
+                arena_ref=args.arena,
+                starts_at=args.starts_at,
+                ends_at=args.ends_at,
+                kind=args.kind,
+                reason=args.reason,
+            )
+        )
+    if command == "list":
+        return _result(
+            arena.list_blocks(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                arena_ref=args.arena,
+                status=args.status,
+                kind=args.kind,
+            )
+        )
+    if command == "show":
+        return _result(arena.get_block(store, args.ref))
+    if command == "cancel":
+        return _result(
+            arena.cancel_block(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
+    raise ValidationError(f"unknown arena block command: {command}")
