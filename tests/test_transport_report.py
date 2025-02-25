@@ -65,3 +65,43 @@ def test_metrics_counts(yard_store: Store) -> None:
     assert metrics["fees_finalized_cents"] == 3000
     assert metrics["overlapping_live_bookings"] == 0
     assert metrics["over_capacity_bookings"] == 0
+
+
+def test_health_ok_and_wired(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    book(yard_store, refs)
+    health = transport.transport_health(yard_store)
+    assert health["status"] == "ok"
+    assert "1 active vehicles" in str(health["detail"])
+    report = health_report(yard_store)
+    checks = {check["name"]: check for check in report["checks"]}  # type: ignore[union-attr]
+    assert checks["transport"]["status"] == "ok"
+    metrics = report["metrics"]
+    assert isinstance(metrics, dict)
+    assert metrics["transport"]["bookings_total"] == 1  # type: ignore[index]
+    counters = metric_counters(yard_store)
+    assert counters["transport_bookings_total"] == 1
+    assert counters["transport_vehicles_active"] == 1
+
+
+def test_health_flags_overlap_invariant(yard_store: Store) -> None:
+    refs = transport_setup(yard_store)
+    booking = book(yard_store, refs)
+    # Corrupt directly: a second live booking on the same vehicle.
+    stamp = "2026-01-01T00:00:00Z"
+    with yard_store.transaction() as conn:
+        conn.execute(
+            "INSERT INTO transport_bookings (ref, vehicle_id, owner_id,"
+            " external_driver, starts_at, ends_at, purpose, status,"
+            " base_cents, per_km_cents, created_at, created_by,"
+            " updated_at, updated_by) SELECT 'TRN-CORRUPT', vehicle_id,"
+            " owner_id, external_driver, starts_at, ends_at, purpose,"
+            " 'confirmed', base_cents, per_km_cents, ?, 'seed', ?, 'seed'"
+            " FROM transport_bookings WHERE ref = ?",
+            (stamp, stamp, booking["ref"]),
+        )
+    health = transport.transport_health(yard_store)
+    assert health["status"] == "error"
+    assert "invariant" in str(health["detail"])
+    metrics = transport.transport_metrics(yard_store)
+    assert metrics["overlapping_live_bookings"] == 1
