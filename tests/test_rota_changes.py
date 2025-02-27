@@ -3,19 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from conftest import rota_assign as _assign
 from conftest import rota_setup
 
 from hoofline import rota
 from hoofline.errors import ConflictError
 from hoofline.store import Store
-
-
-def _assign(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
-    args: dict[str, object] = {
-        "actor": "mgr", "staff_ref": refs["jo"], "shift_code": "EARLY", "date": "2026-01-05",
-    }
-    args.update(over)
-    return rota.assign_staff(store, **args)  # type: ignore[arg-type]
 
 
 def test_swap_creates_replacement_and_audits_both(yard_store: Store) -> None:

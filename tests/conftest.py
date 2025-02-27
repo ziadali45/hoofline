@@ -95,6 +95,16 @@ def rota_setup(store: Store) -> dict[str, str]:
     return {"jo": str(jo["ref"]), "ana": str(ana["ref"])}
 
 
+def rota_assign(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
+    """Assign Jo to EARLY on Monday 2026-01-05 unless overridden."""
+    args: dict[str, object] = {
+        "actor": "mgr", "staff_ref": refs["jo"], "shift_code": "EARLY",
+        "date": "2026-01-05",
+    }
+    args.update(over)
+    return rota.assign_staff(store, **args)  # type: ignore[arg-type]
+
+
 def seed_refs(store: Store, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()) -> None:
     """Insert bare horse/owner rows with fixed ids for FK references.
 

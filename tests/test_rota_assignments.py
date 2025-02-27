@@ -3,25 +3,13 @@
 from __future__ import annotations
 
 import pytest
+from conftest import rota_assign as assign
 from conftest import rota_setup
 
 from hoofline import rota
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
-
-MONDAY = "2026-01-05"
-
-
-def assign(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
-    args: dict[str, object] = {
-        "actor": "mgr",
-        "staff_ref": refs["jo"],
-        "shift_code": "EARLY",
-        "date": MONDAY,
-    }
-    args.update(over)
-    return rota.assign_staff(store, **args)  # type: ignore[arg-type]
 
 
 def test_assign_snapshots_window_and_rate(yard_store: Store) -> None:
