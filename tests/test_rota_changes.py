@@ -46,3 +46,20 @@ def test_swap_revalidates_replacement(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="already assigned"):
         rota.swap_assignment(yard_store, actor="mgr", ref=str(original["ref"]),
                              staff_ref=refs["jo"], reason="self")
+
+
+def test_mark_absent_terminal_and_unpaid(yard_store: Store) -> None:
+    refs = rota_setup(yard_store)
+    original = _assign(yard_store, refs)
+    absent = rota.mark_absent(
+        yard_store, actor="mgr", ref=str(original["ref"]), reason="sick"
+    )
+    assert absent["status"] == "absent"
+    assert absent["absent_reason"] == "sick"
+    with pytest.raises(ConflictError, match="cannot move"):
+        rota.mark_absent(yard_store, actor="mgr", ref=str(original["ref"]))
+    # Absent minutes no longer count against the weekly cap or rest.
+    week = rota.rota_week(yard_store, staff_ref=refs["jo"], date="2026-01-05")
+    assert week["assigned_minutes"] == 0
+    replacement = _assign(yard_store, refs)
+    assert replacement["status"] == "planned"
