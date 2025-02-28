@@ -53,3 +53,69 @@ def test_cli_vehicle_and_box(capsys: pytest.CaptureFixture[str], tmp_path: Path)
     rated = run_cli(capsys, db, "hire-box", "rate", refs["box"],
                     "--actor", "jo", "--daily-cents", "2000")
     assert rated["daily_cents"] == 2000
+
+
+def test_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db, refs = _seeded(capsys, tmp_path)
+    booking = _book(capsys, db, refs)
+    ref = booking["ref"]
+    assert booking["status"] == "requested"
+    leg = run_cli(capsys, db, "transport", "add-leg", ref, "--actor", "jo",
+                  "--from", "Yard", "--to", "Showground", "--distance-km-x10", "125",
+                  "--depart-at", "2027-02-01T08:30:00Z", "--arrive-at", "2027-02-01T10:00:00Z")
+    assert leg["total_km_x10"] == 125
+    charge = run_cli(capsys, db, "transport", "charge", "show", ref)
+    assert charge["total_cents"] == 5000 + 1000 + 1500
+    assert charge["finalized"] is False
+    sheet = run_cli(capsys, db, "transport", "manifest", ref)
+    assert sheet["vehicle_plate"] == "AB123"
+    assert sheet["horses"][0]["name"] == "Amber"
+    run_cli(capsys, db, "transport", "confirm", ref, "--actor", "jo")
+    run_cli(capsys, db, "transport", "start", ref, "--actor", "jo")
+    done = run_cli(capsys, db, "transport", "complete", ref, "--actor", "jo")
+    assert done["status"] == "completed"
+    assert done["amount_cents"] == 7500
+    metrics = run_cli(capsys, db, "transport", "metrics")
+    assert metrics["bookings_total"] == 1
+    assert metrics["charges_finalized_cents"] == 7500
+
+
+def test_cli_cancel_fee_and_text_mirror(capsys: pytest.CaptureFixture[str],
+                                        tmp_path: Path) -> None:
+    db, refs = _seeded(capsys, tmp_path)
+    booking = _book(capsys, db, refs)
+    ref = booking["ref"]
+    cancelled = run_cli(capsys, db, "transport", "cancel", ref, "--actor", "jo",
+                        "--at", "2027-01-31T08:00:00Z", "--reason", "rain")
+    assert cancelled["fee_bp"] == 5000
+    assert cancelled["fee_cents"] == 3250  # half of 6500
+    # Text output mirrors the JSON fields.
+    assert main(["--db", db, "transport", "charge", "show", ref]) == 0
+    text = capsys.readouterr().out
+    assert "code: cancellation_fee" in text
+    assert "amount_cents: 3250" in text
+    assert main(["--db", db, "--json", "transport", "list", "--status", "cancelled"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total"] == 1
+
+
+def test_cli_errors_exit_codes(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db, refs = _seeded(capsys, tmp_path)
+    # Conflict: double-book the vehicle.
+    _book(capsys, db, refs)
+    code = main(["--db", db, "--json", "transport", "book", "--actor", "jo",
+                 "--vehicle", refs["vehicle"], "--owner", refs["owner"],
+                 "--starts-at", "2027-02-01T09:00:00Z", "--ends-at", "2027-02-01T12:00:00Z",
+                 "--purpose", "vet", "--horse", refs["horse"],
+                 "--external-driver", "Rita Fox"])
+    assert code == 4
+    err = json.loads(capsys.readouterr().err)
+    assert err["error"] == "conflict"
+    # Not found and validation exit codes.
+    assert main(["--db", db, "vehicle", "show", "VEH-NOPE00"]) == 3
+    capsys.readouterr()
+    assert main(["--db", db, "transport", "book", "--actor", "jo",
+                 "--vehicle", refs["vehicle"], "--owner", refs["owner"],
+                 "--starts-at", "2027-03-01T08:00:00Z", "--ends-at", "2027-03-01T18:00:00Z",
+                 "--purpose", "show", "--horse", refs["horse"]]) == 2  # no driver
+    capsys.readouterr()
