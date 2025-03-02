@@ -30,3 +30,33 @@ from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_int
 
 MAX_ENTRY_MINUTES = 24 * 60
+
+
+def clock_in(store: Store, *, actor: str, assignment_ref: str, at: str) -> dict[str, object]:
+    """Open a time entry for a planned assignment."""
+    who = require_actor(actor)
+    moment = parse_clock(at, "clock_in")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        assignment = fetch_assignment(conn, assignment_ref)
+        if assignment["status"] != "planned":
+            raise ConflictError(
+                f"assignment is {assignment['status']}, not planned", detail=assignment_ref
+            )
+        existing = conn.execute(
+            "SELECT id FROM time_entries WHERE assignment_id = ?", (assignment["id"],)
+        ).fetchone()
+        if existing is not None:
+            raise ConflictError("assignment already has a time entry", detail=assignment_ref)
+        conn.execute(
+            "INSERT INTO time_entries (assignment_id, clock_in, status, hourly_cents,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, 'open', ?, ?, ?, ?, ?)",
+            (
+                assignment["id"], moment.isoformat().replace("+00:00", "Z"),
+                assignment["hourly_cents"], stamp, who, stamp, who,
+            ),
+        )
+        audit(conn, who, "rota.clock_in", assignment_ref, {}, stamp)
+        row = fetch_entry(conn, assignment_ref)
+    return entry_view(row)
