@@ -60,3 +60,40 @@ def clock_in(store: Store, *, actor: str, assignment_ref: str, at: str) -> dict[
         audit(conn, who, "rota.clock_in", assignment_ref, {}, stamp)
         row = fetch_entry(conn, assignment_ref)
     return entry_view(row)
+
+
+def clock_out(store: Store, *, actor: str, assignment_ref: str, at: str) -> dict[str, object]:
+    """Close the open entry; the assignment becomes ``worked``."""
+    who = require_actor(actor)
+    moment = parse_clock(at, "clock_out")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        assignment = fetch_assignment(conn, assignment_ref)
+        entry = fetch_entry(conn, assignment_ref)
+        if entry["status"] != "open":
+            raise ConflictError(f"time entry is {entry['status']}, not open", detail=assignment_ref)
+        started = parse_clock(str(entry["clock_in"]), "clock_in")
+        elapsed = int((moment - started).total_seconds()) // 60
+        if elapsed < 1:
+            raise ValidationError("clock_out must be after clock_in", detail=at)
+        if elapsed > MAX_ENTRY_MINUTES:
+            raise ValidationError("time entry longer than 24 hours", detail=f"{elapsed} minutes")
+        if elapsed <= int(str(assignment["break_min"])):
+            raise ValidationError(
+                "elapsed time does not exceed the unpaid break",
+                detail=f"{elapsed} minutes, break {assignment['break_min']}",
+            )
+        check_transition(ASSIGNMENT_TRANSITIONS, "assignment", str(assignment["status"]), "worked")
+        conn.execute(
+            "UPDATE time_entries SET clock_out = ?, status = 'closed',"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (moment.isoformat().replace("+00:00", "Z"), stamp, who, entry["id"]),
+        )
+        conn.execute(
+            "UPDATE rota_assignments SET status = 'worked', updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (stamp, who, assignment["id"]),
+        )
+        audit(conn, who, "rota.clock_out", assignment_ref, {"elapsed": elapsed}, stamp)
+        row = fetch_entry(conn, assignment_ref)
+    return entry_view(row)
