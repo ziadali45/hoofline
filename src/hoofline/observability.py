@@ -18,6 +18,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
+from hoofline.arena_report import arena_health, arena_metrics
 from hoofline.billing_report import billing_health
 from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
@@ -213,6 +214,11 @@ def check_lessons(store: Store) -> Check:
     return Check("lessons", str(result["status"]), str(result["detail"]))
 
 
+def check_arena(store: Store) -> Check:
+    """Arena: overlapping live use or over-capacity is an error."""
+    return _check_from("arena", arena_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -240,6 +246,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
+        ("arena", check_arena),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -250,6 +257,7 @@ def health_report(store: Store) -> dict[str, object]:
     stock = _safe_metrics(stock_metrics, store)
     records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
     lessons = _safe_metrics(lesson_metrics, store)
+    arena = _safe_metrics(arena_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -270,6 +278,7 @@ def health_report(store: Store) -> dict[str, object]:
             "billing": billing,
             "health_records": records,
             "lessons": lessons,
+            "arena": arena,
         },
     }
 
@@ -288,8 +297,9 @@ def metric_counters(store: Store) -> dict[str, int]:
     """All health counters flattened to one name -> value mapping.
 
     This is the export surface behind ``hoofline metrics``: horse
-    and yard counters as-is, stock and lesson counters prefixed by
-    their group (``stock_items_active``, ``lessons_lessons_total``).
+    and yard counters as-is, stock, lesson, and arena counters
+    prefixed by their group (``stock_items_active``,
+    ``lessons_lessons_total``, ``arena_bookings_total``).
     Non-numeric leaves (an uninitialized database's error string)
     are skipped; the schema health check reports that state.
     """
@@ -300,6 +310,6 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 _flatten(str(name), counters[name], out)
-        for group in ("stock", "lessons"):
+        for group in ("stock", "lessons", "arena"):
             _flatten(group, metrics.get(group), out)
     return out
