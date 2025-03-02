@@ -46,3 +46,58 @@ input raises a typed error (validation 2, not found 3, conflict 4).
 - `base_cents`/`per_km_cents` snapshot from the vehicle and each
   hire box's `daily_cents` snapshots at attach time: later rate
   changes never rewrite a booked journey.
+
+## Journey legs
+
+Legs append in sequence while a booking is `requested` or
+`confirmed`; once `in_transit` the route is record, not plan, and
+legs freeze. A leg must sit inside the booking window and must not
+depart before the previous leg arrives. `distance_km_x10` is exact:
+125 means 12.5 km.
+
+## Charges and splitting
+
+Total charge, in USD cents:
+
+```
+total = base_cents
+      + round_half_up(per_km_cents * total_km_x10 / 10)
+      + sum(hire box daily_cents snapshot * hire_days)
+```
+
+`hire_days` is whole days spanned by the booking window, part-days
+rounding up (minimum 1). Mileage rounding is half-up in integers:
+12.5 km at 80 cents/km is exactly 1000 cents; 0.1 km at 85
+cents/km is 8.5 cents and rounds to 9.
+
+The total splits equally among the booking horses' primary owners
+(`horse_owners.is_primary`; a horse without one falls back to the
+booking owner). Owners are distinct — one owner with two horses
+gets one share — and sorted by owner ref. Each gets `total // n`;
+the remainder cents go to the first owner in ref order, so shares
+always sum exactly to the total. This remainder rule is
+deterministic and documented here on purpose.
+
+Before a terminal state, `transport charge show` is a live preview.
+Completion finalizes per-owner `share` rows; cancellation and
+no-show finalize fee rows. Finalized rows are the record: reprints
+read them and never recompute, even after rate changes.
+
+## Lifecycle and fees
+
+```
+requested -> confirmed -> in_transit -> completed
+requested|confirmed -> cancelled
+confirmed -> no_show
+```
+
+Any other pair is a conflict naming the from/to states.
+
+- Cancellation at least 48h before start (exactly 48h counts) is
+  free: fee bp 0.
+- Cancellation inside 48h charges 5000 bp (50%) of the total.
+- No-show charges 10000 bp (100%) of the total.
+
+Fees use the basis-point rule `(total * bp + 5000) // 10000`,
+half-up, split among owners like the total. The bp used is stored
+on the booking (`fee_bp`) and on each fee row.
