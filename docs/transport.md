@@ -101,3 +101,58 @@ Any other pair is a conflict naming the from/to states.
 Fees use the basis-point rule `(total * bp + 5000) // 10000`,
 half-up, split among owners like the total. The bp used is stored
 on the booking (`fee_bp`) and on each fee row.
+
+## Manifest
+
+`transport manifest TRN-...` is the driver's sheet: vehicle and
+plate, driver (staff user or external name), window and purpose,
+horses with their primary owners, attached hire boxes, legs in
+sequence, total distance (`total_km_x10`), total charge, and the
+finalized amount once terminal.
+
+## CLI
+
+Global flags precede the subcommand; `--json` mirrors text fields
+exactly, money in USD cents and distance in km x10 in both.
+Mutations require `--actor` and are audit-logged in the same
+transaction as the change.
+
+```bash
+hoofline --db yard.db vehicle add --actor jo --name "Big Lorry" \
+  --kind lorry --capacity-horses 4 --plate AB123 \
+  --base-cents 5000 --per-km-cents 80
+hoofline --db yard.db vehicle list --status active
+hoofline --db yard.db hire-box add --actor jo \
+  --name "Travelling Box 1" --capacity-horses 2 --daily-cents 1500
+hoofline --db yard.db transport book --actor jo \
+  --vehicle VEH-ABC123 --owner OWN-ABC123 \
+  --starts-at 2027-02-01T08:00:00Z --ends-at 2027-02-01T18:00:00Z \
+  --purpose show --horse HRS-ABC123 --horse HRS-DEF456 \
+  --external-driver "Rita Fox" --hire-box HBX-ABC123
+hoofline --db yard.db transport add-leg TRN-ABC123 --actor jo \
+  --from Yard --to Showground --distance-km-x10 125 \
+  --depart-at 2027-02-01T08:30:00Z --arrive-at 2027-02-01T10:00:00Z
+hoofline --db yard.db transport charge show TRN-ABC123
+hoofline --db yard.db transport confirm TRN-ABC123 --actor jo
+hoofline --db yard.db transport start TRN-ABC123 --actor jo
+hoofline --db yard.db transport complete TRN-ABC123 --actor jo
+hoofline --db yard.db transport manifest TRN-ABC123
+hoofline --db yard.db transport cancel TRN-ABC123 --actor jo \
+  --at 2027-01-31T08:00:00Z --reason rain
+hoofline --db yard.db transport metrics
+```
+
+List commands take `--limit/--offset/--sort` with allow-listed
+sort fields. `vehicle` also has `show`, `activate`, `maintenance`,
+`retire`, and `rates`; `hire-box` has `show`, `available`,
+`maintenance`, `retire`, and `rate`; `transport` also has `list`,
+`show`, `legs`, `add-horse`, `add-box`, `no-show`, and `note`.
+
+## Health and metrics
+
+The top-level health report carries a `transport` check:
+overlapping live bookings on one vehicle or horses over effective
+capacity are invariant violations (health error). Metrics include
+active vehicles, available hire boxes, bookings by status, total
+`km_x10`, and finalized charge/fee cents; they export through
+`hoofline metrics` as `transport_*` Prometheus gauges.
