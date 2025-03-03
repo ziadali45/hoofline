@@ -97,3 +97,38 @@ def clock_out(store: Store, *, actor: str, assignment_ref: str, at: str) -> dict
         audit(conn, who, "rota.clock_out", assignment_ref, {"elapsed": elapsed}, stamp)
         row = fetch_entry(conn, assignment_ref)
     return entry_view(row)
+
+
+def approve_entry(
+    store: Store, *, actor: str, assignment_ref: str, approved_minutes: int | None = None
+) -> dict[str, object]:
+    """Approve a closed entry, fixing its paid minutes.
+
+    Defaults to elapsed minus the break snapshot; an approver may
+    record fewer minutes (never more) with the value stored as-is.
+    """
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        assignment = fetch_assignment(conn, assignment_ref)
+        entry = fetch_entry(conn, assignment_ref)
+        if entry["status"] != "closed":
+            raise ConflictError(
+                f"time entry is {entry['status']}, not closed", detail=assignment_ref
+            )
+        started = parse_clock(str(entry["clock_in"]), "clock_in")
+        ended = parse_clock(str(entry["clock_out"]), "clock_out")
+        elapsed = int((ended - started).total_seconds()) // 60
+        payable = elapsed - int(str(assignment["break_min"]))
+        minutes = payable if approved_minutes is None else require_int(
+            approved_minutes, "approved_minutes", minimum=1, maximum=payable
+        )
+        conn.execute(
+            "UPDATE time_entries SET status = 'approved', approved_minutes = ?,"
+            " approved_by = ?, approved_at = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?",
+            (minutes, who, stamp, stamp, who, entry["id"]),
+        )
+        audit(conn, who, "rota.approve", assignment_ref, {"minutes": minutes}, stamp)
+        row = fetch_entry(conn, assignment_ref)
+    return entry_view(row)
