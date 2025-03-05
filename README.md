@@ -27,8 +27,9 @@ Foundation release `v0.1.0` plus owners and contacts (migrations
 and turnout (migrations 20-24), livery contracts (migrations
 25-29), pricing and billing (migrations 30-34), feed stock
 (migrations 35-39), visits and health records (migrations 40-44),
-lessons and instructors (migrations 45-49), and the integrity block
-(85-89) adding foreign keys for cross-block references.
+lessons and instructors (migrations 45-49), transport and box hire
+(migrations 60-64), and the integrity block (85-89) adding foreign
+keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -80,8 +81,16 @@ instructor/horse overlap checks in one `BEGIN IMMEDIATE`
 transaction, prepaid packages whose credits are reserved at booking
 and refunded/forfeited under the 24h cancellation rule, and
 per-lesson instructor pay accrual. See
-[docs/lessons.md](docs/lessons.md). Remaining domain modules land in
-later slices on this base.
+[docs/lessons.md](docs/lessons.md).
+
+Transport: lorries/trailers and travelling hire boxes, bookings
+with half-open vehicle/horse/box overlap checks and effective
+capacity in one `BEGIN IMMEDIATE` transaction, staff-or-external
+driver rules, journey legs in km x10, exact mileage charges split
+among horses' primary owners (remainder to the first by ref), and
+48h cancellation / no-show fees in basis points. See
+[docs/transport.md](docs/transport.md). Remaining domain modules
+land in later slices on this base.
 
 ## Quick start
 
@@ -133,7 +142,8 @@ src/hoofline/
   schema/           numbered migrations (foundation 1-9, owners
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
-                    lessons 45-49, integrity FKs 85-89)
+                    lessons 45-49, transport 60-64,
+                    integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -207,6 +217,17 @@ src/hoofline/
   lesson.py         facade re-exporting the lesson surface
   lessons_cli.py    instructor/lesson CLI parsers
   lessons_handlers.py instructor/lesson CLI dispatch
+  transport_common.py shared transport helpers (60-64)
+  vehicles.py        lorries/trailers, plates, rates, lifecycle
+  hire_boxes.py      travelling boxes, daily rate, lifecycle
+  transport_bookings.py booking, capacity/overlap, add horse/box
+  transport_legs.py  journey legs in km x10
+  transport_charges.py mileage charge, owner split, finalize
+  transport_lifecycle.py confirm/start/complete/cancel/no-show
+  transport_report.py manifest, metrics, health invariants
+  transport.py       facade re-exporting the transport surface
+  transport_cli.py   vehicle/hire-box/transport CLI parsers
+  transport_handlers.py vehicle/hire-box/transport dispatch
 
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
@@ -216,8 +237,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (arena, rotas, transport, competitions,
-tack, reports) land as services above this
+Remaining domain modules (arena, rotas, competitions, tack,
+reports) land as services above this
 foundation, each with its own migration block.
 
 ## Development

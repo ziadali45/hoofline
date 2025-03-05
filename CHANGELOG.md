@@ -7,6 +7,16 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Transport and box hire (migrations 60-64): vehicles (`VEH-`),
+  bookings (`TRN-`) with half-open vehicle/horse/hire-box overlap
+  and effective capacity (vehicle plus attached travelling boxes)
+  checked in one `BEGIN IMMEDIATE` transaction, staff
+  (manager/instructor) or named external driver, journey legs in
+  km x10, exact mileage charge `base + round_half_up(per_km *
+  km_x10 / 10) + hire rent` split among horses' primary owners
+  with remainder cents to the first owner by ref, 48h cancellation
+  (50%) and no-show (100%) fees in basis points, driver manifest,
+  and transport health/metrics. See `docs/transport.md`.
 - Integrity block (migrations 85-89): foreign keys for references
   that shipped as plain integers — `horse_owners.owner_id`,
   box/turnout/feed `horse_id`, `stock_movements.plan_id`, and
