@@ -9,6 +9,14 @@ See ``docs/staff-rotas.md``.
 
 from __future__ import annotations
 
+from hoofline.leave import decide_leave, get_leave, list_leave, request_leave
+from hoofline.rota_assignments import (
+    assign_staff,
+    get_assignment,
+    list_assignments,
+    rota_week,
+)
+from hoofline.rota_changes import mark_absent, swap_assignment
 from hoofline.rota_common import (
     ASSIGNMENT_STATUSES,
     ASSIGNMENT_TRANSITIONS,
@@ -21,14 +29,6 @@ from hoofline.rota_common import (
     STAFF_STATUSES,
     STAFF_TRANSITIONS,
 )
-from hoofline.leave import decide_leave, get_leave, list_leave, request_leave
-from hoofline.rota_assignments import (
-    assign_staff,
-    get_assignment,
-    list_assignments,
-    rota_week,
-)
-from hoofline.rota_changes import mark_absent, swap_assignment
 from hoofline.shifts import (
     SHIFT_STATUSES,
     define_shift,
@@ -42,6 +42,13 @@ from hoofline.staff import (
     list_staff,
     set_staff_status,
     update_staff,
+)
+from hoofline.time_entries import (
+    approve_entry,
+    clock_in,
+    clock_out,
+    get_entry,
+    list_entries,
 )
 
 __all__ = [
@@ -57,14 +64,19 @@ __all__ = [
     "STAFF_STATUSES",
     "STAFF_TRANSITIONS",
     "add_staff",
+    "approve_entry",
     "assign_staff",
+    "clock_in",
+    "clock_out",
     "decide_leave",
     "define_shift",
     "get_assignment",
+    "get_entry",
     "get_leave",
     "get_shift",
     "get_staff",
     "list_assignments",
+    "list_entries",
     "list_leave",
     "list_shifts",
     "list_staff",
