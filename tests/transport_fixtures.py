@@ -8,7 +8,7 @@ manager role (there is no user service on this base).
 
 from __future__ import annotations
 
-from conftest import make_horse, make_owner
+from tests.conftest import make_horse, make_owner
 
 from hoofline import transport
 from hoofline.horse_records import set_shares
