@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from transport_fixtures import book, make_box, make_vehicle, transport_setup
+from tests.transport_fixtures import book, make_box, make_vehicle, transport_setup
 
 from hoofline import transport
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

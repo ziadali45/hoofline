@@ -3,8 +3,16 @@
 from __future__ import annotations
 
 import pytest
-from conftest import make_horse, make_owner
-from transport_fixtures import END, START, book, make_box, seed_driver, transport_setup
+from tests.conftest import make_horse, make_owner
+from tests.transport_fixtures import (
+    END,
+    START,
+    book,
+    make_box,
+    make_vehicle,
+    seed_driver,
+    transport_setup,
+)
 
 from hoofline import transport
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
@@ -90,8 +98,6 @@ def test_vehicle_overlap_half_open(yard_store: Store) -> None:
 def test_horse_overlap(yard_store: Store) -> None:
     refs = transport_setup(yard_store)
     book(yard_store, refs)
-    from transport_fixtures import make_vehicle
-
     second = make_vehicle(yard_store, name="Trailer", kind="trailer", plate="ZZ999")
     with pytest.raises(ConflictError, match="horse already travelling"):
         book(yard_store, refs, vehicle_ref=second["ref"],
@@ -103,8 +109,6 @@ def test_hire_box_overlap(yard_store: Store) -> None:
     box = make_box(yard_store)
     book(yard_store, refs, hire_box_refs=[box["ref"]])
     other = make_horse(yard_store, "Clover")
-    from transport_fixtures import make_vehicle
-
     second = make_vehicle(yard_store, name="Trailer", kind="trailer", plate="ZZ999")
     with pytest.raises(ConflictError, match="hire box already booked"):
         book(yard_store, refs, vehicle_ref=second["ref"],
