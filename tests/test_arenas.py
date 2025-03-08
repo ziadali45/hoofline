@@ -74,3 +74,27 @@ def test_add_arena_rejects_duplicate_name_and_bad_input(yard_store: Store) -> No
             indoor=True,
             capacity_horses=0,
         )
+
+
+def test_list_arenas_filters_sort_and_page(yard_store: Store) -> None:
+    arena_setup(yard_store)
+    arena.add_arena(
+        yard_store,
+        actor="jo",
+        name="Grass Field",
+        surface="grass",
+        indoor=False,
+        capacity_horses=20,
+    )
+    page = arena.list_arenas(yard_store, page=Page(limit=1), sort="-capacity_horses")
+    assert page["total"] == 2
+    assert page["has_more"] is True
+    items = page["items"]
+    assert isinstance(items, list)
+    assert items[0]["name"] == "Grass Field"
+    sand = arena.list_arenas(yard_store, page=Page(), surface="sand")
+    assert sand["total"] == 1
+    with pytest.raises(ValidationError):
+        arena.list_arenas(yard_store, page=Page(), sort="bogus")
+    with pytest.raises(NotFoundError):
+        arena.get_arena(yard_store, "ARE-NOPE99")
