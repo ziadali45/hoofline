@@ -100,3 +100,30 @@ def rota_metrics(store: Store) -> dict[str, object]:
             " AND a.ends_at > l.from_date || 'T00:00:00'",
         ),
     }
+
+
+def rota_tables_present(store: Store) -> bool:
+    row = store.query_one(
+        "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'staff'"
+    )
+    return bool(row and int(str(row["n"])))
+
+
+def rota_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not rota_tables_present(store):
+        return {"status": "error", "detail": "rota tables not migrated; run init"}
+    metrics = rota_metrics(store)
+    broken = int(str(metrics["overlapping_live_assignments"])) + int(
+        str(metrics["assignments_on_approved_leave"])
+    )
+    if broken:
+        return {"status": "error", "detail": f"{broken} rota invariant violations"}
+    return {
+        "status": "ok",
+        "detail": (
+            f"{metrics['staff_active']} active staff, "
+            f"{metrics['assignments_total']} assignments, "
+            f"{metrics['approved_minutes']} approved minutes"
+        ),
+    }
