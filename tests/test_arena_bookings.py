@@ -98,3 +98,29 @@ def test_overlap_half_open_and_cancel_frees(yard_store: Store) -> None:
     arena.cancel_booking(yard_store, actor="jo", ref=str(first["ref"]), reason="rain")
     rebooked = book(yard_store, refs)
     assert rebooked["starts_at"] == "2027-01-10T10:00:00Z"
+
+
+def test_capacity_advisory_schooling_hard_clinic_event(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    schooling = book(yard_store, refs, riders_count=9)
+    assert schooling["capacity_warning"] is True
+    assert schooling["capacity_horses"] == 4
+    for purpose in ("clinic", "event", "lesson"):
+        with pytest.raises(ConflictError):
+            book(
+                yard_store,
+                refs,
+                purpose=purpose,
+                riders_count=5,
+                starts_at="2027-01-11T10:00:00Z",
+                ends_at="2027-01-11T11:00:00Z",
+            )
+    at_cap = book(
+        yard_store,
+        refs,
+        purpose="clinic",
+        riders_count=4,
+        starts_at="2027-01-11T10:00:00Z",
+        ends_at="2027-01-11T11:00:00Z",
+    )
+    assert at_cap["capacity_warning"] is False
