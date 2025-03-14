@@ -29,6 +29,7 @@ from hoofline.rota_common import (
     STAFF_STATUSES,
     STAFF_TRANSITIONS,
 )
+from hoofline.rota_report import rota_health, rota_metrics, rota_tables_present, staff_pay
 from hoofline.shifts import (
     SHIFT_STATUSES,
     define_shift,
@@ -82,9 +83,13 @@ __all__ = [
     "list_staff",
     "mark_absent",
     "request_leave",
+    "rota_health",
+    "rota_metrics",
+    "rota_tables_present",
     "rota_week",
     "set_shift_status",
     "set_staff_status",
+    "staff_pay",
     "swap_assignment",
     "update_staff",
 ]
