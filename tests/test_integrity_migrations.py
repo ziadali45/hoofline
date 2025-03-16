@@ -18,7 +18,7 @@ STAMP = "2026-01-01T00:00:00Z"
 def _legacy_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Store:
     """A database migrated only to 49, as shipped before the block."""
     store = Store(tmp_path / "yard.db").open()
-    legacy = tuple(m for m in registry.MIGRATIONS if m.version < 85)
+    legacy = tuple(m for m in registry.MIGRATIONS if m.version <= 49)
     monkeypatch.setattr(registry, "MIGRATIONS", legacy)
     apply_migrations(store)
     monkeypatch.undo()
