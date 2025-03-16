@@ -163,3 +163,29 @@ def test_maintenance_arena_and_archived_owner_cannot_book(yard_store: Store) -> 
     archived = make_owner(yard_store, name="Old Owner", status="archived")
     with pytest.raises(ConflictError):
         book(yard_store, refs, owner_ref=str(archived["ref"]))
+
+
+def test_booking_lifecycle_transitions(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    booking = book(yard_store, refs)
+    ref = str(booking["ref"])
+    with pytest.raises(ConflictError):
+        arena.complete_booking(yard_store, actor="jo", ref=ref, at=AT)
+    confirmed = arena.confirm_booking(yard_store, actor="jo", ref=ref, at=AT)
+    assert confirmed["status"] == "confirmed"
+    assert confirmed["hold_expires_at"] is None
+    completed = arena.complete_booking(yard_store, actor="jo", ref=ref, at=AT)
+    assert completed["status"] == "completed"
+    with pytest.raises(ConflictError) as exc:
+        arena.cancel_booking(yard_store, actor="jo", ref=ref, at=AT)
+    assert "completed -> cancelled" in str(exc.value.detail)
+    other = book(
+        yard_store,
+        refs,
+        starts_at="2027-01-12T10:00:00Z",
+        ends_at="2027-01-12T11:00:00Z",
+    )
+    cancelled = arena.cancel_booking(
+        yard_store, actor="jo", ref=str(other["ref"]), at=AT, reason="lame horse"
+    )
+    assert cancelled["cancel_reason"] == "lame horse"
