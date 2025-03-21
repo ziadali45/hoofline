@@ -208,3 +208,28 @@ def test_hold_expiry_sweep_and_late_confirm(yard_store: Store) -> None:
     assert again["expired_count"] == 0
     rebooked = book(yard_store, refs, at="2027-01-04T08:00:00Z")
     assert rebooked["status"] == "held"
+
+
+def test_list_bookings_filters_and_sort(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    book(yard_store, refs, confirm=True)
+    book(
+        yard_store,
+        refs,
+        purpose="clinic",
+        starts_at="2027-01-10T13:00:00Z",
+        ends_at="2027-01-10T14:00:00Z",
+    )
+    page = arena.list_bookings(yard_store, page=Page(), sort="-fee_cents")
+    assert page["total"] == 2
+    items = page["items"]
+    assert isinstance(items, list)
+    assert items[0]["purpose"] == "clinic"
+    held = arena.list_bookings(yard_store, page=Page(), status="held")
+    assert held["total"] == 1
+    by_owner = arena.list_bookings(yard_store, page=Page(), owner_ref=refs["owner"])
+    assert by_owner["total"] == 2
+    with pytest.raises(ValidationError):
+        arena.list_bookings(yard_store, page=Page(), sort="owner")
+    with pytest.raises(NotFoundError):
+        arena.get_booking(yard_store, "ABK-NOPE99")
