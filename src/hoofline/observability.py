@@ -19,6 +19,7 @@ import structlog
 
 from hoofline import __version__
 from hoofline.billing_report import billing_health
+from hoofline.competition_report import competition_health, competition_metrics
 from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
 from hoofline.health_metrics import health_check, health_metrics, utc_today
@@ -213,6 +214,11 @@ def check_lessons(store: Store) -> Check:
     return Check("lessons", str(result["status"]), str(result["detail"]))
 
 
+def check_competitions(store: Store) -> Check:
+    """Competitions: capacity/placing/fee invariant breaks are errors."""
+    return _check_from("competitions", competition_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -240,6 +246,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
+        ("competitions", check_competitions),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -250,6 +257,7 @@ def health_report(store: Store) -> dict[str, object]:
     stock = _safe_metrics(stock_metrics, store)
     records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
     lessons = _safe_metrics(lesson_metrics, store)
+    competitions = _safe_metrics(competition_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -270,6 +278,7 @@ def health_report(store: Store) -> dict[str, object]:
             "billing": billing,
             "health_records": records,
             "lessons": lessons,
+            "competitions": competitions,
         },
     }
 
@@ -300,6 +309,6 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 _flatten(str(name), counters[name], out)
-        for group in ("stock", "lessons"):
+        for group in ("stock", "lessons", "competitions"):
             _flatten(group, metrics.get(group), out)
     return out
