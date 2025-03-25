@@ -75,3 +75,57 @@ def _handle_shift(store: Store, args: argparse.Namespace) -> Result:
             rota.set_shift_status(store, actor=args.actor, code=args.code, status=status)
         )
     raise ValidationError(f"unknown shift command: {command}")
+
+
+def _handle_rota(store: Store, args: argparse.Namespace) -> Result:
+    command = args.rota_command
+    if command == "assign":
+        return _result(
+            rota.assign_staff(
+                store, actor=args.actor, staff_ref=args.staff, shift_code=args.shift,
+                date=args.date, overtime=args.overtime,
+                overtime_reason=args.overtime_reason,
+            )
+        )
+    if command == "list":
+        return _result(
+            rota.list_assignments(
+                store, page=_page(args), sort=args.sort, staff_ref=args.staff,
+                status=args.status, from_date=args.from_date, to_date=args.to_date,
+            )
+        )
+    if command == "show":
+        return _result(rota.get_assignment(store, args.ref))
+    if command == "week":
+        return _result(rota.rota_week(store, staff_ref=args.staff, date=args.date))
+    if command == "metrics":
+        return _result(rota.rota_metrics(store))
+    if command == "swap":
+        return _result(
+            rota.swap_assignment(
+                store, actor=args.actor, ref=args.ref, staff_ref=args.staff,
+                reason=args.reason, overtime=args.overtime,
+                overtime_reason=args.overtime_reason,
+            )
+        )
+    if command == "absent":
+        return _result(rota.mark_absent(store, actor=args.actor, ref=args.ref, reason=args.reason))
+    return _handle_rota_entry(store, args)
+
+
+def _handle_rota_entry(store: Store, args: argparse.Namespace) -> Result:
+    command = args.rota_command  # clock/approve/entry commands
+    if command in ("clock-in", "clock-out"):
+        clock = rota.clock_in if command == "clock-in" else rota.clock_out
+        return _result(clock(store, actor=args.actor, assignment_ref=args.ref, at=args.at))
+    if command == "approve":
+        return _result(rota.approve_entry(store, actor=args.actor, assignment_ref=args.ref,
+                                          approved_minutes=args.approved_minutes))
+    if command == "entry":
+        return _result(rota.get_entry(store, args.ref))
+    if command == "entries":
+        return _result(
+            rota.list_entries(store, page=_page(args), sort=args.sort,
+                              staff_ref=args.staff, status=args.status)
+        )
+    raise ValidationError(f"unknown rota command: {command}")
