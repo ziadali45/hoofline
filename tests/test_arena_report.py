@@ -36,3 +36,40 @@ def test_lesson_arena_link_blocks_booking(yard_store: Store) -> None:
     lesson.cancel_lesson(yard_store, actor="jo", ref=str(taught["ref"]))
     freed = book(yard_store, refs)
     assert freed["status"] == "held"
+
+
+def test_booking_and_block_block_lesson(yard_store: Store) -> None:
+    refs = {**lesson_setup(yard_store), **arena_setup(yard_store)}
+    book(yard_store, refs, confirm=True)
+    with pytest.raises(ConflictError):
+        book_lesson(yard_store, refs, arena_ref=refs["arena"])
+    add_block(
+        yard_store,
+        refs,
+        starts_at="2027-01-10T13:00:00Z",
+        ends_at="2027-01-10T15:00:00Z",
+    )
+    with pytest.raises(ConflictError):
+        book_lesson(
+            yard_store,
+            refs,
+            arena_ref=refs["arena"],
+            starts_at="2027-01-10T13:30:00Z",
+        )
+    unlinked = book_lesson(yard_store, refs, starts_at="2027-01-10T13:30:00Z")
+    assert unlinked["arena_ref"] is None
+
+
+def test_lesson_arena_capacity(yard_store: Store) -> None:
+    refs = {**lesson_setup(yard_store), **arena_setup(yard_store)}
+    tiny = arena.add_arena(
+        yard_store,
+        actor="jo",
+        name="Tiny",
+        surface="sand",
+        indoor=True,
+        capacity_horses=1,
+    )
+    riders = [(refs["owner"], "Sam Reed", None), (refs["owner"], "Jo Reed", None)]
+    with pytest.raises(ConflictError):
+        book_lesson(yard_store, refs, arena_ref=str(tiny["ref"]), riders=riders)
