@@ -155,8 +155,12 @@ def set_class_fee(
     """Reprice a class; entered fee snapshots do not follow."""
     fee = require_money_cents(entry_fee_cents, "entry_fee_cents")
     return _update_class(
-        store, actor=actor, competition_ref=competition_ref, code=code,
-        column="entry_fee_cents", value=fee,
+        store,
+        actor=actor,
+        competition_ref=competition_ref,
+        code=code,
+        column="entry_fee_cents",
+        value=fee,
     )
 
 
@@ -165,6 +169,10 @@ def set_class_capacity(
 ) -> dict[str, object]:
     cap = require_int(max_entries, "max_entries", minimum=1, maximum=MAX_ENTRIES_LIMIT)
     return _update_class(
-        store, actor=actor, competition_ref=competition_ref, code=code,
-        column="max_entries", value=cap,
+        store,
+        actor=actor,
+        competition_ref=competition_ref,
+        code=code,
+        column="max_entries",
+        value=cap,
     )
