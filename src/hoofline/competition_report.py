@@ -31,7 +31,9 @@ def competition_metrics(store: Store) -> dict[str, object]:
         "results_total": total(store, "competition_results"),
         "fees_gross_cents": _sum(store, "SELECT SUM(amount_cents) AS n FROM entry_fees"),
         "fees_refund_cents": _sum(store, "SELECT SUM(refund_cents) AS n FROM entry_fees"),
-        "fees_net_cents": _sum(store, "SELECT SUM(amount_cents - refund_cents) AS n FROM entry_fees"),
+        "fees_net_cents": _sum(
+            store, "SELECT SUM(amount_cents - refund_cents) AS n FROM entry_fees"
+        ),
         "fees_invoiced": total(store, "entry_fees WHERE invoice_id IS NOT NULL"),
         "prize_cents": _sum(store, "SELECT SUM(prize_cents) AS n FROM competition_results"),
         "over_capacity_classes": _sum(

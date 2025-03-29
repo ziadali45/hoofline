@@ -66,7 +66,9 @@ def _check_vaccination(conn: sqlite3.Connection, horse: dict[str, object], start
 
 def _check_window(competition: dict[str, object], today: str) -> None:
     if competition["status"] != "open":
-        raise ConflictError("competition is not open for entries", detail=str(competition["status"]))
+        raise ConflictError(
+            "competition is not open for entries", detail=str(competition["status"])
+        )
     if today > str(competition["entries_close_on"]):
         raise ConflictError(
             "entries have closed",
@@ -159,9 +161,7 @@ def add_entry(
     return entry_view(row)
 
 
-def entry_competition(
-    conn: sqlite3.Connection, entry: dict[str, object]
-) -> dict[str, object]:
+def entry_competition(conn: sqlite3.Connection, entry: dict[str, object]) -> dict[str, object]:
     """The competition an entry belongs to, via its class."""
     row = conn.execute(
         "SELECT comp.* FROM competitions comp"
@@ -220,9 +220,7 @@ def start_entry(store: Store, *, actor: str, ref: str) -> dict[str, object]:
         check_transition(ENTRY_TRANSITIONS, "entry", str(entry["status"]), "started")
         competition = entry_competition(conn, entry)
         if competition["status"] != "running":
-            raise ConflictError(
-                "competition is not running", detail=str(competition["status"])
-            )
+            raise ConflictError("competition is not running", detail=str(competition["status"]))
         conn.execute(
             "UPDATE competition_entries SET status = 'started',"
             " updated_at = ?, updated_by = ? WHERE id = ?",
@@ -275,8 +273,7 @@ def list_entries(
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     direction = "DESC" if descending else "ASC"
     rows = store.query(
-        f"{_ENTRY_SELECT}{where} ORDER BY {_ENTRY_SORTS[field]} {direction}, e.id"
-        " LIMIT ? OFFSET ?",
+        f"{_ENTRY_SELECT}{where} ORDER BY {_ENTRY_SORTS[field]} {direction}, e.id LIMIT ? OFFSET ?",
         (*params, page.limit, page.offset),
     )
     count = store.query_one(
