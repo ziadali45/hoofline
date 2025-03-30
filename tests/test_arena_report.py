@@ -135,3 +135,27 @@ def test_metrics_and_health_ok_then_warn(yard_store: Store) -> None:
     later = arena.arena_health(yard_store, at="2027-01-05T08:00:00Z")
     assert later["status"] == "warn"
     assert str(held["ref"]) not in str(later["detail"])
+
+
+def test_health_error_on_planted_overlap(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    booking = book(yard_store, refs, confirm=True)
+    stamp = "2027-01-01T08:00:00Z"
+    with yard_store.transaction() as conn:
+        row = conn.execute(
+            "SELECT arena_id, owner_id FROM arena_bookings WHERE ref = ?",
+            (booking["ref"],),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO arena_bookings (ref, arena_id, owner_id, starts_at, ends_at,"
+            " duration_min, purpose, riders_count, status, hourly_cents, fee_cents,"
+            " tax_bp, tax_cents, created_at, created_by, updated_at, updated_by)"
+            " VALUES ('ABK-PLANT1', ?, ?, '2027-01-10T10:30:00Z',"
+            " '2027-01-10T11:30:00Z', 60, 'clinic', 9, 'confirmed', 5000, 5000,"
+            " 500, 250, ?, 'plant', ?, 'plant')",
+            (row[0], row[1], stamp, stamp),
+        )
+    metrics = arena.arena_metrics(yard_store, at=AT)
+    assert metrics["overlapping_live_bookings"] == 1
+    assert metrics["over_capacity_bookings"] == 1
+    assert arena.arena_health(yard_store, at=AT)["status"] == "error"
