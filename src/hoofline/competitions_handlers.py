@@ -43,8 +43,8 @@ def _handle_competition(store: Store, args: argparse.Namespace) -> Result:
             "notes": args.notes,
         }
         if command == "create":
-            return _result(competition.create_competition(store, **fields))  # type: ignore[arg-type]
-        return _result(competition.update_competition(store, ref=args.ref, **fields))  # type: ignore[arg-type]
+            return _result(competition.create_competition(store, **fields))
+        return _result(competition.update_competition(store, ref=args.ref, **fields))
     if command == "list":
         return _result(
             competition.list_competitions(

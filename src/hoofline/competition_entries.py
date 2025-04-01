@@ -205,7 +205,7 @@ def withdraw_entry(
                 " updated_at = ?, updated_by = ? WHERE entry_id = ?",
                 (bp, refund, fee_status, stamp, who, entry["id"]),
             )
-        detail = {"refund_bp": bp, "refund_cents": refund}
+        detail: dict[str, object] = {"refund_bp": bp, "refund_cents": refund}
         audit(conn, who, "competition.entry_withdraw", str(entry["ref"]), detail, stamp)
         row = fetch_ref(conn, "entry", str(entry["ref"]))
     return entry_view(row)
