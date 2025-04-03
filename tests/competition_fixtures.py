@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from conftest import make_horse, make_owner
-from hoofline import competition, health
+from hoofline import competition
+from hoofline import health_records as health
 from hoofline.horse_records import set_passport
 from hoofline.store import Store
 
@@ -53,3 +54,41 @@ def eligible_horse(
             last_on=vacc_last_on,
         )
     return horse
+
+
+def open_show(store: Store, *, fee_cents: int = 2500, max_entries: int = 2) -> dict[str, str]:
+    """Open competition with one DRESSAGE class; returns refs."""
+    comp = make_competition(store)
+    competition.add_class(
+        store,
+        actor="jo",
+        competition_ref=str(comp["ref"]),
+        code="DRESSAGE",
+        name="Novice dressage",
+        entry_fee_cents=fee_cents,
+        max_entries=max_entries,
+    )
+    competition.transition_competition(store, actor="jo", ref=str(comp["ref"]), target="open")
+    owner = make_owner(store)
+    return {"competition": str(comp["ref"]), "owner": str(owner["ref"]), "class": "DRESSAGE"}
+
+
+def enter(
+    store: Store,
+    setup: dict[str, str],
+    horse: dict[str, object],
+    *,
+    rider: str = "Sam Reed",
+    today: str = "2027-04-15",
+    owner_ref: str | None = None,
+) -> dict[str, object]:
+    return competition.add_entry(
+        store,
+        actor="jo",
+        competition_ref=setup["competition"],
+        class_code=setup["class"],
+        horse_ref=str(horse["ref"]),
+        rider_name=rider,
+        owner_ref=owner_ref or setup["owner"],
+        today=today,
+    )
