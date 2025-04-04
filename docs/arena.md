@@ -83,3 +83,43 @@ it, conflicting dates are skipped and each is reported in the
 `block:BLK-...`, or `lesson:LES-...`), never silently.
 Cancelling a series cancels its held/confirmed bookings and
 keeps completed history.
+
+## CLI
+
+Global flags come before the subcommand. Every command supports
+`--json`; text output mirrors the JSON fields exactly, with
+money in USD cents in both. Mutations require a non-blank
+`--actor`. List commands take `--limit/--offset/--sort` with an
+allow-list of sort fields. `arena list` lists arenas;
+`arena bookings` lists bookings and `arena booking REF` shows
+one.
+
+```bash
+hoofline --db yard.db arena add --actor jo --name "Indoor School" \
+  --surface sand --indoor --capacity-horses 4
+hoofline --db yard.db arena rate set --actor jo --arena ARE-ABC123 \
+  --purpose schooling --hourly-cents 2000 --tax-bp 1000
+hoofline --db yard.db arena book --actor jo --arena ARE-ABC123 \
+  --owner OWN-ABC123 --starts-at 2027-01-10T10:00:00Z \
+  --ends-at 2027-01-10T11:30:00Z --purpose schooling --riders 2
+hoofline --db yard.db arena confirm ABK-ABC123 --actor jo
+hoofline --db yard.db arena block add --actor jo --arena ARE-ABC123 \
+  --starts-at 2027-01-11T09:00:00Z --ends-at 2027-01-11T12:00:00Z \
+  --kind maintenance --reason "surface levelling"
+hoofline --db yard.db arena series create --actor jo \
+  --arena ARE-ABC123 --owner OWN-ABC123 --purpose schooling \
+  --weekday 0 --start-time 10:00 --duration-min 60 \
+  --from 2027-01-04 --to 2027-01-25 --riders 2 --skip-conflicts
+hoofline --db yard.db arena timetable --arena ARE-ABC123 \
+  --date 2027-01-10
+hoofline --db yard.db arena sweep-holds --actor jo
+hoofline --db yard.db --json arena metrics
+```
+
+The timetable merges live bookings, active blocks, and linked
+lessons overlapping one UTC date, ordered by start time.
+Health reporting includes an `arena` check (overlapping live
+use or hard-capacity violations are an error; holds past their
+48h expiry awaiting a sweep are a warning) and a
+`metrics.arena` block in the JSON health report, exported by
+`hoofline metrics` as `hoofline_arena_*` gauges.
