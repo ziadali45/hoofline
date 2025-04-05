@@ -2,9 +2,9 @@
 
 import pytest
 
-from competition_fixtures import CLOSE, ENDS, STARTS, make_competition
+from competition_fixtures import CLOSE, ENDS, STARTS, make_competition, open_show
 from hoofline import competition
-from hoofline.errors import NotFoundError, ValidationError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
 
@@ -53,3 +53,56 @@ def test_list_competitions_filters_and_sort(yard_store: Store) -> None:
         competition.list_competitions(yard_store, page=Page(), sort="bogus")
     with pytest.raises(NotFoundError):
         competition.get_competition(yard_store, "CMP-NOPE99")
+
+
+def move(store: Store, ref: str, target: str, today: str | None = None) -> dict[str, object]:
+    return competition.transition_competition(
+        store, actor="jo", ref=ref, target=target, today=today
+    )
+
+
+def test_open_requires_a_class(yard_store: Store) -> None:
+    comp = make_competition(yard_store)
+    with pytest.raises(ConflictError, match="no classes"):
+        move(yard_store, str(comp["ref"]), "open")
+
+
+def test_lifecycle_happy_path_and_illegal_moves(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    ref = setup["competition"]
+    with pytest.raises(ConflictError, match="open to running"):
+        move(yard_store, ref, "running", STARTS)
+    assert move(yard_store, ref, "closed")["status"] == "closed"
+    with pytest.raises(ConflictError, match="only run between"):
+        move(yard_store, ref, "running", "2027-05-09")
+    assert move(yard_store, ref, "running", STARTS)["status"] == "running"
+    assert move(yard_store, ref, "finished")["status"] == "finished"
+    with pytest.raises(ConflictError, match="finished to open"):
+        move(yard_store, ref, "open")
+
+
+def test_update_only_while_draft(yard_store: Store) -> None:
+    comp = make_competition(yard_store)
+    updated = competition.update_competition(
+        yard_store,
+        actor="jo",
+        ref=str(comp["ref"]),
+        name="Renamed",
+        venue="Indoor",
+        starts_on=STARTS,
+        ends_on=ENDS,
+        entries_close_on=CLOSE,
+    )
+    assert updated["name"] == "Renamed"
+    setup = open_show(yard_store)
+    with pytest.raises(ConflictError, match="only a draft"):
+        competition.update_competition(
+            yard_store,
+            actor="jo",
+            ref=setup["competition"],
+            name="Late",
+            venue="Indoor",
+            starts_on=STARTS,
+            ends_on=ENDS,
+            entries_close_on=CLOSE,
+        )
