@@ -20,13 +20,10 @@ from hoofline.rota_common import (
     ASSIGNMENT_FROM,
     ASSIGNMENT_SELECT,
     ASSIGNMENT_STATUSES,
-    ASSIGNMENT_TRANSITIONS,
     REST_MINUTES,
     active_staff,
-    assignment_view,
     assignment_window,
     audit,
-    check_transition,
     fetch_assignment,
     fetch_ref,
     fetch_shift,
@@ -35,6 +32,7 @@ from hoofline.rota_common import (
     total,
     week_bounds,
 )
+from hoofline.rota_views import assignment_view
 from hoofline.store import Store
 from hoofline.validation import optional_text, parse_iso_date, require_actor, require_choice
 

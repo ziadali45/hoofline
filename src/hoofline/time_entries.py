@@ -19,13 +19,13 @@ from hoofline.rota_common import (
     ENTRY_STATUSES,
     audit,
     check_transition,
-    entry_view,
     fetch_assignment,
     fetch_entry,
     paged,
     parse_clock,
     total,
 )
+from hoofline.rota_views import entry_view
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_int
 
