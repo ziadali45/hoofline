@@ -27,8 +27,9 @@ Foundation release `v0.1.0` plus owners and contacts (migrations
 and turnout (migrations 20-24), livery contracts (migrations
 25-29), pricing and billing (migrations 30-34), feed stock
 (migrations 35-39), visits and health records (migrations 40-44),
-lessons and instructors (migrations 45-49), and the integrity block
-(85-89) adding foreign keys for cross-block references.
+lessons and instructors (migrations 45-49), arena bookings
+(migrations 50-54), and the integrity block (85-89) adding foreign
+keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -80,8 +81,18 @@ instructor/horse overlap checks in one `BEGIN IMMEDIATE`
 transaction, prepaid packages whose credits are reserved at booking
 and refunded/forfeited under the 24h cancellation rule, and
 per-lesson instructor pay accrual. See
-[docs/lessons.md](docs/lessons.md). Remaining domain modules land in
-later slices on this base.
+[docs/lessons.md](docs/lessons.md).
+
+Arena: arenas with surface/indoor/capacity, hourly rates by
+purpose in USD cents, held/confirmed bookings with fee and tax
+snapshots and a 48h hold expiry sweep, maintenance/event blocks,
+weekly series materializing confirmed bookings with an explicit
+skip-conflicts report, and a daily timetable merging bookings,
+blocks, and arena-linked lessons (`lesson book --arena`). Overlap
+is half-open across all three, checked in one `BEGIN IMMEDIATE`
+transaction; capacity is advisory for schooling and a hard cap
+for lesson/clinic/event. See [docs/arena.md](docs/arena.md).
+Remaining domain modules land in later slices on this base.
 
 ## Quick start
 
@@ -133,7 +144,7 @@ src/hoofline/
   schema/           numbered migrations (foundation 1-9, owners
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
-                    lessons 45-49, integrity FKs 85-89)
+                    lessons 45-49, arena 50-54, integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -207,6 +218,15 @@ src/hoofline/
   lesson.py         facade re-exporting the lesson surface
   lessons_cli.py    instructor/lesson CLI parsers
   lessons_handlers.py instructor/lesson CLI dispatch
+  arena_common.py   shared arena helpers (50-54)
+  arenas.py         arena identity, lifecycle, hourly rates
+  arena_bookings.py hold/confirm/complete/cancel, hold sweep
+  arena_blocks.py   maintenance/event/closure blocks
+  arena_series.py   weekly series, materialized bookings
+  arena_report.py   booking list, timetable, metrics, health
+  arena.py          facade re-exporting the arena surface
+  arena_cli.py      arena CLI parsers
+  arena_handlers.py arena CLI dispatch
 
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
@@ -216,9 +236,9 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (arena, rotas, transport, competitions,
-tack, reports) land as services above this
-foundation, each with its own migration block.
+Remaining domain modules (rotas, transport, competitions, tack,
+reports) land as services above this foundation, each with its
+own migration block.
 
 ## Development
 
