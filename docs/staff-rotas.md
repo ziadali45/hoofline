@@ -98,3 +98,35 @@ Approving leave that contains a live assignment is a conflict:
 swap or mark those assignments absent first. Cancelling approved
 leave may record a reason; a reason on approve/decline is
 rejected. Leave spans are at most 366 days.
+
+## CLI
+
+Global flags precede the subcommand
+(`hoofline --db yard.db --json rota list`). Text output mirrors
+JSON fields exactly. List commands take `--limit/--offset/--sort`
+with allow-listed sort fields.
+
+```text
+staff add|show|list|update|activate|deactivate|pay
+shift define|show|list|activate|deactivate
+rota assign|show|list|week|swap|absent|metrics
+rota clock-in|clock-out|approve|entry|entries
+leave request|show|list|approve|decline|cancel
+```
+
+`rota week --staff STF-... --date YYYY-MM-DD` shows the
+Monday-Sunday week containing the date, with assigned minutes,
+the cap in hundredths of a minute (`cap_minutes_x100`), the
+remaining allowance in the same unit, and the overtime count, so
+fractional-hour caps never need rounding to display.
+
+## Health and metrics
+
+The `rotas` health check errors when live assignments overlap or
+sit inside approved leave (both should be impossible through the
+CLI; the check catches direct database edits). Health reports
+carry a `metrics.rotas` group: staff/shift counts, assignments
+and entries and leave by status, overtime assignments, approved
+minutes, and the two invariant counters. `hoofline metrics`
+exports them flattened, e.g. `rotas_staff_active` and
+`rotas_approved_minutes`.
