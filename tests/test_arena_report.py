@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import pytest
-from conftest import arena_setup, lesson_setup
-from test_arena_blocks_series import add_block, series
-from test_arena_bookings import AT, book
 
+from conftest import arena_setup, lesson_setup
 from hoofline import arena, lesson
 from hoofline.errors import ConflictError
 from hoofline.records import Page
 from hoofline.store import Store
+from test_arena_blocks_series import add_block, series
+from test_arena_bookings import AT, book
 
 
 def book_lesson(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:

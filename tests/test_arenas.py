@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from conftest import arena_setup
 
+from conftest import arena_setup
 from hoofline import arena
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page

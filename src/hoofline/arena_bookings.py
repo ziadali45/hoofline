@@ -16,7 +16,6 @@ from datetime import timedelta
 
 from hoofline.arena_common import (
     BOOKING_PURPOSES,
-    BOOKING_STATUSES,
     BOOKING_TRANSITIONS,
     HOLD_HOURS,
     MAX_RIDERS,
@@ -28,18 +27,15 @@ from hoofline.arena_common import (
     clean_interval,
     fee_cents,
     fetch_rate,
-    fetch_ref,
     format_stamp,
     meta,
-    paged,
     parse_stamp,
     stamp,
     tax_cents,
-    total,
     usable_owner,
 )
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, page_of
+from hoofline.records import new_reference
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -223,12 +219,12 @@ def _move_booking(
     with store.transaction() as conn:
         row = booking_row(conn, ref)
         check_transition(BOOKING_TRANSITIONS, "booking", str(row["status"]), target)
-        if target == "confirmed" and row["hold_expires_at"] is not None:
-            if stamp_now >= str(row["hold_expires_at"]):
-                raise ConflictError(
-                    "hold has expired; sweep holds and book again",
-                    detail=str(row["hold_expires_at"]),
-                )
+        hold = row["hold_expires_at"]
+        if target == "confirmed" and hold is not None and stamp_now >= str(hold):
+            raise ConflictError(
+                "hold has expired; sweep holds and book again",
+                detail=str(hold),
+            )
         conn.execute(
             "UPDATE arena_bookings SET status = ?, hold_expires_at = NULL,"
             " cancel_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?",

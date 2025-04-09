@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
+from hoofline.schema.arena_migrations import ARENA_MIGRATIONS
 from hoofline.schema.base import (
     _META,
     _ROLES,
@@ -12,7 +13,6 @@ from hoofline.schema.base import (
     Migration,
     _table,
 )
-from hoofline.schema.arena_migrations import ARENA_MIGRATIONS
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
