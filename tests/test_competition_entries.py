@@ -75,3 +75,41 @@ def test_capacity_and_duplicate_horse_are_hard_caps(yard_store: Store) -> None:
         enter(yard_store, setup, horse, rider="Other Rider")
     with pytest.raises(ConflictError, match="class is full"):
         enter(yard_store, setup, eligible_horse(yard_store, "Bella"))
+
+
+@pytest.mark.parametrize(
+    ("today", "bp", "refund", "fee_status"),
+    [
+        ("2027-04-20", 10000, 2501, "refunded"),
+        (CLOSE, 10000, 2501, "refunded"),
+        ("2027-05-02", 5000, 1251, "partially_refunded"),
+        ("2027-05-09", 5000, 1251, "partially_refunded"),
+        ("2027-05-10", 0, 0, "pending"),
+        ("2027-05-12", 0, 0, "pending"),
+    ],
+)
+def test_withdrawal_refund_tiers(
+    yard_store: Store, today: str, bp: int, refund: int, fee_status: str
+) -> None:
+    setup = open_show(yard_store, fee_cents=2501)
+    entry = enter(yard_store, setup, eligible_horse(yard_store))
+    withdrawn = competition.withdraw_entry(
+        yard_store, actor="jo", ref=str(entry["ref"]), today=today, reason="lame"
+    )
+    assert (withdrawn["refund_bp"], withdrawn["refund_cents"]) == (bp, refund)
+    fee = competition.get_entry_fee(yard_store, entry_ref=str(entry["ref"]))
+    assert (fee["refund_cents"], fee["status"]) == (refund, fee_status)
+    with pytest.raises(ConflictError, match="withdrawn to withdrawn"):
+        competition.withdraw_entry(yard_store, actor="jo", ref=str(entry["ref"]), today=today)
+
+
+def test_withdrawal_frees_the_place(yard_store: Store) -> None:
+    setup = open_show(yard_store, max_entries=1)
+    entry = enter(yard_store, setup, eligible_horse(yard_store))
+    competition.withdraw_entry(yard_store, actor="jo", ref=str(entry["ref"]), today="2027-04-20")
+    replacement = enter(yard_store, setup, eligible_horse(yard_store, "Bella"))
+    assert replacement["status"] == "entered"
+    page = competition.list_entries(
+        yard_store, page=Page(), competition_ref=setup["competition"], status="withdrawn"
+    )
+    assert page["total"] == 1
