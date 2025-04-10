@@ -24,6 +24,7 @@ from hoofline.rota_common import (
     paged,
     parse_clock,
     total,
+    where_clauses,
 )
 from hoofline.rota_views import entry_view
 from hoofline.store import Store
@@ -151,24 +152,14 @@ def list_entries(
     status: str | None = None,
 ) -> dict[str, object]:
     """Paged time entries; exact filters, allow-list sort."""
-    clauses: list[str] = []
-    params: list[object] = []
-    if staff_ref is not None:
-        clauses.append("s.ref = ?")
-        params.append(staff_ref)
-    if status is not None:
-        clauses.append("e.status = ?")
-        params.append(require_choice(status, "status", ENTRY_STATUSES))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where, params = where_clauses([
+        ("s.ref = ?", staff_ref),
+        ("e.status = ?", require_choice(status, "status", ENTRY_STATUSES)
+         if status is not None else None),
+    ])
     rows = paged(
-        store,
-        select=ENTRY_SELECT,
-        from_where=f"{ENTRY_FROM}{where}",
-        params=tuple(params),
-        order="e.id",
-        page=page,
-        sort=sort,
-        sorts=_SORTS,
+        store, select=ENTRY_SELECT, from_where=f"{ENTRY_FROM}{where}",
+        params=params, order="e.id", page=page, sort=sort, sorts=_SORTS,
     )
-    count = total(store, f"{ENTRY_FROM}{where}", tuple(params))
+    count = total(store, f"{ENTRY_FROM}{where}", params)
     return page_of([entry_view(row) for row in rows], count, page)
