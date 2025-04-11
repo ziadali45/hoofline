@@ -27,8 +27,9 @@ Foundation release `v0.1.0` plus owners and contacts (migrations
 and turnout (migrations 20-24), livery contracts (migrations
 25-29), pricing and billing (migrations 30-34), feed stock
 (migrations 35-39), visits and health records (migrations 40-44),
-lessons and instructors (migrations 45-49), and the integrity block
-(85-89) adding foreign keys for cross-block references.
+lessons and instructors (migrations 45-49), staff rotas
+(migrations 55-59), and the integrity block (85-89) adding foreign
+keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -80,8 +81,17 @@ instructor/horse overlap checks in one `BEGIN IMMEDIATE`
 transaction, prepaid packages whose credits are reserved at booking
 and refunded/forfeited under the 24h cancellation rule, and
 per-lesson instructor pay accrual. See
-[docs/lessons.md](docs/lessons.md). Remaining domain modules land in
-later slices on this base.
+[docs/lessons.md](docs/lessons.md).
+
+Rotas: staff (`STF-` refs) with roles, hourly USD-cent rates, and
+weekly caps in hundredths of an hour; shift definitions with
+unpaid breaks and explicit overnight wrap; dated assignments
+(`ROT-` refs) snapshotting window/minutes/rate and checked for
+overlap, 11-hour rest, approved leave, and the weekly cap with
+explicit overtime; swaps and absences; clock entries whose
+approval fixes paid minutes; leave requests (`LVE-` refs); and
+per-entry staff pay. See [docs/staff-rotas.md](docs/staff-rotas.md).
+Remaining domain modules land in later slices on this base.
 
 ## Quick start
 
