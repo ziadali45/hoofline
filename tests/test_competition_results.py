@@ -47,3 +47,34 @@ def test_record_placed_result_moves_entry(yard_store: Store) -> None:
     assert page["total"] == 1
     with pytest.raises(ConflictError, match="placed to placed"):
         record(yard_store, refs[0])
+
+
+def test_placing_unique_unless_both_tied(yard_store: Store) -> None:
+    _, refs = running_show(yard_store, horses=3)
+    record(yard_store, refs[0], placing=2, tied=True)
+    with pytest.raises(ConflictError, match="placing already taken"):
+        record(yard_store, refs[1], placing=2, tied=False)
+    tied = record(yard_store, refs[1], placing=2, tied=True)
+    assert tied["tied"] is True
+    with pytest.raises(ConflictError, match="placing already taken"):
+        record(yard_store, refs[2], placing=2, tied=False)
+
+
+def test_placing_below_six_may_repeat(yard_store: Store) -> None:
+    _, refs = running_show(yard_store, horses=2)
+    record(yard_store, refs[0], placing=7)
+    assert record(yard_store, refs[1], placing=7)["placing"] == 7
+
+
+def test_eliminated_and_retired_carry_no_placing(yard_store: Store) -> None:
+    _, refs = running_show(yard_store, horses=2)
+    with pytest.raises(ValidationError, match="must not carry a placing"):
+        record(yard_store, refs[0], outcome="eliminated", placing=3)
+    gone = record(
+        yard_store, refs[0], outcome="eliminated", placing=None, score_x100=None, prize_cents=0
+    )
+    assert gone["entry_status"] == "eliminated"
+    retired = record(yard_store, refs[1], outcome="retired", placing=None, prize_cents=0)
+    assert retired["placing"] is None
+    with pytest.raises(ValidationError, match="requires a placing"):
+        record(yard_store, refs[1], outcome="placed", placing=None)
