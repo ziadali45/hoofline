@@ -3,7 +3,8 @@
 import pytest
 
 from competition_fixtures import eligible_horse, enter, open_show
-from hoofline import competition
+from conftest import make_owner
+from hoofline import billing, competition
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
@@ -78,3 +79,41 @@ def test_eliminated_and_retired_carry_no_placing(yard_store: Store) -> None:
     assert retired["placing"] is None
     with pytest.raises(ValidationError, match="requires a placing"):
         record(yard_store, refs[1], outcome="placed", placing=None)
+
+
+def _invoice_for(store: Store, owner_ref: str) -> dict[str, object]:
+    row = store.query_one("SELECT id FROM owners WHERE ref = ?", (owner_ref,))
+    assert row is not None
+    return billing.create_invoice(
+        store,
+        actor="jo",
+        owner_id=int(str(row["id"])),
+        period_start="2027-05-01",
+        period_end="2027-06-01",
+        lines=[billing.LineInput("ENTRY", "Competition entry", 100, 2500)],
+    )
+
+
+def test_link_entry_fee_to_owner_invoice(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    entry = enter(yard_store, setup, eligible_horse(yard_store))
+    stranger = make_owner(yard_store, "Alex Kim")
+    wrong = _invoice_for(yard_store, str(stranger["ref"]))
+    with pytest.raises(ConflictError, match="different owner"):
+        competition.link_entry_invoice(
+            yard_store,
+            actor="jo",
+            entry_ref=str(entry["ref"]),
+            invoice_ref=str(wrong["ref"]),
+        )
+    invoice = _invoice_for(yard_store, setup["owner"])
+    linked = competition.link_entry_invoice(
+        yard_store,
+        actor="jo",
+        entry_ref=str(entry["ref"]),
+        invoice_ref=str(invoice["ref"]),
+    )
+    assert (linked["status"], linked["invoice_id"]) == ("invoiced", invoice["id"])
+    fees = competition.competition_fees(yard_store, competition_ref=setup["competition"])
+    classes = fees["classes"]
+    assert isinstance(classes, list) and classes[0]["invoiced"] == 1
