@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from conftest import rota_assign, rota_setup
 
+from conftest import rota_assign, rota_setup
 from hoofline import rota
 from hoofline.errors import ValidationError
 from hoofline.observability import health_report, metric_counters

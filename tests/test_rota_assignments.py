@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+
 from conftest import rota_assign as assign
 from conftest import rota_setup
-
 from hoofline import rota
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
