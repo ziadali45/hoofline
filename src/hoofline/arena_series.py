@@ -197,11 +197,8 @@ def create_series(
                 clean_to,
                 riders,
                 clean_notes,
-                stamp_now,
-                who,
-                stamp_now,
-                who,
-            ),
+            )
+            + (stamp_now, who) * 2,
         )
         assert cur.lastrowid is not None
         created, skipped = _materialize(

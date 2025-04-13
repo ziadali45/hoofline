@@ -80,9 +80,9 @@ def audit(
     action: str,
     entity_id: str,
     detail: dict[str, object],
-    stamp: str,
+    at_stamp: str,
 ) -> None:
-    audit_entry(conn, actor, action, "arena", entity_id, detail, stamp)
+    audit_entry(conn, actor, action, "arena", entity_id, detail, at_stamp)
 
 
 def add_minutes(starts_at: str, minutes: int) -> str:
