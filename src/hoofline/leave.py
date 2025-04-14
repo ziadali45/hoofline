@@ -140,14 +140,24 @@ def list_leave(
     status: str | None = None,
 ) -> dict[str, object]:
     """Paged leave requests; exact filters, allow-list sort."""
-    where, params = where_clauses([
-        ("s.ref = ?", staff_ref),
-        ("l.status = ?", require_choice(status, "status", LEAVE_STATUSES)
-         if status is not None else None),
-    ])
+    where, params = where_clauses(
+        [
+            ("s.ref = ?", staff_ref),
+            (
+                "l.status = ?",
+                require_choice(status, "status", LEAVE_STATUSES) if status is not None else None,
+            ),
+        ]
+    )
     rows = paged(
-        store, select=LEAVE_SELECT, from_where=f"{LEAVE_FROM}{where}",
-        params=params, order="l.id", page=page, sort=sort, sorts=_SORTS,
+        store,
+        select=LEAVE_SELECT,
+        from_where=f"{LEAVE_FROM}{where}",
+        params=params,
+        order="l.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
     )
     count = total(store, f"{LEAVE_FROM}{where}", params)
     return page_of([leave_view(row) for row in rows], count, page)

@@ -82,9 +82,7 @@ def entry_view(row: dict[str, object]) -> dict[str, object]:
         "approved_at": row["approved_at"],
         "hourly_cents": int(str(row["hourly_cents"])),
         "pay_cents": (
-            round_half_up_div(
-                int(str(row["approved_minutes"])) * int(str(row["hourly_cents"])), 60
-            )
+            round_half_up_div(int(str(row["approved_minutes"])) * int(str(row["hourly_cents"])), 60)
             if row["approved_minutes"] is not None
             else None
         ),
