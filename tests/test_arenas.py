@@ -29,51 +29,18 @@ def test_add_arena_defaults_active_with_ref(yard_store: Store) -> None:
 
 def test_add_arena_rejects_duplicate_name_and_bad_input(yard_store: Store) -> None:
     arena_setup(yard_store)
+    base: dict[str, object] = {
+        "actor": "jo",
+        "name": "X",
+        "surface": "sand",
+        "indoor": True,
+        "capacity_horses": 4,
+    }
     with pytest.raises(ConflictError):
-        arena.add_arena(
-            yard_store,
-            actor="jo",
-            name="Indoor School",
-            surface="sand",
-            indoor=True,
-            capacity_horses=4,
-        )
-    with pytest.raises(ValidationError):
-        arena.add_arena(
-            yard_store,
-            actor="  ",
-            name="X",
-            surface="sand",
-            indoor=True,
-            capacity_horses=4,
-        )
-    with pytest.raises(ValidationError):
-        arena.add_arena(
-            yard_store,
-            actor="jo",
-            name="X",
-            surface="mud",
-            indoor=True,
-            capacity_horses=4,
-        )
-    with pytest.raises(ValidationError):
-        arena.add_arena(
-            yard_store,
-            actor="jo",
-            name="X",
-            surface="sand",
-            indoor=1,
-            capacity_horses=4,  # type: ignore[arg-type]
-        )
-    with pytest.raises(ValidationError):
-        arena.add_arena(
-            yard_store,
-            actor="jo",
-            name="X",
-            surface="sand",
-            indoor=True,
-            capacity_horses=0,
-        )
+        arena.add_arena(yard_store, **{**base, "name": "Indoor School"})  # type: ignore[arg-type]
+    for over in ({"actor": "  "}, {"surface": "mud"}, {"indoor": 1}, {"capacity_horses": 0}):
+        with pytest.raises(ValidationError):
+            arena.add_arena(yard_store, **{**base, **over})  # type: ignore[arg-type]
 
 
 def test_list_arenas_filters_sort_and_page(yard_store: Store) -> None:
