@@ -23,12 +23,15 @@ ROTA_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "staff",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
-            "role TEXT NOT NULL " + _in("role", ("groom", "instructor", "manager", "yard_hand"))
+            "role TEXT NOT NULL "
+            + _in("role", ("groom", "instructor", "manager", "yard_hand"))
             + ", hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
             "max_hours_week_x100 INTEGER NOT NULL "
             "CHECK (max_hours_week_x100 BETWEEN 1 AND 16800), "
             "status TEXT NOT NULL DEFAULT 'active' "
-            + _in("status", ("active", "inactive")) + ", " + _META,
+            + _in("status", ("active", "inactive"))
+            + ", "
+            + _META,
             _index("idx_staff_status", "staff", "status, role, name"),
             _index("idx_staff_name", "staff", "name, id"),
         ),
@@ -44,7 +47,9 @@ ROTA_MIGRATIONS: tuple[Migration, ...] = (
             "break_min INTEGER NOT NULL CHECK (break_min BETWEEN 0 AND 240), "
             "overnight INTEGER NOT NULL CHECK (overnight IN (0, 1)), "
             "status TEXT NOT NULL DEFAULT 'active' "
-            + _in("status", ("active", "inactive")) + ", " + _META,
+            + _in("status", ("active", "inactive"))
+            + ", "
+            + _META,
             _index("idx_shifts_status", "shifts", "status, code"),
         ),
     ),
@@ -54,13 +59,15 @@ ROTA_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "rota_assignments",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            + _fk("staff_id", "staff") + _fk("shift_id", "shifts")
+            + _fk("staff_id", "staff")
+            + _fk("shift_id", "shifts")
             + "date TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
             "minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 960), "
             "break_min INTEGER NOT NULL CHECK (break_min BETWEEN 0 AND 240), "
             "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
             "status TEXT NOT NULL DEFAULT 'planned' "
-            + _in("status", ("planned", "worked", "absent", "swapped")) + ", "
+            + _in("status", ("planned", "worked", "absent", "swapped"))
+            + ", "
             "overtime INTEGER NOT NULL DEFAULT 0 CHECK (overtime IN (0, 1)), "
             "overtime_reason TEXT, "
             "swapped_from_id INTEGER REFERENCES rota_assignments (id), "
@@ -101,11 +108,13 @@ ROTA_MIGRATIONS: tuple[Migration, ...] = (
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             + _fk("staff_id", "staff")
             + "from_date TEXT NOT NULL, to_date TEXT NOT NULL, "
-            "kind TEXT NOT NULL " + _in("kind", ("annual", "sick", "unpaid"))
+            "kind TEXT NOT NULL "
+            + _in("kind", ("annual", "sick", "unpaid"))
             + ", status TEXT NOT NULL DEFAULT 'requested' "
             + _in("status", ("requested", "approved", "declined", "cancelled"))
             + ", reason TEXT, decided_by TEXT, decided_at TEXT, cancel_reason TEXT, "
-            + _META + ", CHECK (to_date >= from_date)",
+            + _META
+            + ", CHECK (to_date >= from_date)",
             _index("idx_leave_staff", "leave_requests", "staff_id, from_date, to_date"),
             _index("idx_leave_status", "leave_requests", "status, from_date"),
         ),

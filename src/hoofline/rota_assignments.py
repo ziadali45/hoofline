@@ -168,9 +168,23 @@ def insert_assignment(
         " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned',"
         " ?, ?, ?, ?, ?, ?, ?, ?)",
         (
-            ref, staff["id"], shift["id"], day, local_iso(starts), local_iso(ends),
-            minutes, shift["break_min"], staff["hourly_cents"], int(flag), reason,
-            swapped_from_id, swap_reason, stamp, actor, stamp, actor,
+            ref,
+            staff["id"],
+            shift["id"],
+            day,
+            local_iso(starts),
+            local_iso(ends),
+            minutes,
+            shift["break_min"],
+            staff["hourly_cents"],
+            int(flag),
+            reason,
+            swapped_from_id,
+            swap_reason,
+            stamp,
+            actor,
+            stamp,
+            actor,
         ),
     )
     return ref
@@ -228,16 +242,28 @@ def list_assignments(
     to_date: str | None = None,
 ) -> dict[str, object]:
     """Paged assignments; exact filters, allow-list sort."""
-    where, params = where_clauses([
-        ("s.ref = ?", staff_ref),
-        ("a.status = ?", require_choice(status, "status", ASSIGNMENT_STATUSES)
-         if status is not None else None),
-        ("a.date >= ?", parse_iso_date(from_date, "from_date") if from_date else None),
-        ("a.date <= ?", parse_iso_date(to_date, "to_date") if to_date else None),
-    ])
+    where, params = where_clauses(
+        [
+            ("s.ref = ?", staff_ref),
+            (
+                "a.status = ?",
+                require_choice(status, "status", ASSIGNMENT_STATUSES)
+                if status is not None
+                else None,
+            ),
+            ("a.date >= ?", parse_iso_date(from_date, "from_date") if from_date else None),
+            ("a.date <= ?", parse_iso_date(to_date, "to_date") if to_date else None),
+        ]
+    )
     rows = paged(
-        store, select=ASSIGNMENT_SELECT, from_where=f"{ASSIGNMENT_FROM}{where}",
-        params=params, order="a.id", page=page, sort=sort, sorts=_SORTS,
+        store,
+        select=ASSIGNMENT_SELECT,
+        from_where=f"{ASSIGNMENT_FROM}{where}",
+        params=params,
+        order="a.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
     )
     count = total(store, f"{ASSIGNMENT_FROM}{where}", params)
     return page_of([assignment_view(row) for row in rows], count, page)

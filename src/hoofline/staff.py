@@ -85,14 +85,24 @@ def list_staff(
     role: str | None = None,
 ) -> dict[str, object]:
     """Paged staff; optional exact status/role filters, allow-list sort."""
-    where, params = where_clauses([
-        ("status = ?", require_choice(status, "status", STAFF_STATUSES)
-         if status is not None else None),
-        ("role = ?", require_choice(role, "role", STAFF_ROLES) if role is not None else None),
-    ])
+    where, params = where_clauses(
+        [
+            (
+                "status = ?",
+                require_choice(status, "status", STAFF_STATUSES) if status is not None else None,
+            ),
+            ("role = ?", require_choice(role, "role", STAFF_ROLES) if role is not None else None),
+        ]
+    )
     rows = paged(
-        store, select="SELECT *", from_where=f"staff{where}", params=params,
-        order="id", page=page, sort=sort, sorts=_SORTS,
+        store,
+        select="SELECT *",
+        from_where=f"staff{where}",
+        params=params,
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
     )
     count = total(store, f"staff{where}", params)
     return page_of([staff_view(row) for row in rows], count, page)
