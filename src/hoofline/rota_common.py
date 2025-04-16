@@ -69,3 +69,57 @@ MAX_SHIFT_MINUTES = 960
 MAX_BREAK_MINUTES = 240
 MAX_WEEK_HOURS_X100 = 16800
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_id: str,
+    detail: dict[str, object],
+    stamp: str,
+) -> None:
+    audit_entry(conn, actor, action, "rota", entity_id, detail, stamp)
+
+
+_TABLES = {"staff": "staff", "assignment": "rota_assignments", "leave": "leave_requests"}
+
+
+def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def fetch_shift(conn: sqlite3.Connection, code: str) -> dict[str, object]:
+    cleaned = type_code(code)
+    row = conn.execute("SELECT * FROM shifts WHERE code = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("shift not found", detail=cleaned)
+    return dict(row)
+
+
+def active_staff(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    staff = fetch_ref(conn, "staff", ref)
+    if staff["status"] != "active":
+        raise ConflictError("staff member is not active", detail=str(staff["ref"]))
+    return staff
+
+
+def meta(row: dict[str, object]) -> dict[str, object]:
+    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+
+
+def staff_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "role": str(row["role"]),
+        "hourly_cents": int(str(row["hourly_cents"])),
+        "max_hours_week_x100": int(str(row["max_hours_week_x100"])),
+        "status": str(row["status"]),
+        **meta(row),
+    }
