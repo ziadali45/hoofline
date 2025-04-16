@@ -46,4 +46,30 @@ ROTA_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_shifts_status ON shifts (status, code)",
         ),
     ),
+    Migration(
+        57,
+        "rota_assignments",
+        _table(
+            "rota_assignments",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "staff_id INTEGER NOT NULL REFERENCES staff (id), "
+            "shift_id INTEGER NOT NULL REFERENCES shifts (id), "
+            "date TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
+            "minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 960), "
+            "break_min INTEGER NOT NULL CHECK (break_min BETWEEN 0 AND 240), "
+            "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
+            "status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN "
+            "('planned', 'worked', 'absent', 'swapped')), "
+            "overtime INTEGER NOT NULL DEFAULT 0 CHECK (overtime IN (0, 1)), "
+            "overtime_reason TEXT, "
+            "swapped_from_id INTEGER REFERENCES rota_assignments (id), "
+            "swap_reason TEXT, absent_reason TEXT, " + _META + ", "
+            "CHECK (ends_at > starts_at), "
+            "CHECK ((overtime = 1) = (overtime_reason IS NOT NULL))",
+            "CREATE INDEX idx_rota_staff_date ON rota_assignments (staff_id, date, status)",
+            "CREATE INDEX idx_rota_date ON rota_assignments (date, status)",
+            "CREATE INDEX idx_rota_shift ON rota_assignments (shift_id, date)",
+            "CREATE INDEX idx_rota_window ON rota_assignments (staff_id, starts_at, ends_at)",
+        ),
+    ),
 )
