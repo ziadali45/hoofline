@@ -73,4 +73,41 @@ ROTA_MIGRATIONS: tuple[Migration, ...] = (
             _index("idx_rota_window", "rota_assignments", "staff_id, starts_at, ends_at"),
         ),
     ),
+    Migration(
+        58,
+        "time_entries",
+        _table(
+            "time_entries",
+            "id INTEGER PRIMARY KEY, "
+            + _fk("assignment_id", "rota_assignments")
+            + "clock_in TEXT NOT NULL, clock_out TEXT, "
+            "status TEXT NOT NULL DEFAULT 'open' "
+            + _in("status", ("open", "closed", "approved"))
+            + ", approved_minutes INTEGER CHECK (approved_minutes > 0), "
+            "approved_by TEXT, approved_at TEXT, "
+            "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), " + _META + ", "
+            "CHECK (clock_out IS NULL OR clock_out > clock_in), "
+            "CHECK ((status = 'approved') = (approved_by IS NOT NULL)), "
+            "CHECK ((status = 'open') = (clock_out IS NULL))",
+            _index("idx_time_entries_assignment", "time_entries", "assignment_id", unique=True),
+            _index("idx_time_entries_status", "time_entries", "status, clock_in"),
+        ),
+    ),
+    Migration(
+        59,
+        "leave_requests",
+        _table(
+            "leave_requests",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            + _fk("staff_id", "staff")
+            + "from_date TEXT NOT NULL, to_date TEXT NOT NULL, "
+            "kind TEXT NOT NULL " + _in("kind", ("annual", "sick", "unpaid"))
+            + ", status TEXT NOT NULL DEFAULT 'requested' "
+            + _in("status", ("requested", "approved", "declined", "cancelled"))
+            + ", reason TEXT, decided_by TEXT, decided_at TEXT, cancel_reason TEXT, "
+            + _META + ", CHECK (to_date >= from_date)",
+            _index("idx_leave_staff", "leave_requests", "staff_id, from_date, to_date"),
+            _index("idx_leave_status", "leave_requests", "status, from_date"),
+        ),
+    ),
 )
