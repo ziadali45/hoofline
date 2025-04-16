@@ -125,6 +125,47 @@ def staff_view(row: dict[str, object]) -> dict[str, object]:
     }
 
 
+def assignment_window(day: str, shift: dict[str, object]) -> tuple[datetime, datetime, int]:
+    """Local ``(starts_at, ends_at, paid_minutes)`` for one date+shift."""
+    cleaned = parse_iso_date(day, "date")
+    base = date.fromisoformat(cleaned)
+    starts_t = parse_time(str(shift["starts_time"]), "starts_time")
+    ends_t = parse_time(str(shift["ends_time"]), "ends_time")
+    overnight = bool(int(str(shift["overnight"])))
+    minutes = shift_minutes(starts_t, ends_t, int(str(shift["break_min"])), overnight)
+    starts = datetime.combine(base, starts_t)
+    ends = datetime.combine(base + timedelta(days=1 if overnight else 0), ends_t)
+    return starts, ends, minutes
+
+
+def local_iso(moment: datetime) -> str:
+    return moment.isoformat(timespec="seconds")
+
+
+def week_bounds(day: str) -> tuple[str, str]:
+    """Monday..Sunday ISO dates of the week containing ``day``."""
+    base = date.fromisoformat(parse_iso_date(day, "date"))
+    monday = base - timedelta(days=base.weekday())
+    return monday.isoformat(), (monday + timedelta(days=6)).isoformat()
+
+
+def parse_clock(value: str, field: str) -> datetime:
+    """UTC clock timestamp at whole-minute precision, exactly."""
+    cleaned = parse_iso_datetime(value, field)
+    moment = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+    if moment.second or moment.microsecond:
+        raise ValidationError(f"{field} must be whole minutes", detail=cleaned)
+    return moment
+
+
+def check_period(from_date: str, to_date: str) -> tuple[str, str]:
+    start = parse_iso_date(from_date, "from_date")
+    end = parse_iso_date(to_date, "to_date")
+    if end < start:
+        raise ValidationError("to_date is before from_date", detail=f"{start}..{end}")
+    return start, end
+
+
 def parse_time(value: str, field: str) -> time:
     """Strict yard-local ``HH:MM`` wall time; no seconds, no 24:00."""
     cleaned = require_text(value, field, max_length=5)
