@@ -60,17 +60,26 @@ def test_assignment_inside_approved_leave_blocked(yard_store: Store) -> None:
     rota.decide_leave(yard_store, actor="mgr", ref=str(leave["ref"]), status="approved")
     with pytest.raises(ConflictError, match="approved leave"):
         rota.assign_staff(
-            yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="EARLY",
+            yard_store,
+            actor="mgr",
+            staff_ref=refs["jo"],
+            shift_code="EARLY",
             date="2026-02-04",
         )
     # Overnight starting the evening before leave ends inside it too.
     with pytest.raises(ConflictError, match="approved leave"):
         rota.assign_staff(
-            yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="NIGHT",
+            yard_store,
+            actor="mgr",
+            staff_ref=refs["jo"],
+            shift_code="NIGHT",
             date="2026-02-01",
         )
     ok = rota.assign_staff(
-        yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="EARLY",
+        yard_store,
+        actor="mgr",
+        staff_ref=refs["jo"],
+        shift_code="EARLY",
         date="2026-02-09",
     )
     assert ok["status"] == "planned"
@@ -79,7 +88,10 @@ def test_assignment_inside_approved_leave_blocked(yard_store: Store) -> None:
 def test_approve_leave_with_live_assignment_blocked(yard_store: Store) -> None:
     refs = rota_setup(yard_store)
     rota.assign_staff(
-        yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="EARLY",
+        yard_store,
+        actor="mgr",
+        staff_ref=refs["jo"],
+        shift_code="EARLY",
         date="2026-02-03",
     )
     leave = request(yard_store, refs)

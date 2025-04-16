@@ -27,15 +27,17 @@ def test_staff_pay_period_boundaries(yard_store: Store) -> None:
     _worked(yard_store, refs, "2026-01-12", approve=False)
     absent = rota_assign(yard_store, refs, date="2026-01-09")
     rota.mark_absent(yard_store, actor="mgr", ref=str(absent["ref"]), reason="sick")
-    pay = rota.staff_pay(yard_store, staff_ref=refs["jo"],
-                         from_date="2026-01-05", to_date="2026-01-11")
+    pay = rota.staff_pay(
+        yard_store, staff_ref=refs["jo"], from_date="2026-01-05", to_date="2026-01-11"
+    )
     assert pay["entries_approved"] == 2
     assert pay["approved_minutes"] == 900
     assert pay["pay_cents"] == 27000
     assert pay["absent_assignments"] == 1
     with pytest.raises(ValidationError):
-        rota.staff_pay(yard_store, staff_ref=refs["jo"],
-                       from_date="2026-01-11", to_date="2026-01-05")
+        rota.staff_pay(
+            yard_store, staff_ref=refs["jo"], from_date="2026-01-11", to_date="2026-01-05"
+        )
 
 
 def test_rota_metrics_and_health(yard_store: Store) -> None:

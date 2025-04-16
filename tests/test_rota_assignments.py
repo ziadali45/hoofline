@@ -24,8 +24,14 @@ def test_assign_snapshots_window_and_rate(yard_store: Store) -> None:
     assert item["shift_code"] == "EARLY"
     # Redefining the shift and raising pay leave the snapshot intact.
     rota.define_shift(
-        yard_store, actor="mgr", code="EARLY", name="Early", starts_time="05:00",
-        ends_time="13:00", break_min=0, overnight=False,
+        yard_store,
+        actor="mgr",
+        code="EARLY",
+        name="Early",
+        starts_time="05:00",
+        ends_time="13:00",
+        break_min=0,
+        overnight=False,
     )
     again = rota.get_assignment(yard_store, str(item["ref"]))
     assert again["starts_at"] == "2026-01-05T06:00:00"
@@ -64,14 +70,20 @@ def test_weekly_cap_boundary_and_overtime(yard_store: Store) -> None:
     with pytest.raises(ValidationError, match="requires a reason"):
         assign(yard_store, refs, date="2026-01-10", overtime=True)
     extra = assign(
-        yard_store, refs, date="2026-01-10", overtime=True,
+        yard_store,
+        refs,
+        date="2026-01-10",
+        overtime=True,
         overtime_reason="foaling watch",
     )
     assert extra["overtime"] is True
     assert extra["overtime_reason"] == "foaling watch"
     with pytest.raises(ValidationError, match="not exceeded"):
         assign(
-            yard_store, refs, staff_ref=refs["ana"], overtime=True,
+            yard_store,
+            refs,
+            staff_ref=refs["ana"],
+            overtime=True,
             overtime_reason="cover",
         )
 
