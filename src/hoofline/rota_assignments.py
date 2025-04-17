@@ -175,3 +175,41 @@ def insert_assignment(
         ),
     )
     return ref
+
+
+def assign_staff(
+    store: Store,
+    *,
+    actor: str,
+    staff_ref: str,
+    shift_code: str,
+    date: str,
+    overtime: bool = False,
+    overtime_reason: str | None = None,
+) -> dict[str, object]:
+    """Assign one staff member to one shift on one yard date."""
+    who = require_actor(actor)
+    day = parse_iso_date(date, "date")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        staff = active_staff(conn, staff_ref)
+        shift = fetch_shift(conn, shift_code)
+        window = validate_assignment(conn, staff, shift, day, overtime, overtime_reason)
+        ref = insert_assignment(
+            conn, staff=staff, shift=shift, day=day, window=window, actor=who, stamp=stamp
+        )
+        audit(
+            conn,
+            who,
+            "rota.assign",
+            ref,
+            {"staff": staff["ref"], "shift": shift["code"], "date": day},
+            stamp,
+        )
+        row = fetch_assignment(conn, ref)
+    return assignment_view(row)
+
+
+def get_assignment(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return assignment_view(fetch_assignment(conn, ref))
