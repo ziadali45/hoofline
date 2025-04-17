@@ -26,7 +26,6 @@ from hoofline.rota_common import (
     check_period,
     check_transition,
     fetch_leave,
-    fetch_ref,
     leave_view,
     paged,
     total,

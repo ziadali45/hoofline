@@ -21,6 +21,7 @@ from hoofline.rota_common import (
     STAFF_STATUSES,
     STAFF_TRANSITIONS,
 )
+from hoofline.leave import decide_leave, get_leave, list_leave, request_leave
 from hoofline.rota_assignments import (
     assign_staff,
     get_assignment,
@@ -56,13 +57,17 @@ __all__ = [
     "STAFF_TRANSITIONS",
     "add_staff",
     "assign_staff",
+    "decide_leave",
     "define_shift",
     "get_assignment",
+    "get_leave",
     "get_shift",
     "get_staff",
     "list_assignments",
+    "list_leave",
     "list_shifts",
     "list_staff",
+    "request_leave",
     "rota_week",
     "set_shift_status",
     "set_staff_status",
