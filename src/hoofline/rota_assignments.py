@@ -123,3 +123,25 @@ def overtime_decision(
     if clean_reason is not None and not overtime:
         raise ValidationError("overtime reason without the overtime flag")
     return overtime, clean_reason
+
+
+def validate_assignment(
+    conn: sqlite3.Connection,
+    staff: dict[str, object],
+    shift: dict[str, object],
+    day: str,
+    overtime: bool,
+    reason: str | None,
+    *,
+    exclude_id: int = 0,
+) -> tuple[datetime, datetime, int, bool, str | None]:
+    """All assignment rules for one staff/shift/date, in one place."""
+    if shift["status"] != "active":
+        raise ConflictError("shift is not active", detail=str(shift["code"]))
+    starts, ends, minutes = assignment_window(day, shift)
+    staff_id = int(str(staff["id"]))
+    check_window(conn, staff_id, starts, ends, exclude_id=exclude_id)
+    check_leave(conn, staff_id, starts, ends)
+    current = weekly_minutes(conn, staff_id, day, exclude_id=exclude_id)
+    flag, clean_reason = overtime_decision(staff, current, minutes, overtime, reason)
+    return starts, ends, minutes, flag, clean_reason
