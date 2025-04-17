@@ -145,3 +145,33 @@ def validate_assignment(
     current = weekly_minutes(conn, staff_id, day, exclude_id=exclude_id)
     flag, clean_reason = overtime_decision(staff, current, minutes, overtime, reason)
     return starts, ends, minutes, flag, clean_reason
+
+
+def insert_assignment(
+    conn: sqlite3.Connection,
+    *,
+    staff: dict[str, object],
+    shift: dict[str, object],
+    day: str,
+    window: tuple[datetime, datetime, int, bool, str | None],
+    actor: str,
+    stamp: str,
+    swapped_from_id: int | None = None,
+    swap_reason: str | None = None,
+) -> str:
+    """Insert one planned assignment with snapshots; returns its ref."""
+    starts, ends, minutes, flag, reason = window
+    ref = new_reference("ROT")
+    conn.execute(
+        "INSERT INTO rota_assignments (ref, staff_id, shift_id, date, starts_at,"
+        " ends_at, minutes, break_min, hourly_cents, status, overtime,"
+        " overtime_reason, swapped_from_id, swap_reason, created_at, created_by,"
+        " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned',"
+        " ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            ref, staff["id"], shift["id"], day, local_iso(starts), local_iso(ends),
+            minutes, shift["break_min"], staff["hourly_cents"], int(flag), reason,
+            swapped_from_id, swap_reason, stamp, actor, stamp, actor,
+        ),
+    )
+    return ref
