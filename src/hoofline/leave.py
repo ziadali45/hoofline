@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, new_reference, page_of, utc_now_iso
 from hoofline.rota_common import (
     LEAVE_FROM,
@@ -46,3 +46,37 @@ def _check_overlap(conn: sqlite3.Connection, staff_id: int, start: str, end: str
     ).fetchone()
     if row is not None:
         raise ConflictError("leave overlaps an existing request", detail=str(row[0]))
+
+
+def request_leave(
+    store: Store,
+    *,
+    actor: str,
+    staff_ref: str,
+    from_date: str,
+    to_date: str,
+    kind: str,
+    reason: str | None = None,
+) -> dict[str, object]:
+    """Record a requested leave span for an active staff member."""
+    who = require_actor(actor)
+    start, end = check_period(from_date, to_date)
+    clean_kind = require_choice(kind, "kind", LEAVE_KINDS)
+    clean_reason = optional_text(reason, "reason")
+    days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+    if days > MAX_LEAVE_DAYS:
+        raise ValidationError("leave span too long", detail=f"{days} days")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        staff = active_staff(conn, staff_ref)
+        _check_overlap(conn, int(str(staff["id"])), start, end)
+        ref = new_reference("LVE")
+        conn.execute(
+            "INSERT INTO leave_requests (ref, staff_id, from_date, to_date, kind,"
+            " status, reason, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?)",
+            (ref, staff["id"], start, end, clean_kind, clean_reason, stamp, who, stamp, who),
+        )
+        audit(conn, who, "leave.request", ref, {"staff": staff["ref"], "kind": clean_kind}, stamp)
+        row = fetch_leave(conn, ref)
+    return leave_view(row)
