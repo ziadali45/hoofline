@@ -11,7 +11,7 @@ Dates are inclusive yard dates. See ``docs/staff-rotas.md``.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, new_reference, page_of, utc_now_iso
@@ -80,3 +80,44 @@ def request_leave(
         audit(conn, who, "leave.request", ref, {"staff": staff["ref"], "kind": clean_kind}, stamp)
         row = fetch_leave(conn, ref)
     return leave_view(row)
+
+
+def _check_no_live_assignments(conn: sqlite3.Connection, leave: dict[str, object]) -> None:
+    """Approving leave must not strand a planned/worked assignment."""
+    day_after = (date.fromisoformat(str(leave["to_date"])) + timedelta(days=1)).isoformat()
+    row = conn.execute(
+        "SELECT ref FROM rota_assignments WHERE staff_id = ?"
+        " AND status IN ('planned', 'worked')"
+        " AND starts_at < ? AND ends_at > ? ORDER BY starts_at LIMIT 1",
+        (leave["staff_id"], f"{day_after}T00:00:00", f"{leave['from_date']}T00:00:00"),
+    ).fetchone()
+    if row is not None:
+        raise ConflictError(
+            "live assignment inside leave window; swap or mark absent first",
+            detail=str(row[0]),
+        )
+
+
+def decide_leave(
+    store: Store, *, actor: str, ref: str, status: str, reason: str | None = None
+) -> dict[str, object]:
+    """Approve, decline, or cancel leave per the state machine."""
+    who = require_actor(actor)
+    target = require_choice(status, "status", LEAVE_STATUSES)
+    clean_reason = optional_text(reason, "reason")
+    if clean_reason is not None and target != "cancelled":
+        raise ValidationError("reason only applies when cancelling leave")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_leave(conn, ref)
+        check_transition(LEAVE_TRANSITIONS, "leave", str(row["status"]), target)
+        if target == "approved":
+            _check_no_live_assignments(conn, row)
+        conn.execute(
+            "UPDATE leave_requests SET status = ?, decided_by = ?, decided_at = ?,"
+            " cancel_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, who, stamp, clean_reason, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"leave.{target}", str(row["ref"]), {}, stamp)
+        updated = fetch_leave(conn, str(row["ref"]))
+    return leave_view(updated)
