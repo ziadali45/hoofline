@@ -52,3 +52,48 @@ def test_leave_overlap_rejected(yard_store: Store) -> None:
     rota.decide_leave(yard_store, actor="mgr", ref=str(other["ref"]), status="declined")
     again = request(yard_store, refs, staff_ref=refs["ana"], kind="sick")
     assert again["kind"] == "sick"
+
+
+def test_assignment_inside_approved_leave_blocked(yard_store: Store) -> None:
+    refs = rota_setup(yard_store)
+    leave = request(yard_store, refs)
+    rota.decide_leave(yard_store, actor="mgr", ref=str(leave["ref"]), status="approved")
+    with pytest.raises(ConflictError, match="approved leave"):
+        rota.assign_staff(
+            yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="EARLY",
+            date="2026-02-04",
+        )
+    # Overnight starting the evening before leave ends inside it too.
+    with pytest.raises(ConflictError, match="approved leave"):
+        rota.assign_staff(
+            yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="NIGHT",
+            date="2026-02-01",
+        )
+    ok = rota.assign_staff(
+        yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="EARLY",
+        date="2026-02-09",
+    )
+    assert ok["status"] == "planned"
+
+
+def test_approve_leave_with_live_assignment_blocked(yard_store: Store) -> None:
+    refs = rota_setup(yard_store)
+    rota.assign_staff(
+        yard_store, actor="mgr", staff_ref=refs["jo"], shift_code="EARLY",
+        date="2026-02-03",
+    )
+    leave = request(yard_store, refs)
+    with pytest.raises(ConflictError, match="live assignment"):
+        rota.decide_leave(yard_store, actor="mgr", ref=str(leave["ref"]), status="approved")
+    assert rota.get_leave(yard_store, str(leave["ref"]))["status"] == "requested"
+
+
+def test_leave_validation_and_list(yard_store: Store) -> None:
+    refs = rota_setup(yard_store)
+    with pytest.raises(ValidationError):
+        request(yard_store, refs, from_date="2026-02-06", to_date="2026-02-02")
+    with pytest.raises(ValidationError):
+        request(yard_store, refs, kind="sabbatical")
+    request(yard_store, refs)
+    page = rota.list_leave(yard_store, page=Page(), staff_ref=refs["jo"], status="requested")
+    assert page["total"] == 1
