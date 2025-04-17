@@ -46,3 +46,45 @@ def test_add_staff_defaults_active_with_ref(yard_store: Store) -> None:
 def test_add_staff_rejects_bad_fields(yard_store: Store, over: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         make_staff(yard_store, **over)
+
+
+def test_list_staff_filters_and_sort(yard_store: Store) -> None:
+    make_staff(yard_store, "Jo Hart")
+    make_staff(yard_store, "Ana Ruiz", role="manager")
+    page = rota.list_staff(yard_store, page=Page(limit=10), role="manager")
+    assert page["total"] == 1
+    items = page["items"]
+    assert isinstance(items, list) and items[0]["name"] == "Ana Ruiz"
+    with pytest.raises(ValidationError):
+        rota.list_staff(yard_store, page=Page(), sort="salary")
+    with pytest.raises(ValidationError):
+        rota.list_staff(yard_store, page=Page(), status="retired")
+
+
+def test_staff_update_and_lifecycle_audited(yard_store: Store) -> None:
+    staff = make_staff(yard_store)
+    ref = str(staff["ref"])
+    updated = rota.update_staff(
+        yard_store,
+        actor="mgr",
+        ref=ref,
+        name="Jo Hartley",
+        role="yard_hand",
+        hourly_cents=2000,
+        max_hours_week_x100=4000,
+    )
+    assert updated["name"] == "Jo Hartley" and updated["hourly_cents"] == 2000
+    inactive = rota.set_staff_status(yard_store, actor="mgr", ref=ref, status="inactive")
+    assert inactive["status"] == "inactive"
+    with pytest.raises(ConflictError):
+        rota.set_staff_status(yard_store, actor="mgr", ref=ref, status="inactive")
+    rota.set_staff_status(yard_store, actor="mgr", ref=ref, status="active")
+    actions = [
+        row["action"]
+        for row in yard_store.query(
+            "SELECT action FROM audit_log WHERE entity_id = ? ORDER BY id", (ref,)
+        )
+    ]
+    assert actions == ["staff.add", "staff.update", "staff.inactive", "staff.active"]
+    with pytest.raises(NotFoundError):
+        rota.get_staff(yard_store, "STF-XXXXXX")
