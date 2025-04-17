@@ -85,3 +85,53 @@ def define_shift(
         audit(conn, who, action, clean_code, {"minutes": minutes}, stamp)
         row = fetch_shift(conn, clean_code)
     return shift_view(row)
+
+
+def get_shift(store: Store, code: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return shift_view(fetch_shift(conn, code))
+
+
+_SORTS = {"code": "code", "name": "name", "starts_time": "starts_time", "status": "status"}
+
+
+def list_shifts(
+    store: Store, *, page: Page, sort: str = "code", status: str | None = None
+) -> dict[str, object]:
+    """Paged shifts; optional exact status filter, allow-list sort."""
+    where = ""
+    params: tuple[object, ...] = ()
+    if status is not None:
+        where = " WHERE status = ?"
+        params = (require_choice(status, "status", SHIFT_STATUSES),)
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where=f"shifts{where}",
+        params=params,
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    return page_of([shift_view(row) for row in rows], total(store, f"shifts{where}", params), page)
+
+
+def set_shift_status(store: Store, *, actor: str, code: str, status: str) -> dict[str, object]:
+    """Activate/deactivate a shift; inactive shifts take no assignments."""
+    who = require_actor(actor)
+    target = require_choice(status, "status", SHIFT_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_shift(conn, code)
+        if str(row["status"]) == target:
+            from hoofline.errors import ConflictError
+
+            raise ConflictError(f"shift is already {target}", detail=str(row["code"]))
+        conn.execute(
+            "UPDATE shifts SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"shift.{target}", str(row["code"]), {}, stamp)
+        updated = fetch_shift(conn, str(row["code"]))
+    return shift_view(updated)
