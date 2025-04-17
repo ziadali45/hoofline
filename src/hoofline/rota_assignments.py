@@ -213,3 +213,46 @@ def assign_staff(
 def get_assignment(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return assignment_view(fetch_assignment(conn, ref))
+
+
+_SORTS = {"date": "a.starts_at", "ref": "a.ref", "status": "a.status"}
+
+
+def list_assignments(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "date",
+    staff_ref: str | None = None,
+    status: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+) -> dict[str, object]:
+    """Paged assignments; exact filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if staff_ref is not None:
+        clauses.append("s.ref = ?")
+        params.append(staff_ref)
+    if status is not None:
+        clauses.append("a.status = ?")
+        params.append(require_choice(status, "status", ASSIGNMENT_STATUSES))
+    if from_date is not None:
+        clauses.append("a.date >= ?")
+        params.append(parse_iso_date(from_date, "from_date"))
+    if to_date is not None:
+        clauses.append("a.date <= ?")
+        params.append(parse_iso_date(to_date, "to_date"))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(
+        store,
+        select=ASSIGNMENT_SELECT,
+        from_where=f"{ASSIGNMENT_FROM}{where}",
+        params=tuple(params),
+        order="a.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    count = total(store, f"{ASSIGNMENT_FROM}{where}", tuple(params))
+    return page_of([assignment_view(row) for row in rows], count, page)
