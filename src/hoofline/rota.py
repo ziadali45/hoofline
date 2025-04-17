@@ -21,6 +21,13 @@ from hoofline.rota_common import (
     STAFF_STATUSES,
     STAFF_TRANSITIONS,
 )
+from hoofline.shifts import (
+    SHIFT_STATUSES,
+    define_shift,
+    get_shift,
+    list_shifts,
+    set_shift_status,
+)
 from hoofline.staff import (
     add_staff,
     get_staff,
@@ -37,12 +44,17 @@ __all__ = [
     "LEAVE_STATUSES",
     "LEAVE_TRANSITIONS",
     "REST_MINUTES",
+    "SHIFT_STATUSES",
     "STAFF_ROLES",
     "STAFF_STATUSES",
     "STAFF_TRANSITIONS",
     "add_staff",
+    "define_shift",
+    "get_shift",
     "get_staff",
+    "list_shifts",
     "list_staff",
+    "set_shift_status",
     "set_staff_status",
     "update_staff",
 ]
