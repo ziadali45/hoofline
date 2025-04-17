@@ -47,3 +47,41 @@ def _validate(
         int(overnight),
     )
     return clean_code, values, minutes
+
+
+def define_shift(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    name: str,
+    starts_time: str,
+    ends_time: str,
+    break_min: int,
+    overnight: bool,
+) -> dict[str, object]:
+    """Create or redefine a shift by code, validating the window."""
+    who = require_actor(actor)
+    clean_code, values, minutes = _validate(code, name, starts_time, ends_time, break_min, overnight)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        existing = conn.execute("SELECT id FROM shifts WHERE code = ?", (clean_code,)).fetchone()
+        if existing is None:
+            conn.execute(
+                "INSERT INTO shifts (code, name, starts_time, ends_time, break_min,"
+                " overnight, status, created_at, created_by, updated_at, updated_by)"
+                " VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+                (clean_code, *values, stamp, who, stamp, who),
+            )
+            action = "shift.define"
+        else:
+            conn.execute(
+                "UPDATE shifts SET name = ?, starts_time = ?, ends_time = ?,"
+                " break_min = ?, overnight = ?, updated_at = ?, updated_by = ?"
+                " WHERE code = ?",
+                (*values, stamp, who, clean_code),
+            )
+            action = "shift.redefine"
+        audit(conn, who, action, clean_code, {"minutes": minutes}, stamp)
+        row = fetch_shift(conn, clean_code)
+    return shift_view(row)
