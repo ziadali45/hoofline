@@ -125,3 +125,35 @@ def _add_rota_actions(commands: argparse._SubParsersAction) -> None:  # type: ig
     entries.add_argument("--staff", help="staff ref filter")
     entries.add_argument("--status", choices=rota.ENTRY_STATUSES)
     _page_args(entries, "clock_in")
+
+
+def _add_leave_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    leave = sub.add_parser("leave", help="leave requests")
+    commands = leave.add_subparsers(dest="leave_command", required=True)
+    request = commands.add_parser("request", help="request leave")
+    _actor(request)
+    request.add_argument("--staff", required=True, help="staff ref")
+    request.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
+    request.add_argument("--to", dest="to_date", required=True, help="YYYY-MM-DD")
+    request.add_argument("--kind", required=True, choices=rota.LEAVE_KINDS)
+    request.add_argument("--reason")
+    listing = commands.add_parser("list", help="list leave requests")
+    listing.add_argument("--staff", help="staff ref filter")
+    listing.add_argument("--status", choices=rota.LEAVE_STATUSES)
+    _page_args(listing, "from_date")
+    show = commands.add_parser("show", help="show one leave request")
+    show.add_argument("ref")
+    for name in ("approve", "decline", "cancel"):
+        decide = commands.add_parser(name, help=f"{name} a leave request")
+        _actor(decide)
+        decide.add_argument("ref")
+        if name == "cancel":
+            decide.add_argument("--reason")
+
+
+def add_rota_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``staff``, ``shift``, ``rota``, and ``leave``."""
+    _add_staff_parser(sub)
+    _add_shift_parser(sub)
+    _add_rota_parser(sub)
+    _add_leave_parser(sub)
