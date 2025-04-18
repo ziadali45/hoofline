@@ -53,3 +53,50 @@ def staff_pay(store: Store, *, staff_ref: str, from_date: str, to_date: str) -> 
         "absent_assignments": int(absent[0]) if absent else 0,
         "entries": entries,
     }
+
+
+def _sum(store: Store, sql: str) -> int:
+    row = store.query_one(sql)
+    return int(str(row["n"])) if row and row["n"] is not None else 0
+
+
+def _by_status(store: Store, table: str) -> dict[str, int]:
+    return {
+        str(row["status"]): int(str(row["n"]))
+        for row in store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
+    }
+
+
+def rota_metrics(store: Store) -> dict[str, object]:
+    """Aggregate rota counters for health/metrics reporting."""
+    return {
+        "staff_active": total(store, "staff WHERE status = 'active'"),
+        "staff_inactive": total(store, "staff WHERE status = 'inactive'"),
+        "shifts_active": total(store, "shifts WHERE status = 'active'"),
+        "assignments_total": total(store, "rota_assignments"),
+        "assignments_by_status": _by_status(store, "rota_assignments"),
+        "overtime_assignments": total(store, "rota_assignments WHERE overtime = 1"),
+        "entries_by_status": _by_status(store, "time_entries"),
+        "leave_by_status": _by_status(store, "leave_requests"),
+        "approved_minutes": _sum(
+            store, "SELECT SUM(approved_minutes) AS n FROM time_entries"
+            " WHERE status = 'approved'"
+        ),
+        "overlapping_live_assignments": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM rota_assignments a JOIN rota_assignments b"
+            " ON a.id < b.id AND a.staff_id = b.staff_id"
+            " AND a.status IN ('planned', 'worked')"
+            " AND b.status IN ('planned', 'worked')"
+            " AND a.starts_at < b.ends_at AND b.starts_at < a.ends_at",
+        ),
+        "assignments_on_approved_leave": _sum(
+            store,
+            "SELECT COUNT(*) AS n FROM rota_assignments a JOIN leave_requests l"
+            " ON l.staff_id = a.staff_id AND l.status = 'approved'"
+            " AND a.status IN ('planned', 'worked')"
+            " AND substr(a.starts_at, 1, 10) <= l.to_date"
+            " AND substr(a.ends_at, 1, 10) >= l.from_date"
+            " AND a.ends_at > l.from_date || 'T00:00:00'",
+        ),
+    }
