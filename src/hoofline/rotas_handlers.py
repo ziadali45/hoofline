@@ -51,3 +51,27 @@ def _handle_staff(store: Store, args: argparse.Namespace) -> Result:
                            from_date=args.from_date, to_date=args.to_date)
         )
     raise ValidationError(f"unknown staff command: {command}")
+
+
+def _handle_shift(store: Store, args: argparse.Namespace) -> Result:
+    command = args.shift_command
+    if command == "define":
+        return _result(
+            rota.define_shift(
+                store, actor=args.actor, code=args.code, name=args.name,
+                starts_time=args.starts_time, ends_time=args.ends_time,
+                break_min=args.break_min, overnight=args.overnight,
+            )
+        )
+    if command == "list":
+        return _result(
+            rota.list_shifts(store, page=_page(args), sort=args.sort, status=args.status)
+        )
+    if command == "show":
+        return _result(rota.get_shift(store, args.code))
+    if command in ("activate", "deactivate"):
+        status = "active" if command == "activate" else "inactive"
+        return _result(
+            rota.set_shift_status(store, actor=args.actor, code=args.code, status=status)
+        )
+    raise ValidationError(f"unknown shift command: {command}")
