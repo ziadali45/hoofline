@@ -132,3 +132,43 @@ def approve_entry(
         audit(conn, who, "rota.approve", assignment_ref, {"minutes": minutes}, stamp)
         row = fetch_entry(conn, assignment_ref)
     return entry_view(row)
+
+
+def get_entry(store: Store, assignment_ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return entry_view(fetch_entry(conn, assignment_ref))
+
+
+_SORTS = {"clock_in": "e.clock_in", "status": "e.status"}
+
+
+def list_entries(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "clock_in",
+    staff_ref: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """Paged time entries; exact filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if staff_ref is not None:
+        clauses.append("s.ref = ?")
+        params.append(staff_ref)
+    if status is not None:
+        clauses.append("e.status = ?")
+        params.append(require_choice(status, "status", ENTRY_STATUSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(
+        store,
+        select=ENTRY_SELECT,
+        from_where=f"{ENTRY_FROM}{where}",
+        params=tuple(params),
+        order="e.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    count = total(store, f"{ENTRY_FROM}{where}", tuple(params))
+    return page_of([entry_view(row) for row in rows], count, page)
