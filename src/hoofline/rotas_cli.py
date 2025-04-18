@@ -68,3 +68,32 @@ def _add_shift_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[
         change = commands.add_parser(name, help=f"{name} a shift")
         _actor(change)
         change.add_argument("code")
+
+
+def _overtime_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--overtime", action="store_true", help="exceed weekly cap")
+    parser.add_argument("--overtime-reason", help="required with --overtime")
+
+
+def _add_rota_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    rota_parser = sub.add_parser("rota", help="assignments and time entries")
+    commands = rota_parser.add_subparsers(dest="rota_command", required=True)
+    assign = commands.add_parser("assign", help="assign staff to a shift")
+    _actor(assign)
+    assign.add_argument("--staff", required=True, help="staff ref, e.g. STF-ABC123")
+    assign.add_argument("--shift", required=True, help="shift code")
+    assign.add_argument("--date", required=True, help="YYYY-MM-DD")
+    _overtime_args(assign)
+    listing = commands.add_parser("list", help="list assignments")
+    listing.add_argument("--staff", help="staff ref filter")
+    listing.add_argument("--status", choices=rota.ASSIGNMENT_STATUSES)
+    listing.add_argument("--from", dest="from_date", help="YYYY-MM-DD")
+    listing.add_argument("--to", dest="to_date", help="YYYY-MM-DD")
+    _page_args(listing, "date")
+    show = commands.add_parser("show", help="show one assignment")
+    show.add_argument("ref")
+    week = commands.add_parser("week", help="one staff member's week")
+    week.add_argument("--staff", required=True, help="staff ref")
+    week.add_argument("--date", required=True, help="any YYYY-MM-DD in the week")
+    commands.add_parser("metrics", help="aggregate rota metrics")
+    _add_rota_actions(commands)
