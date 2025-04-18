@@ -46,3 +46,25 @@ def _add_staff_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     pay.add_argument("ref")
     pay.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
     pay.add_argument("--to", dest="to_date", required=True, help="YYYY-MM-DD")
+
+
+def _add_shift_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    shift = sub.add_parser("shift", help="shift definitions")
+    commands = shift.add_subparsers(dest="shift_command", required=True)
+    define = commands.add_parser("define", help="create or redefine a shift")
+    _actor(define)
+    define.add_argument("--code", required=True)
+    define.add_argument("--name", required=True)
+    define.add_argument("--starts-time", required=True, help="HH:MM yard-local")
+    define.add_argument("--ends-time", required=True, help="HH:MM yard-local")
+    define.add_argument("--break-min", type=int, required=True)
+    define.add_argument("--overnight", action="store_true", help="ends next day")
+    listing = commands.add_parser("list", help="list shifts")
+    listing.add_argument("--status", choices=rota.SHIFT_STATUSES)
+    _page_args(listing, "code")
+    show = commands.add_parser("show", help="show one shift")
+    show.add_argument("code")
+    for name in ("activate", "deactivate"):
+        change = commands.add_parser(name, help=f"{name} a shift")
+        _actor(change)
+        change.add_argument("code")
