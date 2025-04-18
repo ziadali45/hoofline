@@ -20,7 +20,12 @@ from datetime import date, datetime, time, timedelta
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import check_transition, paged, total, type_code
 from hoofline.store import audit_entry
-from hoofline.validation import parse_iso_date, parse_iso_datetime, require_text
+from hoofline.validation import (
+    parse_iso_date,
+    parse_iso_datetime,
+    require_text,
+    round_half_up_div,
+)
 
 __all__ = [
     "ASSIGNMENT_STATUSES",
@@ -287,6 +292,13 @@ def entry_view(row: dict[str, object]) -> dict[str, object]:
         "approved_by": row["approved_by"],
         "approved_at": row["approved_at"],
         "hourly_cents": int(str(row["hourly_cents"])),
+        "pay_cents": (
+            round_half_up_div(
+                int(str(row["approved_minutes"])) * int(str(row["hourly_cents"])), 60
+            )
+            if row["approved_minutes"] is not None
+            else None
+        ),
         **meta(row),
     }
 
