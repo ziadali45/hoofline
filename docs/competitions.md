@@ -46,3 +46,34 @@ Entry: `entered -> withdrawn`, or `entered -> started ->
 placed|eliminated|retired`. Starting and recording a result
 require the competition to be `running`. Any transition not in
 the explicit tables is a conflict naming the from/to states.
+
+## Entry rules
+
+Entry is accepted only while the competition is `open` and
+`today <= entries_close_on` (the close date itself is allowed).
+The horse must not be retired/deceased and the owner must not
+be archived. Two eligibility gates are checked in the entry
+transaction:
+
+- Passport: the horse must have one, expiring no earlier than
+  `ends_on` (expiring exactly on `ends_on` is allowed).
+- Vaccination: at least one active vaccination programme, and
+  none due before `starts_on` — a programme due exactly on the
+  start date is still current that day.
+
+Class capacity is a hard cap on live (non-withdrawn) entries,
+and a horse may hold only one live entry per class; both are
+re-checked inside the `BEGIN IMMEDIATE` transaction so
+concurrent entries cannot oversell a class. The class fee is
+snapshotted onto the entry and its `entry_fees` row at entry
+time: repricing a class (`class set-fee`, draft/open only)
+never rewrites entered fees, and capacity may not be resized
+below the live entry count.
+
+Withdrawal refund tiers, by yard date: 100% (10000 bp) through
+and including `entries_close_on`, 50% (5000 bp) after close but
+before `starts_on`, and 0% from `starts_on` onward. The refund
+is the half-up bp share of the fee snapshot; the fee row moves
+to `refunded`/`partially_refunded` unless already invoiced, in
+which case the refund fields update and the status stays
+`invoiced`. A withdrawal frees the class place immediately.
