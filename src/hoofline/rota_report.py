@@ -38,15 +38,20 @@ def staff_pay(store: Store, *, staff_ref: str, from_date: str, to_date: str) -> 
         ).fetchone()
     entries = [
         {
-            "assignment_ref": str(row[0]), "date": str(row[1]), "shift_code": str(row[5]),
-            "approved_minutes": int(row[3]), "hourly_cents": int(row[4]),
+            "assignment_ref": str(row[0]),
+            "date": str(row[1]),
+            "shift_code": str(row[5]),
+            "approved_minutes": int(row[3]),
+            "hourly_cents": int(row[4]),
             "pay_cents": round_half_up_div(int(row[3]) * int(row[4]), 60),
         }
         for row in rows
     ]
     return {
-        "staff_ref": str(staff["ref"]), "staff_name": str(staff["name"]),
-        "from_date": start, "to_date": end,
+        "staff_ref": str(staff["ref"]),
+        "staff_name": str(staff["name"]),
+        "from_date": start,
+        "to_date": end,
         "entries_approved": len(entries),
         "approved_minutes": sum(int(str(e["approved_minutes"])) for e in entries),
         "pay_cents": sum(int(str(e["pay_cents"])) for e in entries),
@@ -79,8 +84,7 @@ def rota_metrics(store: Store) -> dict[str, object]:
         "entries_by_status": _by_status(store, "time_entries"),
         "leave_by_status": _by_status(store, "leave_requests"),
         "approved_minutes": _sum(
-            store, "SELECT SUM(approved_minutes) AS n FROM time_entries"
-            " WHERE status = 'approved'"
+            store, "SELECT SUM(approved_minutes) AS n FROM time_entries WHERE status = 'approved'"
         ),
         "overlapping_live_assignments": _sum(
             store,
