@@ -219,18 +219,13 @@ def shift_view(row: dict[str, object]) -> dict[str, object]:
     }
 
 
-ASSIGNMENT_SELECT = (
-    "SELECT a.*, s.ref AS staff_ref, s.name AS staff_name, sh.code AS shift_code"
-)
+ASSIGNMENT_SELECT = "SELECT a.*, s.ref AS staff_ref, s.name AS staff_name, sh.code AS shift_code"
 ASSIGNMENT_FROM = (
-    "rota_assignments a JOIN staff s ON s.id = a.staff_id"
-    " JOIN shifts sh ON sh.id = a.shift_id"
+    "rota_assignments a JOIN staff s ON s.id = a.staff_id JOIN shifts sh ON sh.id = a.shift_id"
 )
 LEAVE_SELECT = "SELECT l.*, s.ref AS staff_ref, s.name AS staff_name"
 LEAVE_FROM = "leave_requests l JOIN staff s ON s.id = l.staff_id"
-ENTRY_SELECT = (
-    "SELECT e.*, a.ref AS assignment_ref, s.ref AS staff_ref"
-)
+ENTRY_SELECT = "SELECT e.*, a.ref AS assignment_ref, s.ref AS staff_ref"
 ENTRY_FROM = (
     "time_entries e JOIN rota_assignments a ON a.id = e.assignment_id"
     " JOIN staff s ON s.id = a.staff_id"

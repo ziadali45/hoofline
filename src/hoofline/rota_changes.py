@@ -52,8 +52,14 @@ def mark_absent(
 
 
 def swap_assignment(
-    store: Store, *, actor: str, ref: str, staff_ref: str, reason: str,
-    overtime: bool = False, overtime_reason: str | None = None,
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    staff_ref: str,
+    reason: str,
+    overtime: bool = False,
+    overtime_reason: str | None = None,
 ) -> dict[str, object]:
     """Swap a planned assignment to a replacement staff member.
 
@@ -72,7 +78,8 @@ def swap_assignment(
         if int(str(replacement["id"])) == int(str(original["staff_id"])):
             raise ConflictError("replacement is already assigned", detail=staff_ref)
         shift = {
-            "id": original["shift_id"], "code": original["shift_code"],
+            "id": original["shift_id"],
+            "code": original["shift_code"],
             "starts_time": str(original["starts_at"])[11:16],
             "ends_time": str(original["ends_at"])[11:16],
             "break_min": original["break_min"],
@@ -87,11 +94,24 @@ def swap_assignment(
             (clean_reason, stamp, who, original["id"]),
         )
         new_ref = insert_assignment(
-            conn, staff=replacement, shift=shift, day=day, window=window, actor=who,
-            stamp=stamp, swapped_from_id=int(str(original["id"])), swap_reason=clean_reason,
+            conn,
+            staff=replacement,
+            shift=shift,
+            day=day,
+            window=window,
+            actor=who,
+            stamp=stamp,
+            swapped_from_id=int(str(original["id"])),
+            swap_reason=clean_reason,
         )
         audit(conn, who, "rota.swap_out", str(original["ref"]), {"to": new_ref}, stamp)
-        audit(conn, who, "rota.swap_in", new_ref,
-              {"from": original["ref"], "reason": clean_reason}, stamp)
+        audit(
+            conn,
+            who,
+            "rota.swap_in",
+            new_ref,
+            {"from": original["ref"], "reason": clean_reason},
+            stamp,
+        )
         row = fetch_assignment(conn, new_ref)
     return assignment_view(row)
