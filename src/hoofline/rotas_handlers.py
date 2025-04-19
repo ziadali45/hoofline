@@ -129,3 +129,49 @@ def _handle_rota_entry(store: Store, args: argparse.Namespace) -> Result:
                               staff_ref=args.staff, status=args.status)
         )
     raise ValidationError(f"unknown rota command: {command}")
+
+
+def _handle_leave(store: Store, args: argparse.Namespace) -> Result:
+    command = args.leave_command
+    if command == "request":
+        return _result(
+            rota.request_leave(
+                store, actor=args.actor, staff_ref=args.staff,
+                from_date=args.from_date, to_date=args.to_date,
+                kind=args.kind, reason=args.reason,
+            )
+        )
+    if command == "list":
+        return _result(
+            rota.list_leave(store, page=_page(args), sort=args.sort,
+                            staff_ref=args.staff, status=args.status)
+        )
+    if command == "show":
+        return _result(rota.get_leave(store, args.ref))
+    if command in ("approve", "decline", "cancel"):
+        status = {"approve": "approved", "decline": "declined", "cancel": "cancelled"}[command]
+        return _result(
+            rota.decide_leave(store, actor=args.actor, ref=args.ref, status=status,
+                              reason=getattr(args, "reason", None))
+        )
+    raise ValidationError(f"unknown leave command: {command}")
+
+
+def handle_rota_command(args: argparse.Namespace) -> Result:
+    """Dispatch a ``staff``/``shift``/``rota``/``leave`` invocation."""
+    config = from_env(db_override=args.db)
+    configure_runtime(
+        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
+    )
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        handlers = {
+            "staff": _handle_staff,
+            "shift": _handle_shift,
+            "rota": _handle_rota,
+            "leave": _handle_leave,
+        }
+        return handlers[args.command](store, args)
+    finally:
+        store.close()
