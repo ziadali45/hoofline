@@ -28,7 +28,9 @@ def _handle_staff(store: Store, args: argparse.Namespace) -> Result:
     command = args.staff_command
     if command in ("add", "update"):
         fields = {
-            "actor": args.actor, "name": args.name, "role": args.role,
+            "actor": args.actor,
+            "name": args.name,
+            "role": args.role,
             "hourly_cents": args.hourly_cents,
             "max_hours_week_x100": args.max_hours_week_x100,
         }
@@ -37,8 +39,9 @@ def _handle_staff(store: Store, args: argparse.Namespace) -> Result:
         return _result(rota.update_staff(store, ref=args.ref, **fields))
     if command == "list":
         return _result(
-            rota.list_staff(store, page=_page(args), sort=args.sort,
-                            status=args.status, role=args.role)
+            rota.list_staff(
+                store, page=_page(args), sort=args.sort, status=args.status, role=args.role
+            )
         )
     if command == "show":
         return _result(rota.get_staff(store, args.ref))
@@ -47,8 +50,9 @@ def _handle_staff(store: Store, args: argparse.Namespace) -> Result:
         return _result(rota.set_staff_status(store, actor=args.actor, ref=args.ref, status=status))
     if command == "pay":
         return _result(
-            rota.staff_pay(store, staff_ref=args.ref,
-                           from_date=args.from_date, to_date=args.to_date)
+            rota.staff_pay(
+                store, staff_ref=args.ref, from_date=args.from_date, to_date=args.to_date
+            )
         )
     raise ValidationError(f"unknown staff command: {command}")
 
@@ -58,9 +62,14 @@ def _handle_shift(store: Store, args: argparse.Namespace) -> Result:
     if command == "define":
         return _result(
             rota.define_shift(
-                store, actor=args.actor, code=args.code, name=args.name,
-                starts_time=args.starts_time, ends_time=args.ends_time,
-                break_min=args.break_min, overnight=args.overnight,
+                store,
+                actor=args.actor,
+                code=args.code,
+                name=args.name,
+                starts_time=args.starts_time,
+                ends_time=args.ends_time,
+                break_min=args.break_min,
+                overnight=args.overnight,
             )
         )
     if command == "list":
@@ -82,16 +91,25 @@ def _handle_rota(store: Store, args: argparse.Namespace) -> Result:
     if command == "assign":
         return _result(
             rota.assign_staff(
-                store, actor=args.actor, staff_ref=args.staff, shift_code=args.shift,
-                date=args.date, overtime=args.overtime,
+                store,
+                actor=args.actor,
+                staff_ref=args.staff,
+                shift_code=args.shift,
+                date=args.date,
+                overtime=args.overtime,
                 overtime_reason=args.overtime_reason,
             )
         )
     if command == "list":
         return _result(
             rota.list_assignments(
-                store, page=_page(args), sort=args.sort, staff_ref=args.staff,
-                status=args.status, from_date=args.from_date, to_date=args.to_date,
+                store,
+                page=_page(args),
+                sort=args.sort,
+                staff_ref=args.staff,
+                status=args.status,
+                from_date=args.from_date,
+                to_date=args.to_date,
             )
         )
     if command == "show":
@@ -103,8 +121,12 @@ def _handle_rota(store: Store, args: argparse.Namespace) -> Result:
     if command == "swap":
         return _result(
             rota.swap_assignment(
-                store, actor=args.actor, ref=args.ref, staff_ref=args.staff,
-                reason=args.reason, overtime=args.overtime,
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                staff_ref=args.staff,
+                reason=args.reason,
+                overtime=args.overtime,
                 overtime_reason=args.overtime_reason,
             )
         )
@@ -119,14 +141,21 @@ def _handle_rota_entry(store: Store, args: argparse.Namespace) -> Result:
         clock = rota.clock_in if command == "clock-in" else rota.clock_out
         return _result(clock(store, actor=args.actor, assignment_ref=args.ref, at=args.at))
     if command == "approve":
-        return _result(rota.approve_entry(store, actor=args.actor, assignment_ref=args.ref,
-                                          approved_minutes=args.approved_minutes))
+        return _result(
+            rota.approve_entry(
+                store,
+                actor=args.actor,
+                assignment_ref=args.ref,
+                approved_minutes=args.approved_minutes,
+            )
+        )
     if command == "entry":
         return _result(rota.get_entry(store, args.ref))
     if command == "entries":
         return _result(
-            rota.list_entries(store, page=_page(args), sort=args.sort,
-                              staff_ref=args.staff, status=args.status)
+            rota.list_entries(
+                store, page=_page(args), sort=args.sort, staff_ref=args.staff, status=args.status
+            )
         )
     raise ValidationError(f"unknown rota command: {command}")
 
@@ -136,23 +165,33 @@ def _handle_leave(store: Store, args: argparse.Namespace) -> Result:
     if command == "request":
         return _result(
             rota.request_leave(
-                store, actor=args.actor, staff_ref=args.staff,
-                from_date=args.from_date, to_date=args.to_date,
-                kind=args.kind, reason=args.reason,
+                store,
+                actor=args.actor,
+                staff_ref=args.staff,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                kind=args.kind,
+                reason=args.reason,
             )
         )
     if command == "list":
         return _result(
-            rota.list_leave(store, page=_page(args), sort=args.sort,
-                            staff_ref=args.staff, status=args.status)
+            rota.list_leave(
+                store, page=_page(args), sort=args.sort, staff_ref=args.staff, status=args.status
+            )
         )
     if command == "show":
         return _result(rota.get_leave(store, args.ref))
     if command in ("approve", "decline", "cancel"):
         status = {"approve": "approved", "decline": "declined", "cancel": "cancelled"}[command]
         return _result(
-            rota.decide_leave(store, actor=args.actor, ref=args.ref, status=status,
-                              reason=getattr(args, "reason", None))
+            rota.decide_leave(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                status=status,
+                reason=getattr(args, "reason", None),
+            )
         )
     raise ValidationError(f"unknown leave command: {command}")
 
