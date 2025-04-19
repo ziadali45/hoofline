@@ -143,7 +143,7 @@ src/hoofline/
   schema/           numbered migrations (foundation 1-9, owners
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
-                    lessons 45-49, integrity FKs 85-89)
+                    lessons 45-49, rotas 55-59, integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -217,6 +217,18 @@ src/hoofline/
   lesson.py         facade re-exporting the lesson surface
   lessons_cli.py    instructor/lesson CLI parsers
   lessons_handlers.py instructor/lesson CLI dispatch
+  rota_common.py    shared rota helpers (55-59)
+  rota_views.py     assignment/leave/entry row views
+  staff.py          staff identity, role, rate, weekly cap
+  shifts.py         shift definitions, overnight windows
+  rota_assignments.py assignment rules, week view
+  rota_changes.py   swaps and absences
+  time_entries.py   clock in/out and approval
+  leave.py          leave requests and decisions
+  rota_report.py    staff pay, metrics, health invariants
+  rota.py           facade re-exporting the rota surface
+  rotas_cli.py      staff/shift/rota/leave CLI parsers
+  rotas_handlers.py staff/shift/rota/leave CLI dispatch
 
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
@@ -226,7 +238,7 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (arena, rotas, transport, competitions,
+Remaining domain modules (arena, transport, competitions,
 tack, reports) land as services above this
 foundation, each with its own migration block.
 
