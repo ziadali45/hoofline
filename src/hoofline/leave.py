@@ -28,6 +28,7 @@ from hoofline.rota_common import (
     fetch_leave,
     paged,
     total,
+    where_clauses,
 )
 from hoofline.rota_views import leave_view
 from hoofline.store import Store
@@ -139,24 +140,14 @@ def list_leave(
     status: str | None = None,
 ) -> dict[str, object]:
     """Paged leave requests; exact filters, allow-list sort."""
-    clauses: list[str] = []
-    params: list[object] = []
-    if staff_ref is not None:
-        clauses.append("s.ref = ?")
-        params.append(staff_ref)
-    if status is not None:
-        clauses.append("l.status = ?")
-        params.append(require_choice(status, "status", LEAVE_STATUSES))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where, params = where_clauses([
+        ("s.ref = ?", staff_ref),
+        ("l.status = ?", require_choice(status, "status", LEAVE_STATUSES)
+         if status is not None else None),
+    ])
     rows = paged(
-        store,
-        select=LEAVE_SELECT,
-        from_where=f"{LEAVE_FROM}{where}",
-        params=tuple(params),
-        order="l.id",
-        page=page,
-        sort=sort,
-        sorts=_SORTS,
+        store, select=LEAVE_SELECT, from_where=f"{LEAVE_FROM}{where}",
+        params=params, order="l.id", page=page, sort=sort, sorts=_SORTS,
     )
-    count = total(store, f"{LEAVE_FROM}{where}", tuple(params))
+    count = total(store, f"{LEAVE_FROM}{where}", params)
     return page_of([leave_view(row) for row in rows], count, page)

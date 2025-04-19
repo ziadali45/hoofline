@@ -248,6 +248,15 @@ def fetch_joined(
     return dict(row)
 
 
+def where_clauses(
+    filters: list[tuple[str, object | None]],
+) -> tuple[str, tuple[object, ...]]:
+    """``WHERE`` fragment and bound params from optional exact filters."""
+    clauses = [clause for clause, value in filters if value is not None]
+    params = tuple(value for _, value in filters if value is not None)
+    return (f" WHERE {' AND '.join(clauses)}" if clauses else ""), params
+
+
 def fetch_assignment(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fetch_joined(conn, ASSIGNMENT_SELECT, ASSIGNMENT_FROM, "a.ref", "assignment", ref)
 

@@ -31,6 +31,7 @@ from hoofline.rota_common import (
     paged,
     total,
     week_bounds,
+    where_clauses,
 )
 from hoofline.rota_views import assignment_view
 from hoofline.store import Store
@@ -227,32 +228,18 @@ def list_assignments(
     to_date: str | None = None,
 ) -> dict[str, object]:
     """Paged assignments; exact filters, allow-list sort."""
-    clauses: list[str] = []
-    params: list[object] = []
-    if staff_ref is not None:
-        clauses.append("s.ref = ?")
-        params.append(staff_ref)
-    if status is not None:
-        clauses.append("a.status = ?")
-        params.append(require_choice(status, "status", ASSIGNMENT_STATUSES))
-    if from_date is not None:
-        clauses.append("a.date >= ?")
-        params.append(parse_iso_date(from_date, "from_date"))
-    if to_date is not None:
-        clauses.append("a.date <= ?")
-        params.append(parse_iso_date(to_date, "to_date"))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where, params = where_clauses([
+        ("s.ref = ?", staff_ref),
+        ("a.status = ?", require_choice(status, "status", ASSIGNMENT_STATUSES)
+         if status is not None else None),
+        ("a.date >= ?", parse_iso_date(from_date, "from_date") if from_date else None),
+        ("a.date <= ?", parse_iso_date(to_date, "to_date") if to_date else None),
+    ])
     rows = paged(
-        store,
-        select=ASSIGNMENT_SELECT,
-        from_where=f"{ASSIGNMENT_FROM}{where}",
-        params=tuple(params),
-        order="a.id",
-        page=page,
-        sort=sort,
-        sorts=_SORTS,
+        store, select=ASSIGNMENT_SELECT, from_where=f"{ASSIGNMENT_FROM}{where}",
+        params=params, order="a.id", page=page, sort=sort, sorts=_SORTS,
     )
-    count = total(store, f"{ASSIGNMENT_FROM}{where}", tuple(params))
+    count = total(store, f"{ASSIGNMENT_FROM}{where}", params)
     return page_of([assignment_view(row) for row in rows], count, page)
 
 
