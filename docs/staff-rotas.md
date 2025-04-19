@@ -53,3 +53,48 @@ Assigning re-checks every rule inside one transaction:
   with `--overtime-reason`; the flag is rejected when the cap
   is not actually exceeded, and a reason without the flag is
   rejected too.
+
+## Swaps and absences
+
+`rota swap REF --staff STF-... --reason ...` marks the original
+assignment `swapped` and creates a new planned assignment for the
+replacement on the same shift and date, preserving the original
+snapshot window even if the shift was redefined since. Every
+assignment rule is re-checked for the replacement (including
+their weekly cap, so `--overtime` may be needed), the replacement
+is paid at their own rate, and both sides are audited
+(`rota.swap_out`, `rota.swap_in`). The new assignment links back
+via `swapped_from_id`.
+
+`rota absent REF --reason ...` marks a planned assignment absent.
+Absent assignments earn nothing and no longer count against the
+weekly cap or rest rule, so the slot can be reassigned. An
+assignment with a time entry cannot be marked absent.
+
+## Clock entries and pay
+
+`rota clock-in REF --at 2026-01-05T06:00:00Z` opens the entry for
+a planned assignment; `rota clock-out` closes it and moves the
+assignment to `worked`. Clock-out must be after clock-in, within
+24 hours, and the elapsed time must exceed the unpaid break.
+
+`rota approve REF` fixes the paid minutes: elapsed minus the
+break snapshot, or fewer when the approver passes
+`--approved-minutes` (never more). Pay per entry is
+`round_half_up(approved_minutes * hourly_cents / 60)`, rounded
+per entry in USD cents, using the assignment's rate snapshot.
+
+`staff pay STF-... --from YYYY-MM-DD --to YYYY-MM-DD` totals
+approved entries whose assignment date falls in the inclusive
+period (an overnight shift belongs to its start date), and
+reports absent assignments in the same period. Unapproved
+entries, absent assignments, and swapped originals earn nothing.
+
+## Leave
+
+A request may not overlap the same staff member's requested or
+approved leave (declined/cancelled leave frees the window).
+Approving leave that contains a live assignment is a conflict:
+swap or mark those assignments absent first. Cancelling approved
+leave may record a reason; a reason on approve/decline is
+rejected. Leave spans are at most 366 days.
