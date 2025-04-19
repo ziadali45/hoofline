@@ -26,10 +26,10 @@ from hoofline.rota_common import (
     check_period,
     check_transition,
     fetch_leave,
-    leave_view,
     paged,
     total,
 )
+from hoofline.rota_views import leave_view
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_choice
 

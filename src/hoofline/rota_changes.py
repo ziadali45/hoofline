@@ -17,11 +17,11 @@ from hoofline.rota_assignments import insert_assignment, validate_assignment
 from hoofline.rota_common import (
     ASSIGNMENT_TRANSITIONS,
     active_staff,
-    assignment_view,
     audit,
     check_transition,
     fetch_assignment,
 )
+from hoofline.rota_views import assignment_view
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_text
 
