@@ -54,8 +54,13 @@ def clock_in(store: Store, *, actor: str, assignment_ref: str, at: str) -> dict[
             " created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, 'open', ?, ?, ?, ?, ?)",
             (
-                assignment["id"], moment.isoformat().replace("+00:00", "Z"),
-                assignment["hourly_cents"], stamp, who, stamp, who,
+                assignment["id"],
+                moment.isoformat().replace("+00:00", "Z"),
+                assignment["hourly_cents"],
+                stamp,
+                who,
+                stamp,
+                who,
             ),
         )
         audit(conn, who, "rota.clock_in", assignment_ref, {}, stamp)
@@ -121,8 +126,10 @@ def approve_entry(
         ended = parse_clock(str(entry["clock_out"]), "clock_out")
         elapsed = int((ended - started).total_seconds()) // 60
         payable = elapsed - int(str(assignment["break_min"]))
-        minutes = payable if approved_minutes is None else require_int(
-            approved_minutes, "approved_minutes", minimum=1, maximum=payable
+        minutes = (
+            payable
+            if approved_minutes is None
+            else require_int(approved_minutes, "approved_minutes", minimum=1, maximum=payable)
         )
         conn.execute(
             "UPDATE time_entries SET status = 'approved', approved_minutes = ?,"
@@ -152,14 +159,24 @@ def list_entries(
     status: str | None = None,
 ) -> dict[str, object]:
     """Paged time entries; exact filters, allow-list sort."""
-    where, params = where_clauses([
-        ("s.ref = ?", staff_ref),
-        ("e.status = ?", require_choice(status, "status", ENTRY_STATUSES)
-         if status is not None else None),
-    ])
+    where, params = where_clauses(
+        [
+            ("s.ref = ?", staff_ref),
+            (
+                "e.status = ?",
+                require_choice(status, "status", ENTRY_STATUSES) if status is not None else None,
+            ),
+        ]
+    )
     rows = paged(
-        store, select=ENTRY_SELECT, from_where=f"{ENTRY_FROM}{where}",
-        params=params, order="e.id", page=page, sort=sort, sorts=_SORTS,
+        store,
+        select=ENTRY_SELECT,
+        from_where=f"{ENTRY_FROM}{where}",
+        params=params,
+        order="e.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
     )
     count = total(store, f"{ENTRY_FROM}{where}", params)
     return page_of([entry_view(row) for row in rows], count, page)

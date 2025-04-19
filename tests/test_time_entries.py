@@ -49,8 +49,13 @@ def test_clock_out_validation(yard_store: Store) -> None:
 def test_pay_rounds_half_up_per_entry(yard_store: Store) -> None:
     refs = rota_setup(yard_store)
     rota.update_staff(
-        yard_store, actor="mgr", ref=refs["jo"], name="Jo Hart", role="groom",
-        hourly_cents=1001, max_hours_week_x100=3750,
+        yard_store,
+        actor="mgr",
+        ref=refs["jo"],
+        name="Jo Hart",
+        role="groom",
+        hourly_cents=1001,
+        max_hours_week_x100=3750,
     )
     ref = str(rota_assign(yard_store, refs)["ref"])
     rota.clock_in(yard_store, actor="jo", assignment_ref=ref, at="2026-01-05T06:00:00Z")
@@ -69,9 +74,7 @@ def test_approved_minutes_bounds_and_absent_block(yard_store: Store) -> None:
     rota.clock_out(yard_store, actor="jo", assignment_ref=ref, at="2026-01-05T14:00:00Z")
     with pytest.raises(ValidationError):
         rota.approve_entry(yard_store, actor="ana", assignment_ref=ref, approved_minutes=451)
-    approved = rota.approve_entry(
-        yard_store, actor="ana", assignment_ref=ref, approved_minutes=420
-    )
+    approved = rota.approve_entry(yard_store, actor="ana", assignment_ref=ref, approved_minutes=420)
     assert approved["approved_minutes"] == 420
     page = rota.list_entries(yard_store, page=Page(), staff_ref=refs["jo"], status="approved")
     assert page["total"] == 1
