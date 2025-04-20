@@ -76,12 +76,20 @@ def lesson_setup(store: Store) -> dict[str, str]:
 def rota_setup(store: Store) -> dict[str, str]:
     """Two staff and three shifts: EARLY 06-14, LATE 14-22, NIGHT 22-06."""
     jo = rota.add_staff(
-        store, actor="mgr", name="Jo Hart", role="groom",
-        hourly_cents=1800, max_hours_week_x100=3750,
+        store,
+        actor="mgr",
+        name="Jo Hart",
+        role="groom",
+        hourly_cents=1800,
+        max_hours_week_x100=3750,
     )
     ana = rota.add_staff(
-        store, actor="mgr", name="Ana Ruiz", role="manager",
-        hourly_cents=3000, max_hours_week_x100=4000,
+        store,
+        actor="mgr",
+        name="Ana Ruiz",
+        role="manager",
+        hourly_cents=3000,
+        max_hours_week_x100=4000,
     )
     for code, name, starts, ends, overnight in (
         ("EARLY", "Early yard", "06:00", "14:00", False),
@@ -89,8 +97,14 @@ def rota_setup(store: Store) -> dict[str, str]:
         ("NIGHT", "Night check", "22:00", "06:00", True),
     ):
         rota.define_shift(
-            store, actor="mgr", code=code, name=name, starts_time=starts,
-            ends_time=ends, break_min=30, overnight=overnight,
+            store,
+            actor="mgr",
+            code=code,
+            name=name,
+            starts_time=starts,
+            ends_time=ends,
+            break_min=30,
+            overnight=overnight,
         )
     return {"jo": str(jo["ref"]), "ana": str(ana["ref"])}
 
@@ -98,7 +112,9 @@ def rota_setup(store: Store) -> dict[str, str]:
 def rota_assign(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
     """Assign Jo to EARLY on Monday 2026-01-05 unless overridden."""
     args: dict[str, object] = {
-        "actor": "mgr", "staff_ref": refs["jo"], "shift_code": "EARLY",
+        "actor": "mgr",
+        "staff_ref": refs["jo"],
+        "shift_code": "EARLY",
         "date": "2026-01-05",
     }
     args.update(over)
