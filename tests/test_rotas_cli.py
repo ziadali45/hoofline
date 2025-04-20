@@ -48,10 +48,8 @@ def _seed(capsys: pytest.CaptureFixture[str], db: str) -> str:
     return str(staff["ref"])
 
 
-def test_cli_assign_clock_approve_pay(capsys: pytest.CaptureFixture[str], tmp_path: object) -> None:
-    db = str(tmp_path / "yard.db")  # type: ignore[operator]
-    ref = _seed(capsys, db)
-    item = run_cli(
+def _assign_cli(capsys: pytest.CaptureFixture[str], db: str, ref: str) -> dict:
+    return run_cli(
         capsys,
         db,
         "rota",
@@ -65,6 +63,12 @@ def test_cli_assign_clock_approve_pay(capsys: pytest.CaptureFixture[str], tmp_pa
         "--date",
         "2026-01-05",
     )
+
+
+def test_cli_assign_clock_approve_pay(capsys: pytest.CaptureFixture[str], tmp_path: object) -> None:
+    db = str(tmp_path / "yard.db")  # type: ignore[operator]
+    ref = _seed(capsys, db)
+    item = _assign_cli(capsys, db, ref)
     assert item["minutes"] == 450
     rota_ref = str(item["ref"])
     run_cli(
@@ -102,20 +106,7 @@ def test_cli_leave_and_swap(capsys: pytest.CaptureFixture[str], tmp_path: object
         "--max-hours-week-x100",
         "4000",
     )
-    item = run_cli(
-        capsys,
-        db,
-        "rota",
-        "assign",
-        "--actor",
-        "mgr",
-        "--staff",
-        ref,
-        "--shift",
-        "EARLY",
-        "--date",
-        "2026-01-05",
-    )
+    item = _assign_cli(capsys, db, ref)
     swapped = run_cli(
         capsys,
         db,

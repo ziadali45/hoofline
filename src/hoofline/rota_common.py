@@ -18,26 +18,12 @@ import sqlite3
 from datetime import date, datetime, time, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import check_transition, paged, total, type_code
-from hoofline.store import audit_entry
+from hoofline.lesson_common import audit as _lesson_audit
+from hoofline.lesson_common import check_transition as check_transition
+from hoofline.lesson_common import paged as paged
+from hoofline.lesson_common import total as total
+from hoofline.lesson_common import type_code as type_code
 from hoofline.validation import parse_iso_date, parse_iso_datetime, require_text
-
-__all__ = [
-    "ASSIGNMENT_STATUSES",
-    "ASSIGNMENT_TRANSITIONS",
-    "ENTRY_STATUSES",
-    "LEAVE_KINDS",
-    "LEAVE_STATUSES",
-    "LEAVE_TRANSITIONS",
-    "REST_MINUTES",
-    "STAFF_ROLES",
-    "STAFF_STATUSES",
-    "STAFF_TRANSITIONS",
-    "check_transition",
-    "paged",
-    "total",
-    "type_code",
-]
 
 STAFF_ROLES = ("groom", "instructor", "manager", "yard_hand")
 STAFF_STATUSES = ("active", "inactive")
@@ -79,7 +65,8 @@ def audit(
     detail: dict[str, object],
     stamp: str,
 ) -> None:
-    audit_entry(conn, actor, action, "rota", entity_id, detail, stamp)
+    """Audit one rota mutation under the ``rota`` entity type."""
+    _lesson_audit(conn, actor, action, entity_id, detail, stamp, entity="rota")
 
 
 _TABLES = {"staff": "staff", "assignment": "rota_assignments", "leave": "leave_requests"}

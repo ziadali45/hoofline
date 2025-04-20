@@ -55,8 +55,9 @@ def audit(
     entity_id: str,
     detail: dict[str, object],
     stamp: str,
+    entity: str = "lesson",
 ) -> None:
-    _audit(conn, actor, action, "lesson", entity_id, detail, stamp)
+    _audit(conn, actor, action, entity, entity_id, detail, stamp)
 
 
 def check_transition(
