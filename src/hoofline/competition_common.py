@@ -204,3 +204,18 @@ def validate_dates(starts_on: str, ends_on: str, entries_close_on: str) -> tuple
     if close > starts:
         raise ValidationError("entries_close_on is after starts_on", detail=f"{close} > {starts}")
     return starts, ends, close
+
+
+def competition_class_filters(
+    competition_ref: str | None, class_code_value: str | None
+) -> tuple[list[str], tuple[object, ...]]:
+    """Shared competition/class list filters (aliases comp/c)."""
+    clauses: list[str] = []
+    params: tuple[object, ...] = ()
+    if competition_ref is not None:
+        clauses.append("comp.ref = ?")
+        params += (require_text(competition_ref, "competition ref", max_length=20),)
+    if class_code_value is not None:
+        clauses.append("c.code = ?")
+        params += (class_code(class_code_value),)
+    return clauses, params
