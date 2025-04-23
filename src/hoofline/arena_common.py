@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from hoofline.errors import ConflictError, NotFoundError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
     check_transition,
     format_stamp,
@@ -25,7 +25,7 @@ from hoofline.lesson_common import (
     total,
 )
 from hoofline.store import audit_entry
-from hoofline.validation import require_text, round_half_up_div
+from hoofline.validation import parse_iso_datetime, require_text, round_half_up_div
 
 __all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 
@@ -131,3 +131,41 @@ def fetch_rate(conn: sqlite3.Connection, arena_id: int, purpose: str) -> dict[st
     if row is None:
         raise NotFoundError("arena rate not set for purpose", detail=purpose)
     return dict(row)
+
+
+def clean_interval(
+    starts_at: str, ends_at: str, *, max_minutes: int = MAX_DURATION_MIN
+) -> tuple[str, str, int]:
+    """Normalized half-open interval; whole minutes within bounds."""
+    starts = parse_iso_datetime(starts_at, "starts_at")
+    ends = parse_iso_datetime(ends_at, "ends_at")
+    seconds = (parse_stamp(ends, "ends_at") - parse_stamp(starts, "starts_at")).total_seconds()
+    if seconds <= 0:
+        raise ValidationError("ends_at must be after starts_at", detail=f"{starts}..{ends}")
+    if seconds % 60:
+        raise ValidationError("interval must be whole minutes", detail=f"{seconds} seconds")
+    minutes = int(seconds // 60)
+    if minutes < MIN_DURATION_MIN or minutes > max_minutes:
+        raise ValidationError(
+            "duration out of range",
+            detail=f"{minutes} minutes, allowed {MIN_DURATION_MIN}-{max_minutes}",
+        )
+    return starts, ends, minutes
+
+
+def check_capacity(arena: dict[str, object], purpose: str, riders_count: int) -> bool:
+    """True when over capacity; hard purposes conflict instead.
+
+    Schooling over capacity is advisory: the booking is accepted and
+    its view carries ``capacity_warning``. Lesson, clinic, and event
+    bookings may never exceed ``capacity_horses``.
+    """
+    capacity = int(str(arena["capacity_horses"]))
+    if riders_count <= capacity:
+        return False
+    if purpose in HARD_CAPACITY_PURPOSES:
+        raise ConflictError(
+            "riders exceed arena capacity",
+            detail=f"{riders_count} > {capacity} for {purpose}",
+        )
+    return True
