@@ -221,3 +221,28 @@ def check_arena_free(
     conflict = arena_conflict(conn, arena_id, starts, ends, **exclude)
     if conflict is not None:
         raise ConflictError("arena is already in use then", detail=conflict)
+
+
+def arena_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "name": str(row["name"]),
+        "surface": str(row["surface"]),
+        "indoor": bool(int(str(row["indoor"]))),
+        "capacity_horses": int(str(row["capacity_horses"])),
+        "status": str(row["status"]),
+        **meta(row),
+    }
+
+
+def rate_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])),
+        "arena_ref": str(row["arena_ref"]),
+        "arena_name": str(row["arena_name"]),
+        "purpose": str(row["purpose"]),
+        "hourly_cents": int(str(row["hourly_cents"])),
+        "tax_bp": int(str(row["tax_bp"])),
+        **meta(row),
+    }
