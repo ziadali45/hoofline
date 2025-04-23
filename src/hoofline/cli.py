@@ -37,6 +37,8 @@ from hoofline.observability import (
     metric_counters,
 )
 from hoofline.records import utc_now_iso
+from hoofline.rotas_cli import add_rota_commands
+from hoofline.rotas_handlers import handle_rota_command
 from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
 from hoofline.store import Store, append_audit
 from hoofline.transport_cli import add_transport_commands
@@ -67,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_billing_commands(sub)
     add_health_commands(sub)
     add_lesson_commands(sub)
+    add_rota_commands(sub)
     add_transport_commands(sub)
     return parser
 
@@ -211,6 +214,10 @@ def main(argv: list[str] | None = None) -> int:
         "worm": lambda: handle_health_command(args),
         "instructor": lambda: handle_lesson_command(args),
         "lesson": lambda: handle_lesson_command(args),
+        "staff": lambda: handle_rota_command(args),
+        "shift": lambda: handle_rota_command(args),
+        "rota": lambda: handle_rota_command(args),
+        "leave": lambda: handle_rota_command(args),
         "vehicle": lambda: handle_transport_command(args),
         "hire-box": lambda: handle_transport_command(args),
         "transport": lambda: handle_transport_command(args),

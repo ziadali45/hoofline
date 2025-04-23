@@ -27,8 +27,9 @@ Foundation release `v0.1.0` plus owners and contacts (migrations
 and turnout (migrations 20-24), livery contracts (migrations
 25-29), pricing and billing (migrations 30-34), feed stock
 (migrations 35-39), visits and health records (migrations 40-44),
-lessons and instructors (migrations 45-49), transport and box hire
-(migrations 60-64), and the integrity block (85-89) adding foreign
+lessons and instructors (migrations 45-49), staff rotas
+(migrations 55-59), transport and box hire (migrations 60-64),
+and the integrity block (85-89) adding foreign
 keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
@@ -82,6 +83,15 @@ transaction, prepaid packages whose credits are reserved at booking
 and refunded/forfeited under the 24h cancellation rule, and
 per-lesson instructor pay accrual. See
 [docs/lessons.md](docs/lessons.md).
+
+Rotas: staff (`STF-` refs) with roles, hourly USD-cent rates, and
+weekly caps in hundredths of an hour; shift definitions with
+unpaid breaks and explicit overnight wrap; dated assignments
+(`ROT-` refs) snapshotting window/minutes/rate and checked for
+overlap, 11-hour rest, approved leave, and the weekly cap with
+explicit overtime; swaps and absences; clock entries whose
+approval fixes paid minutes; leave requests (`LVE-` refs); and
+per-entry staff pay. See [docs/staff-rotas.md](docs/staff-rotas.md).
 
 Transport: lorries/trailers and travelling hire boxes, bookings
 with half-open vehicle/horse/box overlap checks and effective
@@ -142,7 +152,7 @@ src/hoofline/
   schema/           numbered migrations (foundation 1-9, owners
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
-                    lessons 45-49, transport 60-64,
+                    lessons 45-49, rotas 55-59, transport 60-64,
                     integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
@@ -217,6 +227,18 @@ src/hoofline/
   lesson.py         facade re-exporting the lesson surface
   lessons_cli.py    instructor/lesson CLI parsers
   lessons_handlers.py instructor/lesson CLI dispatch
+  rota_common.py    shared rota helpers (55-59)
+  rota_views.py     assignment/leave/entry row views
+  staff.py          staff identity, role, rate, weekly cap
+  shifts.py         shift definitions, overnight windows
+  rota_assignments.py assignment rules, week view
+  rota_changes.py   swaps and absences
+  time_entries.py   clock in/out and approval
+  leave.py          leave requests and decisions
+  rota_report.py    staff pay, metrics, health invariants
+  rota.py           facade re-exporting the rota surface
+  rotas_cli.py      staff/shift/rota/leave CLI parsers
+  rotas_handlers.py staff/shift/rota/leave CLI dispatch
   transport_common.py shared transport helpers (60-64)
   vehicles.py        lorries/trailers, plates, rates, lifecycle
   hire_boxes.py      travelling boxes, daily rate, lifecycle
@@ -237,7 +259,7 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (arena, rotas, competitions, tack,
+Remaining domain modules (arena, competitions, tack,
 reports) land as services above this
 foundation, each with its own migration block.
 

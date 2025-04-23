@@ -7,6 +7,27 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Staff rotas (migrations 55-59): staff (`STF-` refs) with roles,
+  hourly USD-cent rates, and weekly caps in hundredths of an hour;
+  shift definitions by code with unpaid breaks and explicit
+  overnight wrap; dated assignments (`ROT-` refs) snapshotting
+  window, paid minutes, break, and rate.
+- Assignment rules in one `BEGIN IMMEDIATE` transaction: active
+  staff/shift, half-open overlap, 11-hour rest either side, no
+  overlap with approved leave, and the exact Monday-Sunday weekly
+  cap unless explicit overtime with a reason is recorded.
+- Swaps (original marked `swapped`, replacement revalidated and
+  linked via `swapped_from_id`, both sides audited) and absences
+  (terminal, unpaid, frees cap and rest).
+- Time entries: UTC whole-minute clock in/out, approval fixing
+  paid minutes (elapsed minus break, or fewer), and per-entry
+  pay `round_half_up(approved_minutes * hourly_cents / 60)`.
+- Leave requests (`LVE-` refs): requested/approved/declined/
+  cancelled lifecycle, overlap guards both ways against live
+  assignments.
+- `staff`, `shift`, `rota`, and `leave` CLI commands with
+  `--json` mirroring text output, a `rotas` health check, and
+  `metrics.rotas` in health reports. Guide: `docs/staff-rotas.md`.
 - Transport and box hire (migrations 60-64): vehicles (`VEH-`),
   bookings (`TRN-`) with half-open vehicle/horse/hire-box overlap
   and effective capacity (vehicle plus attached travelling boxes)
