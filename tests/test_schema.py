@@ -66,6 +66,11 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "lessons",
             "lesson_riders",
             "lesson_packages",
+            "staff",
+            "shifts",
+            "rota_assignments",
+            "time_entries",
+            "leave_requests",
         } <= tables
 
 

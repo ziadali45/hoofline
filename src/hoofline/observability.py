@@ -26,6 +26,7 @@ from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics
+from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.transport_report import transport_health, transport_metrics
@@ -227,6 +228,12 @@ def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dic
         return {"error": str(exc)}
 
 
+def check_rotas(store: Store) -> Check:
+    """Rotas: overlapping live assignments or leave clashes error."""
+    result = rota_health(store)
+    return Check("rotas", str(result["status"]), str(result["detail"]))
+
+
 def check_livery(store: Store) -> Check:
     """Livery invariants (contracts/deposits) as a health check."""
     result = livery_health(store)
@@ -247,6 +254,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
+        ("rotas", check_rotas),
         ("transport", check_transport),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
@@ -258,6 +266,7 @@ def health_report(store: Store) -> dict[str, object]:
     stock = _safe_metrics(stock_metrics, store)
     records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
     lessons = _safe_metrics(lesson_metrics, store)
+    rotas = _safe_metrics(rota_metrics, store)
     transport = _safe_metrics(transport_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
@@ -279,6 +288,7 @@ def health_report(store: Store) -> dict[str, object]:
             "billing": billing,
             "health_records": records,
             "lessons": lessons,
+            "rotas": rotas,
             "transport": transport,
         },
     }
@@ -310,6 +320,6 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 _flatten(str(name), counters[name], out)
-        for group in ("stock", "lessons", "transport"):
+        for group in ("stock", "lessons", "rotas", "transport"):
             _flatten(group, metrics.get(group), out)
     return out
