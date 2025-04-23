@@ -169,3 +169,38 @@ def set_arena_rate(
         )
         audit(conn, who, "arena.rate_set", str(arena["ref"]), {"purpose": clean_purpose}, stamp)
         return rate_view(_rate_row(conn, int(str(arena["id"])), clean_purpose))
+
+
+_RATE_SORTS = {"purpose": "r.purpose", "hourly_cents": "r.hourly_cents", "arena": "a.name"}
+
+
+def list_arena_rates(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "purpose",
+    arena_ref: str | None = None,
+    purpose: str | None = None,
+) -> dict[str, object]:
+    """Paged rates; optional arena/purpose exact filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if arena_ref is not None:
+        clauses.append("a.ref = ?")
+        params.append(require_text(arena_ref, "arena ref", max_length=20))
+    if purpose is not None:
+        clauses.append("r.purpose = ?")
+        params.append(require_choice(purpose, "purpose", BOOKING_PURPOSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = f"arena_rates r JOIN arenas a ON a.id = r.arena_id{where}"
+    rows = paged(
+        store,
+        select="SELECT r.*, a.ref AS arena_ref, a.name AS arena_name",
+        from_where=from_where,
+        params=tuple(params),
+        order="r.id",
+        page=page,
+        sort=sort,
+        sorts=_RATE_SORTS,
+    )
+    return page_of([rate_view(r) for r in rows], total(store, from_where, tuple(params)), page)
