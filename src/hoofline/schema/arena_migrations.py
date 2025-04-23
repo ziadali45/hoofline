@@ -1,8 +1,10 @@
 """Arena bookings migrations 50-54 (group 9).
 
 Owners and lessons already exist, so bookings carry a real owner
-foreign key and migration 51 adds the nullable ``lessons.arena_id``
-link the overlap rules need. ``arena_bookings.series_id`` stays a
+foreign key and migration 51 adds a ``lesson_arena`` link table:
+a ``lessons.arena_id`` column would be dropped by the integrity
+block's table rebuild at 89, whose checksum is already shipped.
+``arena_bookings.series_id`` stays a
 plain integer because series land in migration 53, after bookings
 in 51; the service validates it inside the booking transaction.
 """
@@ -62,8 +64,12 @@ ARENA_MIGRATIONS: tuple[Migration, ...] = (
                 "CREATE INDEX idx_arena_bookings_status ON arena_bookings (status, starts_at)",
                 "CREATE INDEX idx_arena_bookings_series ON arena_bookings (series_id, starts_at)",
             ),
-            "ALTER TABLE lessons ADD COLUMN arena_id INTEGER REFERENCES arenas (id)",
-            "CREATE INDEX idx_lessons_arena ON lessons (arena_id, starts_at, ends_at)",
+            *_table(
+                "lesson_arena",
+                "lesson_id INTEGER PRIMARY KEY REFERENCES lessons (id), "
+                "arena_id INTEGER NOT NULL REFERENCES arenas (id), " + _META,
+                "CREATE INDEX idx_lesson_arena_arena ON lesson_arena (arena_id, lesson_id)",
+            ),
         ),
     ),
     Migration(
