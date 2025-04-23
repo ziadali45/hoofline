@@ -66,4 +66,23 @@ ARENA_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_lessons_arena ON lessons (arena_id, starts_at, ends_at)",
         ),
     ),
+    Migration(
+        52,
+        "arena_blocks",
+        _table(
+            "arena_blocks",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "arena_id INTEGER NOT NULL REFERENCES arenas (id), "
+            "starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, "
+            "duration_min INTEGER NOT NULL "
+            "CHECK (duration_min BETWEEN 15 AND 10080), "
+            "kind TEXT NOT NULL CHECK (kind IN ('maintenance', 'event', 'closure')), "
+            "reason TEXT NOT NULL, "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'cancelled')), "
+            "cancel_reason TEXT, " + _META + ", CHECK (ends_at > starts_at)",
+            "CREATE INDEX idx_arena_blocks_arena ON arena_blocks (arena_id, starts_at, ends_at)",
+            "CREATE INDEX idx_arena_blocks_status ON arena_blocks (status, starts_at)",
+        ),
+    ),
 )
