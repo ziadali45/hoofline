@@ -1,0 +1,67 @@
+"""Arenas and hourly rates (migrations 50 and 54).
+
+An arena is ``active``, ``maintenance``, or ``retired`` (terminal);
+only active arenas take new bookings, series, or lesson links.
+Rates are per arena and purpose in USD cents per hour plus tax bp;
+bookings snapshot them, so changing a rate never rewrites a fee.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from hoofline.arena_common import (
+    ARENA_STATUSES,
+    ARENA_SURFACES,
+    ARENA_TRANSITIONS,
+    MAX_CAPACITY,
+    arena_view,
+    audit,
+    check_transition,
+    fetch_ref,
+    paged,
+    rate_view,
+    total,
+)
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.store import Store
+from hoofline.validation import (
+    require_actor,
+    require_choice,
+    require_int,
+    require_money_cents,
+    require_text,
+)
+
+
+def add_arena(
+    store: Store,
+    *,
+    actor: str,
+    name: str,
+    surface: str,
+    indoor: bool,
+    capacity_horses: int,
+) -> dict[str, object]:
+    """Create an active arena with a fresh ``ARE-`` reference."""
+    who = require_actor(actor)
+    clean_name = require_text(name, "name", max_length=120)
+    clean_surface = require_choice(surface, "surface", ARENA_SURFACES)
+    if not isinstance(indoor, bool):
+        raise ValidationError("indoor must be true or false", detail=repr(indoor))
+    capacity = require_int(capacity_horses, "capacity_horses", minimum=1, maximum=MAX_CAPACITY)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        clash = conn.execute("SELECT ref FROM arenas WHERE name = ?", (clean_name,)).fetchone()
+        if clash is not None:
+            raise ConflictError("arena name already exists", detail=str(clash[0]))
+        ref = new_reference("ARE")
+        conn.execute(
+            "INSERT INTO arenas (ref, name, surface, indoor, capacity_horses, status,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+            (ref, clean_name, clean_surface, int(indoor), capacity, stamp, who, stamp, who),
+        )
+        audit(conn, who, "arena.add", ref, {"name": clean_name}, stamp)
+        return arena_view(fetch_ref(conn, "arena", ref))
