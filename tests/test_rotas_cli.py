@@ -65,6 +65,27 @@ def _assign_cli(capsys: pytest.CaptureFixture[str], db: str, ref: str) -> dict:
     )
 
 
+def _leave_cli(
+    capsys: pytest.CaptureFixture[str], db: str, ref: str, start: str, end: str, kind: str
+) -> dict:
+    return run_cli(
+        capsys,
+        db,
+        "leave",
+        "request",
+        "--actor",
+        "mgr",
+        "--staff",
+        ref,
+        "--from",
+        start,
+        "--to",
+        end,
+        "--kind",
+        kind,
+    )
+
+
 def test_cli_assign_clock_approve_pay(capsys: pytest.CaptureFixture[str], tmp_path: object) -> None:
     db = str(tmp_path / "yard.db")  # type: ignore[operator]
     ref = _seed(capsys, db)
@@ -121,22 +142,7 @@ def test_cli_leave_and_swap(capsys: pytest.CaptureFixture[str], tmp_path: object
         "Jo is ill",
     )
     assert swapped["staff_ref"] == ana["ref"]
-    leave = run_cli(
-        capsys,
-        db,
-        "leave",
-        "request",
-        "--actor",
-        "mgr",
-        "--staff",
-        ref,
-        "--from",
-        "2026-02-02",
-        "--to",
-        "2026-02-06",
-        "--kind",
-        "annual",
-    )
+    leave = _leave_cli(capsys, db, ref, "2026-02-02", "2026-02-06", "annual")
     approved = run_cli(capsys, db, "leave", "approve", str(leave["ref"]), "--actor", "ana")
     assert approved["status"] == "approved"
     listing = run_cli(capsys, db, "leave", "list", "--staff", ref, "--status", "approved")
@@ -194,3 +200,30 @@ def test_cli_remaining_commands(capsys: pytest.CaptureFixture[str], tmp_path: ob
     assert off["status"] == "inactive"
     on = run_cli(capsys, db, "shift", "activate", "EARLY", "--actor", "mgr")
     assert on["status"] == "active"
+
+
+def test_cli_rota_reads_and_leave_decisions(
+    capsys: pytest.CaptureFixture[str], tmp_path: object
+) -> None:
+    db = str(tmp_path / "yard.db")  # type: ignore[operator]
+    ref = _seed(capsys, db)
+    item = _assign_cli(capsys, db, ref)
+    rota_ref = str(item["ref"])
+    assert run_cli(capsys, db, "rota", "show", rota_ref)["ref"] == rota_ref
+    assert run_cli(capsys, db, "rota", "list", "--staff", ref)["total"] == 1
+    run_cli(
+        capsys, db, "rota", "clock-in", rota_ref, "--actor", "jo", "--at", "2026-01-05T06:00:00Z"
+    )
+    assert run_cli(capsys, db, "rota", "entry", rota_ref)["status"] == "open"
+    assert run_cli(capsys, db, "rota", "entries", "--status", "open")["total"] == 1
+    leave = _leave_cli(capsys, db, ref, "2026-02-02", "2026-02-06", "annual")
+    leave_ref = str(leave["ref"])
+    assert run_cli(capsys, db, "leave", "show", leave_ref)["ref"] == leave_ref
+    declined = run_cli(capsys, db, "leave", "decline", leave_ref, "--actor", "ana")
+    assert declined["status"] == "declined"
+    again = _leave_cli(capsys, db, ref, "2026-03-02", "2026-03-03", "unpaid")
+    run_cli(capsys, db, "leave", "approve", str(again["ref"]), "--actor", "ana")
+    cancelled = run_cli(
+        capsys, db, "leave", "cancel", str(again["ref"]), "--actor", "ana", "--reason", "changed"
+    )
+    assert cancelled["status"] == "cancelled"
