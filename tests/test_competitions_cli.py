@@ -85,3 +85,57 @@ def test_cli_error_exit_codes(capsys: pytest.CaptureFixture[str], tmp_path: Path
     argv = ["--db", db, "--json", "entry", "list", "--status", "entered", "--sort", "bogus"]
     assert main(argv) == 2
     assert "validation_error" in capsys.readouterr().err
+
+
+def test_cli_class_and_entry_commands(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    comp = refs["competition"]
+    classes = run_cli(capsys, db, "class", "list", comp)
+    assert classes["total"] == 1
+    shown = run_cli(capsys, db, "class", "show", comp, "DRESSAGE")
+    assert shown["places_left"] == 2
+    repriced = run_cli(
+        capsys,
+        db,
+        "class",
+        "set-fee",
+        comp,
+        "DRESSAGE",
+        "--actor",
+        "jo",
+        "--entry-fee-cents",
+        "3000",
+    )
+    assert repriced["entry_fee_cents"] == 3000
+    resized = run_cli(
+        capsys, db, "class", "set-capacity", comp, "DRESSAGE", "--actor", "jo", "--max-entries", "5"
+    )
+    assert resized["max_entries"] == 5
+    argv = ["entry", "add", comp, "--actor", "jo", "--class", "DRESSAGE"]
+    argv += ["--horse", refs["horse"], "--rider-name", "Sam Reed"]
+    argv += ["--owner", refs["owner"], "--today", "2027-04-15"]
+    entry = run_cli(capsys, db, *argv)
+    assert run_cli(capsys, db, "entry", "show", entry["ref"])["fee_cents"] == 3000
+    assert run_cli(capsys, db, "entry", "list", "--competition", comp)["total"] == 1
+    fee = run_cli(capsys, db, "entry", "fee", entry["ref"])
+    assert fee["amount_cents"] == 3000
+    withdrawn = run_cli(
+        capsys,
+        db,
+        "entry",
+        "withdraw",
+        entry["ref"],
+        "--actor",
+        "jo",
+        "--today",
+        "2027-05-02",
+        "--reason",
+        "lame",
+    )
+    assert withdrawn["refund_cents"] == 1500
+    listing = run_cli(capsys, db, "competition", "list", "--status", "open")
+    assert listing["total"] == 1
+    cancelled = run_cli(
+        capsys, db, "competition", "cancel", comp, "--actor", "jo", "--today", "2027-05-03"
+    )
+    assert cancelled["status"] == "cancelled"
