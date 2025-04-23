@@ -4,7 +4,7 @@ Domain blocks were built in parallel, so cross-block references
 (``horse_owners.owner_id``, yard/feed ``horse_id``, lesson
 ``package_id``) shipped as plain integers validated only as
 positive. This block sits at 85-89, clear of the domain blocks
-(50-54 stays reserved for arena), and adds the missing foreign
+(arena bookings are 50-54), and adds the missing foreign
 keys. SQLite cannot add an FK in place, so each migration rebuilds
 its table(s) preserving every row; the guard refuses loudly when
 orphan rows would violate the new key, leaving the database

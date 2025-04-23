@@ -12,6 +12,7 @@ from hoofline.schema.base import (
     Migration,
     _table,
 )
+from hoofline.schema.arena_migrations import ARENA_MIGRATIONS
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
@@ -381,6 +382,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
+    *ARENA_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 
