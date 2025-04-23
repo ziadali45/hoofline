@@ -110,4 +110,20 @@ ARENA_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_booking_series_owner ON booking_series (owner_id, status, from_date)",
         ),
     ),
+    Migration(
+        54,
+        "arena_rates",
+        _table(
+            "arena_rates",
+            "id INTEGER PRIMARY KEY, "
+            "arena_id INTEGER NOT NULL REFERENCES arenas (id), "
+            "purpose TEXT NOT NULL CHECK (purpose IN "
+            "('lesson', 'schooling', 'clinic', 'event')), "
+            "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
+            "tax_bp INTEGER NOT NULL CHECK (tax_bp BETWEEN 0 AND 10000), "
+            + _META
+            + ", UNIQUE (arena_id, purpose)",
+            "CREATE INDEX idx_arena_rates_purpose ON arena_rates (purpose, arena_id)",
+        ),
+    ),
 )
