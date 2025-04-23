@@ -169,3 +169,55 @@ def check_capacity(arena: dict[str, object], purpose: str, riders_count: int) ->
             detail=f"{riders_count} > {capacity} for {purpose}",
         )
     return True
+
+
+_OVERLAP = "starts_at < ? AND ends_at > ?"
+
+
+def arena_conflict(
+    conn: sqlite3.Connection,
+    arena_id: int,
+    starts: str,
+    ends: str,
+    *,
+    exclude_booking_id: int = 0,
+    exclude_block_id: int = 0,
+    exclude_lesson_id: int = 0,
+) -> str | None:
+    """First live booking/block/lesson overlapping, as ``kind:ref``."""
+    row = conn.execute(
+        "SELECT 'booking:' || ref FROM arena_bookings WHERE arena_id = ?"
+        " AND id != ? AND status IN ('held', 'confirmed', 'completed')"
+        f" AND {_OVERLAP}"
+        " UNION ALL SELECT 'block:' || ref FROM arena_blocks"
+        " WHERE arena_id = ? AND id != ? AND status = 'active'"
+        f" AND {_OVERLAP}"
+        " UNION ALL SELECT 'lesson:' || l.ref FROM lessons l"
+        " JOIN lesson_arena la ON la.lesson_id = l.id"
+        " WHERE la.arena_id = ? AND l.id != ?"
+        " AND l.status IN ('booked', 'completed')"
+        " AND l.starts_at < ? AND l.ends_at > ? LIMIT 1",
+        (
+            arena_id,
+            exclude_booking_id,
+            ends,
+            starts,
+            arena_id,
+            exclude_block_id,
+            ends,
+            starts,
+            arena_id,
+            exclude_lesson_id,
+            ends,
+            starts,
+        ),
+    ).fetchone()
+    return str(row[0]) if row is not None else None
+
+
+def check_arena_free(
+    conn: sqlite3.Connection, arena_id: int, starts: str, ends: str, **exclude: int
+) -> None:
+    conflict = arena_conflict(conn, arena_id, starts, ends, **exclude)
+    if conflict is not None:
+        raise ConflictError("arena is already in use then", detail=conflict)
