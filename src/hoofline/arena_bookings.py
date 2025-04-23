@@ -205,3 +205,62 @@ def book_arena(
         )
         audit(conn, who, f"arena_booking.{status}", ref, {"purpose": clean_purpose}, stamp_now)
         return booking_view(booking_row(conn, ref))
+
+
+def _move_booking(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    target: str,
+    at: str | None,
+    reason: str | None = None,
+) -> dict[str, object]:
+    who, stamp_now = require_actor(actor), stamp(at)
+    clean_reason = optional_text(reason, "reason")
+    with store.transaction() as conn:
+        row = booking_row(conn, ref)
+        check_transition(BOOKING_TRANSITIONS, "booking", str(row["status"]), target)
+        if target == "confirmed" and row["hold_expires_at"] is not None:
+            if stamp_now >= str(row["hold_expires_at"]):
+                raise ConflictError(
+                    "hold has expired; sweep holds and book again",
+                    detail=str(row["hold_expires_at"]),
+                )
+        conn.execute(
+            "UPDATE arena_bookings SET status = ?, hold_expires_at = NULL,"
+            " cancel_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, clean_reason, stamp_now, who, row["id"]),
+        )
+        audit(
+            conn,
+            who,
+            f"arena_booking.{target}",
+            str(row["ref"]),
+            {"reason": clean_reason},
+            stamp_now,
+        )
+        return booking_view(booking_row(conn, str(row["ref"])))
+
+
+def confirm_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
+    return _move_booking(store, actor=actor, ref=ref, target="confirmed", at=at)
+
+
+def complete_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
+    return _move_booking(store, actor=actor, ref=ref, target="completed", at=at)
+
+
+def cancel_booking(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    at: str | None = None,
+    reason: str | None = None,
+) -> dict[str, object]:
+    return _move_booking(store, actor=actor, ref=ref, target="cancelled", at=at, reason=reason)
