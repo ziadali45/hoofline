@@ -85,4 +85,29 @@ ARENA_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_arena_blocks_status ON arena_blocks (status, starts_at)",
         ),
     ),
+    Migration(
+        53,
+        "booking_series",
+        _table(
+            "booking_series",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "arena_id INTEGER NOT NULL REFERENCES arenas (id), "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "purpose TEXT NOT NULL CHECK (purpose IN "
+            "('lesson', 'schooling', 'clinic', 'event')), "
+            "weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6), "
+            "start_time TEXT NOT NULL CHECK (length(start_time) = 5), "
+            "duration_min INTEGER NOT NULL "
+            "CHECK (duration_min BETWEEN 15 AND 720), "
+            "from_date TEXT NOT NULL, to_date TEXT NOT NULL, "
+            "riders_count INTEGER NOT NULL "
+            "CHECK (riders_count BETWEEN 1 AND 200), "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'cancelled')), "
+            "cancel_reason TEXT, notes TEXT, " + _META + ", "
+            "CHECK (to_date >= from_date)",
+            "CREATE INDEX idx_booking_series_arena ON booking_series (arena_id, status, from_date)",
+            "CREATE INDEX idx_booking_series_owner ON booking_series (owner_id, status, from_date)",
+        ),
+    ),
 )
