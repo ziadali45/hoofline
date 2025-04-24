@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Sequence
 
-from hoofline.arena_common import active_arena, check_arena_free
+from hoofline.arena_common import active_arena, check_arena_free, fetch_ref
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
     active_instructor,
@@ -183,6 +183,7 @@ def book_lesson(
     riders: Sequence[RiderInput],
     horse_ref: str | None = None,
     package_ref: str | None = None,
+    arena_ref: str | None = None,
     notes: str | None = None,
 ) -> dict[str, object]:
     """Book a lesson, snapshotting price/tax/duration from the type."""
@@ -205,6 +206,14 @@ def book_lesson(
             horse_ids.add(int(str(horse["id"])))
         for horse_id in sorted(horse_ids):
             check_horse_free(conn, horse_id, starts, ends)
+        arena = active_arena(conn, arena_ref) if arena_ref is not None else None
+        if arena is not None:
+            if len(clean_riders) > int(str(arena["capacity_horses"])):
+                raise ConflictError(
+                    "riders exceed arena capacity",
+                    detail=f"{len(clean_riders)} > {arena['capacity_horses']}",
+                )
+            check_arena_free(conn, int(str(arena["id"])), starts, ends)
         package = None
         if package_ref is not None:
             package = reserve_credit(
@@ -247,7 +256,14 @@ def book_lesson(
         )
         assert cur.lastrowid is not None
         _insert_riders(conn, cur.lastrowid, resolved, stamp_now, who)
-        audit(conn, who, "lesson.book", ref, {"riders": len(resolved)}, stamp_now)
+        if arena is not None:
+            conn.execute(
+                "INSERT INTO lesson_arena (lesson_id, arena_id, created_at, created_by,"
+                " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
+                (cur.lastrowid, arena["id"], stamp_now, who, stamp_now, who),
+            )
+        detail = {"riders": len(resolved), "arena_ref": arena_ref}
+        audit(conn, who, "lesson.book", ref, detail, stamp_now)
         return _view(conn, _row_conn(conn, ref))
 
 
@@ -278,6 +294,13 @@ def add_rider(
             raise ConflictError(
                 "lesson is at rider capacity", detail=f"{count} >= {lesson_type['max_riders']}"
             )
+        if lesson["arena_ref"] is not None:
+            arena = fetch_ref(conn, "arena", str(lesson["arena_ref"]))
+            if int(count) >= int(str(arena["capacity_horses"])):
+                raise ConflictError(
+                    "lesson is at arena capacity",
+                    detail=f"{count} >= {arena['capacity_horses']}",
+                )
         resolved, horse_ids = _resolve_riders(conn, clean)
         for horse_id in sorted(horse_ids):
             check_horse_free(
