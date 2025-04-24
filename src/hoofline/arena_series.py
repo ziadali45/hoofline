@@ -238,3 +238,35 @@ def create_series(
         view["created"] = [booking_view(booking_row(conn, r)) for r in created]
         view["skipped"] = skipped
         return view
+
+
+def cancel_series(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    at: str | None = None,
+    reason: str | None = None,
+) -> dict[str, object]:
+    """Cancel a series and its held/confirmed bookings atomically."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    clean_reason = optional_text(reason, "reason")
+    with store.transaction() as conn:
+        row = series_row(conn, ref)
+        check_transition(SERIES_TRANSITIONS, "series", str(row["status"]), "cancelled")
+        cur = conn.execute(
+            "UPDATE arena_bookings SET status = 'cancelled', hold_expires_at = NULL,"
+            " cancel_reason = ?, updated_at = ?, updated_by = ?"
+            " WHERE series_id = ? AND status IN ('held', 'confirmed')",
+            (clean_reason, stamp_now, who, row["id"]),
+        )
+        conn.execute(
+            "UPDATE booking_series SET status = 'cancelled', cancel_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_reason, stamp_now, who, row["id"]),
+        )
+        detail = {"cancelled_bookings": cur.rowcount, "reason": clean_reason}
+        audit(conn, who, "arena_series.cancelled", str(row["ref"]), detail, stamp_now)
+        view = series_view(conn, series_row(conn, str(row["ref"])))
+        view["cancelled_bookings"] = cur.rowcount
+        return view
