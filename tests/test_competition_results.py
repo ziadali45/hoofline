@@ -144,3 +144,13 @@ def test_finish_requires_terminal_entries(yard_store: Store) -> None:
         yard_store, actor="jo", ref=setup["competition"], target="finished"
     )
     assert finished["status"] == "finished"
+
+
+def test_health_flags_fee_snapshot_drift(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    enter(yard_store, setup, eligible_horse(yard_store))
+    with yard_store.transaction() as conn:
+        conn.execute("UPDATE entry_fees SET amount_cents = amount_cents + 1")
+    health = competition.competition_health(yard_store)
+    assert health["status"] == "error"
+    assert "1 competition invariant" in str(health["detail"])
