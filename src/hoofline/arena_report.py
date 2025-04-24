@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from hoofline.arena_bookings import booking_view
+from hoofline.arena_bookings import BOOKING_FROM, BOOKING_SELECT, booking_view
 from hoofline.arena_common import (
     BOOKING_PURPOSES,
     BOOKING_STATUSES,
@@ -24,13 +24,4 @@ from hoofline.records import Page, page_of, require_sort
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_choice, require_text
 
-_BOOKING_FROM = (
-    "arena_bookings b JOIN arenas a ON a.id = b.arena_id"
-    " JOIN owners o ON o.id = b.owner_id"
-    " LEFT JOIN booking_series s ON s.id = b.series_id"
-)
-_BOOKING_SELECT = (
-    "SELECT b.*, a.ref AS arena_ref, a.name AS arena_name,"
-    " a.capacity_horses AS arena_capacity, o.ref AS owner_ref, s.ref AS series_ref"
-)
 _SORTS = {"starts_at": "b.starts_at", "status": "b.status", "fee_cents": "b.fee_cents"}
