@@ -8,23 +8,35 @@ no-show finalize the credit as consumed.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import timedelta
 
-from hoofline.errors import ValidationError
+from hoofline.arena_common import fetch_ref
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.lesson_common import (
     CANCEL_REFUND_HOURS,
     LESSON_STATUSES,
     LESSON_TRANSITIONS,
     audit,
+    check_horse_free,
     check_transition,
+    fetch_type,
     paged,
     parse_stamp,
     stamp,
     total,
 )
 from hoofline.lesson_packages import refund_credit
-from hoofline.lessons import _COLUMNS, _FROM, _row_conn, _view
-from hoofline.records import Page, page_of
+from hoofline.lessons import (
+    _COLUMNS,
+    _FROM,
+    _clean_riders,
+    _insert_riders,
+    _resolve_riders,
+    _row_conn,
+    _view,
+)
+from hoofline.records import Page, page_of, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_choice, require_text
 
@@ -147,3 +159,54 @@ def list_lessons(
     with store.transaction() as conn:
         views = [_view(conn, row) for row in rows]
     return page_of(views, total(store, from_where, tuple(params)), page)
+
+
+def add_rider(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    owner_ref: str,
+    rider_name: str,
+    horse_ref: str | None = None,
+) -> dict[str, object]:
+    """Add one rider to a booked lesson; capacities checked in-transaction."""
+    who = require_actor(actor)
+    clean = _clean_riders([(owner_ref, rider_name, horse_ref)])
+    stamp_now = utc_now_iso()
+    with store.transaction() as conn:
+        lesson = _row_conn(conn, ref)
+        if lesson["status"] != "booked":
+            raise ConflictError(
+                f"cannot add rider to {lesson['status']} lesson", detail=str(lesson["ref"])
+            )
+        lesson_type = fetch_type(conn, str(lesson["type_code"]))
+        count = conn.execute(
+            "SELECT COUNT(*) FROM lesson_riders WHERE lesson_id = ?", (lesson["id"],)
+        ).fetchone()[0]
+        if int(count) >= int(str(lesson_type["max_riders"])):
+            raise ConflictError(
+                "lesson is at rider capacity", detail=f"{count} >= {lesson_type['max_riders']}"
+            )
+        if lesson["arena_ref"] is not None:
+            arena = fetch_ref(conn, "arena", str(lesson["arena_ref"]))
+            if int(count) >= int(str(arena["capacity_horses"])):
+                raise ConflictError(
+                    "lesson is at arena capacity",
+                    detail=f"{count} >= {arena['capacity_horses']}",
+                )
+        resolved, horse_ids = _resolve_riders(conn, clean)
+        for horse_id in sorted(horse_ids):
+            check_horse_free(
+                conn,
+                horse_id,
+                str(lesson["starts_at"]),
+                str(lesson["ends_at"]),
+                exclude_lesson_id=int(str(lesson["id"])),
+            )
+        try:
+            _insert_riders(conn, int(str(lesson["id"])), resolved, stamp_now, who)
+        except sqlite3.IntegrityError:
+            raise ConflictError("duplicate rider on lesson", detail=clean[0][1]) from None
+        audit(conn, who, "lesson.add_rider", str(lesson["ref"]), {"rider": clean[0][1]}, stamp_now)
+        return _view(conn, _row_conn(conn, ref))
