@@ -99,6 +99,7 @@ def _add_lesson_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore
     )
     book.add_argument("--horse", help="lesson horse ref")
     book.add_argument("--package", help="prepaid package ref")
+    book.add_argument("--arena", help="arena ref to reserve for the lesson")
     book.add_argument("--notes")
     listing = commands.add_parser("list", help="list lessons")
     listing.add_argument("--status", choices=lesson.LESSON_STATUSES)
