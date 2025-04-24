@@ -190,3 +190,31 @@ def arena_metrics(store: Store, *, at: str | None = None) -> dict[str, object]:
             f" AND b.{live} AND b.riders_count > a.capacity_horses",
         ),
     }
+
+
+def arena_health(store: Store, *, at: str | None = None) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    metrics = arena_metrics(store, at=at)
+    broken = sum(
+        int(str(metrics[key]))
+        for key in (
+            "overlapping_live_bookings",
+            "booking_block_overlaps",
+            "booking_lesson_overlaps",
+            "over_capacity_bookings",
+        )
+    )
+    if broken:
+        return {"status": "error", "detail": f"{broken} arena invariant violations"}
+    pending = int(str(metrics["expired_holds_pending"]))
+    if pending:
+        return {"status": "warn", "detail": f"{pending} expired holds awaiting sweep"}
+    by_status = metrics["arenas_by_status"]
+    active = by_status.get("active", 0) if isinstance(by_status, dict) else 0
+    return {
+        "status": "ok",
+        "detail": (
+            f"{active} active arenas, {metrics['bookings_total']} bookings, "
+            f"{metrics['blocks_active']} active blocks"
+        ),
+    }
