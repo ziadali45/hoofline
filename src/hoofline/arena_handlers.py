@@ -49,3 +49,63 @@ def _handle_arena(store: Store, args: argparse.Namespace) -> Result:
         status = {"maintenance": "maintenance", "reopen": "active", "retire": "retired"}[command]
         return _result(arena.set_arena_status(store, actor=args.actor, ref=args.ref, status=status))
     raise ValidationError(f"unknown arena command: {command}")
+
+
+def _handle_rate(store: Store, args: argparse.Namespace) -> Result:
+    if args.rate_command == "set":
+        return _result(
+            arena.set_arena_rate(
+                store,
+                actor=args.actor,
+                arena_ref=args.arena,
+                purpose=args.purpose,
+                hourly_cents=args.hourly_cents,
+                tax_bp=args.tax_bp,
+            )
+        )
+    if args.rate_command == "list":
+        return _result(
+            arena.list_arena_rates(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                arena_ref=args.arena,
+                purpose=args.purpose,
+            )
+        )
+    raise ValidationError(f"unknown arena rate command: {args.rate_command}")
+
+
+def _handle_booking(store: Store, args: argparse.Namespace) -> Result:
+    command = args.arena_command
+    if command == "book":
+        return _result(
+            arena.book_arena(
+                store,
+                actor=args.actor,
+                arena_ref=args.arena,
+                owner_ref=args.owner,
+                starts_at=args.starts_at,
+                ends_at=args.ends_at,
+                purpose=args.purpose,
+                riders_count=args.riders,
+                confirm=args.confirm,
+                notes=args.notes,
+                at=args.at,
+            )
+        )
+    if command == "bookings":
+        return _result(
+            arena.list_bookings(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                arena_ref=args.arena,
+                owner_ref=args.owner,
+                status=args.status,
+                purpose=args.purpose,
+            )
+        )
+    if command == "booking":
+        return _result(arena.get_booking(store, args.ref))
+    raise ValidationError(f"unknown arena booking command: {command}")
