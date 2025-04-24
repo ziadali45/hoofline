@@ -1,12 +1,8 @@
-"""Weekly booking series (migration 53).
+"""Weekly booking series (migration 53): materialized bookings.
 
-A series materializes individual confirmed bookings on one weekday
-(Monday is 0) at a UTC ``HH:MM`` start time between ``from_date``
-and ``to_date`` inclusive. Creation is atomic: without
-``skip_conflicts`` any overlap rolls the whole series back; with
-it, conflicting dates are skipped and each one is reported with
-its conflict, never silently. Cancelling a series cancels its
-held/confirmed bookings and keeps completed history.
+Weekday Monday is 0, start time is UTC ``HH:MM``, dates inclusive.
+Without ``skip_conflicts`` any overlap rolls the series back; with
+it each skipped date is reported. See ``docs/arena.md``.
 """
 
 from __future__ import annotations
