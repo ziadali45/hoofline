@@ -126,24 +126,23 @@ def _materialize(
                 )
             skipped.append({"date": day.isoformat(), "conflict": conflict})
             continue
-        created.append(
-            insert_booking(
-                conn,
-                arena=arena,
-                owner=owner,
-                series_id=series_id,
-                starts=starts,
-                ends=ends,
-                minutes=duration_min,
-                purpose=purpose,
-                riders=riders,
-                status="confirmed",
-                rate=rate,
-                notes=notes,
-                stamp_now=stamp_now,
-                who=who,
-            )
+        ref = insert_booking(
+            conn,
+            arena=arena,
+            owner=owner,
+            series_id=series_id,
+            starts=starts,
+            ends=ends,
+            minutes=duration_min,
+            purpose=purpose,
+            riders=riders,
+            status="confirmed",
+            rate=rate,
+            notes=notes,
+            stamp_now=stamp_now,
+            who=who,
         )
+        created.append(ref)
     return created, skipped
 
 
