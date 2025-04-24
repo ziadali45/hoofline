@@ -25,3 +25,43 @@ from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_choice, require_text
 
 _SORTS = {"starts_at": "b.starts_at", "status": "b.status", "fee_cents": "b.fee_cents"}
+
+
+def list_bookings(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "starts_at",
+    arena_ref: str | None = None,
+    owner_ref: str | None = None,
+    status: str | None = None,
+    purpose: str | None = None,
+) -> dict[str, object]:
+    """Paged bookings; optional arena/owner/status/purpose filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if arena_ref is not None:
+        clauses.append("a.ref = ?")
+        params.append(require_text(arena_ref, "arena ref", max_length=20))
+    if owner_ref is not None:
+        clauses.append("o.ref = ?")
+        params.append(require_text(owner_ref, "owner ref", max_length=20))
+    if status is not None:
+        clauses.append("b.status = ?")
+        params.append(require_choice(status, "status", BOOKING_STATUSES))
+    if purpose is not None:
+        clauses.append("b.purpose = ?")
+        params.append(require_choice(purpose, "purpose", BOOKING_PURPOSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = f"{BOOKING_FROM}{where}"
+    rows = paged(
+        store,
+        select=BOOKING_SELECT,
+        from_where=from_where,
+        params=tuple(params),
+        order="b.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    return page_of([booking_view(r) for r in rows], total(store, from_where, tuple(params)), page)
