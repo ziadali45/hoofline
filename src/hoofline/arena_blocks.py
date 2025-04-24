@@ -138,3 +138,42 @@ def cancel_block(
             conn, who, "arena_block.cancelled", str(row["ref"]), {"reason": clean_reason}, stamp_now
         )
         return block_view(block_row(conn, str(row["ref"])))
+
+
+_SORTS = {"starts_at": "b.starts_at", "kind": "b.kind", "status": "b.status"}
+
+
+def list_blocks(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "starts_at",
+    arena_ref: str | None = None,
+    status: str | None = None,
+    kind: str | None = None,
+) -> dict[str, object]:
+    """Paged blocks; optional arena/status/kind exact filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if arena_ref is not None:
+        clauses.append("a.ref = ?")
+        params.append(require_text(arena_ref, "arena ref", max_length=20))
+    if status is not None:
+        clauses.append("b.status = ?")
+        params.append(require_choice(status, "status", BLOCK_STATUSES))
+    if kind is not None:
+        clauses.append("b.kind = ?")
+        params.append(require_choice(kind, "kind", BLOCK_KINDS))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = f"arena_blocks b JOIN arenas a ON a.id = b.arena_id{where}"
+    rows = paged(
+        store,
+        select="SELECT b.*, a.ref AS arena_ref, a.name AS arena_name",
+        from_where=from_where,
+        params=tuple(params),
+        order="b.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    return page_of([block_view(r) for r in rows], total(store, from_where, tuple(params)), page)
