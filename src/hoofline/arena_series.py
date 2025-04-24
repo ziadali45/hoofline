@@ -38,7 +38,7 @@ from hoofline.arena_common import (
     total,
     usable_owner,
 )
-from hoofline.errors import NotFoundError, ValidationError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, new_reference, page_of
 from hoofline.store import Store
 from hoofline.validation import (
@@ -124,3 +124,55 @@ def clean_start_time(value: str) -> str:
     if not _TIME.match(cleaned):
         raise ValidationError("start_time must be HH:MM (UTC)", detail=cleaned)
     return cleaned
+
+
+def _materialize(
+    conn: sqlite3.Connection,
+    *,
+    arena: dict[str, object],
+    owner: dict[str, object],
+    series_id: int,
+    dates: list[date],
+    start_time: str,
+    duration_min: int,
+    purpose: str,
+    riders: int,
+    rate: dict[str, object],
+    notes: str | None,
+    skip_conflicts: bool,
+    stamp_now: str,
+    who: str,
+) -> tuple[list[str], list[dict[str, object]]]:
+    created: list[str] = []
+    skipped: list[dict[str, object]] = []
+    for day in dates:
+        starts = f"{day.isoformat()}T{start_time}:00Z"
+        ends = add_minutes(starts, duration_min)
+        conflict = arena_conflict(conn, int(str(arena["id"])), starts, ends)
+        if conflict is not None:
+            if not skip_conflicts:
+                raise ConflictError(
+                    "series occurrence conflicts; nothing created",
+                    detail=f"{day.isoformat()}: {conflict}",
+                )
+            skipped.append({"date": day.isoformat(), "conflict": conflict})
+            continue
+        created.append(
+            insert_booking(
+                conn,
+                arena=arena,
+                owner=owner,
+                series_id=series_id,
+                starts=starts,
+                ends=ends,
+                minutes=duration_min,
+                purpose=purpose,
+                riders=riders,
+                status="confirmed",
+                rate=rate,
+                notes=notes,
+                stamp_now=stamp_now,
+                who=who,
+            )
+        )
+    return created, skipped
