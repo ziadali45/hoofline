@@ -264,3 +264,24 @@ def cancel_booking(
     reason: str | None = None,
 ) -> dict[str, object]:
     return _move_booking(store, actor=actor, ref=ref, target="cancelled", at=at, reason=reason)
+
+
+def sweep_holds(store: Store, *, actor: str, at: str | None = None) -> dict[str, object]:
+    """Expire held bookings whose 48h hold has passed; audited each."""
+    who, stamp_now = require_actor(actor), stamp(at)
+    expired: list[str] = []
+    with store.transaction() as conn:
+        rows = conn.execute(
+            "SELECT id, ref FROM arena_bookings WHERE status = 'held'"
+            " AND hold_expires_at <= ? ORDER BY hold_expires_at, id",
+            (stamp_now,),
+        ).fetchall()
+        for row in rows:
+            conn.execute(
+                "UPDATE arena_bookings SET status = 'expired', hold_expires_at = NULL,"
+                " updated_at = ?, updated_by = ? WHERE id = ?",
+                (stamp_now, who, row[0]),
+            )
+            audit(conn, who, "arena_booking.expired", str(row[1]), {}, stamp_now)
+            expired.append(str(row[1]))
+    return {"at": stamp_now, "expired": expired, "expired_count": len(expired)}
