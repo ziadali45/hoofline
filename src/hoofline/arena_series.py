@@ -270,3 +270,43 @@ def cancel_series(
         view = series_view(conn, series_row(conn, str(row["ref"])))
         view["cancelled_bookings"] = cur.rowcount
         return view
+
+
+_SORTS = {"from_date": "s.from_date", "status": "s.status", "weekday": "s.weekday"}
+
+
+def list_series(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "from_date",
+    arena_ref: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """Paged series; optional arena/status exact filters."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if arena_ref is not None:
+        clauses.append("a.ref = ?")
+        params.append(require_text(arena_ref, "arena ref", max_length=20))
+    if status is not None:
+        clauses.append("s.status = ?")
+        params.append(require_choice(status, "status", SERIES_STATUSES))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = (
+        "booking_series s JOIN arenas a ON a.id = s.arena_id"
+        f" JOIN owners o ON o.id = s.owner_id{where}"
+    )
+    rows = paged(
+        store,
+        select="SELECT s.*, a.ref AS arena_ref, a.name AS arena_name, o.ref AS owner_ref",
+        from_where=from_where,
+        params=tuple(params),
+        order="s.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
+    with store.transaction() as conn:
+        views = [series_view(conn, row) for row in rows]
+    return page_of(views, total(store, from_where, tuple(params)), page)
