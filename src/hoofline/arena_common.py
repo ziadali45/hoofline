@@ -11,8 +11,9 @@ See ``docs/arena.md``.
 
 from __future__ import annotations
 
+import re
 import sqlite3
-from datetime import timedelta
+from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
@@ -25,7 +26,12 @@ from hoofline.lesson_common import (
     total,
 )
 from hoofline.store import audit_entry
-from hoofline.validation import parse_iso_datetime, require_text, round_half_up_div
+from hoofline.validation import (
+    parse_iso_date,
+    parse_iso_datetime,
+    require_text,
+    round_half_up_div,
+)
 
 __all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 
@@ -246,3 +252,33 @@ def rate_view(row: dict[str, object]) -> dict[str, object]:
         "tax_bp": int(str(row["tax_bp"])),
         **meta(row),
     }
+
+
+def occurrence_dates(weekday: int, from_date: str, to_date: str) -> list[date]:
+    """Every ``weekday`` (Monday 0) in the inclusive date range."""
+    start = date.fromisoformat(parse_iso_date(from_date, "from_date"))
+    end = date.fromisoformat(parse_iso_date(to_date, "to_date"))
+    if end < start:
+        raise ValidationError("to_date is before from_date", detail=f"{start}..{end}")
+    current = start + timedelta(days=(weekday - start.weekday()) % 7)
+    dates: list[date] = []
+    while current <= end:
+        dates.append(current)
+        current += timedelta(days=7)
+    if not dates:
+        raise ValidationError("series range contains no such weekday", detail=f"weekday {weekday}")
+    if len(dates) > MAX_SERIES_OCCURRENCES:
+        raise ValidationError(
+            "series has too many occurrences", detail=f"{len(dates)} > {MAX_SERIES_OCCURRENCES}"
+        )
+    return dates
+
+
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def clean_start_time(value: str) -> str:
+    cleaned = require_text(value, "start_time", max_length=5)
+    if not _TIME.match(cleaned):
+        raise ValidationError("start_time must be HH:MM (UTC)", detail=cleaned)
+    return cleaned
