@@ -124,3 +124,31 @@ def test_capacity_advisory_schooling_hard_clinic_event(yard_store: Store) -> Non
         ends_at="2027-01-11T11:00:00Z",
     )
     assert at_cap["capacity_warning"] is False
+
+
+def test_booking_validation_and_missing_rate(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    with pytest.raises(ValidationError):
+        book(yard_store, refs, ends_at="2027-01-10T10:00:00Z")
+    with pytest.raises(ValidationError):
+        book(yard_store, refs, ends_at="2027-01-10T10:10:00Z")
+    with pytest.raises(ValidationError):
+        book(yard_store, refs, ends_at="2027-01-10T10:30:30Z")
+    with pytest.raises(ValidationError):
+        book(yard_store, refs, purpose="party")
+    with pytest.raises(ValidationError):
+        book(yard_store, refs, riders_count=0)
+    with pytest.raises(ValidationError):
+        book(yard_store, refs, actor=" ")
+    bare = arena.add_arena(
+        yard_store,
+        actor="jo",
+        name="Bare",
+        surface="grass",
+        indoor=False,
+        capacity_horses=6,
+    )
+    with pytest.raises(NotFoundError):
+        book(yard_store, refs, arena_ref=str(bare["ref"]))
+    with pytest.raises(NotFoundError):
+        book(yard_store, refs, owner_ref="OWN-NOPE99")
