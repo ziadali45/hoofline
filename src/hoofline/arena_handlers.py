@@ -195,3 +195,36 @@ def _handle_series(store: Store, args: argparse.Namespace) -> Result:
             arena.cancel_series(store, actor=args.actor, ref=args.ref, reason=args.reason)
         )
     raise ValidationError(f"unknown arena series command: {command}")
+
+
+def handle_arena_command(args: argparse.Namespace) -> Result:
+    """Dispatch an ``arena`` invocation; migrations apply first."""
+    config = from_env(db_override=args.db)
+    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command="arena")
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        command = args.arena_command
+        if command in ("add", "list", "show", "maintenance", "reopen", "retire"):
+            return _handle_arena(store, args)
+        if command == "rate":
+            return _handle_rate(store, args)
+        if command in ("book", "bookings", "booking"):
+            return _handle_booking(store, args)
+        if command in ("confirm", "complete", "cancel", "sweep-holds"):
+            return _handle_booking_action(store, args)
+        if command == "block":
+            return _handle_block(store, args)
+        if command == "series":
+            return _handle_series(store, args)
+        if command == "timetable":
+            return _result(
+                arena.timetable(
+                    store, arena_ref=args.arena, on_date=args.date, page=_page(args), sort=args.sort
+                )
+            )
+        if command == "metrics":
+            return _result(arena.arena_metrics(store))
+        raise ValidationError(f"unknown arena command: {command}")
+    finally:
+        store.close()
