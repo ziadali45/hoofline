@@ -13,6 +13,8 @@ import sys
 from collections.abc import Callable
 
 from hoofline import __version__
+from hoofline.arena_cli import add_arena_commands
+from hoofline.arena_handlers import handle_arena_command
 from hoofline.billing_cli import BILLING_COMMANDS, register_billing_commands
 from hoofline.billing_handlers import run_billing_command
 from hoofline.cli_horses import register_horse_commands, run_horse_command
@@ -65,6 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_billing_commands(sub)
     add_health_commands(sub)
     add_lesson_commands(sub)
+    add_arena_commands(sub)
     return parser
 
 
@@ -208,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         "worm": lambda: handle_health_command(args),
         "instructor": lambda: handle_lesson_command(args),
         "lesson": lambda: handle_lesson_command(args),
+        "arena": lambda: handle_arena_command(args),
     }
     try:
         handler = handlers.get(args.command)
