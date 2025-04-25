@@ -26,7 +26,7 @@ from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
-from hoofline.metrics import Metrics
+from hoofline.metrics import Metrics, flatten_counters
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
 from hoofline.yard_report import yard_health, yard_metrics, yard_tables_present
@@ -210,8 +210,7 @@ def check_health_records(store: Store) -> Check:
 
 def check_lessons(store: Store) -> Check:
     """Lessons: overlapping live lessons or over-capacity is an error."""
-    result = lesson_health(store)
-    return Check("lessons", str(result["status"]), str(result["detail"]))
+    return _check_from("lessons", lesson_health(store))
 
 
 def check_arena(store: Store) -> Check:
@@ -283,16 +282,6 @@ def health_report(store: Store) -> dict[str, object]:
     }
 
 
-def _flatten(prefix: str, value: object, out: dict[str, int]) -> None:
-    if isinstance(value, bool):
-        return
-    if isinstance(value, int):
-        out[prefix] = value
-    elif isinstance(value, dict):
-        for key in sorted(value):
-            _flatten(f"{prefix}_{key}", value[key], out)
-
-
 def metric_counters(store: Store) -> dict[str, int]:
     """All health counters flattened to one name -> value mapping.
 
@@ -309,7 +298,7 @@ def metric_counters(store: Store) -> dict[str, int]:
         counters = metrics.get("counters")
         if isinstance(counters, dict):
             for name in sorted(counters):
-                _flatten(str(name), counters[name], out)
+                flatten_counters(str(name), counters[name], out)
         for group in ("stock", "lessons", "arena"):
-            _flatten(group, metrics.get(group), out)
+            flatten_counters(group, metrics.get(group), out)
     return out
