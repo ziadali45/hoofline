@@ -118,3 +118,37 @@ def test_series_materializes_confirmed_bookings(yard_store: Store) -> None:
     assert all(b["series_ref"] == created["ref"] for b in bookings)
     assert created["skipped"] == []
     assert created["bookings_by_status"] == {"confirmed": 4}
+
+
+def test_series_conflict_rolls_back_without_skip(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    book(
+        yard_store,
+        refs,
+        confirm=True,
+        starts_at="2027-01-11T10:00:00Z",
+        ends_at="2027-01-11T11:00:00Z",
+    )
+    with pytest.raises(ConflictError) as exc:
+        series(yard_store, refs)
+    assert "2027-01-11" in str(exc.value.detail)
+    assert arena.list_series(yard_store, page=Page())["total"] == 0
+    assert arena.list_bookings(yard_store, page=Page())["total"] == 1
+
+
+def test_series_skip_conflicts_reports_each_date(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    add_block(
+        yard_store,
+        refs,
+        starts_at="2027-01-18T09:00:00Z",
+        ends_at="2027-01-18T12:00:00Z",
+    )
+    created = series(yard_store, refs, skip_conflicts=True)
+    bookings = created["created"]
+    assert isinstance(bookings, list)
+    assert len(bookings) == 3
+    skipped = created["skipped"]
+    assert isinstance(skipped, list)
+    assert skipped[0]["date"] == "2027-01-18"
+    assert str(skipped[0]["conflict"]).startswith("block:")
