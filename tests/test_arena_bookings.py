@@ -152,3 +152,14 @@ def test_booking_validation_and_missing_rate(yard_store: Store) -> None:
         book(yard_store, refs, arena_ref=str(bare["ref"]))
     with pytest.raises(NotFoundError):
         book(yard_store, refs, owner_ref="OWN-NOPE99")
+
+
+def test_maintenance_arena_and_archived_owner_cannot_book(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    arena.set_arena_status(yard_store, actor="jo", ref=refs["arena"], status="maintenance")
+    with pytest.raises(ConflictError):
+        book(yard_store, refs)
+    arena.set_arena_status(yard_store, actor="jo", ref=refs["arena"], status="active")
+    archived = make_owner(yard_store, name="Old Owner", status="archived")
+    with pytest.raises(ConflictError):
+        book(yard_store, refs, owner_ref=str(archived["ref"]))
