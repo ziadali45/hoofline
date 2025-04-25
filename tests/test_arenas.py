@@ -115,3 +115,40 @@ def test_arena_status_transitions(yard_store: Store) -> None:
     assert "retired -> active" in str(exc.value.detail)
     with pytest.raises(ValidationError):
         arena.set_arena_status(yard_store, actor="jo", ref=ref, status="open")
+
+
+def test_rates_upsert_list_and_retired_guard(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    rates = arena.list_arena_rates(yard_store, page=Page(), arena_ref=refs["arena"])
+    assert rates["total"] == 4
+    updated = arena.set_arena_rate(
+        yard_store,
+        actor="jo",
+        arena_ref=refs["arena"],
+        purpose="schooling",
+        hourly_cents=2500,
+        tax_bp=2000,
+    )
+    assert updated["hourly_cents"] == 2500
+    assert updated["tax_bp"] == 2000
+    only = arena.list_arena_rates(yard_store, page=Page(), purpose="schooling")
+    assert only["total"] == 1
+    with pytest.raises(ValidationError):
+        arena.set_arena_rate(
+            yard_store,
+            actor="jo",
+            arena_ref=refs["arena"],
+            purpose="schooling",
+            hourly_cents=-1,
+            tax_bp=0,
+        )
+    arena.set_arena_status(yard_store, actor="jo", ref=refs["arena"], status="retired")
+    with pytest.raises(ConflictError):
+        arena.set_arena_rate(
+            yard_store,
+            actor="jo",
+            arena_ref=refs["arena"],
+            purpose="event",
+            hourly_cents=100,
+            tax_bp=0,
+        )
