@@ -80,3 +80,21 @@ def test_rate_change_does_not_rewrite_booking(yard_store: Store) -> None:
     assert again["fee_cents"] == 3000
     assert again["status"] == "confirmed"
     assert again["hold_expires_at"] is None
+
+
+def test_overlap_half_open_and_cancel_frees(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    first = book(yard_store, refs)
+    with pytest.raises(ConflictError) as exc:
+        book(yard_store, refs, starts_at="2027-01-10T11:00:00Z", ends_at="2027-01-10T12:00:00Z")
+    assert str(first["ref"]) in str(exc.value.detail)
+    touching = book(
+        yard_store,
+        refs,
+        starts_at="2027-01-10T11:30:00Z",
+        ends_at="2027-01-10T12:30:00Z",
+    )
+    assert touching["status"] == "held"
+    arena.cancel_booking(yard_store, actor="jo", ref=str(first["ref"]), reason="rain")
+    rebooked = book(yard_store, refs)
+    assert rebooked["starts_at"] == "2027-01-10T10:00:00Z"
