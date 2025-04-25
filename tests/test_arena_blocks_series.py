@@ -152,3 +152,22 @@ def test_series_skip_conflicts_reports_each_date(yard_store: Store) -> None:
     assert isinstance(skipped, list)
     assert skipped[0]["date"] == "2027-01-18"
     assert str(skipped[0]["conflict"]).startswith("block:")
+
+
+def test_series_validation(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    with pytest.raises(ValidationError):
+        series(yard_store, refs, weekday=7)
+    with pytest.raises(ValidationError):
+        series(yard_store, refs, start_time="24:00")
+    with pytest.raises(ValidationError):
+        series(yard_store, refs, start_time="10:60")
+    with pytest.raises(ValidationError):
+        series(yard_store, refs, duration_min=10)
+    with pytest.raises(ValidationError):
+        series(yard_store, refs, from_date="2027-01-25", to_date="2027-01-04")
+    with pytest.raises(ValidationError):
+        # Tuesday-only range with no Tuesday in it.
+        series(yard_store, refs, weekday=1, from_date="2027-01-04", to_date="2027-01-04")
+    with pytest.raises(ConflictError):
+        series(yard_store, refs, purpose="clinic", riders_count=5)
