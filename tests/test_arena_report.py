@@ -105,3 +105,33 @@ def test_timetable_ordering_and_contents(yard_store: Store) -> None:
         page=Page(limit=2, offset=2),
     )
     assert paged["has_more"] is False
+
+
+def test_metrics_and_health_ok_then_warn(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    book(yard_store, refs, confirm=True)
+    held = book(
+        yard_store,
+        refs,
+        starts_at="2027-01-10T13:00:00Z",
+        ends_at="2027-01-10T14:00:00Z",
+    )
+    add_block(
+        yard_store,
+        refs,
+        starts_at="2027-01-10T15:00:00Z",
+        ends_at="2027-01-10T16:00:00Z",
+    )
+    series(yard_store, refs, from_date="2027-02-01", to_date="2027-02-01")
+    metrics = arena.arena_metrics(yard_store, at=AT)
+    assert metrics["arenas_total"] == 1
+    assert metrics["bookings_total"] == 3
+    assert metrics["blocks_active"] == 1
+    assert metrics["series_active"] == 1
+    assert metrics["rates_total"] == 4
+    assert metrics["confirmed_fee_cents"] == 3000 + 2000
+    assert metrics["overlapping_live_bookings"] == 0
+    assert arena.arena_health(yard_store, at=AT)["status"] == "ok"
+    later = arena.arena_health(yard_store, at="2027-01-05T08:00:00Z")
+    assert later["status"] == "warn"
+    assert str(held["ref"]) not in str(later["detail"])
