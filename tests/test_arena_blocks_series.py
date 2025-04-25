@@ -49,3 +49,37 @@ def test_block_conflicts_with_booking_and_vice_versa(yard_store: Store) -> None:
             starts_at="2027-01-10T12:30:00Z",
             ends_at="2027-01-10T14:00:00Z",
         )
+
+
+def test_block_cancel_list_and_validation(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    block = add_block(yard_store, refs)
+    cancelled = arena.cancel_block(
+        yard_store, actor="jo", ref=str(block["ref"]), reason="done early"
+    )
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["cancel_reason"] == "done early"
+    with pytest.raises(ConflictError):
+        arena.cancel_block(yard_store, actor="jo", ref=str(block["ref"]))
+    freed = book(yard_store, refs)
+    assert freed["status"] == "held"
+    page = arena.list_blocks(yard_store, page=Page(), status="cancelled")
+    assert page["total"] == 1
+    with pytest.raises(ValidationError):
+        add_block(
+            yard_store,
+            refs,
+            kind="party",
+            starts_at="2027-01-20T09:00:00Z",
+            ends_at="2027-01-20T10:00:00Z",
+        )
+    with pytest.raises(ValidationError):
+        add_block(
+            yard_store,
+            refs,
+            reason=" ",
+            starts_at="2027-01-20T09:00:00Z",
+            ends_at="2027-01-20T10:00:00Z",
+        )
+    with pytest.raises(NotFoundError):
+        arena.get_block(yard_store, "BLK-NOPE99")
