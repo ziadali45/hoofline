@@ -98,3 +98,20 @@ def test_list_arenas_filters_sort_and_page(yard_store: Store) -> None:
         arena.list_arenas(yard_store, page=Page(), sort="bogus")
     with pytest.raises(NotFoundError):
         arena.get_arena(yard_store, "ARE-NOPE99")
+
+
+def test_arena_status_transitions(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    ref = refs["arena"]
+    moved = arena.set_arena_status(yard_store, actor="jo", ref=ref, status="maintenance")
+    assert moved["status"] == "maintenance"
+    with pytest.raises(ConflictError):
+        arena.set_arena_status(yard_store, actor="jo", ref=ref, status="maintenance")
+    assert arena.set_arena_status(yard_store, actor="jo", ref=ref, status="active")
+    retired = arena.set_arena_status(yard_store, actor="jo", ref=ref, status="retired")
+    assert retired["status"] == "retired"
+    with pytest.raises(ConflictError) as exc:
+        arena.set_arena_status(yard_store, actor="jo", ref=ref, status="active")
+    assert "retired -> active" in str(exc.value.detail)
+    with pytest.raises(ValidationError):
+        arena.set_arena_status(yard_store, actor="jo", ref=ref, status="open")
