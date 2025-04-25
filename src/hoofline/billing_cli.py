@@ -13,18 +13,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline.billing import INVOICE_KINDS, INVOICE_STATUSES, PAYMENT_METHODS
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
 
 BILLING_COMMANDS = ("price", "invoice", "payment", "credit", "billing")
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
-
-
-def _page(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
 
 
 def _price_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]

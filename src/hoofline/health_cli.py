@@ -15,21 +15,15 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from hoofline import health_records as health
-from hoofline.feed_cli import _render
-from hoofline.records import Page
+from hoofline.cli_common import Result, page_of, result
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
 
-Result = tuple[dict[str, object], str, int]
 if TYPE_CHECKING:
     SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
 
-
-def result_of(payload: dict[str, object]) -> Result:
-    """JSON payload plus its exact text mirror."""
-    return payload, _render(payload), 0
-
-
-def page_of_args(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
+result_of = result
+page_of_args = page_of
 
 
 def today_of(args: argparse.Namespace) -> str:
@@ -37,16 +31,6 @@ def today_of(args: argparse.Namespace) -> str:
     if args.today is not None:
         return str(args.today)
     return datetime.now(timezone.utc).date().isoformat()
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
-
-
-def _page(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
 
 
 def _due_args(parser: argparse.ArgumentParser) -> None:
