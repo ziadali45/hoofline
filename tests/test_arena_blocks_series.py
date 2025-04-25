@@ -83,3 +83,38 @@ def test_block_cancel_list_and_validation(yard_store: Store) -> None:
         )
     with pytest.raises(NotFoundError):
         arena.get_block(yard_store, "BLK-NOPE99")
+
+
+def series(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
+    args: dict[str, object] = {
+        "actor": "jo",
+        "arena_ref": refs["arena"],
+        "owner_ref": refs["owner"],
+        "purpose": "schooling",
+        "weekday": 0,
+        "start_time": "10:00",
+        "duration_min": 60,
+        "from_date": "2027-01-04",
+        "to_date": "2027-01-25",
+        "riders_count": 2,
+    }
+    args.update(over)
+    return arena.create_series(store, **args)  # type: ignore[arg-type]
+
+
+def test_series_materializes_confirmed_bookings(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    created = series(yard_store, refs)
+    assert str(created["ref"]).startswith("SER-")
+    bookings = created["created"]
+    assert isinstance(bookings, list)
+    assert [b["starts_at"] for b in bookings] == [
+        "2027-01-04T10:00:00Z",
+        "2027-01-11T10:00:00Z",
+        "2027-01-18T10:00:00Z",
+        "2027-01-25T10:00:00Z",
+    ]
+    assert all(b["status"] == "confirmed" for b in bookings)
+    assert all(b["series_ref"] == created["ref"] for b in bookings)
+    assert created["skipped"] == []
+    assert created["bookings_by_status"] == {"confirmed": 4}
