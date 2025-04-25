@@ -7,6 +7,7 @@ from conftest import arena_setup, make_owner
 
 from hoofline import arena
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.owners import transition_owner
 from hoofline.records import Page
 from hoofline.store import Store
 
@@ -160,7 +161,8 @@ def test_maintenance_arena_and_archived_owner_cannot_book(yard_store: Store) -> 
     with pytest.raises(ConflictError):
         book(yard_store, refs)
     arena.set_arena_status(yard_store, actor="jo", ref=refs["arena"], status="active")
-    archived = make_owner(yard_store, name="Old Owner", status="archived")
+    archived = make_owner(yard_store, name="Old Owner")
+    transition_owner(yard_store, actor="jo", ref=str(archived["ref"]), to_status="archived")
     with pytest.raises(ConflictError):
         book(yard_store, refs, owner_ref=str(archived["ref"]))
 
