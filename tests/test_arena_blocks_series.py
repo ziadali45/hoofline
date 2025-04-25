@@ -171,3 +171,23 @@ def test_series_validation(yard_store: Store) -> None:
         series(yard_store, refs, weekday=1, from_date="2027-01-04", to_date="2027-01-04")
     with pytest.raises(ConflictError):
         series(yard_store, refs, purpose="clinic", riders_count=5)
+
+
+def test_series_cancel_keeps_completed(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    created = series(yard_store, refs)
+    bookings = created["created"]
+    assert isinstance(bookings, list)
+    arena.complete_booking(yard_store, actor="jo", ref=str(bookings[0]["ref"]))
+    cancelled = arena.cancel_series(
+        yard_store, actor="jo", ref=str(created["ref"]), reason="season over"
+    )
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["cancelled_bookings"] == 3
+    assert cancelled["bookings_by_status"] == {"cancelled": 3, "completed": 1}
+    with pytest.raises(ConflictError):
+        arena.cancel_series(yard_store, actor="jo", ref=str(created["ref"]))
+    page = arena.list_series(yard_store, page=Page(), status="cancelled")
+    assert page["total"] == 1
+    with pytest.raises(NotFoundError):
+        arena.get_series(yard_store, "SER-NOPE99")
