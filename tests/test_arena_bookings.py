@@ -40,3 +40,43 @@ def test_book_held_fee_tax_and_hold_expiry(yard_store: Store) -> None:
     assert booking["total_cents"] == 3300
     assert booking["hold_expires_at"] == "2027-01-03T08:00:00Z"
     assert booking["capacity_warning"] is False
+
+
+def test_fee_rounding_half_up(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    arena.set_arena_rate(
+        yard_store,
+        actor="jo",
+        arena_ref=refs["arena"],
+        purpose="schooling",
+        hourly_cents=1001,
+        tax_bp=333,
+    )
+    booking = book(
+        yard_store,
+        refs,
+        starts_at="2027-01-10T10:00:00Z",
+        ends_at="2027-01-10T10:30:00Z",
+    )
+    # 1001 * 30/60 = 500.5 -> 501; tax 501*333/10000 = 16.68 -> 17.
+    assert booking["fee_cents"] == 501
+    assert booking["tax_cents"] == 17
+    assert booking["total_cents"] == 518
+
+
+def test_rate_change_does_not_rewrite_booking(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    booking = book(yard_store, refs, confirm=True)
+    arena.set_arena_rate(
+        yard_store,
+        actor="jo",
+        arena_ref=refs["arena"],
+        purpose="schooling",
+        hourly_cents=9999,
+        tax_bp=0,
+    )
+    again = arena.get_booking(yard_store, str(booking["ref"]))
+    assert again["hourly_cents"] == 2000
+    assert again["fee_cents"] == 3000
+    assert again["status"] == "confirmed"
+    assert again["hold_expires_at"] is None
