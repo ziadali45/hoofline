@@ -283,14 +283,10 @@ def health_report(store: Store) -> dict[str, object]:
 
 
 def metric_counters(store: Store) -> dict[str, int]:
-    """All health counters flattened to one name -> value mapping.
+    """Health counters flattened for ``hoofline metrics`` export.
 
-    This is the export surface behind ``hoofline metrics``: horse
-    and yard counters as-is, stock, lesson, and arena counters
-    prefixed by their group (``stock_items_active``,
-    ``lessons_lessons_total``, ``arena_bookings_total``).
-    Non-numeric leaves (an uninitialized database's error string)
-    are skipped; the schema health check reports that state.
+    Horse/yard counters as-is; stock, lesson, and arena counters
+    group-prefixed. Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]
     out: dict[str, int] = {}
