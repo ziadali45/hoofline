@@ -73,3 +73,35 @@ def test_lesson_arena_capacity(yard_store: Store) -> None:
     riders = [(refs["owner"], "Sam Reed", None), (refs["owner"], "Jo Reed", None)]
     with pytest.raises(ConflictError):
         book_lesson(yard_store, refs, arena_ref=str(tiny["ref"]), riders=riders)
+
+
+def test_timetable_ordering_and_contents(yard_store: Store) -> None:
+    refs = {**lesson_setup(yard_store), **arena_setup(yard_store)}
+    book_lesson(yard_store, refs, arena_ref=refs["arena"], starts_at="2027-01-10T08:00:00Z")
+    add_block(
+        yard_store,
+        refs,
+        starts_at="2027-01-10T09:30:00Z",
+        ends_at="2027-01-10T10:00:00Z",
+    )
+    book(
+        yard_store,
+        refs,
+        confirm=True,
+        starts_at="2027-01-10T10:00:00Z",
+        ends_at="2027-01-10T11:00:00Z",
+    )
+    book(yard_store, refs, starts_at="2027-01-11T10:00:00Z", ends_at="2027-01-11T11:00:00Z")
+    table = arena.timetable(yard_store, arena_ref=refs["arena"], on_date="2027-01-10", page=Page())
+    assert table["total"] == 3
+    items = table["items"]
+    assert isinstance(items, list)
+    assert [item["kind"] for item in items] == ["lesson", "block", "booking"]
+    assert [item["starts_at"] for item in items] == sorted(item["starts_at"] for item in items)
+    paged = arena.timetable(
+        yard_store,
+        arena_ref=refs["arena"],
+        on_date="2027-01-10",
+        page=Page(limit=2, offset=2),
+    )
+    assert paged["has_more"] is False
