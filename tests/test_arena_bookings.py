@@ -189,3 +189,20 @@ def test_booking_lifecycle_transitions(yard_store: Store) -> None:
         yard_store, actor="jo", ref=str(other["ref"]), at=AT, reason="lame horse"
     )
     assert cancelled["cancel_reason"] == "lame horse"
+
+
+def test_hold_expiry_sweep_and_late_confirm(yard_store: Store) -> None:
+    refs = arena_setup(yard_store)
+    booking = book(yard_store, refs)
+    ref = str(booking["ref"])
+    early = arena.sweep_holds(yard_store, actor="jo", at="2027-01-03T07:59:00Z")
+    assert early["expired_count"] == 0
+    with pytest.raises(ConflictError):
+        arena.confirm_booking(yard_store, actor="jo", ref=ref, at="2027-01-03T08:00:00Z")
+    swept = arena.sweep_holds(yard_store, actor="jo", at="2027-01-03T08:00:00Z")
+    assert swept["expired"] == [ref]
+    assert arena.get_booking(yard_store, ref)["status"] == "expired"
+    again = arena.sweep_holds(yard_store, actor="jo", at="2027-01-04T08:00:00Z")
+    assert again["expired_count"] == 0
+    rebooked = book(yard_store, refs, at="2027-01-04T08:00:00Z")
+    assert rebooked["status"] == "held"
