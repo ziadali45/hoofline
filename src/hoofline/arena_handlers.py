@@ -160,3 +160,38 @@ def _handle_block(store: Store, args: argparse.Namespace) -> Result:
             arena.cancel_block(store, actor=args.actor, ref=args.ref, reason=args.reason)
         )
     raise ValidationError(f"unknown arena block command: {command}")
+
+
+def _handle_series(store: Store, args: argparse.Namespace) -> Result:
+    command = args.series_command
+    if command == "create":
+        return _result(
+            arena.create_series(
+                store,
+                actor=args.actor,
+                arena_ref=args.arena,
+                owner_ref=args.owner,
+                purpose=args.purpose,
+                weekday=args.weekday,
+                start_time=args.start_time,
+                duration_min=args.duration_min,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                riders_count=args.riders,
+                skip_conflicts=args.skip_conflicts,
+                notes=args.notes,
+            )
+        )
+    if command == "list":
+        return _result(
+            arena.list_series(
+                store, page=_page(args), sort=args.sort, arena_ref=args.arena, status=args.status
+            )
+        )
+    if command == "show":
+        return _result(arena.get_series(store, args.ref))
+    if command == "cancel":
+        return _result(
+            arena.cancel_series(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
+    raise ValidationError(f"unknown arena series command: {command}")
