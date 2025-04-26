@@ -105,3 +105,70 @@ def test_arena_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Pa
     assert listing["total"] == 1
     shown = run_cli(capsys, db, "arena", "booking", booking["ref"])
     assert shown["ref"] == booking["ref"]
+
+
+def test_arena_cli_block_series_timetable_metrics(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    block = run_cli(
+        capsys,
+        db,
+        "arena",
+        "block",
+        "add",
+        "--actor",
+        "jo",
+        "--arena",
+        refs["arena"],
+        "--starts-at",
+        "2027-01-11T09:00:00Z",
+        "--ends-at",
+        "2027-01-11T12:00:00Z",
+        "--kind",
+        "maintenance",
+        "--reason",
+        "levelling",
+    )
+    assert block["kind"] == "maintenance"
+    series = run_cli(
+        capsys,
+        db,
+        "arena",
+        "series",
+        "create",
+        "--actor",
+        "jo",
+        "--arena",
+        refs["arena"],
+        "--owner",
+        refs["owner"],
+        "--purpose",
+        "schooling",
+        "--weekday",
+        "0",
+        "--start-time",
+        "10:00",
+        "--duration-min",
+        "60",
+        "--from",
+        "2027-01-04",
+        "--to",
+        "2027-01-18",
+        "--riders",
+        "2",
+        "--skip-conflicts",
+    )
+    assert len(series["created"]) == 2
+    assert series["skipped"][0]["date"] == "2027-01-11"
+    table = run_cli(
+        capsys, db, "arena", "timetable", "--arena", refs["arena"], "--date", "2027-01-11"
+    )
+    assert table["items"][0]["kind"] == "block"
+    metrics = run_cli(capsys, db, "arena", "metrics")
+    assert metrics["bookings_total"] == 2
+    assert metrics["blocks_active"] == 1
+    cancelled = run_cli(
+        capsys, db, "arena", "series", "cancel", series["ref"], "--actor", "jo", "--reason", "done"
+    )
+    assert cancelled["cancelled_bookings"] == 2
