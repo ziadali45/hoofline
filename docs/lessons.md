@@ -44,6 +44,11 @@ also validates it inside the booking transaction.
   and name) on one lesson are a conflict.
 - `lesson add-rider` adds one rider to a booked lesson, checking
   capacity and horse overlap inside the same transaction.
+- `lesson book --arena ARE-...` reserves an arena for the lesson
+  (see [arena.md](arena.md)): the arena must be active, riders
+  must fit its capacity, and the interval must not overlap live
+  arena bookings, blocks, or other linked lessons. The lesson
+  view carries `arena_ref`; `add-rider` re-checks arena capacity.
 
 ## Packages and credits
 
