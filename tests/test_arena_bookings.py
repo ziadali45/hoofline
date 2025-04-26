@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from conftest import arena_setup, make_owner
 
+from conftest import arena_setup, make_owner
 from hoofline import arena
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.owners import transition_owner

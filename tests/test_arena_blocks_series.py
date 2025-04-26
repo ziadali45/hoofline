@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import pytest
-from conftest import arena_setup
-from test_arena_bookings import book
 
+from conftest import arena_setup
 from hoofline import arena
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from test_arena_bookings import book
 
 
 def add_block(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
