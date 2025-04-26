@@ -24,7 +24,7 @@ def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dic
         "--kind",
         "person",
         "--display-name",
-        "Sam Reed",
+        "Arena Owner",
         "--status",
         "active",
     )
@@ -63,11 +63,8 @@ def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dic
     return db, {"owner": owner["ref"], "arena": yard_arena["ref"]}
 
 
-def test_arena_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
-    db, refs = seeded(capsys, tmp_path)
-    booking = run_cli(
-        capsys,
-        db,
+def book_argv(refs: dict, starts: str, ends: str) -> list[str]:
+    return [
         "arena",
         "book",
         "--actor",
@@ -77,16 +74,20 @@ def test_arena_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Pa
         "--owner",
         refs["owner"],
         "--starts-at",
-        "2027-01-10T10:00:00Z",
+        starts,
         "--ends-at",
-        "2027-01-10T11:00:00Z",
+        ends,
         "--purpose",
         "schooling",
         "--riders",
         "2",
-        "--at",
-        "2027-01-01T08:00:00Z",
-    )
+    ]
+
+
+def test_arena_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    argv = book_argv(refs, "2027-01-10T10:00:00Z", "2027-01-10T11:00:00Z")
+    booking = run_cli(capsys, db, *argv, "--at", "2027-01-01T08:00:00Z")
     assert booking["status"] == "held"
     assert booking["fee_cents"] == 2000
     confirmed = run_cli(
@@ -188,29 +189,8 @@ def test_arena_cli_text_health_and_errors(
     assert health["metrics"]["arena"]["arenas_total"] == 1
     assert main(["--db", db, "metrics"]) == 0
     assert "hoofline_arena_arenas_total 1" in capsys.readouterr().out
-    code = main(
-        [
-            "--db",
-            db,
-            "--json",
-            "arena",
-            "book",
-            "--actor",
-            "jo",
-            "--arena",
-            refs["arena"],
-            "--owner",
-            refs["owner"],
-            "--starts-at",
-            "2027-01-10T11:00:00Z",
-            "--ends-at",
-            "2027-01-10T10:00:00Z",
-            "--purpose",
-            "schooling",
-            "--riders",
-            "2",
-        ]
-    )
+    argv = book_argv(refs, "2027-01-10T11:00:00Z", "2027-01-10T10:00:00Z")
+    code = main(["--db", db, "--json", *argv])
     assert code == 2
     error = json.loads(capsys.readouterr().err)
     assert error["error"] == "validation_error"
