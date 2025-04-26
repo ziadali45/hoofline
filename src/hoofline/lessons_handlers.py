@@ -7,21 +7,13 @@ import argparse
 from hoofline import lesson
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _render
+from hoofline.feed_cli import _page_from_args as _page
+from hoofline.feed_cli import _result
 from hoofline.observability import configure_runtime
-from hoofline.records import Page
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
-
-
-def _result(payload: dict[str, object]) -> Result:
-    return payload, _render(payload), 0
-
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def _parse_riders(specs: list[str]) -> list[lesson.RiderInput]:
