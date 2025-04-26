@@ -134,6 +134,25 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   complete/no-show/note/list/metrics; package sell/balance/list)
   with `--json` mirroring text output, lessons health check, and
   `metrics.lessons` in health reports. Guide: `docs/lessons.md`.
+- Arena bookings (migrations 50-54): arenas (`ARE-` refs) with
+  surface, indoor flag, and horse capacity; hourly rates by
+  purpose in USD cents plus tax bp; bookings (`ABK-` refs) with
+  fee/tax snapshots, a held -> confirmed -> completed lifecycle,
+  and a 48h hold expiry sweep.
+- Half-open overlap checked in one `BEGIN IMMEDIATE` transaction
+  across live bookings, active blocks (`BLK-` refs), and lessons
+  linked via `lesson book --arena` (the `lesson_arena` link
+  table); capacity is advisory for schooling and a hard cap for
+  lesson/clinic/event purposes.
+- Weekly booking series (`SER-` refs) materializing confirmed
+  bookings atomically, with `--skip-conflicts` reporting every
+  skipped date; cancelling a series cancels its live bookings.
+- `arena` CLI group (add/list/show/maintenance/reopen/retire;
+  rate set/list; book/bookings/booking/confirm/complete/cancel/
+  sweep-holds; block add/list/show/cancel; series create/list/
+  show/cancel; timetable; metrics) with `--json` mirroring text
+  output, arena health check, and `metrics.arena` in health
+  reports. Guide: `docs/arena.md`.
 
 
 ## [0.1.0] - 2024-12-28
