@@ -39,4 +39,28 @@ NOTIFICATION_MIGRATIONS: tuple[Migration, ...] = (
             "(event, enabled, code)",
         ),
     ),
+    Migration(
+        76,
+        "notifications",
+        _table(
+            "notifications",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "rule_code TEXT NOT NULL REFERENCES notification_rules (code), "
+            f"event TEXT NOT NULL CHECK (event IN ({_EVENTS})), "
+            f"channel TEXT NOT NULL CHECK (channel IN ({_CHANNELS})), "
+            "entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, "
+            "recipient TEXT NOT NULL, subject TEXT NOT NULL, "
+            "body TEXT NOT NULL, due_at TEXT NOT NULL, "
+            f"status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ({_STATUSES})), "
+            "dedupe_key TEXT NOT NULL UNIQUE, "
+            "attempt_count INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (attempt_count BETWEEN 0 AND 99), "
+            "next_attempt_at TEXT, last_detail TEXT, sent_at TEXT, " + _META,
+            "CREATE INDEX idx_notifications_status ON notifications "
+            "(status, next_attempt_at, due_at)",
+            "CREATE INDEX idx_notifications_entity ON notifications "
+            "(entity_type, entity_id, due_at)",
+            "CREATE INDEX idx_notifications_rule ON notifications (rule_code, status)",
+        ),
+    ),
 )
