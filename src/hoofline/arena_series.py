@@ -217,7 +217,7 @@ def create_series(
             stamp_now=stamp_now,
             who=who,
         )
-        detail = {"created": len(created), "skipped": len(skipped)}
+        detail: dict[str, object] = {"created": len(created), "skipped": len(skipped)}
         audit(conn, who, "arena_series.create", ref, detail, stamp_now)
         view = series_view(conn, series_row(conn, ref))
         view["created"] = [booking_view(booking_row(conn, r)) for r in created]
@@ -250,7 +250,7 @@ def cancel_series(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (clean_reason, stamp_now, who, row["id"]),
         )
-        detail = {"cancelled_bookings": cur.rowcount, "reason": clean_reason}
+        detail: dict[str, object] = {"cancelled_bookings": cur.rowcount, "reason": clean_reason}
         audit(conn, who, "arena_series.cancelled", str(row["ref"]), detail, stamp_now)
         view = series_view(conn, series_row(conn, str(row["ref"])))
         view["cancelled_bookings"] = cur.rowcount

@@ -99,7 +99,7 @@ def timetable(
     with store.transaction() as conn:
         arena = fetch_ref(conn, "arena", arena_ref)
         rows = conn.execute(_TIMETABLE_SQL, (arena["id"], end, start) * 3).fetchall()
-    entries = [
+    entries: list[dict[str, object]] = [
         {
             "kind": str(r[0]),
             "ref": str(r[1]),

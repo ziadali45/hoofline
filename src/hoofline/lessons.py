@@ -262,6 +262,6 @@ def book_lesson(
                 " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
                 (cur.lastrowid, arena["id"], stamp_now, who, stamp_now, who),
             )
-        detail = {"riders": len(resolved), "arena_ref": arena_ref}
+        detail: dict[str, object] = {"riders": len(resolved), "arena_ref": arena_ref}
         audit(conn, who, "lesson.book", ref, detail, stamp_now)
         return _view(conn, _row_conn(conn, ref))
