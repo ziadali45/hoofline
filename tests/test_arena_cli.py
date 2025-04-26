@@ -172,3 +172,45 @@ def test_arena_cli_block_series_timetable_metrics(
         capsys, db, "arena", "series", "cancel", series["ref"], "--actor", "jo", "--reason", "done"
     )
     assert cancelled["cancelled_bookings"] == 2
+
+
+def test_arena_cli_text_health_and_errors(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    assert main(["--db", db, "arena", "list"]) == 0
+    text = capsys.readouterr().out
+    assert "Indoor School" in text
+    assert "capacity_horses: 4" in text
+    health = run_cli(capsys, db, "health")
+    checks = {check["name"]: check for check in health["checks"]}
+    assert checks["arena"]["status"] == "ok"
+    assert health["metrics"]["arena"]["arenas_total"] == 1
+    assert main(["--db", db, "metrics"]) == 0
+    assert "hoofline_arena_arenas_total 1" in capsys.readouterr().out
+    code = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "arena",
+            "book",
+            "--actor",
+            "jo",
+            "--arena",
+            refs["arena"],
+            "--owner",
+            refs["owner"],
+            "--starts-at",
+            "2027-01-10T11:00:00Z",
+            "--ends-at",
+            "2027-01-10T10:00:00Z",
+            "--purpose",
+            "schooling",
+            "--riders",
+            "2",
+        ]
+    )
+    assert code == 2
+    error = json.loads(capsys.readouterr().err)
+    assert error["error"] == "validation_error"
