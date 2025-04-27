@@ -18,6 +18,7 @@ from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.schema.rota_migrations import ROTA_MIGRATIONS
+from hoofline.schema.tack_migrations import TACK_MIGRATIONS
 from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
 from hoofline.store import Store
 
@@ -388,6 +389,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     # pending migrations apply in registry order, integrity stays last.
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
+    # Tack 70-74; arena 50-54 and competitions 65-69 splice in
+    # before it when they land, integrity stays last.
+    *TACK_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 
