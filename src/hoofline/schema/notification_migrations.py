@@ -92,4 +92,25 @@ NOTIFICATION_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_schedules_enabled ON reminder_schedules (enabled, code)",
         ),
     ),
+    Migration(
+        79,
+        "digests",
+        _table(
+            "digests",
+            "id INTEGER PRIMARY KEY, period TEXT NOT NULL UNIQUE, "
+            "period_start TEXT NOT NULL, period_end TEXT NOT NULL, "
+            "generated_at TEXT NOT NULL, generated_by TEXT NOT NULL, "
+            "total_count INTEGER NOT NULL CHECK (total_count >= 0), "
+            "queued_count INTEGER NOT NULL CHECK (queued_count >= 0), "
+            "sent_count INTEGER NOT NULL CHECK (sent_count >= 0), "
+            "failed_count INTEGER NOT NULL CHECK (failed_count >= 0), "
+            "dead_count INTEGER NOT NULL CHECK (dead_count >= 0), "
+            "suppressed_count INTEGER NOT NULL CHECK (suppressed_count >= 0), "
+            "body TEXT NOT NULL, " + _META
+            + ", CHECK (period_end >= period_start), "
+            "CHECK (total_count = queued_count + sent_count + failed_count "
+            "+ dead_count + suppressed_count)",
+            "CREATE INDEX idx_digests_period ON digests (period_start, period_end)",
+        ),
+    ),
 )
