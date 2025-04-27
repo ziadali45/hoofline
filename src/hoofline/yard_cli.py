@@ -11,9 +11,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline.boxes import BOX_KINDS, BOX_STATUSES
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _list_args
 from hoofline.errors import HooflineError
 from hoofline.paddocks import PADDOCK_STATUSES, PADDOCK_SURFACES
-from hoofline.records import DEFAULT_PAGE_SIZE
 from hoofline.store import Store
 from hoofline.turnout import GROUP_STATUSES
 from hoofline.turnout_sessions import SESSION_STATUSES
@@ -27,16 +28,6 @@ from hoofline.yard_handlers import (
 )
 
 YARD_COMMANDS = ("box", "paddock", "turnout", "yard")
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is making this change")
-
-
-def _list_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=DEFAULT_PAGE_SIZE)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
 
 
 def _box_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
