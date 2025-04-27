@@ -63,4 +63,33 @@ NOTIFICATION_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_notifications_rule ON notifications (rule_code, status)",
         ),
     ),
+    Migration(
+        77,
+        "notification_deliveries",
+        _table(
+            "notification_deliveries",
+            "id INTEGER PRIMARY KEY, "
+            "notification_id INTEGER NOT NULL REFERENCES notifications (id), "
+            "attempted_at TEXT NOT NULL, actor TEXT NOT NULL, "
+            "result TEXT NOT NULL CHECK (result IN "
+            "('sent', 'failed', 'suppressed', 'no_transport')), "
+            "detail TEXT NOT NULL, " + _META,
+            "CREATE INDEX idx_deliveries_notification ON "
+            "notification_deliveries (notification_id, attempted_at)",
+            "CREATE INDEX idx_deliveries_result ON "
+            "notification_deliveries (result, attempted_at)",
+        ),
+    ),
+    Migration(
+        78,
+        "reminder_schedules",
+        _table(
+            "reminder_schedules",
+            "id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, "
+            "cron_like TEXT NOT NULL, last_run_at TEXT, "
+            "enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)), "
+            "description TEXT, " + _META,
+            "CREATE INDEX idx_schedules_enabled ON reminder_schedules (enabled, code)",
+        ),
+    ),
 )
