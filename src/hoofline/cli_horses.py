@@ -6,6 +6,10 @@ from __future__ import annotations
 import argparse
 from typing import TypedDict
 
+from hoofline.cli_common import Result
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
+from hoofline.cli_common import page_of as _page_args
 from hoofline.errors import ValidationError
 from hoofline.horse_care import (
     add_flag,
@@ -25,10 +29,6 @@ from hoofline.horses import (
     transition_horse,
     update_horse,
 )
-from hoofline.cli_common import Result
-from hoofline.cli_common import actor_arg as _actor
-from hoofline.cli_common import page_args as _page
-from hoofline.cli_common import page_of as _page_args
 from hoofline.store import Store
 
 
