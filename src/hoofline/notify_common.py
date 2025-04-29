@@ -50,3 +50,58 @@ def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
     """Audit one notification mutation inside its transaction."""
     append_audit(conn, actor=actor, action=action, entity_type="notification",
                  entity_id=entity_id, detail=detail, at=at)
+
+
+def rule_code(value: str) -> str:
+    """Normalize a rule/schedule code: upper case, letters/digits/-/_."""
+    cleaned = require_text(value, "code", max_length=41).upper()
+    if not _CODE.match(cleaned):
+        raise ValidationError("code must be letters, digits, dashes, underscores",
+                              detail=cleaned)
+    return cleaned
+
+
+def dedupe_key(rule: str, entity_type: str, entity_id: str, due_date: str) -> str:
+    """The idempotence key: ``rule|entity|due_date`` (design section 14)."""
+    parts = [rule_code(rule), require_text(entity_type, "entity_type", max_length=40),
+             require_text(entity_id, "entity_id", max_length=80),
+             require_text(due_date, "due_date", max_length=40)]
+    if any("|" in part for part in parts):
+        raise ValidationError("dedupe key parts must not contain '|'", detail="|".join(parts))
+    return "|".join(parts)
+
+
+_TABLES = {"rule": "notification_rules", "notification": "notifications",
+           "schedule": "reminder_schedules", "digest": "digests"}
+_KEYS = {"rule": "code", "notification": "ref", "schedule": "code", "digest": "period"}
+
+
+def fetch(conn: sqlite3.Connection, entity: str, key: str) -> dict[str, object]:
+    cleaned = require_text(key, f"{entity} key", max_length=80)
+    row = conn.execute(
+        f"SELECT * FROM {_TABLES[entity]} WHERE {_KEYS[entity]} = ?", (cleaned,)
+    ).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def rule_view(row: dict[str, object]) -> dict[str, object]:
+    return {"id": int(str(row["id"])), "code": str(row["code"]),
+            "event": str(row["event"]), "channel": str(row["channel"]),
+            "lead_days": int(str(row["lead_days"])),
+            "enabled": bool(int(str(row["enabled"]))),
+            "description": row["description"], **meta(row)}
+
+
+def notification_view(row: dict[str, object]) -> dict[str, object]:
+    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
+            "rule_code": str(row["rule_code"]), "event": str(row["event"]),
+            "channel": str(row["channel"]), "entity_type": str(row["entity_type"]),
+            "entity_id": str(row["entity_id"]), "recipient": str(row["recipient"]),
+            "subject": str(row["subject"]), "body": str(row["body"]),
+            "due_at": str(row["due_at"]), "status": str(row["status"]),
+            "dedupe_key": str(row["dedupe_key"]),
+            "attempt_count": int(str(row["attempt_count"])),
+            "next_attempt_at": row["next_attempt_at"],
+            "last_detail": row["last_detail"], "sent_at": row["sent_at"], **meta(row)}
