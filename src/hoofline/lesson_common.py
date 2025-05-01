@@ -17,7 +17,8 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, require_sort, utc_now_iso
+from hoofline.records import Page, fetch_by_ref, require_sort, utc_now_iso
+from hoofline.records import meta_view as meta
 from hoofline.stock import _audit, round_half_up_div
 from hoofline.store import Store
 from hoofline.validation import (
@@ -103,11 +104,7 @@ _TABLES = {
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def fetch_type(conn: sqlite3.Connection, code: str) -> dict[str, object]:
@@ -139,10 +136,6 @@ def active_instructor(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if instructor["status"] != "active":
         raise ConflictError("instructor is not active", detail=str(instructor["ref"]))
     return instructor
-
-
-def meta(row: dict[str, object]) -> dict[str, object]:
-    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
 
 
 def instructor_view(row: dict[str, object]) -> dict[str, object]:
