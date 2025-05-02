@@ -10,14 +10,16 @@ event and channel they were created with.
 
 from __future__ import annotations
 
-from hoofline.errors import ConflictError, ValidationError
+from hoofline.errors import ConflictError
 from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
     CHANNELS, EVENTS, MAX_LEAD_DAYS, audit, fetch, rule_code, rule_view, stamp,
 )
 from hoofline.records import Page, page_of
 from hoofline.store import Store
-from hoofline.validation import optional_text, require_actor, require_choice, require_int
+from hoofline.validation import (
+    optional_text, require_actor, require_bool, require_choice, require_int,
+)
 
 
 def set_rule(store: Store, *, actor: str, code: str, event: str, channel: str,
@@ -28,8 +30,7 @@ def set_rule(store: Store, *, actor: str, code: str, event: str, channel: str,
     clean_event = require_choice(event, "event", EVENTS)
     clean_channel = require_choice(channel, "channel", CHANNELS)
     lead = require_int(lead_days, "lead_days", minimum=0, maximum=MAX_LEAD_DAYS)
-    if not isinstance(enabled, bool):
-        raise ValidationError("enabled must be a boolean", detail=repr(enabled))
+    enabled = require_bool(enabled, "enabled")
     note = optional_text(description, "description", max_length=300)
     moment = stamp(at)
     with store.transaction() as conn:
@@ -79,8 +80,7 @@ def list_rules(store: Store, *, page: Page, sort: str = "code",
         clauses.append("channel = ?")
         params.append(require_choice(channel, "channel", CHANNELS))
     if enabled is not None:
-        if not isinstance(enabled, bool):
-            raise ValidationError("enabled must be a boolean", detail=repr(enabled))
+        require_bool(enabled, "enabled")
         clauses.append("enabled = ?")
         params.append(int(enabled))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
@@ -94,8 +94,7 @@ def set_rule_enabled(store: Store, *, actor: str, code: str, enabled: bool,
                      at: str | None = None) -> dict[str, object]:
     """Enable/disable one rule; queued messages suppress at send time."""
     who, clean, moment = require_actor(actor), rule_code(code), stamp(at)
-    if not isinstance(enabled, bool):
-        raise ValidationError("enabled must be a boolean", detail=repr(enabled))
+    require_bool(enabled, "enabled")
     with store.transaction() as conn:
         row = fetch(conn, "rule", clean)
         if bool(int(str(row["enabled"]))) == enabled:
