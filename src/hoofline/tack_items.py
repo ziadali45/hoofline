@@ -9,12 +9,17 @@ and nothing is hard-deleted. See ``docs/tack.md``.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError
-from hoofline.records import new_reference, utc_now_iso
+from hoofline.lesson_common import paged, total
+from hoofline.records import Page, new_reference, page_of, utc_now_iso
 from hoofline.store import Store
-from hoofline.tack_common import CONDITIONS, KINDS, audit, fetch_ref, item_view
+from hoofline.tack_common import CONDITIONS, KINDS, STATUSES, audit, fetch_ref, item_view
 from hoofline.validation import (
-    optional_text, parse_iso_date, require_actor, require_choice,
-    require_money_cents, require_text,
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_money_cents,
+    require_text,
 )
 
 
@@ -51,3 +56,46 @@ def add_item(store: Store, *, actor: str, kind: str, name: str, size: str | None
                "purchase_cents": purchase, "owner_ref": owner_ref}, stamp)
         row = fetch_ref(conn, "tack item", ref)
         return item_view(conn, row)
+
+
+def get_item(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return item_view(conn, fetch_ref(conn, "tack item", ref))
+
+
+_SORTS = {"ref": "t.ref", "name": "t.name", "kind": "t.kind", "status": "t.status",
+          "condition": "t.condition", "purchased_on": "t.purchased_on",
+          "purchase_cents": "t.purchase_cents"}
+
+
+def list_items(store: Store, *, page: Page, sort: str = "name", status: str | None = None,
+               kind: str | None = None, condition: str | None = None,
+               owner_ref: str | None = None, yard_owned: bool = False) -> dict[str, object]:
+    """Paged items; exact filters, allow-list sort, owner by ref.
+
+    ``yard_owned`` and ``owner_ref`` are mutually exclusive ways to
+    say whose items to list; passing both is a validation error
+    via the conflict check below, never a silent precedence.
+    """
+    clauses: list[str] = []
+    params: list[object] = []
+    for column, value, choices in (("t.status", status, STATUSES), ("t.kind", kind, KINDS),
+                                   ("t.condition", condition, CONDITIONS)):
+        if value is not None:
+            clauses.append(f"{column} = ?")
+            params.append(require_choice(value, column[2:], choices))
+    if yard_owned and owner_ref is not None:
+        raise ConflictError("yard_owned and owner_ref are mutually exclusive")
+    if yard_owned:
+        clauses.append("t.owner_id IS NULL")
+    if owner_ref is not None:
+        clauses.append("o.ref = ?")
+        params.append(require_text(owner_ref, "owner ref", max_length=20))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    from_where = f"tack_items t LEFT JOIN owners o ON o.id = t.owner_id{where}"
+    rows = paged(store, select="SELECT t.*", from_where=from_where, params=tuple(params),
+                 order="t.id", page=page, sort=sort, sorts=_SORTS)
+    count = total(store, from_where, tuple(params))
+    with store.transaction() as conn:
+        items = [item_view(conn, row) for row in rows]
+    return page_of(items, count, page)
