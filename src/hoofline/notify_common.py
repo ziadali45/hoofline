@@ -14,10 +14,14 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Callable
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import check_transition, format_stamp, meta, parse_stamp, stamp
-from hoofline.store import append_audit
+from hoofline.lesson_common import (
+    check_transition, format_stamp, meta, paged, parse_stamp, stamp, total,
+)
+from hoofline.records import Page, page_of
+from hoofline.store import Store, append_audit
 from hoofline.validation import require_bool, require_text
 
 __all__ = ["check_transition", "format_stamp", "meta", "parse_stamp", "stamp"]
@@ -174,3 +178,16 @@ def toggle_enabled(conn: sqlite3.Connection, *, entity: str, code: str, enabled:
     audit(conn, actor, f"notify.{entity}.{'enable' if enabled else 'disable'}",
           code, {"enabled": enabled}, at)
     return fetch(conn, entity, code)
+
+
+def filtered_page(store: Store, *, table: str, clauses: list[str],
+                  params: list[object], page: Page, sort: str,
+                  sorts: dict[str, str],
+                  view: Callable[[dict[str, object]], dict[str, object]],
+                  ) -> dict[str, object]:
+    """One filtered, allow-list-sorted page; shared by every list."""
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = paged(store, select="SELECT *", from_where=f"{table}{where}",
+                 params=tuple(params), order="id", page=page, sort=sort, sorts=sorts)
+    return page_of([view(row) for row in rows],
+                   total(store, f"{table}{where}", tuple(params)), page)

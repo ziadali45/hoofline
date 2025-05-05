@@ -13,10 +13,15 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.notify_common import audit, dedupe_key, fetch, notification_view, rule_code, stamp
-from hoofline.records import new_reference
+from hoofline.notify_common import (
+    CHANNELS, EVENTS, STATUSES, audit, dedupe_key, fetch, filtered_page,
+    notification_view, rule_code, stamp,
+)
+from hoofline.records import Page, new_reference
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, parse_iso_datetime, require_actor, require_text
+from hoofline.validation import (
+    parse_iso_date, parse_iso_datetime, require_actor, require_choice, require_text,
+)
 
 
 def due_stamp(value: str) -> str:
@@ -91,3 +96,30 @@ def get_notification(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return notification_view(fetch(conn, "notification",
                                        require_text(ref, "ref", max_length=20)))
+
+
+_SORTS = {"due_at": "due_at", "created_at": "created_at", "status": "status",
+          "ref": "ref", "recipient": "recipient"}
+
+
+def list_notifications(store: Store, *, page: Page, sort: str = "due_at",
+                       status: str | None = None, channel: str | None = None,
+                       event: str | None = None, rule: str | None = None,
+                       entity_type: str | None = None) -> dict[str, object]:
+    """Paged notifications; exact filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    for column, value, choices in (("status", status, STATUSES),
+                                   ("channel", channel, CHANNELS),
+                                   ("event", event, EVENTS)):
+        if value is not None:
+            clauses.append(f"{column} = ?")
+            params.append(require_choice(value, column, choices))
+    if rule is not None:
+        clauses.append("rule_code = ?")
+        params.append(rule_code(rule))
+    if entity_type is not None:
+        clauses.append("entity_type = ?")
+        params.append(require_text(entity_type, "entity_type", max_length=40))
+    return filtered_page(store, table="notifications", clauses=clauses, params=params,
+                         page=page, sort=sort, sorts=_SORTS, view=notification_view)
