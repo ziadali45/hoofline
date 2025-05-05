@@ -5,14 +5,14 @@ from __future__ import annotations
 import argparse
 
 from hoofline import rota
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _page, _result
 from hoofline.observability import configure_runtime
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
-
-Result = tuple[dict[str, object], str, int]
 
 
 def _handle_staff(store: Store, args: argparse.Namespace) -> Result:
