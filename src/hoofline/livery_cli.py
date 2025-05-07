@@ -2,7 +2,7 @@
 
 Global flags precede the subcommand: ``hoofline --db yard.db --json
 contract list``. Text output mirrors the JSON fields exactly (see
-:func:`hoofline.yard_cli.render_payload`); money stays in USD cents.
+:func:`hoofline.cli_common.render_compact`); money is USD cents.
 Mutations require ``--actor``. Handlers live in
 :mod:`hoofline.livery_handlers`.
 """

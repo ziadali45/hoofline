@@ -55,3 +55,30 @@ def render(payload: dict[str, object], indent: int = 0) -> str:
 def result(payload: dict[str, object]) -> Result:
     """A successful handler result: payload, its text mirror, exit 0."""
     return payload, render(payload), 0
+
+
+def _compact_value(value: object) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, list):
+        return ",".join(str(item) for item in value) or "-"
+    if isinstance(value, dict):
+        return " ".join(f"{key}={_compact_value(item)}" for key, item in value.items())
+    return str(value)
+
+
+def render_compact(payload: dict[str, object]) -> str:
+    """One-line-per-item text rendering of exactly the JSON fields."""
+    items = payload.get("items")
+    if isinstance(items, list):
+        lines = [
+            " ".join(f"{key}={_compact_value(value)}" for key, value in item.items())
+            if isinstance(item, dict) else str(item)
+            for item in items
+        ]
+        lines.append(
+            f"total={payload.get('total')} limit={payload.get('limit')}"
+            f" offset={payload.get('offset')} has_more={payload.get('has_more')}"
+        )
+        return "\n".join(lines)
+    return "\n".join(f"{key}: {_compact_value(value)}" for key, value in payload.items())

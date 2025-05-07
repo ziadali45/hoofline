@@ -13,6 +13,7 @@ import argparse
 from hoofline.boxes import BOX_KINDS, BOX_STATUSES
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _list_args
+from hoofline.cli_common import render_compact as render_payload
 from hoofline.errors import HooflineError
 from hoofline.paddocks import PADDOCK_STATUSES, PADDOCK_SURFACES
 from hoofline.store import Store
@@ -177,34 +178,6 @@ def _handler_for(args: argparse.Namespace) -> Handler:
     if handler is None:  # argparse restricts choices; guards future edits
         raise HooflineError(f"unknown yard command: {args.command}")
     return handler
-
-
-def _render_value(value: object) -> str:
-    if value is None:
-        return "-"
-    if isinstance(value, list):
-        return ",".join(str(item) for item in value) or "-"
-    if isinstance(value, dict):
-        return " ".join(f"{key}={_render_value(item)}" for key, item in value.items())
-    return str(value)
-
-
-def render_payload(payload: dict[str, object]) -> str:
-    """Text rendering of exactly the payload fields ``--json`` emits."""
-    items = payload.get("items")
-    if isinstance(items, list):
-        lines = [
-            " ".join(f"{key}={_render_value(value)}" for key, value in item.items())
-            if isinstance(item, dict)
-            else str(item)
-            for item in items
-        ]
-        lines.append(
-            f"total={payload.get('total')} limit={payload.get('limit')}"
-            f" offset={payload.get('offset')} has_more={payload.get('has_more')}"
-        )
-        return "\n".join(lines)
-    return "\n".join(f"{key}: {_render_value(value)}" for key, value in payload.items())
 
 
 def run_yard_command(store: Store, args: argparse.Namespace) -> tuple[dict[str, object], str, int]:
