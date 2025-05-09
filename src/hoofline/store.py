@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -180,6 +180,21 @@ def verify_chain(rows: list[dict[str, object]]) -> bool:
             return False
         prev_hash = expected
     return True
+
+
+def domain_audit(entity_type: str) -> Callable[..., None]:
+    """Audit callable pinned to one domain's ``entity_type``.
+
+    Domain commons used to each wrap :func:`append_audit` with
+    their entity type; ``audit = domain_audit("tack")`` replaces
+    that wrapper with the same ``(conn, actor, action, entity_id,
+    detail, at)`` call shape.
+    """
+    def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
+              detail: dict[str, object], at: str) -> None:
+        append_audit(conn, actor=actor, action=action, entity_type=entity_type,
+                     entity_id=entity_id, detail=detail, at=at)
+    return audit
 
 
 def audit_entry(

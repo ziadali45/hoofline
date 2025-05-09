@@ -18,7 +18,7 @@ from hoofline.errors import ValidationError
 from hoofline.lesson_common import check_transition
 from hoofline.records import fetch_by_ref
 from hoofline.records import meta_view as meta
-from hoofline.store import append_audit
+from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_int, round_half_up_div
 
 __all__ = ["check_transition", "meta"]
@@ -40,11 +40,7 @@ TRANSITIONS: dict[str, tuple[str, ...]] = {
 FIT_CHECK_DAYS, DEPRECIATION_MONTHS = 180, 60
 
 
-def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
-          detail: dict[str, object], at: str) -> None:
-    """Audit one tack mutation inside its transaction."""
-    append_audit(conn, actor=actor, action=action, entity_type="tack",
-                 entity_id=entity_id, detail=detail, at=at)
+audit = domain_audit("tack")
 
 
 _TABLES = {"tack item": "tack_items", "owner": "owners", "horse": "horses"}
