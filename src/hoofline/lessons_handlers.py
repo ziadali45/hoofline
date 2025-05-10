@@ -7,7 +7,8 @@ import argparse
 from hoofline import lesson
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _page, _result
+from hoofline.feed_cli import _page_from_args as _page
+from hoofline.feed_cli import _result
 from hoofline.observability import configure_runtime
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
@@ -120,6 +121,7 @@ def _handle_lesson(store: Store, args: argparse.Namespace) -> Result:
                 riders=_parse_riders(args.rider),
                 horse_ref=args.horse,
                 package_ref=args.package,
+                arena_ref=args.arena,
                 notes=args.notes,
             )
         )

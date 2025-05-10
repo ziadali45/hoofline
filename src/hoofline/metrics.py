@@ -89,3 +89,14 @@ def render_prometheus(counters: Mapping[str, int | float]) -> str:
         lines.append(f"# TYPE {metric} gauge")
         lines.append(f"{metric} {counters[name]}")
     return "\n".join(lines) + ("\n" if lines else "")
+
+
+def flatten_counters(prefix: str, value: object, out: dict[str, int]) -> None:
+    """Flatten nested integer counters to ``prefix_key`` names."""
+    if isinstance(value, bool):
+        return
+    if isinstance(value, int):
+        out[prefix] = value
+    elif isinstance(value, dict):
+        for key in sorted(value):
+            flatten_counters(f"{prefix}_{key}", value[key], out)

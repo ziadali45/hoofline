@@ -66,12 +66,19 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "lessons",
             "lesson_riders",
             "lesson_packages",
+            "arenas",
+            "arena_bookings",
+            "lesson_arena",
+            "arena_blocks",
+            "booking_series",
+            "arena_rates",
             "staff",
             "shifts",
             "rota_assignments",
             "time_entries",
             "leave_requests",
         } <= tables
+        assert [v for v in VERSIONS if 50 <= v <= 54] == [50, 51, 52, 53, 54]
 
 
 def test_apply_is_idempotent(yard_store: Store) -> None:

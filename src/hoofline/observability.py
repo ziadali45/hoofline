@@ -18,6 +18,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
+from hoofline.arena_report import arena_health, arena_metrics
 from hoofline.billing_report import billing_health
 from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
@@ -25,7 +26,7 @@ from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
-from hoofline.metrics import Metrics
+from hoofline.metrics import Metrics, flatten_counters
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -211,8 +212,12 @@ def check_health_records(store: Store) -> Check:
 
 def check_lessons(store: Store) -> Check:
     """Lessons: overlapping live lessons or over-capacity is an error."""
-    result = lesson_health(store)
-    return Check("lessons", str(result["status"]), str(result["detail"]))
+    return _check_from("lessons", lesson_health(store))
+
+
+def check_arena(store: Store) -> Check:
+    """Arena: overlapping live use or over-capacity is an error."""
+    return _check_from("arena", arena_health(store))
 
 
 def check_transport(store: Store) -> Check:
@@ -254,6 +259,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
+        ("arena", check_arena),
         ("rotas", check_rotas),
         ("transport", check_transport),
     )
@@ -266,6 +272,7 @@ def health_report(store: Store) -> dict[str, object]:
     stock = _safe_metrics(stock_metrics, store)
     records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
     lessons = _safe_metrics(lesson_metrics, store)
+    arena = _safe_metrics(arena_metrics, store)
     rotas = _safe_metrics(rota_metrics, store)
     transport = _safe_metrics(transport_metrics, store)
     billing = billing_health(store)["metrics"]
@@ -288,30 +295,18 @@ def health_report(store: Store) -> dict[str, object]:
             "billing": billing,
             "health_records": records,
             "lessons": lessons,
+            "arena": arena,
             "rotas": rotas,
             "transport": transport,
         },
     }
 
 
-def _flatten(prefix: str, value: object, out: dict[str, int]) -> None:
-    if isinstance(value, bool):
-        return
-    if isinstance(value, int):
-        out[prefix] = value
-    elif isinstance(value, dict):
-        for key in sorted(value):
-            _flatten(f"{prefix}_{key}", value[key], out)
-
-
 def metric_counters(store: Store) -> dict[str, int]:
-    """All health counters flattened to one name -> value mapping.
+    """Health counters flattened for ``hoofline metrics`` export.
 
-    This is the export surface behind ``hoofline metrics``: horse
-    and yard counters as-is, stock and lesson counters prefixed by
-    their group (``stock_items_active``, ``lessons_lessons_total``).
-    Non-numeric leaves (an uninitialized database's error string)
-    are skipped; the schema health check reports that state.
+    Horse/yard counters as-is; stock, lesson, and arena counters
+    group-prefixed. Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]
     out: dict[str, int] = {}
@@ -319,7 +314,7 @@ def metric_counters(store: Store) -> dict[str, int]:
         counters = metrics.get("counters")
         if isinstance(counters, dict):
             for name in sorted(counters):
-                _flatten(str(name), counters[name], out)
-        for group in ("stock", "lessons", "rotas", "transport"):
-            _flatten(group, metrics.get(group), out)
+                flatten_counters(str(name), counters[name], out)
+        for group in ("stock", "lessons", "arena", "rotas", "transport"):
+            flatten_counters(group, metrics.get(group), out)
     return out
