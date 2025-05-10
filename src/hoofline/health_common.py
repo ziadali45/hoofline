@@ -19,15 +19,15 @@ from datetime import date, timedelta
 from hoofline.lesson_common import total
 from hoofline.records import Page, fetch_by_ref, meta_view, page_of, require_sort, utc_now_iso
 from hoofline.stock import _check_transition
-from hoofline.store import Store, append_audit
+from hoofline.store import Store
+from hoofline.store import audit_entry as audit
 from hoofline.validation import (
     parse_iso_date,
     parse_iso_datetime,
-    require_actor,
     require_int,
 )
 
-__all__ = ["meta_view", "total"]
+__all__ = ["audit", "meta_view", "total"]
 check_transition = _check_transition
 
 PRO_KINDS = ("farrier", "vet", "dentist", "physio")
@@ -81,26 +81,6 @@ def interval_days(value: int) -> int:
 
 def window_days(value: int) -> int:
     return require_int(value, "window_days", minimum=0, maximum=MAX_WINDOW_DAYS)
-
-
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_type: str,
-    entity_id: str,
-    detail: dict[str, object],
-    at: str,
-) -> None:
-    append_audit(
-        conn,
-        actor=require_actor(actor),
-        action=action,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        detail=detail,
-        at=at,
-    )
 
 
 def row_by_ref(conn: sqlite3.Connection, table: str, ref: str, entity: str) -> dict[str, object]:

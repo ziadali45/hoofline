@@ -19,8 +19,8 @@ from datetime import datetime, timedelta, timezone
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, fetch_by_ref, require_sort, utc_now_iso
 from hoofline.records import meta_view as meta
-from hoofline.stock import _audit, round_half_up_div
-from hoofline.store import Store
+from hoofline.stock import round_half_up_div
+from hoofline.store import Store, domain_audit
 from hoofline.validation import (
     parse_iso_datetime,
     require_text,
@@ -49,16 +49,7 @@ CANCEL_REFUND_HOURS = 24
 _CODE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,30}$")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-    entity: str = "lesson",
-) -> None:
-    _audit(conn, actor, action, entity, entity_id, detail, stamp)
+audit = domain_audit("lesson")
 
 
 def check_transition(
