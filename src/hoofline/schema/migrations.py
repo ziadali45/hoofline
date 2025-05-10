@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
+from hoofline.schema.arena_migrations import ARENA_MIGRATIONS
 from hoofline.schema.base import (
     _META,
     _ROLES,
@@ -383,9 +384,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
-    # Rota block 55-59 then transport 60-64; arena 50-54 lands
-    # separately and splices in before both, versions stay ascending,
+    # Arena 50-54, rota 55-59, transport 60-64 in ascending order;
     # pending migrations apply in registry order, integrity stays last.
+    *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,

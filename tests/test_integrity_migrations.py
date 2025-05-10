@@ -16,13 +16,13 @@ STAMP = "2026-01-01T00:00:00Z"
 
 
 def _legacy_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Store:
-    """A database migrated only to 49, as shipped before the block."""
+    """A database migrated to 64 (arena/rota/transport), pre-integrity."""
     store = Store(tmp_path / "yard.db").open()
-    legacy = tuple(m for m in registry.MIGRATIONS if m.version <= 49)
+    legacy = tuple(m for m in registry.MIGRATIONS if m.version < 85)
     monkeypatch.setattr(registry, "MIGRATIONS", legacy)
     apply_migrations(store)
     monkeypatch.undo()
-    assert current_version(store) == 49
+    assert current_version(store) == 64
     return store
 
 
@@ -48,7 +48,7 @@ def test_upgrade_preserves_rows_and_adds_foreign_keys(
             " VALUES (?, 7, '2027-01-01', 'active', ?, 'sam', ?, 'sam')",
             (box["id"], STAMP, STAMP),
         )
-    expected = [55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 85, 86, 87, 88, 89]
+    expected = [85, 86, 87, 88, 89]
     assert apply_migrations(store) == expected
     assert current_version(store) == 89
     owners = store.query("SELECT horse_id, owner_id, share_bp FROM horse_owners")
@@ -82,7 +82,7 @@ def test_orphan_rows_refuse_loudly_until_fixed(
         )
     with pytest.raises(StorageError, match="orphan rows block migration"):
         apply_migrations(store)
-    # Transport 60-64 applied first; the orphan guard stops at 85.
+    # Arena 50-54 and transport 60-64 applied first; guard stops at 85.
     assert current_version(store) == 64
     assert _fk_parents(store, "horse_owners") == {"horses"}
     seed_refs(store, owners=(999,))

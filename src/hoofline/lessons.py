@@ -1,9 +1,10 @@
 """Lessons (migrations 47-48): booking, riders, lifecycle.
 
 Booking runs in one ``BEGIN IMMEDIATE`` transaction that re-checks
-rider capacity, instructor/horse overlap (half-open), and package
-credit before inserting, so concurrent bookings cannot oversell.
-Terminal lessons are immutable except notes.
+rider capacity, instructor/horse overlap (half-open), package
+credit, and optional arena overlap before inserting, so concurrent
+bookings cannot oversell. Terminal lessons are immutable except
+notes. The arena link lives in ``lesson_arena`` (migration 51).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Sequence
 
+from hoofline.arena_common import active_arena, check_arena_free
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
     active_instructor,
@@ -38,13 +40,15 @@ RiderInput = tuple[str, str, str | None]
 
 _COLUMNS = (
     "SELECT l.*, t.code AS type_code, i.ref AS instructor_ref, i.name AS instructor_name,"
-    " h.ref AS horse_ref, p.ref AS package_ref"
+    " h.ref AS horse_ref, p.ref AS package_ref, a.ref AS arena_ref"
 )
 _FROM = (
     "lessons l JOIN lesson_types t ON t.id = l.type_id"
     " JOIN instructors i ON i.id = l.instructor_id"
     " LEFT JOIN horses h ON h.id = l.horse_id"
     " LEFT JOIN lesson_packages p ON p.id = l.package_id"
+    " LEFT JOIN lesson_arena la ON la.lesson_id = l.id"
+    " LEFT JOIN arenas a ON a.id = la.arena_id"
 )
 _SELECT = f"{_COLUMNS} FROM {_FROM}"
 
@@ -78,6 +82,7 @@ def _view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]
         "instructor_name": str(row["instructor_name"]),
         "horse_ref": row["horse_ref"],
         "package_ref": row["package_ref"],
+        "arena_ref": row["arena_ref"],
         "starts_at": str(row["starts_at"]),
         "ends_at": str(row["ends_at"]),
         "duration_min": int(str(row["duration_min"])),
@@ -178,6 +183,7 @@ def book_lesson(
     riders: Sequence[RiderInput],
     horse_ref: str | None = None,
     package_ref: str | None = None,
+    arena_ref: str | None = None,
     notes: str | None = None,
 ) -> dict[str, object]:
     """Book a lesson, snapshotting price/tax/duration from the type."""
@@ -200,6 +206,14 @@ def book_lesson(
             horse_ids.add(int(str(horse["id"])))
         for horse_id in sorted(horse_ids):
             check_horse_free(conn, horse_id, starts, ends)
+        arena = active_arena(conn, arena_ref) if arena_ref is not None else None
+        if arena is not None:
+            if len(clean_riders) > int(str(arena["capacity_horses"])):
+                raise ConflictError(
+                    "riders exceed arena capacity",
+                    detail=f"{len(clean_riders)} > {arena['capacity_horses']}",
+                )
+            check_arena_free(conn, int(str(arena["id"])), starts, ends)
         package = None
         if package_ref is not None:
             package = reserve_credit(
@@ -242,49 +256,12 @@ def book_lesson(
         )
         assert cur.lastrowid is not None
         _insert_riders(conn, cur.lastrowid, resolved, stamp_now, who)
-        audit(conn, who, "lesson.book", ref, {"riders": len(resolved)}, stamp_now)
-        return _view(conn, _row_conn(conn, ref))
-
-
-def add_rider(
-    store: Store,
-    *,
-    actor: str,
-    ref: str,
-    owner_ref: str,
-    rider_name: str,
-    horse_ref: str | None = None,
-) -> dict[str, object]:
-    """Add one rider to a booked lesson; capacity checked in-transaction."""
-    who = require_actor(actor)
-    clean = _clean_riders([(owner_ref, rider_name, horse_ref)])
-    stamp_now = utc_now_iso()
-    with store.transaction() as conn:
-        lesson = _row_conn(conn, ref)
-        if lesson["status"] != "booked":
-            raise ConflictError(
-                f"cannot add rider to {lesson['status']} lesson", detail=str(lesson["ref"])
+        if arena is not None:
+            conn.execute(
+                "INSERT INTO lesson_arena (lesson_id, arena_id, created_at, created_by,"
+                " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
+                (cur.lastrowid, arena["id"], stamp_now, who, stamp_now, who),
             )
-        lesson_type = fetch_type(conn, str(lesson["type_code"]))
-        count = conn.execute(
-            "SELECT COUNT(*) FROM lesson_riders WHERE lesson_id = ?", (lesson["id"],)
-        ).fetchone()[0]
-        if int(count) >= int(str(lesson_type["max_riders"])):
-            raise ConflictError(
-                "lesson is at rider capacity", detail=f"{count} >= {lesson_type['max_riders']}"
-            )
-        resolved, horse_ids = _resolve_riders(conn, clean)
-        for horse_id in sorted(horse_ids):
-            check_horse_free(
-                conn,
-                horse_id,
-                str(lesson["starts_at"]),
-                str(lesson["ends_at"]),
-                exclude_lesson_id=int(str(lesson["id"])),
-            )
-        try:
-            _insert_riders(conn, int(str(lesson["id"])), resolved, stamp_now, who)
-        except sqlite3.IntegrityError:
-            raise ConflictError("duplicate rider on lesson", detail=clean[0][1]) from None
-        audit(conn, who, "lesson.add_rider", str(lesson["ref"]), {"rider": clean[0][1]}, stamp_now)
+        detail: dict[str, object] = {"riders": len(resolved), "arena_ref": arena_ref}
+        audit(conn, who, "lesson.book", ref, detail, stamp_now)
         return _view(conn, _row_conn(conn, ref))

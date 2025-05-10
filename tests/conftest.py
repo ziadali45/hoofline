@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from hoofline import lesson, rota
+from hoofline import arena, lesson, rota
 from hoofline.cli import main
 from hoofline.horses import add_horse
 from hoofline.owners import add_owner
@@ -119,6 +119,35 @@ def rota_assign(store: Store, refs: dict[str, str], **over: object) -> dict[str,
     }
     args.update(over)
     return rota.assign_staff(store, **args)  # type: ignore[arg-type]
+
+
+def arena_setup(store: Store) -> dict[str, str]:
+    """Owner plus a 4-horse indoor arena with rates for every purpose."""
+    owner = make_owner(store)
+    yard_arena = arena.add_arena(
+        store,
+        actor="jo",
+        name="Indoor School",
+        surface="sand",
+        indoor=True,
+        capacity_horses=4,
+    )
+    rates = {
+        "lesson": (3000, 1000),
+        "schooling": (2000, 1000),
+        "clinic": (5000, 500),
+        "event": (8000, 0),
+    }
+    for purpose, (hourly, tax_bp) in rates.items():
+        arena.set_arena_rate(
+            store,
+            actor="jo",
+            arena_ref=str(yard_arena["ref"]),
+            purpose=purpose,
+            hourly_cents=hourly,
+            tax_bp=tax_bp,
+        )
+    return {"owner": str(owner["ref"]), "arena": str(yard_arena["ref"])}
 
 
 def seed_refs(store: Store, *, horses: tuple[int, ...] = (), owners: tuple[int, ...] = ()) -> None:
