@@ -6,7 +6,9 @@ import pytest
 from tests.conftest import make_owner
 from tests.tack_fixtures import make_item, tack_setup
 
+from hoofline import tack_items
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.records import Page
 from hoofline.store import Store
 
 
@@ -52,3 +54,44 @@ def test_add_validation(yard_store: Store) -> None:
         make_item(yard_store, name=" ")
     with pytest.raises(ValidationError, match="actor must not be blank"):
         make_item(yard_store, actor="")
+
+
+def test_lifecycle_repair_retire_and_terminal(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    repair = tack_items.set_status(yard_store, actor="jo", ref=ref, status="repair")
+    assert repair["condition"] == "repair" and repair["status"] == "repair"
+    stored = tack_items.set_status(yard_store, actor="jo", ref=ref, status="stored")
+    assert stored["condition"] == "worn"  # repaired item is no longer "good"
+    retired = tack_items.set_status(yard_store, actor="jo", ref=ref, status="retired")
+    assert retired["status"] == "retired"
+    with pytest.raises(ConflictError, match="cannot move from retired to stored"):
+        tack_items.set_status(yard_store, actor="jo", ref=ref, status="stored")
+    with pytest.raises(ConflictError, match="condition is frozen"):
+        tack_items.set_condition(yard_store, actor="jo", ref=ref, condition="good")
+
+
+def test_lost_requires_note_and_note_only_for_lost(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    with pytest.raises(ConflictError, match="lost item requires a note"):
+        tack_items.set_status(yard_store, actor="jo", ref=ref, status="lost")
+    with pytest.raises(ConflictError, match="note is only for"):
+        tack_items.set_status(yard_store, actor="jo", ref=ref, status="retired", note="x")
+    lost = tack_items.set_status(
+        yard_store, actor="jo", ref=ref, status="lost", note="left at showground")
+    assert lost["status_note"] == "left at showground"
+
+
+def test_in_use_only_via_assignment(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    with pytest.raises(ConflictError, match="assign the item"):
+        tack_items.set_status(yard_store, actor="jo", ref=ref, status="in_use")
+
+
+def test_condition_grading_moves_status(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    worn = tack_items.set_condition(yard_store, actor="jo", ref=ref, condition="worn")
+    assert worn["status"] == "stored"
+    repair = tack_items.set_condition(yard_store, actor="jo", ref=ref, condition="repair")
+    assert repair["status"] == "repair"
+    back = tack_items.set_condition(yard_store, actor="jo", ref=ref, condition="good")
+    assert back["status"] == "stored" and back["condition"] == "good"
