@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from hoofline.schema.base import META as _META
 from hoofline.schema.base import Migration
+from hoofline.schema.base import enum_check as _enum
 from hoofline.schema.base import table_ddl as _table
 
 COMPETITION_MIGRATIONS: tuple[Migration, ...] = (
@@ -23,8 +24,9 @@ COMPETITION_MIGRATIONS: tuple[Migration, ...] = (
             "name TEXT NOT NULL, venue TEXT NOT NULL, "
             "starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, "
             "entries_close_on TEXT NOT NULL, "
-            "status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN "
-            "('draft', 'open', 'closed', 'running', 'finished', 'cancelled')), "
+            "status TEXT NOT NULL DEFAULT 'draft' "
+            + _enum("status", ("draft", "open", "closed", "running", "finished", "cancelled"))
+            + ", "
             "notes TEXT, " + _META + ", CHECK (ends_on >= starts_on), "
             "CHECK (entries_close_on <= starts_on)",
             "CREATE INDEX idx_competitions_status ON competitions (status, starts_on)",
@@ -89,6 +91,27 @@ COMPETITION_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE UNIQUE INDEX idx_results_placing ON competition_results "
             "(class_id, placing) WHERE tied = 0 AND placing BETWEEN 1 AND 6",
             "CREATE INDEX idx_results_class ON competition_results (class_id, placing, id)",
+        ),
+    ),
+    Migration(
+        69,
+        "entry_fees",
+        _table(
+            "entry_fees",
+            "id INTEGER PRIMARY KEY, "
+            "entry_id INTEGER NOT NULL UNIQUE REFERENCES competition_entries (id), "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0), "
+            "refund_bp INTEGER NOT NULL DEFAULT 0 CHECK (refund_bp BETWEEN 0 AND 10000), "
+            "refund_cents INTEGER NOT NULL DEFAULT 0 CHECK (refund_cents >= 0), "
+            "status TEXT NOT NULL DEFAULT 'pending' "
+            + _enum("status", ("pending", "invoiced", "partially_refunded", "refunded", "void"))
+            + ", invoice_id INTEGER REFERENCES invoices (id), "
+            + _META
+            + ", CHECK (refund_cents <= amount_cents), "
+            "CHECK (status != 'invoiced' OR invoice_id IS NOT NULL)",
+            "CREATE INDEX idx_entry_fees_owner ON entry_fees (owner_id, status)",
+            "CREATE INDEX idx_entry_fees_invoice ON entry_fees (invoice_id, status)",
         ),
     ),
 )
