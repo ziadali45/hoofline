@@ -193,3 +193,46 @@ def transition_competition(
         audit(conn, who, f"competition.{goal}", str(row["ref"]), {"today": day}, stamp)
         updated = fetch_ref(conn, "competition", str(row["ref"]))
     return competition_view(updated)
+
+
+def cancel_competition(
+    store: Store, *, actor: str, ref: str, today: str, reason: str | None = None
+) -> dict[str, object]:
+    """Cancel a draft/open competition; live entries are withdrawn
+    with a 100% fee refund in the same transaction, never deleted."""
+    who = require_actor(actor)
+    day = parse_iso_date(today, "today")
+    clean_reason = optional_text(reason, "reason")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "competition", ref)
+        check_transition(COMPETITION_TRANSITIONS, "competition", str(row["status"]), "cancelled")
+        live = conn.execute(
+            "SELECT e.id, e.fee_cents FROM competition_entries e"
+            " JOIN competition_classes c ON c.id = e.class_id"
+            " WHERE c.competition_id = ? AND e.status = 'entered'",
+            (row["id"],),
+        ).fetchall()
+        for entry_id, fee_cents in live:
+            conn.execute(
+                "UPDATE competition_entries SET status = 'withdrawn', withdrawn_on = ?,"
+                " refund_bp = 10000, refund_cents = ?, withdraw_reason = ?,"
+                " updated_at = ?, updated_by = ? WHERE id = ?",
+                (day, fee_cents, clean_reason, stamp, who, entry_id),
+            )
+            conn.execute(
+                "UPDATE entry_fees SET refund_bp = 10000, refund_cents = amount_cents,"
+                " status = 'refunded', updated_at = ?, updated_by = ? WHERE entry_id = ?",
+                (stamp, who, entry_id),
+            )
+        conn.execute(
+            "UPDATE competitions SET status = 'cancelled', updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (stamp, who, row["id"]),
+        )
+        detail: dict[str, object] = {"today": day, "entries_refunded": len(live)}
+        audit(conn, who, "competition.cancelled", str(row["ref"]), detail, stamp)
+        updated = fetch_ref(conn, "competition", str(row["ref"]))
+    view = competition_view(updated)
+    view["entries_refunded"] = len(live)
+    return view
