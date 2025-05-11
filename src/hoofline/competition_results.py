@@ -12,11 +12,26 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.competition_common import result_view
+from hoofline.competition_common import (
+    ENTRY_TRANSITIONS,
+    RESULT_OUTCOMES,
+    audit,
+    check_transition,
+    fetch_ref,
+    result_view,
+)
+from hoofline.competition_entries import entry_competition
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.records import Page, page_of, require_sort
+from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import require_int, require_money_cents, require_text
+from hoofline.validation import (
+    optional_text,
+    require_actor,
+    require_choice,
+    require_int,
+    require_money_cents,
+    require_text,
+)
 
 
 def validate_result(
@@ -67,6 +82,20 @@ _RESULT_SELECT = (
 _RESULT_SORTS = {"placing": "r.placing", "score_x100": "r.score_x100", "id": "r.id"}
 
 
+def _result_filters(
+    competition_ref: str | None, class_code: str | None
+) -> tuple[str, tuple[object, ...]]:
+    clauses: list[str] = []
+    params: tuple[object, ...] = ()
+    if competition_ref is not None:
+        clauses.append("comp.ref = ?")
+        params += (require_text(competition_ref, "competition ref", max_length=20),)
+    if class_code is not None:
+        clauses.append("c.code = ?")
+        params += (require_text(class_code, "class code", max_length=31).upper(),)
+    return (f" WHERE {' AND '.join(clauses)}" if clauses else ""), params
+
+
 def list_results(
     store: Store,
     *,
@@ -77,15 +106,7 @@ def list_results(
 ) -> dict[str, object]:
     """Paged results; competition/class filters, allow-list sort."""
     field, descending = require_sort(sort, tuple(_RESULT_SORTS))
-    clauses: list[str] = []
-    params: tuple[object, ...] = ()
-    if competition_ref is not None:
-        clauses.append("comp.ref = ?")
-        params += (require_text(competition_ref, "competition ref", max_length=20),)
-    if class_code is not None:
-        clauses.append("c.code = ?")
-        params += (require_text(class_code, "class code", max_length=31).upper(),)
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where, params = _result_filters(competition_ref, class_code)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"{_RESULT_SELECT}{where} ORDER BY {_RESULT_SORTS[field]} {direction}, r.id"
