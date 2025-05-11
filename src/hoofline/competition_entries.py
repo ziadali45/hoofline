@@ -202,3 +202,25 @@ def withdraw_entry(
         audit(conn, who, "competition.entry_withdraw", str(entry["ref"]), detail, stamp)
         row = fetch_ref(conn, "entry", str(entry["ref"]))
     return entry_view(row)
+
+
+def start_entry(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    """Mark an entered entry started; competition must be running."""
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        entry = fetch_ref(conn, "entry", ref)
+        check_transition(ENTRY_TRANSITIONS, "entry", str(entry["status"]), "started")
+        competition = entry_competition(conn, entry)
+        if competition["status"] != "running":
+            raise ConflictError(
+                "competition is not running", detail=str(competition["status"])
+            )
+        conn.execute(
+            "UPDATE competition_entries SET status = 'started',"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (stamp, who, entry["id"]),
+        )
+        audit(conn, who, "competition.entry_start", str(entry["ref"]), {}, stamp)
+        row = fetch_ref(conn, "entry", str(entry["ref"]))
+    return entry_view(row)
