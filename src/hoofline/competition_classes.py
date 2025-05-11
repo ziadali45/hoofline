@@ -18,7 +18,7 @@ from hoofline.competition_common import (
     fetch_ref,
 )
 from hoofline.errors import ConflictError, NotFoundError
-from hoofline.records import utc_now_iso
+from hoofline.records import Page, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_int, require_money_cents, require_text
 
@@ -79,3 +79,41 @@ def add_class(
         audit(conn, who, "competition.class_add", str(competition["ref"]), {"code": cleaned}, stamp)
         row = fetch_class(conn, competition, cleaned)
     return class_view(row)
+
+
+_CLASS_SELECT = (
+    "SELECT c.*, comp.ref AS competition_ref,"
+    " (SELECT COUNT(*) FROM competition_entries e"
+    "  WHERE e.class_id = c.id AND e.status != 'withdrawn') AS entries_live"
+    " FROM competition_classes c JOIN competitions comp ON comp.id = c.competition_id"
+)
+_CLASS_SORTS = {"code": "c.code", "name": "c.name", "entry_fee_cents": "c.entry_fee_cents"}
+
+
+def list_classes(
+    store: Store, *, competition_ref: str, page: Page, sort: str = "code"
+) -> dict[str, object]:
+    """Paged classes of one competition, with live counts and places left."""
+    field, descending = require_sort(sort, tuple(_CLASS_SORTS))
+    direction = "DESC" if descending else "ASC"
+    with store.transaction() as conn:
+        competition = fetch_ref(conn, "competition", competition_ref)
+    rows = store.query(
+        f"{_CLASS_SELECT} WHERE c.competition_id = ?"
+        f" ORDER BY {_CLASS_SORTS[field]} {direction}, c.id LIMIT ? OFFSET ?",
+        (competition["id"], page.limit, page.offset),
+    )
+    total_row = store.query_one(
+        "SELECT COUNT(*) AS n FROM competition_classes WHERE competition_id = ?",
+        (competition["id"],),
+    )
+    total = int(str(total_row["n"])) if total_row else 0
+    return page_of([class_view(row) for row in rows], total, page)
+
+
+def get_class(store: Store, *, competition_ref: str, code: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        competition = fetch_ref(conn, "competition", competition_ref)
+        row = fetch_class(conn, competition, code)
+    rows = store.query(f"{_CLASS_SELECT} WHERE c.id = ?", (row["id"],))
+    return class_view(rows[0])
