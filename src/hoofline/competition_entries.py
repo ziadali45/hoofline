@@ -13,7 +13,12 @@ from __future__ import annotations
 
 import sqlite3
 
+from hoofline.competition_classes import fetch_class
+from hoofline.competition_common import audit, entry_view, fetch_ref
 from hoofline.errors import ConflictError
+from hoofline.records import new_reference, utc_now_iso
+from hoofline.store import Store
+from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
 def _check_passport(conn: sqlite3.Connection, horse: dict[str, object], ends_on: str) -> None:
@@ -96,3 +101,44 @@ def _check_eligible(
     _check_vaccination(conn, horse, str(competition["starts_on"]))
     _check_not_entered(conn, klass, horse)
     _check_capacity(conn, klass)
+
+
+def add_entry(
+    store: Store,
+    *,
+    actor: str,
+    competition_ref: str,
+    class_code: str,
+    horse_ref: str,
+    rider_name: str,
+    owner_ref: str,
+    today: str,
+) -> dict[str, object]:
+    """Enter a horse/rider; fee snapshot + fee row in one transaction."""
+    who = require_actor(actor)
+    rider = require_text(rider_name, "rider_name", max_length=120)
+    day = parse_iso_date(today, "today")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        competition = fetch_ref(conn, "competition", competition_ref)
+        klass = fetch_class(conn, competition, class_code)
+        horse = fetch_ref(conn, "horse", horse_ref)
+        owner = fetch_ref(conn, "owner", owner_ref)
+        _check_eligible(conn, competition, klass, horse, owner, day)
+        ref = new_reference("ENT")
+        fee = int(str(klass["entry_fee_cents"]))
+        cursor = conn.execute(
+            "INSERT INTO competition_entries (ref, class_id, horse_id, rider_name, owner_id,"
+            " status, fee_cents, entered_on, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, 'entered', ?, ?, ?, ?, ?, ?)",
+            (ref, klass["id"], horse["id"], rider, owner["id"], fee, day, stamp, who, stamp, who),
+        )
+        conn.execute(
+            "INSERT INTO entry_fees (entry_id, owner_id, amount_cents, status,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)",
+            (cursor.lastrowid, owner["id"], fee, stamp, who, stamp, who),
+        )
+        audit(conn, who, "competition.entry_add", ref, {"fee_cents": fee}, stamp)
+        row = fetch_ref(conn, "entry", ref)
+    return entry_view(row)
