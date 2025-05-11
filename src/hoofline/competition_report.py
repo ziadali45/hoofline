@@ -53,3 +53,32 @@ def competition_metrics(store: Store) -> dict[str, object]:
             " WHERE f.amount_cents != e.fee_cents OR f.owner_id != e.owner_id",
         ),
     }
+
+
+def competition_tables_present(store: Store) -> bool:
+    """True once migration 65 has created the competitions table."""
+    row = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'competitions'"
+    )
+    return row is not None
+
+
+def competition_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not competition_tables_present(store):
+        return {"status": "warn", "detail": "competitions table missing; run init"}
+    metrics = competition_metrics(store)
+    broken = sum(
+        int(str(metrics[key]))
+        for key in ("over_capacity_classes", "duplicate_placings", "fee_mismatches")
+    )
+    if broken:
+        return {"status": "error", "detail": f"{broken} competition invariant violations"}
+    return {
+        "status": "ok",
+        "detail": (
+            f"{metrics['competitions_total']} competitions, "
+            f"{metrics['entries_total']} entries, "
+            f"net fees {metrics['fees_net_cents']} USD cents"
+        ),
+    }
