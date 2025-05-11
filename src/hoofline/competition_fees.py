@@ -6,7 +6,10 @@ must exist, belong to the same owner, and not be void."""
 
 from __future__ import annotations
 
-from hoofline.competition_common import fetch_ref
+import sqlite3
+
+from hoofline.competition_common import fee_view, fetch_ref
+from hoofline.errors import NotFoundError
 from hoofline.store import Store
 
 
@@ -53,3 +56,20 @@ def competition_fees(store: Store, *, competition_ref: str) -> dict[str, object]
         **totals,
         "prize_cents": int(str(prizes["s"])) if prizes else 0,
     }
+
+
+def _fee_row(conn: sqlite3.Connection, entry: dict[str, object]) -> dict[str, object]:
+    """The one fee lookup, by entry; missing fee is a loud error."""
+    row = conn.execute("SELECT * FROM entry_fees WHERE entry_id = ?", (entry["id"],)).fetchone()
+    if row is None:
+        raise NotFoundError("entry has no fee row", detail=str(entry["ref"]))
+    return dict(row)
+
+
+def get_entry_fee(store: Store, *, entry_ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        entry = fetch_ref(conn, "entry", entry_ref)
+        fee = _fee_row(conn, entry)
+    view = fee_view(fee)
+    view["entry_ref"] = str(entry["ref"])
+    return view
