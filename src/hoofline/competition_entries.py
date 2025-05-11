@@ -14,11 +14,19 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.competition_classes import fetch_class
-from hoofline.competition_common import audit, entry_view, fetch_ref
+from hoofline.competition_common import (
+    ENTRY_TRANSITIONS,
+    audit,
+    check_transition,
+    entry_view,
+    fetch_ref,
+    refund_bp_for,
+    refund_cents_for,
+)
 from hoofline.errors import ConflictError
 from hoofline.records import new_reference, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, require_actor, require_text
+from hoofline.validation import optional_text, parse_iso_date, require_actor, require_text
 
 
 def _check_passport(conn: sqlite3.Connection, horse: dict[str, object], ends_on: str) -> None:
@@ -156,3 +164,41 @@ def entry_competition(
     if row is None:  # foreign keys make this unreachable in practice
         raise ConflictError("entry class has no competition", detail=str(entry["ref"]))
     return dict(row)
+
+
+def withdraw_entry(
+    store: Store, *, actor: str, ref: str, today: str, reason: str | None = None
+) -> dict[str, object]:
+    """Withdraw an entered entry; refund tier from the yard date."""
+    who = require_actor(actor)
+    day = parse_iso_date(today, "today")
+    clean_reason = optional_text(reason, "reason")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        entry = fetch_ref(conn, "entry", ref)
+        check_transition(ENTRY_TRANSITIONS, "entry", str(entry["status"]), "withdrawn")
+        competition = entry_competition(conn, entry)
+        bp = refund_bp_for(
+            today=day,
+            entries_close_on=str(competition["entries_close_on"]),
+            starts_on=str(competition["starts_on"]),
+        )
+        refund = refund_cents_for(int(str(entry["fee_cents"])), bp)
+        conn.execute(
+            "UPDATE competition_entries SET status = 'withdrawn', withdrawn_on = ?,"
+            " refund_bp = ?, refund_cents = ?, withdraw_reason = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (day, bp, refund, clean_reason, stamp, who, entry["id"]),
+        )
+        fee_status = {10000: "refunded", 5000: "partially_refunded"}.get(bp)
+        if fee_status is not None:
+            conn.execute(
+                "UPDATE entry_fees SET refund_bp = ?, refund_cents = ?,"
+                " status = CASE WHEN status = 'invoiced' THEN status ELSE ? END,"
+                " updated_at = ?, updated_by = ? WHERE entry_id = ?",
+                (bp, refund, fee_status, stamp, who, entry["id"]),
+            )
+        detail = {"refund_bp": bp, "refund_cents": refund}
+        audit(conn, who, "competition.entry_withdraw", str(entry["ref"]), detail, stamp)
+        row = fetch_ref(conn, "entry", str(entry["ref"]))
+    return entry_view(row)
