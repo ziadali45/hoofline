@@ -236,3 +236,4 @@ def cancel_competition(
     view = competition_view(updated)
     view["entries_refunded"] = len(live)
     return view
+
