@@ -224,3 +224,20 @@ def start_entry(store: Store, *, actor: str, ref: str) -> dict[str, object]:
         audit(conn, who, "competition.entry_start", str(entry["ref"]), {}, stamp)
         row = fetch_ref(conn, "entry", str(entry["ref"]))
     return entry_view(row)
+
+
+_ENTRY_SELECT = (
+    "SELECT e.*, comp.ref AS competition_ref, c.code AS class_code,"
+    " h.ref AS horse_ref, o.ref AS owner_ref FROM competition_entries e"
+    " JOIN competition_classes c ON c.id = e.class_id"
+    " JOIN competitions comp ON comp.id = c.competition_id"
+    " JOIN horses h ON h.id = e.horse_id JOIN owners o ON o.id = e.owner_id"
+)
+_ENTRY_SORTS = {"entered_on": "e.entered_on", "rider_name": "e.rider_name", "ref": "e.ref"}
+
+
+def get_entry(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        entry = fetch_ref(conn, "entry", ref)
+    rows = store.query(f"{_ENTRY_SELECT} WHERE e.id = ?", (entry["id"],))
+    return entry_view(rows[0])
