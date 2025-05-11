@@ -15,6 +15,7 @@ import sqlite3
 
 from hoofline.competition_classes import fetch_class
 from hoofline.competition_common import (
+    ENTRY_STATUSES,
     ENTRY_TRANSITIONS,
     audit,
     check_transition,
@@ -24,9 +25,15 @@ from hoofline.competition_common import (
     refund_cents_for,
 )
 from hoofline.errors import ConflictError
-from hoofline.records import new_reference, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import optional_text, parse_iso_date, require_actor, require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_text,
+)
 
 
 def _check_passport(conn: sqlite3.Connection, horse: dict[str, object], ends_on: str) -> None:
@@ -241,3 +248,41 @@ def get_entry(store: Store, ref: str) -> dict[str, object]:
         entry = fetch_ref(conn, "entry", ref)
     rows = store.query(f"{_ENTRY_SELECT} WHERE e.id = ?", (entry["id"],))
     return entry_view(rows[0])
+
+
+def list_entries(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "entered_on",
+    competition_ref: str | None = None,
+    class_code: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    """Paged entries; competition/class/status filters, allow-list sort."""
+    field, descending = require_sort(sort, tuple(_ENTRY_SORTS))
+    clauses: list[str] = []
+    params: tuple[object, ...] = ()
+    if competition_ref is not None:
+        clauses.append("comp.ref = ?")
+        params += (require_text(competition_ref, "competition ref", max_length=20),)
+    if class_code is not None:
+        clauses.append("c.code = ?")
+        params += (require_text(class_code, "class code", max_length=31).upper(),)
+    if status is not None:
+        clauses.append("e.status = ?")
+        params += (require_choice(status, "status", ENTRY_STATUSES),)
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    direction = "DESC" if descending else "ASC"
+    rows = store.query(
+        f"{_ENTRY_SELECT}{where} ORDER BY {_ENTRY_SORTS[field]} {direction}, e.id"
+        " LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
+    count = store.query_one(
+        "SELECT COUNT(*) AS n FROM competition_entries e"
+        " JOIN competition_classes c ON c.id = e.class_id"
+        f" JOIN competitions comp ON comp.id = c.competition_id{where}",
+        params,
+    )
+    return page_of([entry_view(r) for r in rows], int(str(count["n"])) if count else 0, page)
