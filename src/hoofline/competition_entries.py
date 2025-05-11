@@ -76,3 +76,23 @@ def _check_not_entered(
     ).fetchone()
     if row is not None:
         raise ConflictError("horse already entered in this class", detail=str(row[0]))
+
+
+def _check_eligible(
+    conn: sqlite3.Connection,
+    competition: dict[str, object],
+    klass: dict[str, object],
+    horse: dict[str, object],
+    owner: dict[str, object],
+    today: str,
+) -> None:
+    """Every entry gate in one place, in a stable order."""
+    _check_window(competition, today)
+    if horse["status"] in ("retired", "deceased"):
+        raise ConflictError(f"{horse['status']} horse cannot compete", detail=str(horse["ref"]))
+    if owner["status"] == "archived":
+        raise ConflictError("archived owner cannot enter", detail=str(owner["ref"]))
+    _check_passport(conn, horse, str(competition["ends_on"]))
+    _check_vaccination(conn, horse, str(competition["starts_on"]))
+    _check_not_entered(conn, klass, horse)
+    _check_capacity(conn, klass)
