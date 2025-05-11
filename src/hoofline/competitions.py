@@ -10,10 +10,17 @@ Entries live in :mod:`hoofline.competition_entries`.
 
 from __future__ import annotations
 
-from hoofline.competition_common import audit, competition_view, fetch_ref, validate_dates
-from hoofline.records import new_reference, utc_now_iso
+from hoofline.competition_common import (
+    COMPETITION_STATUSES,
+    audit,
+    competition_view,
+    fetch_ref,
+    paged,
+    validate_dates,
+)
+from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import optional_text, require_actor, require_text
+from hoofline.validation import optional_text, require_actor, require_choice, require_text
 
 
 def create_competition(
@@ -45,3 +52,43 @@ def create_competition(
         audit(conn, who, "competition.create", ref, {"name": clean_name}, stamp)
         row = fetch_ref(conn, "competition", ref)
     return competition_view(row)
+
+
+def get_competition(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return competition_view(fetch_ref(conn, "competition", ref))
+
+
+_SORTS = {
+    "starts_on": "starts_on",
+    "ends_on": "ends_on",
+    "entries_close_on": "entries_close_on",
+    "name": "name",
+    "venue": "venue",
+    "ref": "ref",
+}
+
+
+def list_competitions(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "starts_on",
+    status: str | None = None,
+    venue: str | None = None,
+) -> dict[str, object]:
+    """Paged competitions; exact status/venue filters, allow-list sort."""
+    filters: list[tuple[str, object]] = []
+    if status is not None:
+        filters.append(("status", require_choice(status, "status", COMPETITION_STATUSES)))
+    if venue is not None:
+        filters.append(("venue", require_text(venue, "venue", max_length=120)))
+    return paged(
+        store,
+        table="competitions",
+        filters=filters,
+        sort=sort,
+        columns=_SORTS,
+        page=page,
+        view=competition_view,
+    )
