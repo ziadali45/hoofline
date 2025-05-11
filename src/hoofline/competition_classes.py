@@ -10,8 +10,17 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.competition_common import class_code
+from hoofline.competition_common import (
+    MAX_ENTRIES_LIMIT,
+    audit,
+    class_code,
+    class_view,
+    fetch_ref,
+)
 from hoofline.errors import ConflictError, NotFoundError
+from hoofline.records import utc_now_iso
+from hoofline.store import Store
+from hoofline.validation import require_actor, require_int, require_money_cents, require_text
 
 
 def fetch_class(
@@ -33,3 +42,40 @@ def require_classes_editable(competition: dict[str, object]) -> None:
         raise ConflictError(
             "classes are frozen once entries close", detail=str(competition["status"])
         )
+
+
+def add_class(
+    store: Store,
+    *,
+    actor: str,
+    competition_ref: str,
+    code: str,
+    name: str,
+    entry_fee_cents: int,
+    max_entries: int,
+) -> dict[str, object]:
+    """Add a class to a draft/open competition; code unique within it."""
+    who = require_actor(actor)
+    cleaned = class_code(code)
+    clean_name = require_text(name, "name", max_length=120)
+    fee = require_money_cents(entry_fee_cents, "entry_fee_cents")
+    cap = require_int(max_entries, "max_entries", minimum=1, maximum=MAX_ENTRIES_LIMIT)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        competition = fetch_ref(conn, "competition", competition_ref)
+        require_classes_editable(competition)
+        clash = conn.execute(
+            "SELECT id FROM competition_classes WHERE competition_id = ? AND code = ?",
+            (competition["id"], cleaned),
+        ).fetchone()
+        if clash is not None:
+            raise ConflictError("class code already exists in competition", detail=cleaned)
+        conn.execute(
+            "INSERT INTO competition_classes (competition_id, code, name, entry_fee_cents,"
+            " max_entries, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (competition["id"], cleaned, clean_name, fee, cap, stamp, who, stamp, who),
+        )
+        audit(conn, who, "competition.class_add", str(competition["ref"]), {"code": cleaned}, stamp)
+        row = fetch_class(conn, competition, cleaned)
+    return class_view(row)
