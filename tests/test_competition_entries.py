@@ -43,3 +43,35 @@ def test_entry_requires_open_competition(yard_store: Store) -> None:
     )
     with pytest.raises(ConflictError, match="not open"):
         enter(yard_store, setup, eligible_horse(yard_store))
+
+
+def test_passport_must_cover_competition_end(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    with pytest.raises(ConflictError, match="no passport"):
+        enter(yard_store, setup, eligible_horse(yard_store, passport_expires=None))
+    expiring = eligible_horse(yard_store, "Bella", passport_expires="2027-05-10")
+    with pytest.raises(ConflictError, match="expires before"):
+        enter(yard_store, setup, expiring)
+    exact = eligible_horse(yard_store, "Clover", passport_expires="2027-05-11")
+    assert enter(yard_store, setup, exact)["status"] == "entered"
+
+
+def test_vaccination_must_be_current_on_start(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    with pytest.raises(ConflictError, match="no active vaccination"):
+        enter(yard_store, setup, eligible_horse(yard_store, vacc_last_on=None))
+    stale = eligible_horse(yard_store, "Bella", vacc_last_on="2026-05-09")
+    with pytest.raises(ConflictError, match="not current"):
+        enter(yard_store, setup, stale)
+    due_on_start = eligible_horse(yard_store, "Clover", vacc_last_on="2026-05-10")
+    assert enter(yard_store, setup, due_on_start)["status"] == "entered"
+
+
+def test_capacity_and_duplicate_horse_are_hard_caps(yard_store: Store) -> None:
+    setup = open_show(yard_store, max_entries=1)
+    horse = eligible_horse(yard_store)
+    enter(yard_store, setup, horse)
+    with pytest.raises(ConflictError, match="already entered"):
+        enter(yard_store, setup, horse, rider="Other Rider")
+    with pytest.raises(ConflictError, match="class is full"):
+        enter(yard_store, setup, eligible_horse(yard_store, "Bella"))
