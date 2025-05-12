@@ -6,9 +6,12 @@ import argparse
 from datetime import datetime, timezone
 
 from hoofline import competition
+from hoofline.config import from_env
 from hoofline.errors import ValidationError
 from hoofline.feed_cli import _render
+from hoofline.observability import configure_runtime
 from hoofline.records import Page
+from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
@@ -102,3 +105,38 @@ def _handle_entry(store: Store, args: argparse.Namespace) -> Result:
         return _result(competition.link_entry_invoice(
             store, actor=args.actor, entry_ref=args.ref, invoice_ref=args.invoice))
     raise ValidationError(f"unknown entry command: {command}")
+
+
+def _handle_result(store: Store, args: argparse.Namespace) -> Result:
+    if args.result_command == "record":
+        return _result(competition.record_result(
+            store, actor=args.actor, entry_ref=args.entry, outcome=args.outcome,
+            placing=args.placing, score_x100=args.score_x100,
+            prize_cents=args.prize_cents, tied=args.tied, notes=args.notes))
+    if args.result_command == "list":
+        return _result(competition.list_results(
+            store, page=_page(args), sort=args.sort,
+            competition_ref=args.competition, class_code=args.class_code))
+    raise ValidationError(f"unknown result command: {args.result_command}")
+
+
+_HANDLERS = {
+    "competition": _handle_competition,
+    "class": _handle_class,
+    "entry": _handle_entry,
+    "result": _handle_result,
+}
+
+
+def handle_competition_command(args: argparse.Namespace) -> Result:
+    """Dispatch a competition/class/entry/result invocation."""
+    config = from_env(db_override=args.db)
+    configure_runtime(
+        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
+    )
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        return _HANDLERS[args.command](store, args)
+    finally:
+        store.close()
