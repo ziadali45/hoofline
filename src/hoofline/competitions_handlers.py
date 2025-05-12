@@ -52,3 +52,53 @@ def _handle_competition(store: Store, args: argparse.Namespace) -> Result:
     if command == "metrics":
         return _result(competition.competition_metrics(store))
     raise ValidationError(f"unknown competition command: {command}")
+
+
+def _handle_class(store: Store, args: argparse.Namespace) -> Result:
+    command = args.class_command
+    if command == "add":
+        return _result(competition.add_class(
+            store, actor=args.actor, competition_ref=args.competition, code=args.code,
+            name=args.name, entry_fee_cents=args.entry_fee_cents,
+            max_entries=args.max_entries))
+    if command == "list":
+        return _result(competition.list_classes(
+            store, competition_ref=args.competition, page=_page(args), sort=args.sort))
+    if command == "show":
+        return _result(competition.get_class(
+            store, competition_ref=args.competition, code=args.code))
+    if command == "set-fee":
+        return _result(competition.set_class_fee(
+            store, actor=args.actor, competition_ref=args.competition, code=args.code,
+            entry_fee_cents=args.entry_fee_cents))
+    if command == "set-capacity":
+        return _result(competition.set_class_capacity(
+            store, actor=args.actor, competition_ref=args.competition, code=args.code,
+            max_entries=args.max_entries))
+    raise ValidationError(f"unknown class command: {command}")
+
+
+def _handle_entry(store: Store, args: argparse.Namespace) -> Result:
+    command = args.entry_command
+    if command == "add":
+        return _result(competition.add_entry(
+            store, actor=args.actor, competition_ref=args.competition,
+            class_code=args.class_code, horse_ref=args.horse, rider_name=args.rider_name,
+            owner_ref=args.owner, today=_today(args)))
+    if command == "list":
+        return _result(competition.list_entries(
+            store, page=_page(args), sort=args.sort, competition_ref=args.competition,
+            class_code=args.class_code, status=args.status))
+    if command == "show":
+        return _result(competition.get_entry(store, args.ref))
+    if command == "withdraw":
+        return _result(competition.withdraw_entry(
+            store, actor=args.actor, ref=args.ref, today=_today(args), reason=args.reason))
+    if command == "start":
+        return _result(competition.start_entry(store, actor=args.actor, ref=args.ref))
+    if command == "fee":
+        return _result(competition.get_entry_fee(store, entry_ref=args.ref))
+    if command == "link-invoice":
+        return _result(competition.link_entry_invoice(
+            store, actor=args.actor, entry_ref=args.ref, invoice_ref=args.invoice))
+    raise ValidationError(f"unknown entry command: {command}")
