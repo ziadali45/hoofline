@@ -117,3 +117,30 @@ def test_link_entry_fee_to_owner_invoice(yard_store: Store) -> None:
     fees = competition.competition_fees(yard_store, competition_ref=setup["competition"])
     classes = fees["classes"]
     assert isinstance(classes, list) and classes[0]["invoiced"] == 1
+
+
+def test_metrics_and_health_counters(yard_store: Store) -> None:
+    _, refs = running_show(yard_store, horses=2)
+    record(yard_store, refs[0], placing=1, prize_cents=10000)
+    metrics = competition.competition_metrics(yard_store)
+    assert metrics["competitions_total"] == 1
+    assert metrics["entries_total"] == 2
+    assert metrics["fees_gross_cents"] == 5000
+    assert metrics["prize_cents"] == 10000
+    assert metrics["over_capacity_classes"] == 0
+    health = competition.competition_health(yard_store)
+    assert health["status"] == "ok"
+    assert "1 competitions" in str(health["detail"])
+
+
+def test_finish_requires_terminal_entries(yard_store: Store) -> None:
+    setup, refs = running_show(yard_store, horses=1)
+    with pytest.raises(ConflictError, match="await an outcome"):
+        competition.transition_competition(
+            yard_store, actor="jo", ref=setup["competition"], target="finished"
+        )
+    record(yard_store, refs[0])
+    finished = competition.transition_competition(
+        yard_store, actor="jo", ref=setup["competition"], target="finished"
+    )
+    assert finished["status"] == "finished"
