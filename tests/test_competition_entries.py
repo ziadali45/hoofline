@@ -113,3 +113,34 @@ def test_withdrawal_frees_the_place(yard_store: Store) -> None:
         yard_store, page=Page(), competition_ref=setup["competition"], status="withdrawn"
     )
     assert page["total"] == 1
+
+
+def test_cancel_refunds_live_entries_in_full(yard_store: Store) -> None:
+    setup = open_show(yard_store, fee_cents=2500, max_entries=3)
+    first = enter(yard_store, setup, eligible_horse(yard_store))
+    enter(yard_store, setup, eligible_horse(yard_store, "Bella"))
+    cancelled = competition.cancel_competition(
+        yard_store,
+        actor="jo",
+        ref=setup["competition"],
+        today="2027-05-05",
+        reason="flooded arena",
+    )
+    assert (cancelled["status"], cancelled["entries_refunded"]) == ("cancelled", 2)
+    shown = competition.get_entry(yard_store, str(first["ref"]))
+    assert (shown["status"], shown["refund_cents"]) == ("withdrawn", 2500)
+    fees = competition.competition_fees(yard_store, competition_ref=setup["competition"])
+    assert (fees["gross_cents"], fees["refund_cents"], fees["net_cents"]) == (5000, 5000, 0)
+
+
+def test_start_entry_requires_running_competition(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    entry = enter(yard_store, setup, eligible_horse(yard_store))
+    with pytest.raises(ConflictError, match="not running"):
+        competition.start_entry(yard_store, actor="jo", ref=str(entry["ref"]))
+    for target, today in (("closed", None), ("running", "2027-05-10")):
+        competition.transition_competition(
+            yard_store, actor="jo", ref=setup["competition"], target=target, today=today
+        )
+    started = competition.start_entry(yard_store, actor="jo", ref=str(entry["ref"]))
+    assert started["status"] == "started"
