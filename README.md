@@ -29,9 +29,9 @@ and turnout (migrations 20-24), livery contracts (migrations
 (migrations 35-39), visits and health records (migrations 40-44),
 lessons and instructors (migrations 45-49), arena bookings
 (migrations 50-54), staff rotas (migrations 55-59), transport
-and box hire (migrations 60-64), and the integrity block
-(85-89) adding foreign
-keys for cross-block references.
+and box hire (migrations 60-64), competitions and entries
+(migrations 65-69), and the integrity block (85-89) adding
+foreign keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -110,8 +110,15 @@ capacity in one `BEGIN IMMEDIATE` transaction, staff-or-external
 driver rules, journey legs in km x10, exact mileage charges split
 among horses' primary owners (remainder to the first by ref), and
 48h cancellation / no-show fees in basis points. See
-[docs/transport.md](docs/transport.md). Remaining domain modules
-land in later slices on this base.
+[docs/transport.md](docs/transport.md).
+
+Competitions: shows (`CMP-` refs) with classes carrying entry-fee
+and capacity, entries (`ENT-` refs) gated on passport coverage and
+current vaccination, fee snapshots with tiered withdrawal refunds
+(100/50/0%), tied placings, prize recording, and entry fees linked
+to owner invoices, under `hoofline competition/class/entry/result
+...`. See [docs/competitions.md](docs/competitions.md). Remaining
+domain modules land in later slices on this base.
 
 ## Quick start
 
@@ -164,7 +171,8 @@ src/hoofline/
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, arena 50-54, rotas 55-59,
-                    transport 60-64, integrity FKs 85-89)
+                    transport 60-64, competitions 65-69,
+                    integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -270,7 +278,16 @@ src/hoofline/
   transport.py       facade re-exporting the transport surface
   transport_cli.py   vehicle/hire-box/transport CLI parsers
   transport_handlers.py vehicle/hire-box/transport dispatch
-
+  competition_common.py shared competition helpers (65-69)
+  competitions.py   competition creation, lifecycle, cancel
+  competition_classes.py class fee/capacity and listing
+  competition_entries.py entry gates, withdrawal refunds
+  competition_results.py placings, ties, prize recording
+  competition_fees.py fee totals and invoice linking
+  competition_report.py metrics and health invariants
+  competition.py    facade re-exporting the competition surface
+  competitions_cli.py competition/class/entry/result parsers
+  competitions_handlers.py competition CLI dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -279,8 +296,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (competitions, tack, reports) land as
-services above this foundation, each with its own migration block.
+Remaining domain modules (tack, reports) land as services above
+this foundation, each with its own migration block.
 
 ## Development
 

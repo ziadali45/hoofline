@@ -14,6 +14,7 @@ from hoofline.schema.base import (
     _table,
 )
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
+from hoofline.schema.competition_migrations import COMPETITION_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
@@ -384,11 +385,12 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
-    # Arena 50-54, rota 55-59, transport 60-64 in ascending order;
-    # pending migrations apply in registry order, integrity stays last.
+    # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69
+    # in ascending order; integrity 85-89 stays last (version 89).
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
+    *COMPETITION_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 
