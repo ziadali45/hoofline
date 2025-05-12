@@ -106,3 +106,44 @@ def test_update_only_while_draft(yard_store: Store) -> None:
             ends_on=ENDS,
             entries_close_on=CLOSE,
         )
+
+
+def test_class_add_list_and_duplicate_code(yard_store: Store) -> None:
+    setup = open_show(yard_store, fee_cents=2500, max_entries=2)
+    klass = competition.get_class(yard_store, competition_ref=setup["competition"], code="dressage")
+    assert klass["entry_fee_cents"] == 2500
+    assert (klass["entries_live"], klass["places_left"]) == (0, 2)
+    with pytest.raises(ConflictError, match="already exists"):
+        competition.add_class(
+            yard_store,
+            actor="jo",
+            competition_ref=setup["competition"],
+            code="DRESSAGE",
+            name="Again",
+            entry_fee_cents=100,
+            max_entries=1,
+        )
+    page = competition.list_classes(yard_store, competition_ref=setup["competition"], page=Page())
+    assert page["total"] == 1
+
+
+def test_class_fee_and_capacity_edits(yard_store: Store) -> None:
+    setup = open_show(yard_store)
+    ref = setup["competition"]
+    repriced = competition.set_class_fee(
+        yard_store, actor="jo", competition_ref=ref, code="DRESSAGE", entry_fee_cents=3000
+    )
+    assert repriced["entry_fee_cents"] == 3000
+    resized = competition.set_class_capacity(
+        yard_store, actor="jo", competition_ref=ref, code="DRESSAGE", max_entries=5
+    )
+    assert resized["max_entries"] == 5
+    with pytest.raises(ValidationError):
+        competition.set_class_fee(
+            yard_store, actor="jo", competition_ref=ref, code="DRESSAGE", entry_fee_cents=-1
+        )
+    move(yard_store, ref, "closed")
+    with pytest.raises(ConflictError, match="frozen"):
+        competition.set_class_fee(
+            yard_store, actor="jo", competition_ref=ref, code="DRESSAGE", entry_fee_cents=1
+        )
