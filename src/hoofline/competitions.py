@@ -185,7 +185,9 @@ def transition_competition(
             conn, "SELECT COUNT(*) FROM competition_classes WHERE competition_id = ?", (row["id"],)
         ):
             raise ConflictError("competition has no classes to open", detail=str(row["ref"]))
-        if goal == "running" and (day is None or not row["starts_on"] <= day <= row["ends_on"]):
+        if goal == "running" and (
+            day is None or not str(row["starts_on"]) <= day <= str(row["ends_on"])
+        ):
             raise ConflictError(
                 "competition can only run between starts_on and ends_on",
                 detail=f"today={day} starts_on={row['starts_on']} ends_on={row['ends_on']}",

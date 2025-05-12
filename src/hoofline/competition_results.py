@@ -169,7 +169,11 @@ def record_result(
             " WHERE id = ?",
             (goal, stamp, who, entry["id"]),
         )
-        detail = {"outcome": goal, "placing": clean_placing, "prize_cents": prize}
+        detail: dict[str, object] = {
+            "outcome": goal,
+            "placing": clean_placing,
+            "prize_cents": prize,
+        }
         audit(conn, who, "competition.result_record", str(entry["ref"]), detail, stamp)
         result_id = cursor.lastrowid
     rows = store.query(f"{_RESULT_SELECT} WHERE r.id = ?", (result_id,))
