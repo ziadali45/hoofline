@@ -91,9 +91,7 @@ def link_entry_invoice(
             raise ConflictError("invoice belongs to a different owner", detail=invoice_ref)
         if invoice["status"] == "void":
             raise ConflictError("cannot bill on a void invoice", detail=invoice_ref)
-        if fee["invoice_id"] is not None and int(str(fee["invoice_id"])) != int(
-            str(invoice["id"])
-        ):
+        if fee["invoice_id"] is not None and int(str(fee["invoice_id"])) != int(str(invoice["id"])):
             raise ConflictError("entry fee already billed on another invoice", detail=entry_ref)
         if fee["status"] == "refunded":
             raise ConflictError("fully refunded fee cannot be billed", detail=entry_ref)

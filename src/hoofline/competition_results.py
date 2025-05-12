@@ -48,9 +48,7 @@ def validate_result(
         if tied:
             raise ValidationError("only a placed outcome can be tied")
         clean_placing = None
-    clean_score = (
-        None if score_x100 is None else require_int(score_x100, "score_x100", minimum=0)
-    )
+    clean_score = None if score_x100 is None else require_int(score_x100, "score_x100", minimum=0)
     return clean_placing, clean_score, require_money_cents(prize_cents, "prize_cents")
 
 
@@ -153,8 +151,17 @@ def record_result(
             " prize_cents, tied, notes, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                entry["id"], entry["class_id"], clean_placing, clean_score, prize,
-                1 if tied else 0, optional_text(notes, "notes"), stamp, who, stamp, who,
+                entry["id"],
+                entry["class_id"],
+                clean_placing,
+                clean_score,
+                prize,
+                1 if tied else 0,
+                optional_text(notes, "notes"),
+                stamp,
+                who,
+                stamp,
+                who,
             ),
         )
         conn.execute(
