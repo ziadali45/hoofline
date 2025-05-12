@@ -101,3 +101,43 @@ def _add_entry_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[
     _page_args(listing, "entered_on")
     show = commands.add_parser("show", help="show one entry")
     show.add_argument("ref")
+    withdraw = commands.add_parser("withdraw", help="withdraw with tiered refund")
+    _actor(withdraw)
+    withdraw.add_argument("ref")
+    withdraw.add_argument("--today", help="YYYY-MM-DD (default: UTC today)")
+    withdraw.add_argument("--reason")
+    start = commands.add_parser("start", help="mark an entry started")
+    _actor(start)
+    start.add_argument("ref")
+    fee = commands.add_parser("fee", help="show an entry fee row")
+    fee.add_argument("ref")
+    link = commands.add_parser("link-invoice", help="bill a fee on an invoice")
+    _actor(link)
+    link.add_argument("ref")
+    link.add_argument("--invoice", required=True, help="invoice ref")
+
+
+def _add_result_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    parser = sub.add_parser("result", help="competition results")
+    commands = parser.add_subparsers(dest="result_command", required=True)
+    record = commands.add_parser("record", help="record a started entry's result")
+    _actor(record)
+    record.add_argument("entry")
+    record.add_argument("--outcome", required=True, choices=competition.RESULT_OUTCOMES)
+    record.add_argument("--placing", type=int)
+    record.add_argument("--score-x100", type=int)
+    record.add_argument("--prize-cents", type=int, default=0)
+    record.add_argument("--tied", action="store_true")
+    record.add_argument("--notes")
+    listing = commands.add_parser("list", help="list results")
+    listing.add_argument("--competition")
+    listing.add_argument("--class", dest="class_code")
+    _page_args(listing, "placing")
+
+
+def add_competition_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register competition/class/entry/result on the foundation parser."""
+    _add_competition_parser(sub)
+    _add_class_parser(sub)
+    _add_entry_parser(sub)
+    _add_result_parser(sub)
