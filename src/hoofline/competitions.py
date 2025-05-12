@@ -71,7 +71,19 @@ def create_competition(
             "INSERT INTO competitions (ref, name, venue, starts_on, ends_on,"
             " entries_close_on, status, notes, created_at, created_by,"
             " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)",
-            (ref, clean_name, clean_venue, starts, ends, close, clean_notes, stamp, who, stamp, who),
+            (
+                ref,
+                clean_name,
+                clean_venue,
+                starts,
+                ends,
+                close,
+                clean_notes,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
         audit(conn, who, "competition.create", ref, {"name": clean_name}, stamp)
         row = fetch_ref(conn, "competition", ref)
@@ -236,4 +248,3 @@ def cancel_competition(
     view = competition_view(updated)
     view["entries_refunded"] = len(live)
     return view
-
