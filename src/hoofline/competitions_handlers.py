@@ -75,13 +75,23 @@ def _handle_competition(store: Store, args: argparse.Namespace) -> Result:
 def _handle_class(store: Store, args: argparse.Namespace) -> Result:
     command = args.class_command
     if command == "add":
-        return _result(competition.add_class(
-            store, actor=args.actor, competition_ref=args.competition, code=args.code,
-            name=args.name, entry_fee_cents=args.entry_fee_cents,
-            max_entries=args.max_entries))
+        return _result(
+            competition.add_class(
+                store,
+                actor=args.actor,
+                competition_ref=args.competition,
+                code=args.code,
+                name=args.name,
+                entry_fee_cents=args.entry_fee_cents,
+                max_entries=args.max_entries,
+            )
+        )
     if command == "list":
-        return _result(competition.list_classes(
-            store, competition_ref=args.competition, page=_page(args), sort=args.sort))
+        return _result(
+            competition.list_classes(
+                store, competition_ref=args.competition, page=_page(args), sort=args.sort
+            )
+        )
     if command == "show":
         return _result(competition.get_class(
             store, competition_ref=args.competition, code=args.code))
