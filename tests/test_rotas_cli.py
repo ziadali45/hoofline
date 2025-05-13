@@ -162,3 +162,35 @@ def test_cli_text_mirror_and_exit_codes(
     assert err["error"] == "not_found"
     assert main(["--db", db, "staff", "list", "--sort", "salary"]) == 2
     capsys.readouterr()
+
+
+def test_cli_remaining_commands(capsys: pytest.CaptureFixture[str], tmp_path: object) -> None:
+    db = str(tmp_path / "yard.db")  # type: ignore[operator]
+    ref = _seed(capsys, db)
+    assert run_cli(capsys, db, "staff", "list", "--role", "groom")["total"] == 1
+    updated = run_cli(
+        capsys,
+        db,
+        "staff",
+        "update",
+        ref,
+        "--actor",
+        "mgr",
+        "--name",
+        "Jo Hartley",
+        "--role",
+        "yard_hand",
+        "--hourly-cents",
+        "2000",
+        "--max-hours-week-x100",
+        "4000",
+    )
+    assert updated["name"] == "Jo Hartley"
+    assert run_cli(capsys, db, "staff", "deactivate", ref, "--actor", "mgr")["status"] == "inactive"
+    assert run_cli(capsys, db, "staff", "activate", ref, "--actor", "mgr")["status"] == "active"
+    assert run_cli(capsys, db, "shift", "show", "EARLY")["minutes"] == 450
+    assert run_cli(capsys, db, "shift", "list")["total"] == 1
+    off = run_cli(capsys, db, "shift", "deactivate", "EARLY", "--actor", "mgr")
+    assert off["status"] == "inactive"
+    on = run_cli(capsys, db, "shift", "activate", "EARLY", "--actor", "mgr")
+    assert on["status"] == "active"
