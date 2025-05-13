@@ -6,6 +6,7 @@ import pytest
 
 from competition_fixtures import eligible_horse
 from conftest import make_owner, run_cli
+from hoofline.cli import main
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
@@ -60,3 +61,27 @@ def test_cli_full_show_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) 
     assert listing["total"] == 1
     metrics = run_cli(capsys, db, "competition", "metrics")
     assert metrics["entries_total"] == 1
+
+
+def test_cli_text_output_mirrors_json_fields(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    assert main(["--db", db, "competition", "show", refs["competition"]]) == 0
+    text = capsys.readouterr().out
+    assert f"ref: {refs['competition']}" in text
+    assert "status: open" in text
+    assert "entries_close_on: 2027-05-01" in text
+
+
+def test_cli_error_exit_codes(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    argv = ["--db", db, "--json", "competition", "show", "CMP-NOPE99"]
+    assert main(argv) == 3
+    assert "not_found" in capsys.readouterr().err
+    argv = ["--db", db, "--json", "competition", "finish", refs["competition"]]
+    assert main([*argv, "--actor", "jo"]) == 4
+    assert "conflict" in capsys.readouterr().err
+    argv = ["--db", db, "--json", "entry", "list", "--status", "entered", "--sort", "bogus"]
+    assert main(argv) == 2
+    assert "validation_error" in capsys.readouterr().err
