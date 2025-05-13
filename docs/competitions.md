@@ -77,3 +77,47 @@ is the half-up bp share of the fee snapshot; the fee row moves
 to `refunded`/`partially_refunded` unless already invoiced, in
 which case the refund fields update and the status stays
 `invoiced`. A withdrawal frees the class place immediately.
+
+## Results and fees
+
+A result is recorded once per started entry. `placed` requires
+a placing; `eliminated`/`retired` must not carry one. Placings
+1-6 are unique per class unless every entry sharing the placing
+is marked tied (`--tied` on both); a partial unique index
+backstops the service check. Placings below 6 may repeat
+freely. Prize money is recorded in cents, never netted against
+fees automatically.
+
+`competition fees` reports gross/refund/net cents and invoiced
+counts per class plus prize totals. `entry link-invoice` bills
+a fee on an existing invoice: it must belong to the same owner
+and not be void, a fee already billed elsewhere is a conflict,
+and a fully refunded fee cannot be billed. Linking never
+invents an invoice row.
+
+## CLI
+
+```bash
+hoofline --db yard.db competition create --actor jo --name "Spring Show" \
+  --venue "Main Arena" --starts-on 2027-05-10 --ends-on 2027-05-11 \
+  --entries-close-on 2027-05-01
+hoofline --db yard.db class add CMP-XXXXXX --actor jo --code DRESSAGE \
+  --name Novice --entry-fee-cents 2500 --max-entries 20
+hoofline --db yard.db competition open CMP-XXXXXX --actor jo
+hoofline --db yard.db entry add CMP-XXXXXX --actor jo --class DRESSAGE \
+  --horse HRS-XXXXXX --rider-name "Sam Reed" --owner OWN-XXXXXX \
+  --today 2027-04-15
+hoofline --db yard.db entry withdraw ENT-XXXXXX --actor jo --today 2027-05-02
+hoofline --db yard.db competition fees CMP-XXXXXX
+hoofline --db yard.db result record ENT-XXXXXX --actor jo \
+  --outcome placed --placing 1 --score-x100 6850 --prize-cents 10000
+```
+
+List commands take `--limit/--offset/--sort` with allow-listed
+sort fields; `--json` mirrors text fields exactly. `--today`
+defaults to the current UTC date where a command needs a yard
+date. The top-level `health` report gains a `competitions`
+check (capacity, duplicate placing, and fee-snapshot invariant
+breaks are errors), `competition metrics` prints the counters,
+and `hoofline metrics` exports them as `competitions_*`
+Prometheus gauges.
