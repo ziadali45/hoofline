@@ -7,6 +7,20 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Competitions and entries (migrations 65-69): shows (`CMP-`
+  refs) with a draft/open/closed/running/finished/cancelled
+  lifecycle, classes with entry-fee cents and hard capacity,
+  entries (`ENT-` refs) gated on passport coverage through the
+  show end and vaccination current on the start date, fee
+  snapshots with 100/50/0% withdrawal refund tiers in basis
+  points, tied placings 1-6, prize recording, and entry fees
+  linkable to same-owner invoices. Cancel refunds live entries
+  in full; nothing is hard-deleted.
+- `competition` / `class` / `entry` / `result` CLI groups with
+  `--json`-mirrored text, allow-listed list sorts, and typed
+  exit codes; competitions health check, `competition metrics`,
+  and `competitions_*` Prometheus counters. See
+  `docs/competitions.md`.
 - Integrity block (migrations 85-89): foreign keys for references
   that shipped as plain integers — `horse_owners.owner_id`,
   box/turnout/feed `horse_id`, `stock_movements.plan_id`, and
