@@ -17,6 +17,7 @@ from hoofline.competition_common import (
     RESULT_OUTCOMES,
     audit,
     check_transition,
+    competition_class_filters,
     fetch_ref,
     result_view,
 )
@@ -28,10 +29,9 @@ from hoofline.validation import (
     optional_text,
     require_actor,
     require_choice,
-    require_int,
     require_money_cents,
-    require_text,
 )
+from hoofline.validation import require_int as _int
 
 
 def validate_result(
@@ -41,14 +41,14 @@ def validate_result(
     if outcome == "placed":
         if placing is None:
             raise ValidationError("placed outcome requires a placing")
-        clean_placing: int | None = require_int(placing, "placing", minimum=1, maximum=1000)
+        clean_placing: int | None = _int(placing, "placing", minimum=1, maximum=1000)
     else:
         if placing is not None:
             raise ValidationError(f"{outcome} outcome must not carry a placing")
         if tied:
             raise ValidationError("only a placed outcome can be tied")
         clean_placing = None
-    clean_score = None if score_x100 is None else require_int(score_x100, "score_x100", minimum=0)
+    clean_score = None if score_x100 is None else _int(score_x100, "score_x100", minimum=0)
     return clean_placing, clean_score, require_money_cents(prize_cents, "prize_cents")
 
 
@@ -83,14 +83,7 @@ _RESULT_SORTS = {"placing": "r.placing", "score_x100": "r.score_x100", "id": "r.
 def _result_filters(
     competition_ref: str | None, class_code: str | None
 ) -> tuple[str, tuple[object, ...]]:
-    clauses: list[str] = []
-    params: tuple[object, ...] = ()
-    if competition_ref is not None:
-        clauses.append("comp.ref = ?")
-        params += (require_text(competition_ref, "competition ref", max_length=20),)
-    if class_code is not None:
-        clauses.append("c.code = ?")
-        params += (require_text(class_code, "class code", max_length=31).upper(),)
+    clauses, params = competition_class_filters(competition_ref, class_code)
     return (f" WHERE {' AND '.join(clauses)}" if clauses else ""), params
 
 

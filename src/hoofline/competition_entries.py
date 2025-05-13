@@ -19,6 +19,7 @@ from hoofline.competition_common import (
     ENTRY_TRANSITIONS,
     audit,
     check_transition,
+    competition_class_filters,
     entry_view,
     fetch_ref,
     refund_bp_for,
@@ -31,9 +32,9 @@ from hoofline.validation import (
     optional_text,
     parse_iso_date,
     require_actor,
-    require_choice,
     require_text,
 )
+from hoofline.validation import require_choice as _choice
 
 
 def _check_passport(conn: sqlite3.Connection, horse: dict[str, object], ends_on: str) -> None:
@@ -259,17 +260,10 @@ def list_entries(
 ) -> dict[str, object]:
     """Paged entries; competition/class/status filters, allow-list sort."""
     field, descending = require_sort(sort, tuple(_ENTRY_SORTS))
-    clauses: list[str] = []
-    params: tuple[object, ...] = ()
-    if competition_ref is not None:
-        clauses.append("comp.ref = ?")
-        params += (require_text(competition_ref, "competition ref", max_length=20),)
-    if class_code is not None:
-        clauses.append("c.code = ?")
-        params += (require_text(class_code, "class code", max_length=31).upper(),)
+    clauses, params = competition_class_filters(competition_ref, class_code)
     if status is not None:
         clauses.append("e.status = ?")
-        params += (require_choice(status, "status", ENTRY_STATUSES),)
+        params += (_choice(status, "status", ENTRY_STATUSES),)
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     direction = "DESC" if descending else "ASC"
     rows = store.query(
