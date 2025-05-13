@@ -19,6 +19,8 @@ from hoofline.billing_cli import BILLING_COMMANDS, register_billing_commands
 from hoofline.billing_handlers import run_billing_command
 from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.cli_owners import add_owner_commands, handle_owner
+from hoofline.competitions_cli import add_competition_commands
+from hoofline.competitions_handlers import handle_competition_command
 from hoofline.config import Config, from_env
 from hoofline.error_tracking import capture_exception
 from hoofline.errors import HooflineError, StorageError
@@ -74,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_arena_commands(sub)
     add_rota_commands(sub)
     add_transport_commands(sub)
+    add_competition_commands(sub)
     return parser
 
 
@@ -218,6 +221,10 @@ def main(argv: list[str] | None = None) -> int:
         "instructor": lambda: handle_lesson_command(args),
         "lesson": lambda: handle_lesson_command(args),
         "arena": lambda: handle_arena_command(args),
+        **{
+            name: (lambda: handle_competition_command(args))
+            for name in ("competition", "class", "entry", "result")
+        },
         "staff": lambda: handle_rota_command(args),
         "shift": lambda: handle_rota_command(args),
         "rota": lambda: handle_rota_command(args),
