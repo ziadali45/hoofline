@@ -18,7 +18,7 @@ STAMP = "2026-01-01T00:00:00Z"
 def _legacy_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Store:
     """A database migrated only to 49, as shipped before the block."""
     store = Store(tmp_path / "yard.db").open()
-    legacy = tuple(m for m in registry.MIGRATIONS if m.version < 85)
+    legacy = tuple(m for m in registry.MIGRATIONS if m.version <= 49)
     monkeypatch.setattr(registry, "MIGRATIONS", legacy)
     apply_migrations(store)
     monkeypatch.undo()
@@ -48,7 +48,7 @@ def test_upgrade_preserves_rows_and_adds_foreign_keys(
             " VALUES (?, 7, '2027-01-01', 'active', ?, 'sam', ?, 'sam')",
             (box["id"], STAMP, STAMP),
         )
-    assert apply_migrations(store) == [85, 86, 87, 88, 89]
+    assert apply_migrations(store) == [55, 56, 57, 58, 59, 85, 86, 87, 88, 89]
     assert current_version(store) == 89
     owners = store.query("SELECT horse_id, owner_id, share_bp FROM horse_owners")
     assert owners == [{"horse_id": 7, "owner_id": 11, "share_bp": 10000}]
@@ -81,7 +81,8 @@ def test_orphan_rows_refuse_loudly_until_fixed(
         )
     with pytest.raises(StorageError, match="orphan rows block migration"):
         apply_migrations(store)
-    assert current_version(store) == 49
+    # Rota migrations 55-59 land before the integrity guard at 85.
+    assert current_version(store) == 59
     assert _fk_parents(store, "horse_owners") == {"horses"}
     seed_refs(store, owners=(999,))
     assert apply_migrations(store) == [85, 86, 87, 88, 89]
