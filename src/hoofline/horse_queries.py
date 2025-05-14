@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from hoofline.horses import SORTABLE, STATUSES, get_horse, resolve_today
-from hoofline.records import Page, page_of, require_sort
+from hoofline.records import Page, page_of, require_sort, where_of
 from hoofline.store import Store
 from hoofline.validation import MAX_NAME, require_choice, require_int, require_text
 
@@ -36,7 +36,7 @@ def list_horses(
         clauses.append("(name LIKE ? OR breed LIKE ? OR ref LIKE ?)")
         needle = f"%{require_text(search, 'search', max_length=MAX_NAME)}%"
         params += [needle, needle, needle]
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     total_row = store.query_one(f"SELECT COUNT(*) AS n FROM horses{where}", tuple(params))
     direction = "DESC" if descending else "ASC"
     rows = store.query(
