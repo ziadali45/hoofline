@@ -58,10 +58,8 @@ TRANSPORT_MIGRATIONS: tuple[Migration, ...] = (
                 "CHECK ((driver_user_id IS NULL) != (external_driver IS NULL))",
                 "CREATE INDEX idx_transport_vehicle ON transport_bookings "
                 "(vehicle_id, starts_at, ends_at)",
-                "CREATE INDEX idx_transport_owner ON transport_bookings "
-                "(owner_id, starts_at)",
-                "CREATE INDEX idx_transport_status ON transport_bookings "
-                "(status, starts_at)",
+                "CREATE INDEX idx_transport_owner ON transport_bookings (owner_id, starts_at)",
+                "CREATE INDEX idx_transport_status ON transport_bookings (status, starts_at)",
             ),
             *_table(
                 "booking_horses",
@@ -69,8 +67,7 @@ TRANSPORT_MIGRATIONS: tuple[Migration, ...] = (
                 "horse_id INTEGER NOT NULL REFERENCES horses (id), "
                 "added_at TEXT NOT NULL, added_by TEXT NOT NULL, "
                 "PRIMARY KEY (booking_id, horse_id)",
-                "CREATE INDEX idx_booking_horses_horse ON booking_horses "
-                "(horse_id, booking_id)",
+                "CREATE INDEX idx_booking_horses_horse ON booking_horses (horse_id, booking_id)",
             ),
         ),
     ),
@@ -86,8 +83,7 @@ TRANSPORT_MIGRATIONS: tuple[Migration, ...] = (
                 "CHECK (capacity_horses BETWEEN 1 AND 4), "
                 "daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0), "
                 "status TEXT NOT NULL DEFAULT 'available' "
-                "CHECK (status IN ('available', 'maintenance', 'retired')), "
-                + _META,
+                "CHECK (status IN ('available', 'maintenance', 'retired')), " + _META,
                 "CREATE INDEX idx_hire_boxes_status ON hire_boxes (status, name)",
             ),
             *_table(
@@ -132,10 +128,8 @@ TRANSPORT_MIGRATIONS: tuple[Migration, ...] = (
             "bp INTEGER CHECK (bp IS NULL OR bp BETWEEN 0 AND 10000), "
             + _META
             + ", UNIQUE (booking_id, owner_id, code)",
-            "CREATE INDEX idx_transport_charges_booking ON transport_charges "
-            "(booking_id, code)",
-            "CREATE INDEX idx_transport_charges_owner ON transport_charges "
-            "(owner_id, booking_id)",
+            "CREATE INDEX idx_transport_charges_booking ON transport_charges (booking_id, code)",
+            "CREATE INDEX idx_transport_charges_owner ON transport_charges (owner_id, booking_id)",
         ),
     ),
 )
