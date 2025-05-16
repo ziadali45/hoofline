@@ -15,12 +15,14 @@ import sqlite3
 from collections.abc import Callable
 from datetime import timedelta
 
+from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
-    MAX_ATTEMPTS, RETRY_HOURS, audit, check_transition, format_stamp,
-    notification_view, parse_stamp, stamp, TRANSITIONS,
+    DELIVERY_RESULTS, MAX_ATTEMPTS, RETRY_HOURS, TRANSITIONS, audit, check_transition,
+    delivery_view, fetch, format_stamp, notification_view, parse_stamp, stamp,
 )
+from hoofline.records import Page, page_of
 from hoofline.store import Store
-from hoofline.validation import require_actor, require_int, require_text
+from hoofline.validation import require_actor, require_choice, require_int, require_text
 
 Transport = Callable[[dict[str, object]], str]
 
@@ -135,3 +137,54 @@ def send_pending(store: Store, *, actor: str, at: str | None = None, limit: int 
               {**counts, "requeued": len(due_failed), "attempted": len(rows)}, moment)
     return {"at": moment, "requeued": len(due_failed), "attempted": len(rows),
             **counts, "refs": refs}
+
+
+def suppress_notification(store: Store, *, actor: str, ref: str, reason: str,
+                          at: str | None = None) -> dict[str, object]:
+    """Suppress one queued/failed notification with a recorded reason."""
+    who, moment = require_actor(actor), stamp(at)
+    detail = require_text(reason, "reason", max_length=500)
+    with store.transaction() as conn:
+        row = fetch(conn, "notification", require_text(ref, "ref", max_length=20))
+        record_delivery(conn, notification_id=int(str(row["id"])), actor=who,
+                        result="suppressed", detail=detail, at=moment)
+        _move(conn, row, actor=who, target="suppressed", detail=detail, at=moment,
+              attempts=int(str(row["attempt_count"])), next_attempt=None)
+        updated = fetch(conn, "notification", str(row["ref"]))
+    return notification_view(updated)
+
+
+def retry_notification(store: Store, *, actor: str, ref: str,
+                       at: str | None = None) -> dict[str, object]:
+    """Manually requeue a failed/dead notification, attempts reset."""
+    who, moment = require_actor(actor), stamp(at)
+    with store.transaction() as conn:
+        row = fetch(conn, "notification", require_text(ref, "ref", max_length=20))
+        _move(conn, row, actor=who, target="queued", detail="manual retry",
+              at=moment, attempts=0, next_attempt=None)
+        updated = fetch(conn, "notification", str(row["ref"]))
+    return notification_view(updated)
+
+
+_SORTS = {"attempted_at": "d.attempted_at", "result": "d.result", "id": "d.id"}
+
+
+def list_deliveries(store: Store, *, page: Page, sort: str = "attempted_at",
+                    ref: str | None = None, result: str | None = None,
+                    ) -> dict[str, object]:
+    """Paged delivery attempts, optionally for one notification."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if ref is not None:
+        clauses.append("n.ref = ?")
+        params.append(require_text(ref, "ref", max_length=20))
+    if result is not None:
+        clauses.append("d.result = ?")
+        params.append(require_choice(result, "result", DELIVERY_RESULTS))
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    join = "notification_deliveries d JOIN notifications n ON n.id = d.notification_id"
+    rows = paged(store, select="SELECT d.*, n.ref AS notification_ref",
+                 from_where=f"{join}{where}", params=tuple(params), order="d.id",
+                 page=page, sort=sort, sorts=_SORTS)
+    count = total(store, f"{join}{where}", tuple(params))
+    return page_of([delivery_view(row) for row in rows], count, page)
