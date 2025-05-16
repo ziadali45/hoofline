@@ -83,12 +83,10 @@ def _add_book_parser(commands: argparse._SubParsersAction) -> None:  # type: ign
     book.add_argument("--starts-at", required=True, help="ISO datetime with timezone")
     book.add_argument("--ends-at", required=True, help="ISO datetime with timezone")
     book.add_argument("--purpose", required=True, choices=transport.PURPOSES)
-    book.add_argument("--horse", action="append", required=True,
-                      help="horse ref; repeatable")
+    book.add_argument("--horse", action="append", required=True, help="horse ref; repeatable")
     book.add_argument("--driver", help="yard username with manager/instructor role")
     book.add_argument("--external-driver", help="named external driver")
-    book.add_argument("--hire-box", action="append", default=[],
-                      help="hire box ref; repeatable")
+    book.add_argument("--hire-box", action="append", default=[], help="hire box ref; repeatable")
 
 
 def _add_transport_actions(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
