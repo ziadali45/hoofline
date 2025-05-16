@@ -51,8 +51,9 @@ def test_metrics_counts(yard_store: Store) -> None:
     ref = str(booking["ref"])
     add_leg(yard_store, ref)
     transport.confirm_booking(yard_store, actor="jo", ref=ref)
-    transport.cancel_booking(yard_store, actor="jo", ref=ref,
-                             at="2027-01-31T00:00:00Z")  # inside 48h: 50%
+    transport.cancel_booking(
+        yard_store, actor="jo", ref=ref, at="2027-01-31T00:00:00Z"
+    )  # inside 48h: 50%
     metrics = transport.transport_metrics(yard_store)
     assert metrics["vehicles_active"] == 1
     assert metrics["hire_boxes_available"] == 1
