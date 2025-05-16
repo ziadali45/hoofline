@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso, where_of
 from hoofline.store import Store, audit_entry
 from hoofline.validation import parse_iso_datetime as _parse_stamp
 from hoofline.validation import (
@@ -193,7 +193,7 @@ def list_items(
     if status is not None:
         clauses.append("i.status = ?")
         params.append(_choice(status, "status", ITEM_STATUSES))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         _ITEM_SELECT + where + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"

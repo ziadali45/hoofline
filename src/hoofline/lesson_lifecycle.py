@@ -24,7 +24,7 @@ from hoofline.lesson_common import (
 )
 from hoofline.lesson_packages import refund_credit
 from hoofline.lessons import _COLUMNS, _FROM, _row_conn, _view
-from hoofline.records import Page, page_of
+from hoofline.records import Page, page_of, where_of
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_choice, require_text
 
@@ -132,7 +132,7 @@ def list_lessons(
     if instructor_ref is not None:
         clauses.append("i.ref = ?")
         params.append(require_text(instructor_ref, "instructor ref", max_length=20))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     from_where = f"{_FROM}{where}"
     rows = paged(
         store,

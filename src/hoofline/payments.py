@@ -27,7 +27,7 @@ from hoofline.billing_common import (
 from hoofline.credits import credit_view, insert_credit_conn
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.invoices import view_conn
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
@@ -276,7 +276,7 @@ def list_payments(
     if method is not None:
         clauses.append("p.method = ?")
         params.append(_choice(method, "method", PAYMENT_METHODS))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     base = "payments p JOIN invoices i ON i.id = p.invoice_id"
     rows = store.query(
