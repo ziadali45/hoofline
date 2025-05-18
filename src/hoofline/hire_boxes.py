@@ -32,14 +32,13 @@ def add_hire_box(
     """Create an available hire box with a fresh ``HBX-`` reference."""
     who = v.require_actor(actor)
     clean_name = v.require_text(name, "name", max_length=120)
-    capacity = v.require_int(capacity_horses, "capacity_horses",
-                             minimum=1, maximum=MAX_HIRE_BOX_CAPACITY)
+    capacity = v.require_int(
+        capacity_horses, "capacity_horses", minimum=1, maximum=MAX_HIRE_BOX_CAPACITY
+    )
     daily = v.require_money_cents(daily_cents, "daily_cents")
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        clash = conn.execute(
-            "SELECT ref FROM hire_boxes WHERE name = ?", (clean_name,)
-        ).fetchone()
+        clash = conn.execute("SELECT ref FROM hire_boxes WHERE name = ?", (clean_name,)).fetchone()
         if clash is not None:
             raise ConflictError("hire box name already used", detail=str(clash[0]))
         ref = new_reference("HBX")
@@ -49,8 +48,9 @@ def add_hire_box(
             " VALUES (?, ?, ?, ?, 'available', ?, ?, ?, ?)",
             (ref, clean_name, capacity, daily, stamp, who, stamp, who),
         )
-        audit(conn, who, "hire_box.add", ref,
-              {"name": clean_name, "capacity_horses": capacity}, stamp)
+        audit(
+            conn, who, "hire_box.add", ref, {"name": clean_name, "capacity_horses": capacity}, stamp
+        )
         row = fetch_ref(conn, "hire box", ref)
     return hire_box_view(row)
 
@@ -60,8 +60,13 @@ def get_hire_box(store: Store, ref: str) -> dict[str, object]:
         return hire_box_view(fetch_ref(conn, "hire box", ref))
 
 
-_SORTS = {"ref": "ref", "name": "name", "status": "status",
-          "daily_cents": "daily_cents", "capacity_horses": "capacity_horses"}
+_SORTS = {
+    "ref": "ref",
+    "name": "name",
+    "status": "status",
+    "daily_cents": "daily_cents",
+    "capacity_horses": "capacity_horses",
+}
 
 
 def list_hire_boxes(
@@ -73,8 +78,16 @@ def list_hire_boxes(
     if status is not None:
         where = " WHERE status = ?"
         params = (v.require_choice(status, "status", HIRE_BOX_STATUSES),)
-    rows = paged(store, select="SELECT *", from_where=f"hire_boxes{where}",
-                 params=params, order="id", page=page, sort=sort, sorts=_SORTS)
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where=f"hire_boxes{where}",
+        params=params,
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, f"hire_boxes{where}", params)
     return page_of([hire_box_view(r) for r in rows], count, page)
 
@@ -111,9 +124,7 @@ def set_hire_box_status(store: Store, *, actor: str, ref: str, status: str) -> d
     return hire_box_view(updated)
 
 
-def set_hire_box_rate(
-    store: Store, *, actor: str, ref: str, daily_cents: int
-) -> dict[str, object]:
+def set_hire_box_rate(store: Store, *, actor: str, ref: str, daily_cents: int) -> dict[str, object]:
     """Update the daily rate; attached bookings keep their snapshot."""
     who = v.require_actor(actor)
     daily = v.require_money_cents(daily_cents, "daily_cents")
@@ -123,8 +134,7 @@ def set_hire_box_rate(
         if row["status"] == "retired":
             raise ConflictError("retired hire box rate is frozen", detail=str(row["ref"]))
         conn.execute(
-            "UPDATE hire_boxes SET daily_cents = ?, updated_at = ?, updated_by = ?"
-            " WHERE id = ?",
+            "UPDATE hire_boxes SET daily_cents = ?, updated_at = ?, updated_by = ? WHERE id = ?",
             (daily, stamp, who, row["id"]),
         )
         audit(conn, who, "hire_box.rate", str(row["ref"]), {"daily_cents": daily}, stamp)
