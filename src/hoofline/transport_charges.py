@@ -43,8 +43,9 @@ def charge_components(conn: sqlite3.Connection, booking: dict[str, object]) -> d
     """Base/mileage/hire/total cents for a booking, exact integers."""
     km_x10 = total_km_x10(conn, int(str(booking["id"])))
     days = hire_days(str(booking["starts_at"]), str(booking["ends_at"]))
-    hire = sum(int(str(box["daily_cents"])) * days
-               for box in booking_boxes(conn, int(str(booking["id"]))))
+    hire = sum(
+        int(str(box["daily_cents"])) * days for box in booking_boxes(conn, int(str(booking["id"])))
+    )
     base = int(str(booking["base_cents"]))
     mileage = mileage_cents(int(str(booking["per_km_cents"])), km_x10)
     return {
@@ -83,8 +84,7 @@ def preview_shares(
     owners = split_owners(conn, booking)
     by_ref = {str(owner["ref"]): owner for owner in owners}
     return [
-        {"owner_ref": ref, "owner_name": str(by_ref[ref]["display_name"]),
-         "amount_cents": cents}
+        {"owner_ref": ref, "owner_name": str(by_ref[ref]["display_name"]), "amount_cents": cents}
         for ref, cents in split_cents(amount_cents, list(by_ref))
     ]
 
@@ -126,11 +126,16 @@ def finalize_charges(
             "INSERT INTO transport_charges (booking_id, owner_id, code, amount_cents, bp,"
             " created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (booking["id"], by_ref[ref]["id"], code, cents, bp,
-             stamp, actor, stamp, actor),
+            (booking["id"], by_ref[ref]["id"], code, cents, bp, stamp, actor, stamp, actor),
         )
-    audit(conn, actor, f"transport.charge.{code}", str(booking["ref"]),
-          {"amount_cents": amount, "bp": bp, "owners": len(owners)}, stamp)
+    audit(
+        conn,
+        actor,
+        f"transport.charge.{code}",
+        str(booking["ref"]),
+        {"amount_cents": amount, "bp": bp, "owners": len(owners)},
+        stamp,
+    )
     return amount
 
 
@@ -141,16 +146,26 @@ def show_charge(store: Store, ref: str) -> dict[str, object]:
         components = charge_components(conn, booking)
         stored = stored_charges(conn, int(str(booking["id"])))
         if stored:
-            shares = [{"owner_ref": str(row["owner_ref"]),
-                       "owner_name": str(row["owner_name"]),
-                       "amount_cents": int(str(row["amount_cents"]))} for row in stored]
+            shares = [
+                {
+                    "owner_ref": str(row["owner_ref"]),
+                    "owner_name": str(row["owner_name"]),
+                    "amount_cents": int(str(row["amount_cents"])),
+                }
+                for row in stored
+            ]
             code, bp, finalized = str(stored[0]["code"]), stored[0]["bp"], True
             amount = sum(int(str(row["amount_cents"])) for row in stored)
         else:
             shares = preview_shares(conn, booking, components["total_cents"])
             code, amount, bp, finalized = "share", components["total_cents"], None, False
     return {
-        "booking_ref": str(booking["ref"]), "status": str(booking["status"]),
-        **components, "code": code, "bp": bp, "amount_cents": amount,
-        "finalized": finalized, "shares": shares,
+        "booking_ref": str(booking["ref"]),
+        "status": str(booking["status"]),
+        **components,
+        "code": code,
+        "bp": bp,
+        "amount_cents": amount,
+        "finalized": finalized,
+        "shares": shares,
     }
