@@ -50,8 +50,7 @@ def test_get_vehicle_missing(yard_store: Store) -> None:
 
 def test_list_vehicles_filters_and_sort(yard_store: Store) -> None:
     make_vehicle(yard_store)
-    make_vehicle(yard_store, name="Small Trailer", kind="trailer",
-                 plate="CD456", capacity_horses=2)
+    make_vehicle(yard_store, name="Small Trailer", kind="trailer", plate="CD456", capacity_horses=2)
     page = transport.list_vehicles(yard_store, page=Page(limit=10), sort="name")
     assert page["total"] == 2
     assert [item["name"] for item in page["items"]] == ["Big Lorry", "Small Trailer"]  # type: ignore[union-attr]
@@ -66,26 +65,23 @@ def test_list_vehicles_filters_and_sort(yard_store: Store) -> None:
 def test_vehicle_lifecycle(yard_store: Store) -> None:
     vehicle = make_vehicle(yard_store)
     ref = str(vehicle["ref"])
-    moved = transport.set_vehicle_status(
-        yard_store, actor="jo", ref=ref, status="maintenance")
+    moved = transport.set_vehicle_status(yard_store, actor="jo", ref=ref, status="maintenance")
     assert moved["status"] == "maintenance"
     back = transport.set_vehicle_status(yard_store, actor="jo", ref=ref, status="active")
     assert back["status"] == "active"
-    retired = transport.set_vehicle_status(
-        yard_store, actor="jo", ref=ref, status="retired")
+    retired = transport.set_vehicle_status(yard_store, actor="jo", ref=ref, status="retired")
     assert retired["status"] == "retired"
     with pytest.raises(ConflictError, match="cannot move from retired to active"):
         transport.set_vehicle_status(yard_store, actor="jo", ref=ref, status="active")
     with pytest.raises(ConflictError, match="rates are frozen"):
-        transport.set_vehicle_rates(yard_store, actor="jo", ref=ref,
-                                    base_cents=1, per_km_cents=1)
+        transport.set_vehicle_rates(yard_store, actor="jo", ref=ref, base_cents=1, per_km_cents=1)
 
 
 def test_vehicle_rates_update(yard_store: Store) -> None:
     vehicle = make_vehicle(yard_store)
     updated = transport.set_vehicle_rates(
-        yard_store, actor="jo", ref=str(vehicle["ref"]),
-        base_cents=6000, per_km_cents=90)
+        yard_store, actor="jo", ref=str(vehicle["ref"]), base_cents=6000, per_km_cents=90
+    )
     assert updated["base_cents"] == 6000
     assert updated["per_km_cents"] == 90
     assert updated["updated_by"] == "jo"
@@ -96,12 +92,13 @@ def test_vehicle_with_live_booking_cannot_leave_active(yard_store: Store) -> Non
     booking = book(yard_store, refs)
     vehicle_ref = str(refs["vehicle"]["ref"])  # type: ignore[index]
     with pytest.raises(ConflictError, match="live bookings"):
-        transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref,
-                                     status="maintenance")
-    transport.cancel_booking(yard_store, actor="jo", ref=str(booking["ref"]),
-                             at="2027-01-01T00:00:00Z")
-    moved = transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref,
-                                         status="maintenance")
+        transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref, status="maintenance")
+    transport.cancel_booking(
+        yard_store, actor="jo", ref=str(booking["ref"]), at="2027-01-01T00:00:00Z"
+    )
+    moved = transport.set_vehicle_status(
+        yard_store, actor="jo", ref=vehicle_ref, status="maintenance"
+    )
     assert moved["status"] == "maintenance"
 
 
@@ -124,8 +121,7 @@ def test_hire_box_lifecycle_and_rate(yard_store: Store) -> None:
     ref = str(box["ref"])
     rated = transport.set_hire_box_rate(yard_store, actor="jo", ref=ref, daily_cents=2000)
     assert rated["daily_cents"] == 2000
-    moved = transport.set_hire_box_status(
-        yard_store, actor="jo", ref=ref, status="maintenance")
+    moved = transport.set_hire_box_status(yard_store, actor="jo", ref=ref, status="maintenance")
     assert moved["status"] == "maintenance"
     back = transport.set_hire_box_status(yard_store, actor="jo", ref=ref, status="available")
     assert back["status"] == "available"
@@ -142,8 +138,7 @@ def test_list_hire_boxes(yard_store: Store) -> None:
     page = transport.list_hire_boxes(yard_store, page=Page(), sort="daily_cents")
     assert page["total"] == 2
     assert [item["daily_cents"] for item in page["items"]] == [1200, 1500]  # type: ignore[union-attr]
-    available = transport.list_hire_boxes(
-        yard_store, page=Page(), status="available")
+    available = transport.list_hire_boxes(yard_store, page=Page(), status="available")
     assert available["total"] == 2
     with pytest.raises(NotFoundError, match="hire box not found"):
         transport.get_hire_box(yard_store, "HBX-NOPE00")
