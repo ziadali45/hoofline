@@ -19,10 +19,12 @@ from hoofline.transport_common import MAX_DISTANCE_KM_X10, audit, fetch_ref, par
 
 def leg_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "seq": int(str(row["seq"])), "from_place": str(row["from_place"]),
+        "seq": int(str(row["seq"])),
+        "from_place": str(row["from_place"]),
         "to_place": str(row["to_place"]),
         "distance_km_x10": int(str(row["distance_km_x10"])),
-        "depart_at": str(row["depart_at"]), "arrive_at": str(row["arrive_at"]),
+        "depart_at": str(row["depart_at"]),
+        "arrive_at": str(row["arrive_at"]),
     }
 
 
@@ -48,13 +50,13 @@ def add_leg(
     who = v.require_actor(actor)
     origin = v.require_text(from_place, "from_place", max_length=120)
     destination = v.require_text(to_place, "to_place", max_length=120)
-    distance = v.require_int(distance_km_x10, "distance_km_x10",
-                             minimum=1, maximum=MAX_DISTANCE_KM_X10)
+    distance = v.require_int(
+        distance_km_x10, "distance_km_x10", minimum=1, maximum=MAX_DISTANCE_KM_X10
+    )
     depart = v.parse_iso_datetime(depart_at, "depart_at")
     arrive = v.parse_iso_datetime(arrive_at, "arrive_at")
     if parse_stamp(arrive, "arrive_at") <= parse_stamp(depart, "depart_at"):
-        raise ValidationError("arrive_at must be after depart_at",
-                              detail=f"{depart}..{arrive}")
+        raise ValidationError("arrive_at must be after depart_at", detail=f"{depart}..{arrive}")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         booking = fetch_ref(conn, "transport booking", ref)
@@ -74,20 +76,35 @@ def add_leg(
             (booking["id"],),
         ).fetchone()
         if previous is not None and depart < str(previous[1]):
-            raise ConflictError(
-                "leg departs before previous leg arrives", detail=str(previous[1])
-            )
+            raise ConflictError("leg departs before previous leg arrives", detail=str(previous[1]))
         seq = int(previous[0]) + 1 if previous is not None else 1
         conn.execute(
             "INSERT INTO journey_legs (booking_id, seq, from_place, to_place,"
             " distance_km_x10, depart_at, arrive_at,"
             " created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (booking["id"], seq, origin, destination, distance, depart, arrive,
-             stamp, who, stamp, who),
+            (
+                booking["id"],
+                seq,
+                origin,
+                destination,
+                distance,
+                depart,
+                arrive,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
-        audit(conn, who, "transport.add_leg", str(booking["ref"]),
-              {"seq": seq, "distance_km_x10": distance}, stamp)
+        audit(
+            conn,
+            who,
+            "transport.add_leg",
+            str(booking["ref"]),
+            {"seq": seq, "distance_km_x10": distance},
+            stamp,
+        )
         legs = list_legs(conn, int(str(booking["id"])))
     return {
         "booking_ref": str(booking["ref"]),
