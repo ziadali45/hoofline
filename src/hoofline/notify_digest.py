@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import calendar
 import re
+import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, ValidationError
@@ -42,3 +43,57 @@ def period_bounds(period: str) -> tuple[str, str, str]:
         return cleaned, f"{cleaned}-01", f"{cleaned}-{last:02d}"
     day = parse_iso_date(cleaned, "period")
     return day, day, day
+
+
+def _breakdown(conn: sqlite3.Connection, column: str, start: str, end: str) -> list[str]:
+    rows = conn.execute(
+        f"SELECT {column} AS name, COUNT(*) AS n FROM notifications"
+        " WHERE date(created_at) BETWEEN ? AND ? GROUP BY name ORDER BY name",
+        (start, end)).fetchall()
+    return [f"  {row['name']}: {row['n']}" for row in rows] or ["  (none)"]
+
+
+def generate_digest(store: Store, *, actor: str, period: str, replace: bool = False,
+                    at: str | None = None) -> dict[str, object]:
+    """Snapshot one period's notification counts and summary body."""
+    who, moment = require_actor(actor), stamp(at)
+    require_bool(replace, "replace")
+    clean, start, end = period_bounds(period)
+    with store.transaction() as conn:
+        existing = conn.execute(
+            "SELECT id FROM digests WHERE period = ?", (clean,)).fetchone()
+        if existing is not None and not replace:
+            raise ConflictError("digest already generated for this period; "
+                                "pass replace to regenerate", detail=clean)
+        counts = {status: 0 for status in STATUSES}
+        for row in conn.execute("SELECT status, COUNT(*) AS n FROM notifications"
+                                " WHERE date(created_at) BETWEEN ? AND ? GROUP BY status",
+                                (start, end)):
+            counts[str(row["status"])] = int(row["n"])
+        total = sum(counts.values())
+        lines = [f"Notifications digest {clean} ({start} to {end})", f"total: {total}",
+                 *[f"{status}: {counts[status]}" for status in STATUSES],
+                 "by event:", *_breakdown(conn, "event", start, end),
+                 "by channel:", *_breakdown(conn, "channel", start, end)]
+        body = "\n".join(lines)
+        values = (start, end, moment, who, total, counts["queued"], counts["sent"],
+                  counts["failed"], counts["dead"], counts["suppressed"], body)
+        if existing is None:
+            conn.execute(
+                "INSERT INTO digests (period, period_start, period_end, generated_at,"
+                " generated_by, total_count, queued_count, sent_count, failed_count,"
+                " dead_count, suppressed_count, body, created_at, created_by,"
+                " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                " ?, ?, ?, ?)", (clean, *values, moment, who, moment, who))
+            action = "notify.digest.generate"
+        else:
+            conn.execute(
+                "UPDATE digests SET period_start = ?, period_end = ?, generated_at = ?,"
+                " generated_by = ?, total_count = ?, queued_count = ?, sent_count = ?,"
+                " failed_count = ?, dead_count = ?, suppressed_count = ?, body = ?,"
+                " updated_at = ?, updated_by = ? WHERE period = ?",
+                (*values, moment, who, clean))
+            action = "notify.digest.replace"
+        audit(conn, who, action, clean, {"total": total, **counts}, moment)
+        row = fetch(conn, "digest", clean)
+    return digest_view(row)
