@@ -52,9 +52,15 @@ def test_charge_preview_base_plus_mileage(yard_store: Store) -> None:
     booking = book(yard_store, refs)
     ref = str(booking["ref"])
     add_leg(yard_store, ref)  # 12.5 km
-    add_leg(yard_store, ref, from_place="Showground", to_place="Yard",
-            distance_km_x10=125, depart_at="2027-02-01T16:00:00Z",
-            arrive_at="2027-02-01T17:30:00Z")
+    add_leg(
+        yard_store,
+        ref,
+        from_place="Showground",
+        to_place="Yard",
+        distance_km_x10=125,
+        depart_at="2027-02-01T16:00:00Z",
+        arrive_at="2027-02-01T17:30:00Z",
+    )
     charge = transport.show_charge(yard_store, ref)
     assert charge["base_cents"] == 5000
     assert charge["total_km_x10"] == 250
@@ -72,8 +78,9 @@ def test_charge_preview_base_plus_mileage(yard_store: Store) -> None:
 def test_charge_includes_hire_box_rent(yard_store: Store) -> None:
     refs = transport_setup(yard_store)
     box = make_box(yard_store)  # 1500/day
-    booking = book(yard_store, refs, hire_box_refs=[box["ref"]],
-                   ends_at="2027-02-03T09:00:00Z")  # 2 days + 1h -> 3 hire days
+    booking = book(
+        yard_store, refs, hire_box_refs=[box["ref"]], ends_at="2027-02-03T09:00:00Z"
+    )  # 2 days + 1h -> 3 hire days
     charge = transport.show_charge(yard_store, str(booking["ref"]))
     assert charge["hire_days"] == 3
     assert charge["hire_cents"] == 4500
@@ -86,9 +93,13 @@ def test_split_remainder_across_three_owners(yard_store: Store) -> None:
     horse_c = make_horse(yard_store, "Clover")
     own_horse(yard_store, str(horse_c["ref"]), int(str(owner_c["id"])))
     booking = book(
-        yard_store, refs,
-        horse_refs=[refs["horse_a"]["ref"], refs["horse_b"]["ref"],  # type: ignore[index]
-                    horse_c["ref"]],
+        yard_store,
+        refs,
+        horse_refs=[
+            refs["horse_a"]["ref"],
+            refs["horse_b"]["ref"],  # type: ignore[index]
+            horse_c["ref"],
+        ],
     )
     charge = transport.show_charge(yard_store, str(booking["ref"]))
     assert charge["total_cents"] == 5000  # no legs yet
@@ -104,8 +115,11 @@ def test_split_remainder_across_three_owners(yard_store: Store) -> None:
 def test_same_owner_two_horses_one_share(yard_store: Store) -> None:
     refs = transport_setup(yard_store)
     # Both horses primary-owned by owner A: one share, full total.
-    own_horse(yard_store, str(refs["horse_b"]["ref"]),  # type: ignore[index]
-              int(str(refs["owner_a"]["id"])))  # type: ignore[index]
+    own_horse(
+        yard_store,
+        str(refs["horse_b"]["ref"]),  # type: ignore[index]
+        int(str(refs["owner_a"]["id"])),
+    )  # type: ignore[index]
     booking = book(yard_store, refs)
     charge = transport.show_charge(yard_store, str(booking["ref"]))
     shares = charge["shares"]
@@ -141,8 +155,12 @@ def test_completed_charge_finalizes_and_freezes(yard_store: Store) -> None:
     assert isinstance(shares, list)
     assert sum(int(share["amount_cents"]) for share in shares) == 6000
     # Rate changes after completion never rewrite the stored rows.
-    transport.set_vehicle_rates(yard_store, actor="jo",
-                                ref=str(refs["vehicle"]["ref"]),  # type: ignore[index]
-                                base_cents=1, per_km_cents=1)
+    transport.set_vehicle_rates(
+        yard_store,
+        actor="jo",
+        ref=str(refs["vehicle"]["ref"]),  # type: ignore[index]
+        base_cents=1,
+        per_km_cents=1,
+    )
     again = transport.show_charge(yard_store, ref)
     assert again["amount_cents"] == 6000
