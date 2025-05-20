@@ -237,8 +237,14 @@ def check_horse_free(
         raise ConflictError("horse already travelling then", detail=ref)
 
 
-def check_hire_box_free(conn: sqlite3.Connection, hire_box_id: int, starts: str, ends: str,
-                        *, exclude_booking_id: int = 0) -> None:
+def check_hire_box_free(
+    conn: sqlite3.Connection,
+    hire_box_id: int,
+    starts: str,
+    ends: str,
+    *,
+    exclude_booking_id: int = 0,
+) -> None:
     ref = _clash(
         conn,
         "SELECT b.ref FROM transport_bookings b"
@@ -287,20 +293,32 @@ def booking_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, 
     horses = booking_horses(conn, int(str(row["id"])))
     boxes = booking_boxes(conn, int(str(row["id"])))
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
         "vehicle_ref": str(vehicle[0]) if vehicle else None,
         "vehicle_name": str(vehicle[1]) if vehicle else None,
         "vehicle_plate": str(vehicle[2]) if vehicle else None,
         "owner_ref": str(owner[0]) if owner else None,
         "owner_name": str(owner[1]) if owner else None,
-        "driver": driver, "external_driver": row["external_driver"],
-        "starts_at": str(row["starts_at"]), "ends_at": str(row["ends_at"]),
-        "purpose": str(row["purpose"]), "status": str(row["status"]),
+        "driver": driver,
+        "external_driver": row["external_driver"],
+        "starts_at": str(row["starts_at"]),
+        "ends_at": str(row["ends_at"]),
+        "purpose": str(row["purpose"]),
+        "status": str(row["status"]),
         "base_cents": int(str(row["base_cents"])),
         "per_km_cents": int(str(row["per_km_cents"])),
         "horses": [{"ref": str(h["ref"]), "name": str(h["name"])} for h in horses],
-        "hire_boxes": [{"ref": str(b["ref"]), "name": str(b["name"]),
-                        "daily_cents": int(str(b["daily_cents"]))} for b in boxes],
-        "cancel_reason": row["cancel_reason"], "cancelled_at": row["cancelled_at"],
-        "fee_bp": row["fee_bp"], **meta(row),
+        "hire_boxes": [
+            {
+                "ref": str(b["ref"]),
+                "name": str(b["name"]),
+                "daily_cents": int(str(b["daily_cents"])),
+            }
+            for b in boxes
+        ],
+        "cancel_reason": row["cancel_reason"],
+        "cancelled_at": row["cancelled_at"],
+        "fee_bp": row["fee_bp"],
+        **meta(row),
     }
