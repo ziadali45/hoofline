@@ -16,7 +16,8 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.notify_common import STATUSES, audit, digest_view, fetch, stamp
+from hoofline.notify_common import STATUSES, audit, digest_view, fetch, filtered_page, stamp
+from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_bool, require_text
 
@@ -97,3 +98,20 @@ def generate_digest(store: Store, *, actor: str, period: str, replace: bool = Fa
         audit(conn, who, action, clean, {"total": total, **counts}, moment)
         row = fetch(conn, "digest", clean)
     return digest_view(row)
+
+
+def get_digest(store: Store, period: str) -> dict[str, object]:
+    clean, _, _ = period_bounds(period)
+    with store.transaction() as conn:
+        return digest_view(fetch(conn, "digest", clean))
+
+
+_SORTS = {"period": "period", "period_start": "period_start",
+          "generated_at": "generated_at", "total_count": "total_count"}
+
+
+def list_digests(store: Store, *, page: Page, sort: str = "period_start",
+                 ) -> dict[str, object]:
+    """Paged digests, allow-list sort."""
+    return filtered_page(store, table="digests", clauses=[], params=[], page=page,
+                         sort=sort, sorts=_SORTS, view=digest_view)
