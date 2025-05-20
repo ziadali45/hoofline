@@ -67,17 +67,31 @@ NO_SHOW_BP = 10_000
 LIVE_STATUSES = ("requested", "confirmed", "in_transit", "completed")
 
 
-def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
-          detail: dict[str, object], at: str) -> None:
+def audit(
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    entity_id: str,
+    detail: dict[str, object],
+    at: str,
+) -> None:
     """Audit one transport mutation inside its transaction."""
-    append_audit(conn, actor=actor, action=action, entity_type="transport",
-                 entity_id=entity_id, detail=detail, at=at)
+    append_audit(
+        conn,
+        actor=actor,
+        action=action,
+        entity_type="transport",
+        entity_id=entity_id,
+        detail=detail,
+        at=at,
+    )
 
 
 def hire_days(starts_at: str, ends_at: str) -> int:
     """Whole hire days spanned, rounding any part-day up (min 1)."""
-    seconds = int((parse_stamp(ends_at, "ends_at") - parse_stamp(starts_at, "starts_at"))
-                  .total_seconds())
+    seconds = int(
+        (parse_stamp(ends_at, "ends_at") - parse_stamp(starts_at, "starts_at")).total_seconds()
+    )
     if seconds <= 0:
         raise ValidationError("ends_at must be after starts_at", detail=ends_at)
     return max(1, -(-seconds // 86_400))
@@ -190,8 +204,14 @@ def _clash(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> st
     return str(row[0]) if row is not None else None
 
 
-def check_vehicle_free(conn: sqlite3.Connection, vehicle_id: int, starts: str, ends: str,
-                       *, exclude_booking_id: int = 0) -> None:
+def check_vehicle_free(
+    conn: sqlite3.Connection,
+    vehicle_id: int,
+    starts: str,
+    ends: str,
+    *,
+    exclude_booking_id: int = 0,
+) -> None:
     ref = _clash(
         conn,
         f"SELECT ref FROM transport_bookings WHERE vehicle_id = ? AND id != ?"
@@ -202,8 +222,9 @@ def check_vehicle_free(conn: sqlite3.Connection, vehicle_id: int, starts: str, e
         raise ConflictError("vehicle already booked then", detail=ref)
 
 
-def check_horse_free(conn: sqlite3.Connection, horse_id: int, starts: str, ends: str,
-                     *, exclude_booking_id: int = 0) -> None:
+def check_horse_free(
+    conn: sqlite3.Connection, horse_id: int, starts: str, ends: str, *, exclude_booking_id: int = 0
+) -> None:
     ref = _clash(
         conn,
         "SELECT b.ref FROM transport_bookings b"
