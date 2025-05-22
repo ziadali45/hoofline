@@ -128,8 +128,16 @@ def list_vehicles(
         clauses.append("kind = ?")
         params.append(require_choice(kind, "kind", VEHICLE_KINDS))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    rows = paged(store, select="SELECT *", from_where=f"vehicles{where}",
-                 params=tuple(params), order="id", page=page, sort=sort, sorts=_SORTS)
+    rows = paged(
+        store,
+        select="SELECT *",
+        from_where=f"vehicles{where}",
+        params=tuple(params),
+        order="id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, f"vehicles{where}", tuple(params))
     return page_of([vehicle_view(r) for r in rows], count, page)
 
@@ -182,7 +190,13 @@ def set_vehicle_rates(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (base, per_km, stamp, who, row["id"]),
         )
-        audit(conn, who, "vehicle.rates", str(row["ref"]),
-              {"base_cents": base, "per_km_cents": per_km}, stamp)
+        audit(
+            conn,
+            who,
+            "vehicle.rates",
+            str(row["ref"]),
+            {"base_cents": base, "per_km_cents": per_km},
+            stamp,
+        )
         updated = fetch_ref(conn, "vehicle", str(row["ref"]))
     return vehicle_view(updated)
