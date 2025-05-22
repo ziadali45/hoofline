@@ -182,19 +182,19 @@ def test_add_horse_and_box_to_open_booking(yard_store: Store) -> None:
     booking = book(yard_store, refs)
     ref = str(booking["ref"])
     extra = make_horse(yard_store, "Clover")
-    updated = transport.add_booking_horse(yard_store, actor="jo", ref=ref,
-                                          horse_ref=str(extra["ref"]))
+    updated = transport.add_booking_horse(
+        yard_store, actor="jo", ref=ref, horse_ref=str(extra["ref"])
+    )
     assert len(updated["horses"]) == 3  # type: ignore[arg-type]
     with pytest.raises(ConflictError, match="already on booking"):
-        transport.add_booking_horse(yard_store, actor="jo", ref=ref,
-                                    horse_ref=str(extra["ref"]))
+        transport.add_booking_horse(yard_store, actor="jo", ref=ref, horse_ref=str(extra["ref"]))
     box = make_box(yard_store)
-    updated = transport.add_booking_box(yard_store, actor="jo", ref=ref,
-                                        hire_box_ref=str(box["ref"]))
+    updated = transport.add_booking_box(
+        yard_store, actor="jo", ref=ref, hire_box_ref=str(box["ref"])
+    )
     assert len(updated["hire_boxes"]) == 1  # type: ignore[arg-type]
     with pytest.raises(ConflictError, match="already on booking"):
-        transport.add_booking_box(yard_store, actor="jo", ref=ref,
-                                  hire_box_ref=str(box["ref"]))
+        transport.add_booking_box(yard_store, actor="jo", ref=ref, hire_box_ref=str(box["ref"]))
 
 
 def test_add_horse_capacity_and_state(yard_store: Store) -> None:
@@ -203,30 +203,34 @@ def test_add_horse_capacity_and_state(yard_store: Store) -> None:
     ref = str(booking["ref"])
     for name in ("Clover", "Dune"):
         horse = make_horse(yard_store, name)
-        transport.add_booking_horse(yard_store, actor="jo", ref=ref,
-                                    horse_ref=str(horse["ref"]))
+        transport.add_booking_horse(yard_store, actor="jo", ref=ref, horse_ref=str(horse["ref"]))
     fifth = make_horse(yard_store, "Elm")
     with pytest.raises(ConflictError, match="exceed vehicle plus hire box"):
-        transport.add_booking_horse(yard_store, actor="jo", ref=ref,
-                                    horse_ref=str(fifth["ref"]))
+        transport.add_booking_horse(yard_store, actor="jo", ref=ref, horse_ref=str(fifth["ref"]))
     transport.confirm_booking(yard_store, actor="jo", ref=ref)
     transport.start_booking(yard_store, actor="jo", ref=ref)
     with pytest.raises(ConflictError, match="cannot change horses"):
-        transport.add_booking_horse(yard_store, actor="jo", ref=ref,
-                                    horse_ref=str(fifth["ref"]))
+        transport.add_booking_horse(yard_store, actor="jo", ref=ref, horse_ref=str(fifth["ref"]))
 
 
 def test_list_bookings_filters(yard_store: Store) -> None:
     refs = transport_setup(yard_store)
     first = book(yard_store, refs)
     other = make_horse(yard_store, "Clover")
-    book(yard_store, refs, horse_refs=[other["ref"]], purpose="vet",
-         starts_at="2027-02-02T08:00:00Z", ends_at="2027-02-02T12:00:00Z")
+    book(
+        yard_store,
+        refs,
+        horse_refs=[other["ref"]],
+        purpose="vet",
+        starts_at="2027-02-02T08:00:00Z",
+        ends_at="2027-02-02T12:00:00Z",
+    )
     page = transport.list_bookings(yard_store, page=Page(), sort="starts_at")
     assert page["total"] == 2
     assert page["items"][0]["ref"] == first["ref"]  # type: ignore[index]
-    by_vehicle = transport.list_bookings(yard_store, page=Page(),
-                                         vehicle_ref=str(refs["vehicle"]["ref"]))  # type: ignore[index]
+    by_vehicle = transport.list_bookings(
+        yard_store, page=Page(), vehicle_ref=str(refs["vehicle"]["ref"])
+    )  # type: ignore[index]
     assert by_vehicle["total"] == 2
     by_status = transport.list_bookings(yard_store, page=Page(), status="completed")
     assert by_status["total"] == 0
