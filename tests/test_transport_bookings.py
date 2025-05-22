@@ -76,8 +76,7 @@ def test_hire_box_extends_capacity(yard_store: Store) -> None:
     extra = [make_horse(yard_store, name) for name in ("Clover", "Dune", "Elm", "Fern")]
     horse_refs = [refs["horse_a"]["ref"], refs["horse_b"]["ref"]]  # type: ignore[index]
     horse_refs += [str(horse["ref"]) for horse in extra]
-    booking = book(yard_store, refs, horse_refs=horse_refs,
-                   hire_box_refs=[box["ref"]])
+    booking = book(yard_store, refs, horse_refs=horse_refs, hire_box_refs=[box["ref"]])
     assert len(booking["horses"]) == 6  # type: ignore[arg-type]
     assert booking["hire_boxes"][0]["daily_cents"] == 1500  # type: ignore[index]
 
@@ -87,11 +86,17 @@ def test_vehicle_overlap_half_open(yard_store: Store) -> None:
     book(yard_store, refs)
     other = make_horse(yard_store, "Clover")
     with pytest.raises(ConflictError, match="vehicle already booked"):
-        book(yard_store, refs, horse_refs=[other["ref"]],
-             starts_at="2027-02-01T17:00:00Z", ends_at="2027-02-01T20:00:00Z")
+        book(
+            yard_store,
+            refs,
+            horse_refs=[other["ref"]],
+            starts_at="2027-02-01T17:00:00Z",
+            ends_at="2027-02-01T20:00:00Z",
+        )
     # Touching endpoint [08:00, 18:00) then [18:00, 20:00) is fine.
-    later = book(yard_store, refs, horse_refs=[other["ref"]],
-                 starts_at=END, ends_at="2027-02-01T20:00:00Z")
+    later = book(
+        yard_store, refs, horse_refs=[other["ref"]], starts_at=END, ends_at="2027-02-01T20:00:00Z"
+    )
     assert later["status"] == "requested"
 
 
@@ -100,8 +105,7 @@ def test_horse_overlap(yard_store: Store) -> None:
     book(yard_store, refs)
     second = make_vehicle(yard_store, name="Trailer", kind="trailer", plate="ZZ999")
     with pytest.raises(ConflictError, match="horse already travelling"):
-        book(yard_store, refs, vehicle_ref=second["ref"],
-             horse_refs=[refs["horse_a"]["ref"]])  # type: ignore[index]
+        book(yard_store, refs, vehicle_ref=second["ref"], horse_refs=[refs["horse_a"]["ref"]])  # type: ignore[index]
 
 
 def test_hire_box_overlap(yard_store: Store) -> None:
@@ -111,8 +115,13 @@ def test_hire_box_overlap(yard_store: Store) -> None:
     other = make_horse(yard_store, "Clover")
     second = make_vehicle(yard_store, name="Trailer", kind="trailer", plate="ZZ999")
     with pytest.raises(ConflictError, match="hire box already booked"):
-        book(yard_store, refs, vehicle_ref=second["ref"],
-             horse_refs=[other["ref"]], hire_box_refs=[box["ref"]])
+        book(
+            yard_store,
+            refs,
+            vehicle_ref=second["ref"],
+            horse_refs=[other["ref"]],
+            hire_box_refs=[box["ref"]],
+        )
 
 
 def test_booking_validation(yard_store: Store) -> None:
@@ -147,13 +156,11 @@ def test_unusable_parties(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="archived owner"):
         book(yard_store, refs, owner_ref=archived["ref"])
     vehicle_ref = str(refs["vehicle"]["ref"])  # type: ignore[index]
-    transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref,
-                                 status="maintenance")
+    transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref, status="maintenance")
     with pytest.raises(ConflictError, match="vehicle is not active"):
         book(yard_store, refs)
     box = make_box(yard_store)
-    transport.set_hire_box_status(yard_store, actor="jo", ref=str(box["ref"]),
-                                  status="maintenance")
+    transport.set_hire_box_status(yard_store, actor="jo", ref=str(box["ref"]), status="maintenance")
     transport.set_vehicle_status(yard_store, actor="jo", ref=vehicle_ref, status="active")
     with pytest.raises(ConflictError, match="hire box is not available"):
         book(yard_store, refs, hire_box_refs=[box["ref"]])
@@ -162,8 +169,9 @@ def test_unusable_parties(yard_store: Store) -> None:
 def test_rate_snapshot_survives_rate_change(yard_store: Store) -> None:
     refs = transport_setup(yard_store)
     booking = book(yard_store, refs)
-    transport.set_vehicle_rates(yard_store, actor="jo", base_cents=9999,
-                                ref=str(refs["vehicle"]["ref"]), per_km_cents=999)  # type: ignore[index]
+    transport.set_vehicle_rates(
+        yard_store, actor="jo", base_cents=9999, ref=str(refs["vehicle"]["ref"]), per_km_cents=999
+    )  # type: ignore[index]
     shown = transport.get_booking(yard_store, str(booking["ref"]))
     assert shown["base_cents"] == 5000
     assert shown["per_km_cents"] == 80
