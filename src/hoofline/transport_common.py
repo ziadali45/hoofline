@@ -15,8 +15,8 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
-from hoofline.records import fetch_by_ref
+from hoofline.lesson_common import format_stamp, parse_stamp, stamp
+from hoofline.records import check_transition, fetch_by_ref
 from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
 from hoofline.store import domain_audit

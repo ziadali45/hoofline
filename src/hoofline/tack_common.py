@@ -15,8 +15,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ValidationError
-from hoofline.lesson_common import check_transition
-from hoofline.records import fetch_by_ref
+from hoofline.records import check_transition, fetch_by_ref
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_int, round_half_up_div
