@@ -33,8 +33,9 @@ from hoofline.transport_common import (
 )
 
 
-def _driver_id(conn: sqlite3.Connection, username: str | None,
-               external: str | None) -> tuple[int | None, str | None]:
+def _driver_id(
+    conn: sqlite3.Connection, username: str | None, external: str | None
+) -> tuple[int | None, str | None]:
     if (username is None) == (external is None):
         raise ValidationError("exactly one of driver user or external driver is required")
     if external is not None:
@@ -49,9 +50,7 @@ def _driver_id(conn: sqlite3.Connection, username: str | None,
     if not int(row[2]):
         raise ConflictError("driver user is inactive", detail=cleaned)
     if str(row[1]) not in DRIVER_ROLES:
-        raise ConflictError(
-            "driver must be staff with role manager or instructor", detail=cleaned
-        )
+        raise ConflictError("driver must be staff with role manager or instructor", detail=cleaned)
     return int(row[0]), None
 
 
@@ -71,9 +70,7 @@ def _usable_horses(conn: sqlite3.Connection, refs: list[str]) -> list[dict[str, 
     for ref in refs:
         horse = fetch_ref(conn, "horse", ref)
         if horse["status"] in ("retired", "deceased", "expected"):
-            raise ConflictError(
-                f"{horse['status']} horse cannot travel", detail=str(horse["ref"])
-            )
+            raise ConflictError(f"{horse['status']} horse cannot travel", detail=str(horse["ref"]))
         horses.append(horse)
     return horses
 
@@ -144,13 +141,26 @@ def book_transport(
             " external_driver, starts_at, ends_at, purpose, status, base_cents,"
             " per_km_cents, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?)",
-            (ref, vehicle["id"], owner["id"], driver_id, external, starts, ends,
-             clean_purpose, vehicle["base_cents"], vehicle["per_km_cents"],
-             stamp, who, stamp, who),
+            (
+                ref,
+                vehicle["id"],
+                owner["id"],
+                driver_id,
+                external,
+                starts,
+                ends,
+                clean_purpose,
+                vehicle["base_cents"],
+                vehicle["per_km_cents"],
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
-        booking_id = int(conn.execute(
-            "SELECT id FROM transport_bookings WHERE ref = ?", (ref,)
-        ).fetchone()[0])
+        booking_id = int(
+            conn.execute("SELECT id FROM transport_bookings WHERE ref = ?", (ref,)).fetchone()[0]
+        )
         for horse in horses:
             conn.execute(
                 "INSERT INTO booking_horses (booking_id, horse_id, added_at, added_by)"
@@ -164,9 +174,19 @@ def book_transport(
                 " VALUES (?, ?, ?, ?, ?)",
                 (booking_id, box["id"], box["daily_cents"], stamp, who),
             )
-        audit(conn, who, "transport.book", ref,
-              {"vehicle": str(vehicle["ref"]), "horses": len(horses),
-               "hire_boxes": len(boxes), "purpose": clean_purpose}, stamp)
+        audit(
+            conn,
+            who,
+            "transport.book",
+            ref,
+            {
+                "vehicle": str(vehicle["ref"]),
+                "horses": len(horses),
+                "hire_boxes": len(boxes),
+                "purpose": clean_purpose,
+            },
+            stamp,
+        )
         row = fetch_ref(conn, "transport booking", ref)
         return booking_view(conn, row)
 
