@@ -298,14 +298,18 @@ def add_booking_horse(store: Store, *, actor: str, ref: str, horse_ref: str) -> 
             )
         except sqlite3.IntegrityError:
             raise ConflictError("horse already on booking", detail=str(horse["ref"])) from None
-        audit(conn, who, "transport.add_horse", str(booking["ref"]),
-              {"horse": str(horse["ref"])}, stamp)
+        audit(
+            conn,
+            who,
+            "transport.add_horse",
+            str(booking["ref"]),
+            {"horse": str(horse["ref"])},
+            stamp,
+        )
         return booking_view(conn, fetch_ref(conn, "transport booking", ref))
 
 
-def add_booking_box(
-    store: Store, *, actor: str, ref: str, hire_box_ref: str
-) -> dict[str, object]:
+def add_booking_box(store: Store, *, actor: str, ref: str, hire_box_ref: str) -> dict[str, object]:
     """Attach one hire box to a requested/confirmed booking.
 
     The box's daily rate snapshots onto the booking-box row, its
@@ -317,9 +321,13 @@ def add_booking_box(
     with store.transaction() as conn:
         booking = _editable(conn, ref)
         box = _usable_boxes(conn, [hire_box_ref])[0]
-        check_hire_box_free(conn, int(str(box["id"])), str(booking["starts_at"]),
-                            str(booking["ends_at"]),
-                            exclude_booking_id=int(str(booking["id"])))
+        check_hire_box_free(
+            conn,
+            int(str(box["id"])),
+            str(booking["starts_at"]),
+            str(booking["ends_at"]),
+            exclude_booking_id=int(str(booking["id"])),
+        )
         try:
             conn.execute(
                 "INSERT INTO transport_booking_boxes"
@@ -328,8 +336,13 @@ def add_booking_box(
                 (booking["id"], box["id"], box["daily_cents"], stamp, who),
             )
         except sqlite3.IntegrityError:
-            raise ConflictError("hire box already on booking",
-                                detail=str(box["ref"])) from None
-        audit(conn, who, "transport.add_box", str(booking["ref"]),
-              {"hire_box": str(box["ref"])}, stamp)
+            raise ConflictError("hire box already on booking", detail=str(box["ref"])) from None
+        audit(
+            conn,
+            who,
+            "transport.add_box",
+            str(booking["ref"]),
+            {"hire_box": str(box["ref"])},
+            stamp,
+        )
         return booking_view(conn, fetch_ref(conn, "transport booking", ref))
