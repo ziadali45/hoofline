@@ -196,13 +196,22 @@ def get_booking(store: Store, ref: str) -> dict[str, object]:
         return booking_view(conn, fetch_ref(conn, "transport booking", ref))
 
 
-_SORTS = {"ref": "b.ref", "starts_at": "b.starts_at", "ends_at": "b.ends_at",
-          "status": "b.status", "purpose": "b.purpose"}
+_SORTS = {
+    "ref": "b.ref",
+    "starts_at": "b.starts_at",
+    "ends_at": "b.ends_at",
+    "status": "b.status",
+    "purpose": "b.purpose",
+}
 
 
 def list_bookings(
-    store: Store, *, page: Page, sort: str = "starts_at",
-    status: str | None = None, vehicle_ref: str | None = None,
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "starts_at",
+    status: str | None = None,
+    vehicle_ref: str | None = None,
     owner_ref: str | None = None,
 ) -> dict[str, object]:
     """Paged bookings; exact status/vehicle/owner filters."""
@@ -222,8 +231,16 @@ def list_bookings(
         "transport_bookings b JOIN vehicles veh ON veh.id = b.vehicle_id"
         f" JOIN owners own ON own.id = b.owner_id{where}"
     )
-    rows = paged(store, select="SELECT b.*", from_where=from_where,
-                 params=tuple(params), order="b.id", page=page, sort=sort, sorts=_SORTS)
+    rows = paged(
+        store,
+        select="SELECT b.*",
+        from_where=from_where,
+        params=tuple(params),
+        order="b.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, from_where, tuple(params))
     with store.transaction() as conn:
         items = [booking_view(conn, row) for row in rows]
@@ -252,9 +269,7 @@ def _capacity(conn: sqlite3.Connection, booking: dict[str, object]) -> int:
     return int(vehicle[0]) + int(boxes[0])
 
 
-def add_booking_horse(
-    store: Store, *, actor: str, ref: str, horse_ref: str
-) -> dict[str, object]:
+def add_booking_horse(store: Store, *, actor: str, ref: str, horse_ref: str) -> dict[str, object]:
     """Add one horse to a requested/confirmed booking, capacity-checked."""
     who = v.require_actor(actor)
     stamp = utc_now_iso()
@@ -265,11 +280,16 @@ def add_booking_horse(
             "SELECT COUNT(*) FROM booking_horses WHERE booking_id = ?", (booking["id"],)
         ).fetchone()[0]
         if int(present) + 1 > _capacity(conn, booking):
-            raise ConflictError("horses exceed vehicle plus hire box capacity",
-                                detail=str(booking["ref"]))
-        check_horse_free(conn, int(str(horse["id"])), str(booking["starts_at"]),
-                         str(booking["ends_at"]),
-                         exclude_booking_id=int(str(booking["id"])))
+            raise ConflictError(
+                "horses exceed vehicle plus hire box capacity", detail=str(booking["ref"])
+            )
+        check_horse_free(
+            conn,
+            int(str(horse["id"])),
+            str(booking["starts_at"]),
+            str(booking["ends_at"]),
+            exclude_booking_id=int(str(booking["id"])),
+        )
         try:
             conn.execute(
                 "INSERT INTO booking_horses (booking_id, horse_id, added_at, added_by)"
