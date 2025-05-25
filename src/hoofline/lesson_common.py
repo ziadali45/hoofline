@@ -178,6 +178,12 @@ def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int
     return int(str(row["n"])) if row else 0
 
 
+def scalar_sum(store: Store, sql: str) -> int:
+    """One aggregate query returning ``n``; NULL sums read as zero."""
+    row = store.query_one(sql)
+    return int(str(row["n"])) if row and row["n"] is not None else 0
+
+
 def paged(
     store: Store,
     *,

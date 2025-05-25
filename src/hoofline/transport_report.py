@@ -10,6 +10,7 @@ mirroring the lesson invariants.
 
 from __future__ import annotations
 
+from hoofline.lesson_common import scalar_sum as _sum
 from hoofline.lesson_common import total
 from hoofline.store import Store
 from hoofline.transport_charges import charge_components, stored_charges
@@ -52,11 +53,6 @@ def manifest(store: Store, ref: str) -> dict[str, object]:
         "total_cents": components["total_cents"],
         "finalized_cents": sum(int(str(row["amount_cents"])) for row in stored),
     }
-
-
-def _sum(store: Store, sql: str) -> int:
-    row = store.query_one(sql)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
 _LIVE = "status IN ('requested', 'confirmed', 'in_transit', 'completed')"

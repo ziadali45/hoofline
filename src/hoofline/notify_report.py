@@ -1,0 +1,53 @@
+"""Notification metrics and health invariants.
+Metrics feed the top-level health report. Invariants: a failed
+notification below the attempt cap must carry a retry time, a dead
+one must not, a sent one must carry ``sent_at``, and every
+notification's rule must exist. Dead notifications are a warning
+(operator action: manual retry), broken invariants are an error.
+"""
+
+from __future__ import annotations
+
+from hoofline.lesson_common import scalar_sum, total
+from hoofline.notify_common import MAX_ATTEMPTS
+from hoofline.store import Store
+
+
+def _group(store: Store, sql: str) -> dict[str, int]:
+    return {str(row["name"]): int(str(row["n"])) for row in store.query(sql)}
+
+
+def notification_metrics(store: Store) -> dict[str, object]:
+    """Aggregate notification counters for health/metrics reporting."""
+    return {
+        "rules_total": total(store, "notification_rules"),
+        "rules_enabled": total(store, "notification_rules WHERE enabled = 1"),
+        "rules_by_event": _group(store, "SELECT event AS name, COUNT(*) AS n"
+                                 " FROM notification_rules GROUP BY event"),
+        "notifications_total": total(store, "notifications"),
+        "by_status": _group(store, "SELECT status AS name, COUNT(*) AS n"
+                            " FROM notifications GROUP BY status"),
+        "by_channel": _group(store, "SELECT channel AS name, COUNT(*) AS n"
+                             " FROM notifications GROUP BY channel"),
+        "by_event": _group(store, "SELECT event AS name, COUNT(*) AS n"
+                           " FROM notifications GROUP BY event"),
+        "queued": total(store, "notifications WHERE status = 'queued'"),
+        "dead": total(store, "notifications WHERE status = 'dead'"),
+        "attempts_total": scalar_sum(
+            store, "SELECT SUM(attempt_count) AS n FROM notifications"),
+        "deliveries_total": total(store, "notification_deliveries"),
+        "deliveries_by_result": _group(
+            store, "SELECT result AS name, COUNT(*) AS n"
+                   " FROM notification_deliveries GROUP BY result"),
+        "schedules_total": total(store, "reminder_schedules"),
+        "schedules_enabled": total(store, "reminder_schedules WHERE enabled = 1"),
+        "digests_total": total(store, "digests"),
+        "broken_invariants": scalar_sum(
+            store,
+            "SELECT COUNT(*) AS n FROM notifications WHERE"
+            f" (status = 'failed' AND attempt_count < {MAX_ATTEMPTS}"
+            "   AND next_attempt_at IS NULL)"
+            " OR (status = 'dead' AND next_attempt_at IS NOT NULL)"
+            " OR (status = 'sent' AND sent_at IS NULL)"
+            " OR rule_code NOT IN (SELECT code FROM notification_rules)"),
+    }
