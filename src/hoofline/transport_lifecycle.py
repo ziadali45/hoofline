@@ -81,51 +81,56 @@ def complete_booking(
     return view
 
 
-def _end_with_fee(store: Store, *, actor: str, ref: str, target: str,
-                  at: str | None, reason: str | None) -> dict[str, object]:
+def _end_with_fee(
+    store: Store, *, actor: str, ref: str, target: str, at: str | None, reason: str | None
+) -> dict[str, object]:
     who = v.require_actor(actor)
     moment = stamp(at)
     clean_reason = v.optional_text(reason, "reason")
     with store.transaction() as conn:
         booking = fetch_ref(conn, "transport booking", ref)
-        check_transition(BOOKING_TRANSITIONS, "transport booking",
-                         str(booking["status"]), target)
+        check_transition(BOOKING_TRANSITIONS, "transport booking", str(booking["status"]), target)
         if target == "no_show":
             bp, code = NO_SHOW_BP, "no_show_fee"
         else:
             bp = cancellation_bp(str(booking["starts_at"]), moment)
             code = "cancellation_fee"
-        amount = finalize_charges(conn, booking, actor=who, stamp=moment,
-                                  code=code, bp=bp)
+        amount = finalize_charges(conn, booking, actor=who, stamp=moment, code=code, bp=bp)
         conn.execute(
             "UPDATE transport_bookings SET status = ?, cancel_reason = ?,"
             " cancelled_at = ?, fee_bp = ?, updated_at = ?, updated_by = ?"
             " WHERE id = ?",
             (target, clean_reason, moment, bp, moment, who, booking["id"]),
         )
-        audit(conn, who, f"transport.{target}", str(booking["ref"]),
-              {"fee_bp": bp, "amount_cents": amount, "reason": clean_reason}, moment)
+        audit(
+            conn,
+            who,
+            f"transport.{target}",
+            str(booking["ref"]),
+            {"fee_bp": bp, "amount_cents": amount, "reason": clean_reason},
+            moment,
+        )
         view = booking_view(conn, fetch_ref(conn, "transport booking", ref))
     view["fee_cents"] = amount
     return view
 
 
-def cancel_booking(store: Store, *, actor: str, ref: str,
-                   at: str | None = None, reason: str | None = None) -> dict[str, object]:
+def cancel_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None, reason: str | None = None
+) -> dict[str, object]:
     """``requested|confirmed -> cancelled`` with the 48h fee rule.
 
     Exactly 48h before start still counts as free; one second
     inside the window charges 5000 bp of the total charge.
     """
-    return _end_with_fee(store, actor=actor, ref=ref, target="cancelled",
-                         at=at, reason=reason)
+    return _end_with_fee(store, actor=actor, ref=ref, target="cancelled", at=at, reason=reason)
 
 
-def no_show_booking(store: Store, *, actor: str, ref: str,
-                    at: str | None = None, reason: str | None = None) -> dict[str, object]:
+def no_show_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None, reason: str | None = None
+) -> dict[str, object]:
     """``confirmed -> no_show``; the full charge (10000 bp) is due."""
-    return _end_with_fee(store, actor=actor, ref=ref, target="no_show",
-                         at=at, reason=reason)
+    return _end_with_fee(store, actor=actor, ref=ref, target="no_show", at=at, reason=reason)
 
 
 def note_booking(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
