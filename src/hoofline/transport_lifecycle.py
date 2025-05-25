@@ -28,53 +28,54 @@ from hoofline.transport_common import (
 )
 
 
-def _move(store: Store, *, actor: str, ref: str, target: str,
-          at: str | None) -> dict[str, object]:
+def _move(store: Store, *, actor: str, ref: str, target: str, at: str | None) -> dict[str, object]:
     who = v.require_actor(actor)
     moment = stamp(at)
     with store.transaction() as conn:
         booking = fetch_ref(conn, "transport booking", ref)
-        check_transition(BOOKING_TRANSITIONS, "transport booking",
-                         str(booking["status"]), target)
+        check_transition(BOOKING_TRANSITIONS, "transport booking", str(booking["status"]), target)
         conn.execute(
-            "UPDATE transport_bookings SET status = ?, updated_at = ?, updated_by = ?"
-            " WHERE id = ?",
+            "UPDATE transport_bookings SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?",
             (target, moment, who, booking["id"]),
         )
         audit(conn, who, f"transport.{target}", str(booking["ref"]), {}, moment)
         return booking_view(conn, fetch_ref(conn, "transport booking", ref))
 
 
-def confirm_booking(store: Store, *, actor: str, ref: str,
-                    at: str | None = None) -> dict[str, object]:
+def confirm_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
     """``requested -> confirmed``: the yard commits vehicle and driver."""
     return _move(store, actor=actor, ref=ref, target="confirmed", at=at)
 
 
-def start_booking(store: Store, *, actor: str, ref: str,
-                  at: str | None = None) -> dict[str, object]:
+def start_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
     """``confirmed -> in_transit``: horses loaded, route freezes."""
     return _move(store, actor=actor, ref=ref, target="in_transit", at=at)
 
 
-def complete_booking(store: Store, *, actor: str, ref: str,
-                     at: str | None = None) -> dict[str, object]:
+def complete_booking(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
     """``in_transit -> completed``; finalizes the full charge split."""
     who = v.require_actor(actor)
     moment = stamp(at)
     with store.transaction() as conn:
         booking = fetch_ref(conn, "transport booking", ref)
-        check_transition(BOOKING_TRANSITIONS, "transport booking",
-                         str(booking["status"]), "completed")
-        amount = finalize_charges(conn, booking, actor=who, stamp=moment,
-                                  code="share", bp=None)
+        check_transition(
+            BOOKING_TRANSITIONS, "transport booking", str(booking["status"]), "completed"
+        )
+        amount = finalize_charges(conn, booking, actor=who, stamp=moment, code="share", bp=None)
         conn.execute(
             "UPDATE transport_bookings SET status = 'completed',"
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (moment, who, booking["id"]),
         )
-        audit(conn, who, "transport.completed", str(booking["ref"]),
-              {"amount_cents": amount}, moment)
+        audit(
+            conn, who, "transport.completed", str(booking["ref"]), {"amount_cents": amount}, moment
+        )
         view = booking_view(conn, fetch_ref(conn, "transport booking", ref))
     view["amount_cents"] = amount
     return view
