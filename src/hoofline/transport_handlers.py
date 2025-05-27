@@ -68,33 +68,53 @@ def _handle_vehicle(store: Store, args: argparse.Namespace) -> Result:
 def _handle_hire_box(store: Store, args: argparse.Namespace) -> Result:
     command = args.hire_box_command
     if command == "add":
-        return _result(transport.add_hire_box(
-            store, actor=args.actor, name=args.name,
-            capacity_horses=args.capacity_horses, daily_cents=args.daily_cents))
+        return _result(
+            transport.add_hire_box(
+                store,
+                actor=args.actor,
+                name=args.name,
+                capacity_horses=args.capacity_horses,
+                daily_cents=args.daily_cents,
+            )
+        )
     if command == "list":
-        return _result(transport.list_hire_boxes(
-            store, page=_page(args), sort=args.sort, status=args.status))
+        return _result(
+            transport.list_hire_boxes(store, page=_page(args), sort=args.sort, status=args.status)
+        )
     if command == "show":
         return _result(transport.get_hire_box(store, args.ref))
     if command in ("available", "maintenance", "retire"):
         status = "retired" if command == "retire" else command
-        return _result(transport.set_hire_box_status(
-            store, actor=args.actor, ref=args.ref, status=status))
+        return _result(
+            transport.set_hire_box_status(store, actor=args.actor, ref=args.ref, status=status)
+        )
     if command == "rate":
-        return _result(transport.set_hire_box_rate(
-            store, actor=args.actor, ref=args.ref, daily_cents=args.daily_cents))
+        return _result(
+            transport.set_hire_box_rate(
+                store, actor=args.actor, ref=args.ref, daily_cents=args.daily_cents
+            )
+        )
     raise ValidationError(f"unknown hire-box command: {command}")
 
 
 def _handle_book_list_show(store: Store, args: argparse.Namespace) -> Result:
     command = args.transport_command
     if command == "book":
-        return _result(transport.book_transport(
-            store, actor=args.actor, vehicle_ref=args.vehicle,
-            owner_ref=args.owner, starts_at=args.starts_at, ends_at=args.ends_at,
-            purpose=args.purpose, horse_refs=args.horse,
-            driver_username=args.driver, external_driver=args.external_driver,
-            hire_box_refs=args.hire_box))
+        return _result(
+            transport.book_transport(
+                store,
+                actor=args.actor,
+                vehicle_ref=args.vehicle,
+                owner_ref=args.owner,
+                starts_at=args.starts_at,
+                ends_at=args.ends_at,
+                purpose=args.purpose,
+                horse_refs=args.horse,
+                driver_username=args.driver,
+                external_driver=args.external_driver,
+                hire_box_refs=args.hire_box,
+            )
+        )
     if command == "list":
         return _result(transport.list_bookings(
             store, page=_page(args), sort=args.sort, status=args.status,
