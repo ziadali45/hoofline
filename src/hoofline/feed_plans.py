@@ -6,9 +6,9 @@ import sqlite3
 
 from hoofline.errors import NotFoundError, ValidationError
 from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso, where_of
+from hoofline.records import check_transition as _check_transition
 from hoofline.stock import (
     _audit,
-    _check_transition,
     _horse_id,
     _item_row_conn,
     _qty,

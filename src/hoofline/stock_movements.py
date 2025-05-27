@@ -6,6 +6,7 @@ import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, page_of, require_sort, utc_now_iso
+from hoofline.records import check_transition as _check_transition
 from hoofline.stock import (
     _ITEM_SELECT,
     _ITEM_SORTS,
@@ -13,7 +14,6 @@ from hoofline.stock import (
     MAX_QTY_X100,
     MOVEMENT_KINDS,
     _audit,
-    _check_transition,
     _horse_id,
     _item_row_conn,
     _item_view,
