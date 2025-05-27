@@ -116,9 +116,16 @@ def _handle_book_list_show(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "list":
-        return _result(transport.list_bookings(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            vehicle_ref=args.vehicle, owner_ref=args.owner))
+        return _result(
+            transport.list_bookings(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                vehicle_ref=args.vehicle,
+                owner_ref=args.owner,
+            )
+        )
     if command == "show":
         return _result(transport.get_booking(store, args.ref))
     if command == "metrics":
@@ -135,20 +142,25 @@ def _handle_book_list_show(store: Store, args: argparse.Namespace) -> Result:
 def _handle_transport_action(store: Store, args: argparse.Namespace) -> Result:
     command = args.transport_command
     if command == "confirm":
-        return _result(transport.confirm_booking(
-            store, actor=args.actor, ref=args.ref, at=args.at))
+        return _result(transport.confirm_booking(store, actor=args.actor, ref=args.ref, at=args.at))
     if command == "start":
-        return _result(transport.start_booking(
-            store, actor=args.actor, ref=args.ref, at=args.at))
+        return _result(transport.start_booking(store, actor=args.actor, ref=args.ref, at=args.at))
     if command == "complete":
-        return _result(transport.complete_booking(
-            store, actor=args.actor, ref=args.ref, at=args.at))
+        return _result(
+            transport.complete_booking(store, actor=args.actor, ref=args.ref, at=args.at)
+        )
     if command == "cancel":
-        return _result(transport.cancel_booking(
-            store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason))
+        return _result(
+            transport.cancel_booking(
+                store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason
+            )
+        )
     if command == "no-show":
-        return _result(transport.no_show_booking(
-            store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason))
+        return _result(
+            transport.no_show_booking(
+                store, actor=args.actor, ref=args.ref, at=args.at, reason=args.reason
+            )
+        )
     if command == "note":
         return _result(transport.note_booking(
             store, actor=args.actor, ref=args.ref, reason=args.reason))
