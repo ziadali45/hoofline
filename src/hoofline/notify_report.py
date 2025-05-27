@@ -51,3 +51,25 @@ def notification_metrics(store: Store) -> dict[str, object]:
             " OR (status = 'sent' AND sent_at IS NULL)"
             " OR rule_code NOT IN (SELECT code FROM notification_rules)"),
     }
+
+
+def notification_tables_present(store: Store) -> bool:
+    row = store.query_one(
+        "SELECT COUNT(*) AS n FROM sqlite_master"
+        " WHERE type = 'table' AND name = 'notifications'")
+    return bool(row and int(str(row["n"])))
+
+
+def notification_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not notification_tables_present(store):
+        return {"status": "error", "detail": "notification tables not migrated; run init"}
+    metrics = notification_metrics(store)
+    broken = int(str(metrics["broken_invariants"]))
+    if broken:
+        return {"status": "error",
+                "detail": f"{broken} notification invariant violations"}
+    dead = int(str(metrics["dead"]))
+    detail = (f"{metrics['rules_enabled']} rules enabled, {metrics['queued']} queued,"
+              f" {metrics['notifications_total']} notifications, {dead} dead")
+    return {"status": "warn" if dead else "ok", "detail": detail}
