@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from hoofline.errors import ValidationError
 from hoofline.lesson_common import fetch_ref, total
+from hoofline.lesson_common import scalar_sum as _sum
 from hoofline.stock import round_half_up_div
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
@@ -50,11 +51,6 @@ def instructor_pay(
         "pay_cents": sum(int(str(lesson["pay_cents"])) for lesson in lessons),
         "lessons": lessons,
     }
-
-
-def _sum(store: Store, sql: str) -> int:
-    row = store.query_one(sql)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
 def lesson_metrics(store: Store) -> dict[str, object]:
