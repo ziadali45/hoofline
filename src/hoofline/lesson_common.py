@@ -17,7 +17,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, fetch_by_ref, require_sort, utc_now_iso
+from hoofline.records import Page, check_transition, fetch_by_ref, require_sort, utc_now_iso
 from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
 from hoofline.store import Store, domain_audit
@@ -26,6 +26,7 @@ from hoofline.validation import (
     require_text,
 )
 
+__all__ = ["check_transition", "meta"]
 INSTRUCTOR_STATUSES = ("active", "inactive")
 LESSON_STATUSES = ("booked", "completed", "cancelled", "no_show")
 CREDIT_STATES = ("none", "reserved", "consumed", "refunded", "forfeited")
