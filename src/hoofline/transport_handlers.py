@@ -162,27 +162,39 @@ def _handle_transport_action(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "note":
-        return _result(transport.note_booking(
-            store, actor=args.actor, ref=args.ref, reason=args.reason))
+        return _result(
+            transport.note_booking(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
     if command == "add-horse":
-        return _result(transport.add_booking_horse(
-            store, actor=args.actor, ref=args.ref, horse_ref=args.horse))
+        return _result(
+            transport.add_booking_horse(store, actor=args.actor, ref=args.ref, horse_ref=args.horse)
+        )
     if command == "add-box":
-        return _result(transport.add_booking_box(
-            store, actor=args.actor, ref=args.ref, hire_box_ref=args.hire_box))
+        return _result(
+            transport.add_booking_box(
+                store, actor=args.actor, ref=args.ref, hire_box_ref=args.hire_box
+            )
+        )
     if command == "add-leg":
-        return _result(transport.add_leg(
-            store, actor=args.actor, ref=args.ref, from_place=args.from_place,
-            to_place=args.to_place, distance_km_x10=args.distance_km_x10,
-            depart_at=args.depart_at, arrive_at=args.arrive_at))
+        return _result(
+            transport.add_leg(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                from_place=args.from_place,
+                to_place=args.to_place,
+                distance_km_x10=args.distance_km_x10,
+                depart_at=args.depart_at,
+                arrive_at=args.arrive_at,
+            )
+        )
     return _handle_book_list_show(store, args)
 
 
 def handle_transport_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``vehicle``/``hire-box``/``transport`` invocation."""
     config = load_config(db_override=args.db)
-    configure(log_level=config.log_level, sentry_dsn=config.sentry_dsn,
-              command=args.command)
+    configure(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command)
     store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
     try:
         migrate(store)
