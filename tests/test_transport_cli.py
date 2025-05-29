@@ -14,12 +14,42 @@ from hoofline.cli import main
 def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
     db = str(tmp_path / "yard.db")
     run_cli(capsys, db, "init", "--actor", "jo")
-    owner = run_cli(capsys, db, "owner", "add", "--actor", "jo", "--kind", "person",
-                    "--display-name", "Ana Ruiz", "--status", "active")
-    horse = run_cli(capsys, db, "horse", "add", "--actor", "jo", "--name", "Amber",
-                    "--breed", "Arabian", "--sex", "mare",
-                    "--birth-date", "2020-05-01", "--colour", "bay",
-                    "--height-cm", "152", "--status", "resident")
+    owner = run_cli(
+        capsys,
+        db,
+        "owner",
+        "add",
+        "--actor",
+        "jo",
+        "--kind",
+        "person",
+        "--display-name",
+        "Ana Ruiz",
+        "--status",
+        "active",
+    )
+    horse = run_cli(
+        capsys,
+        db,
+        "horse",
+        "add",
+        "--actor",
+        "jo",
+        "--name",
+        "Amber",
+        "--breed",
+        "Arabian",
+        "--sex",
+        "mare",
+        "--birth-date",
+        "2020-05-01",
+        "--colour",
+        "bay",
+        "--height-cm",
+        "152",
+        "--status",
+        "resident",
+    )
     vehicle = run_cli(capsys, db, "vehicle", "add", "--actor", "jo",
                       "--name", "Big Lorry", "--kind", "lorry",
                       "--capacity-horses", "4", "--plate", "AB123",
