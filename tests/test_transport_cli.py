@@ -50,15 +50,46 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, di
         "--status",
         "resident",
     )
-    vehicle = run_cli(capsys, db, "vehicle", "add", "--actor", "jo",
-                      "--name", "Big Lorry", "--kind", "lorry",
-                      "--capacity-horses", "4", "--plate", "AB123",
-                      "--base-cents", "5000", "--per-km-cents", "80")
-    box = run_cli(capsys, db, "hire-box", "add", "--actor", "jo",
-                  "--name", "Travelling Box 1", "--capacity-horses", "2",
-                  "--daily-cents", "1500")
-    refs = {"owner": owner["ref"], "horse": horse["ref"],
-            "vehicle": vehicle["ref"], "box": box["ref"]}
+    vehicle = run_cli(
+        capsys,
+        db,
+        "vehicle",
+        "add",
+        "--actor",
+        "jo",
+        "--name",
+        "Big Lorry",
+        "--kind",
+        "lorry",
+        "--capacity-horses",
+        "4",
+        "--plate",
+        "AB123",
+        "--base-cents",
+        "5000",
+        "--per-km-cents",
+        "80",
+    )
+    box = run_cli(
+        capsys,
+        db,
+        "hire-box",
+        "add",
+        "--actor",
+        "jo",
+        "--name",
+        "Travelling Box 1",
+        "--capacity-horses",
+        "2",
+        "--daily-cents",
+        "1500",
+    )
+    refs = {
+        "owner": owner["ref"],
+        "horse": horse["ref"],
+        "vehicle": vehicle["ref"],
+        "box": box["ref"],
+    }
     return db, refs
 
 
