@@ -95,11 +95,28 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, di
 
 def _book(capsys: pytest.CaptureFixture[str], db: str, refs: dict) -> dict:
     return run_cli(
-        capsys, db, "transport", "book", "--actor", "jo",
-        "--vehicle", refs["vehicle"], "--owner", refs["owner"],
-        "--starts-at", "2027-02-01T08:00:00Z", "--ends-at", "2027-02-01T18:00:00Z",
-        "--purpose", "show", "--horse", refs["horse"],
-        "--external-driver", "Rita Fox", "--hire-box", refs["box"],
+        capsys,
+        db,
+        "transport",
+        "book",
+        "--actor",
+        "jo",
+        "--vehicle",
+        refs["vehicle"],
+        "--owner",
+        refs["owner"],
+        "--starts-at",
+        "2027-02-01T08:00:00Z",
+        "--ends-at",
+        "2027-02-01T18:00:00Z",
+        "--purpose",
+        "show",
+        "--horse",
+        refs["horse"],
+        "--external-driver",
+        "Rita Fox",
+        "--hire-box",
+        refs["box"],
     )
 
 
@@ -111,8 +128,9 @@ def test_cli_vehicle_and_box(capsys: pytest.CaptureFixture[str], tmp_path: Path)
     assert listing["total"] == 1
     boxes = run_cli(capsys, db, "hire-box", "list", "--status", "available")
     assert boxes["total"] == 1
-    rated = run_cli(capsys, db, "hire-box", "rate", refs["box"],
-                    "--actor", "jo", "--daily-cents", "2000")
+    rated = run_cli(
+        capsys, db, "hire-box", "rate", refs["box"], "--actor", "jo", "--daily-cents", "2000"
+    )
     assert rated["daily_cents"] == 2000
 
 
