@@ -239,8 +239,29 @@ def test_cli_errors_exit_codes(capsys: pytest.CaptureFixture[str], tmp_path: Pat
     # Not found and validation exit codes.
     assert main(["--db", db, "vehicle", "show", "VEH-NOPE00"]) == 3
     capsys.readouterr()
-    assert main(["--db", db, "transport", "book", "--actor", "jo",
-                 "--vehicle", refs["vehicle"], "--owner", refs["owner"],
-                 "--starts-at", "2027-03-01T08:00:00Z", "--ends-at", "2027-03-01T18:00:00Z",
-                 "--purpose", "show", "--horse", refs["horse"]]) == 2  # no driver
+    assert (
+        main(
+            [
+                "--db",
+                db,
+                "transport",
+                "book",
+                "--actor",
+                "jo",
+                "--vehicle",
+                refs["vehicle"],
+                "--owner",
+                refs["owner"],
+                "--starts-at",
+                "2027-03-01T08:00:00Z",
+                "--ends-at",
+                "2027-03-01T18:00:00Z",
+                "--purpose",
+                "show",
+                "--horse",
+                refs["horse"],
+            ]
+        )
+        == 2
+    )  # no driver
     capsys.readouterr()
