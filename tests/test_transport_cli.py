@@ -208,11 +208,31 @@ def test_cli_errors_exit_codes(capsys: pytest.CaptureFixture[str], tmp_path: Pat
     db, refs = _seeded(capsys, tmp_path)
     # Conflict: double-book the vehicle.
     _book(capsys, db, refs)
-    code = main(["--db", db, "--json", "transport", "book", "--actor", "jo",
-                 "--vehicle", refs["vehicle"], "--owner", refs["owner"],
-                 "--starts-at", "2027-02-01T09:00:00Z", "--ends-at", "2027-02-01T12:00:00Z",
-                 "--purpose", "vet", "--horse", refs["horse"],
-                 "--external-driver", "Rita Fox"])
+    code = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "transport",
+            "book",
+            "--actor",
+            "jo",
+            "--vehicle",
+            refs["vehicle"],
+            "--owner",
+            refs["owner"],
+            "--starts-at",
+            "2027-02-01T09:00:00Z",
+            "--ends-at",
+            "2027-02-01T12:00:00Z",
+            "--purpose",
+            "vet",
+            "--horse",
+            refs["horse"],
+            "--external-driver",
+            "Rita Fox",
+        ]
+    )
     assert code == 4
     err = json.loads(capsys.readouterr().err)
     assert err["error"] == "conflict"
