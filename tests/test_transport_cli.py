@@ -139,9 +139,25 @@ def test_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) ->
     booking = _book(capsys, db, refs)
     ref = booking["ref"]
     assert booking["status"] == "requested"
-    leg = run_cli(capsys, db, "transport", "add-leg", ref, "--actor", "jo",
-                  "--from", "Yard", "--to", "Showground", "--distance-km-x10", "125",
-                  "--depart-at", "2027-02-01T08:30:00Z", "--arrive-at", "2027-02-01T10:00:00Z")
+    leg = run_cli(
+        capsys,
+        db,
+        "transport",
+        "add-leg",
+        ref,
+        "--actor",
+        "jo",
+        "--from",
+        "Yard",
+        "--to",
+        "Showground",
+        "--distance-km-x10",
+        "125",
+        "--depart-at",
+        "2027-02-01T08:30:00Z",
+        "--arrive-at",
+        "2027-02-01T10:00:00Z",
+    )
     assert leg["total_km_x10"] == 125
     charge = run_cli(capsys, db, "transport", "charge", "show", ref)
     assert charge["total_cents"] == 5000 + 1000 + 1500
@@ -159,13 +175,23 @@ def test_cli_booking_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) ->
     assert metrics["charges_finalized_cents"] == 7500
 
 
-def test_cli_cancel_fee_and_text_mirror(capsys: pytest.CaptureFixture[str],
-                                        tmp_path: Path) -> None:
+def test_cli_cancel_fee_and_text_mirror(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db, refs = _seeded(capsys, tmp_path)
     booking = _book(capsys, db, refs)
     ref = booking["ref"]
-    cancelled = run_cli(capsys, db, "transport", "cancel", ref, "--actor", "jo",
-                        "--at", "2027-01-31T08:00:00Z", "--reason", "rain")
+    cancelled = run_cli(
+        capsys,
+        db,
+        "transport",
+        "cancel",
+        ref,
+        "--actor",
+        "jo",
+        "--at",
+        "2027-01-31T08:00:00Z",
+        "--reason",
+        "rain",
+    )
     assert cancelled["fee_bp"] == 5000
     assert cancelled["fee_cents"] == 3250  # half of 6500
     # Text output mirrors the JSON fields.
