@@ -53,3 +53,44 @@ def test_repair_and_retired_cannot_be_assigned(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="retired item cannot be assigned"):
         tack_assignments.assign_item(yard_store, actor="jo", ref=retired,
                                      horse_ref=refs["horse"], from_date="2026-02-01")
+
+
+def test_owner_tack_only_for_that_owners_horses(yard_store: Store) -> None:
+    refs = tack_setup(yard_store)
+    ref = str(make_item(yard_store, owner_ref=refs["owner"])["ref"])
+    with pytest.raises(ConflictError, match="only fits that owner's horses"):
+        tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
+                                     horse_ref=refs["other_horse"], from_date="2026-02-01")
+    ok = tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
+                                      horse_ref=refs["horse"], from_date="2026-02-01")
+    assert ok["status"] == "in_use"
+
+
+def test_unassign_without_assignment_and_bad_dates(yard_store: Store) -> None:
+    refs = tack_setup(yard_store)
+    ref = str(make_item(yard_store)["ref"])
+    with pytest.raises(ConflictError, match="no active assignment"):
+        tack_assignments.unassign_item(yard_store, actor="jo", ref=ref, to_date="2026-02-01")
+    tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
+                                 horse_ref=refs["horse"], from_date="2026-02-10")
+    with pytest.raises(ConflictError, match="to_date precedes from_date"):
+        tack_assignments.unassign_item(yard_store, actor="jo", ref=ref, to_date="2026-02-09")
+
+
+def test_history_filters_and_reassignment(yard_store: Store) -> None:
+    refs = tack_setup(yard_store)
+    ref = str(make_item(yard_store)["ref"])
+    for horse, start, end in ((refs["horse"], "2026-01-01", "2026-01-20"),
+                              (refs["other_horse"], "2026-02-01", None)):
+        tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
+                                     horse_ref=horse, from_date=start)
+        if end:
+            tack_assignments.unassign_item(yard_store, actor="jo", ref=ref, to_date=end)
+    active = tack_assignments.list_assignments(yard_store, page=Page(), active=True)
+    assert active["total"] == 1
+    assert active["items"][0]["horse_ref"] == refs["other_horse"]  # type: ignore[index]
+    by_horse = tack_assignments.list_assignments(
+        yard_store, page=Page(), horse_ref=refs["horse"])
+    assert by_horse["total"] == 1
+    by_item = tack_assignments.list_assignments(yard_store, page=Page(), item_ref=ref)
+    assert by_item["total"] == 2
