@@ -11,8 +11,16 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.lesson_common import paged, total
-from hoofline.records import Page, choice_filters, new_reference, page_of, utc_now_iso, where_of
+from hoofline.records import (
+    Page,
+    choice_filters,
+    new_reference,
+    page_of,
+    paged,
+    total,
+    utc_now_iso,
+    where_of,
+)
 from hoofline.store import Store
 from hoofline.tack_common import (
     CONDITIONS,

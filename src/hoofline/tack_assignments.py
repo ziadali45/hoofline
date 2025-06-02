@@ -10,8 +10,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.lesson_common import paged, total
-from hoofline.records import Page, page_of, utc_now_iso, where_of
+from hoofline.records import Page, page_of, paged, total, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.tack_common import audit, fetch_ref, item_view, meta
 from hoofline.tack_items import active_loan_id
