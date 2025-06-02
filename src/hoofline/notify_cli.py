@@ -104,3 +104,24 @@ def _notify_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[typ
     deliveries.add_argument("--result", choices=notifications.DELIVERY_RESULTS)
     _page_args(deliveries, "attempted_at")
     commands.add_parser("metrics", help="aggregate notification metrics")
+
+
+def _digest_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    parser = sub.add_parser("digest", help="notification digests")
+    commands = parser.add_subparsers(dest="digest_command", required=True)
+    generate = commands.add_parser("generate", help="generate a period digest")
+    _actor(generate)
+    generate.add_argument("--period", required=True,
+                          help="YYYY-MM-DD, YYYY-MM, or YYYY-Www")
+    generate.add_argument("--replace", action="store_true",
+                          help="regenerate an existing period")
+    generate.add_argument("--at", help="ISO datetime with timezone")
+    commands.add_parser("show", help="show one digest").add_argument("period")
+    listing = commands.add_parser("list", help="list digests")
+    _page_args(listing, "period_start")
+
+
+def add_notify_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``notify`` and ``digest`` parsers."""
+    _notify_parser(sub)
+    _digest_parser(sub)
