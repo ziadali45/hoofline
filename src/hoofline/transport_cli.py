@@ -12,16 +12,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import transport
-
-
-def _page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
+from hoofline.feed_cli import _actor, _page_args
 
 
 def _add_vehicle_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
