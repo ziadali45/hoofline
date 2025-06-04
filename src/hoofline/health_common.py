@@ -16,16 +16,17 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from hoofline.lesson_common import total
 from hoofline.records import (
     Page,
     check_transition,
     fetch_by_ref,
     meta_view,
     page_of,
-    require_sort,
+    total,
     utc_now_iso,
+    where_of,
 )
+from hoofline.records import paged as records_paged
 from hoofline.store import Store
 from hoofline.store import audit_entry as audit
 from hoofline.validation import (
@@ -109,18 +110,13 @@ def paged(
     ``conditions`` are fixed SQL fragments with bound parameters
     (e.g. ``("severity >= ?", (3,))``), never caller text.
     """
-    field, descending = require_sort(sort, tuple(columns))
     parts = [f"{column} = ?" for column, _ in filters]
     params: tuple[object, ...] = tuple(value for _, value in filters)
     for fragment, values in conditions or []:
         parts.append(fragment)
         params += values
-    clause = f" WHERE {' AND '.join(parts)}" if parts else ""
-    direction = "DESC" if descending else "ASC"
-    rows = store.query(
-        f"SELECT * FROM {table}{clause} ORDER BY {columns[field]} {direction},"
-        " id DESC LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset),
-    )
-    items = [view(row) for row in rows]
-    return page_of(items, total(store, table + clause, params), page)
+    clause = where_of(parts)
+    rows = records_paged(store, select="SELECT *", from_where=table + clause,
+                         params=params, order="id DESC", page=page, sort=sort,
+                         sorts=columns)
+    return page_of([view(row) for row in rows], total(store, table + clause, params), page)
