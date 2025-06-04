@@ -49,3 +49,42 @@ def _handle_schedule(store: Store, args: argparse.Namespace) -> Result:
         return _result(notifications.set_schedule_enabled(
             store, actor=args.actor, code=args.code, enabled=command == "enable"))
     raise ValidationError(f"unknown schedule command: {command}")
+
+
+def _handle_notify(store: Store, args: argparse.Namespace) -> Result:
+    command = args.notify_command
+    if command == "rule":
+        return _handle_rule(store, args)
+    if command == "schedule":
+        return _handle_schedule(store, args)
+    if command == "queue":
+        return _result(notifications.queue_notification(
+            store, actor=args.actor, rule=args.rule, entity_type=args.entity_type,
+            entity_id=args.entity_id, recipient=args.recipient, subject=args.subject,
+            body=args.body, due_at=args.due_at, dedupe=args.dedupe_key, at=args.at))
+    if command == "sweep":
+        return _result(notifications.sweep(
+            store, actor=args.actor, today=args.today, schedule=args.schedule,
+            at=args.at))
+    if command == "list":
+        return _result(notifications.list_notifications(
+            store, page=_page(args), sort=args.sort, status=args.status,
+            channel=args.channel, event=args.event, rule=args.rule,
+            entity_type=args.entity_type))
+    if command == "show":
+        return _result(notifications.get_notification(store, args.ref))
+    if command == "send-pending":
+        return _result(notifications.send_pending(
+            store, actor=args.actor, at=args.at, limit=args.limit))
+    if command == "suppress":
+        return _result(notifications.suppress_notification(
+            store, actor=args.actor, ref=args.ref, reason=args.reason))
+    if command == "retry":
+        return _result(notifications.retry_notification(
+            store, actor=args.actor, ref=args.ref))
+    if command == "deliveries":
+        return _result(notifications.list_deliveries(
+            store, page=_page(args), sort=args.sort, ref=args.ref, result=args.result))
+    if command == "metrics":
+        return _result(notifications.notification_metrics(store))
+    raise ValidationError(f"unknown notify command: {command}")
