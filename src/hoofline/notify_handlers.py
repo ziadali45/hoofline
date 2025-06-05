@@ -5,11 +5,8 @@ from __future__ import annotations
 import argparse
 
 from hoofline import notifications
-from hoofline.config import from_env as load_config
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _page, _result
-from hoofline.observability import configure_runtime as configure
-from hoofline.schema import apply_migrations as migrate
+from hoofline.feed_cli import _open_store, _page, _result
 from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
@@ -88,3 +85,28 @@ def _handle_notify(store: Store, args: argparse.Namespace) -> Result:
     if command == "metrics":
         return _result(notifications.notification_metrics(store))
     raise ValidationError(f"unknown notify command: {command}")
+
+
+def _handle_digest(store: Store, args: argparse.Namespace) -> Result:
+    command = args.digest_command
+    if command == "generate":
+        return _result(notifications.generate_digest(
+            store, actor=args.actor, period=args.period, replace=args.replace,
+            at=args.at))
+    if command == "show":
+        return _result(notifications.get_digest(store, args.period))
+    if command == "list":
+        return _result(notifications.list_digests(
+            store, page=_page(args), sort=args.sort))
+    raise ValidationError(f"unknown digest command: {command}")
+
+
+def handle_notify_command(args: argparse.Namespace) -> Result:
+    """Dispatch a ``notify``/``digest`` invocation."""
+    store = _open_store(args)
+    try:
+        if args.command == "digest":
+            return _handle_digest(store, args)
+        return _handle_notify(store, args)
+    finally:
+        store.close()
