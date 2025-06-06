@@ -14,19 +14,26 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import check_transition, fetch_by_ref, paged, total, utc_now_iso
+from hoofline.records import (
+    check_transition,
+    fetch_by_ref,
+    format_stamp,
+    paged,
+    parse_stamp,
+    stamp,
+    total,
+)
 from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
 from hoofline.store import domain_audit
 from hoofline.validation import (
-    parse_iso_datetime,
     require_text,
 )
 
-__all__ = ["check_transition", "meta", "paged", "total"]
+__all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 INSTRUCTOR_STATUSES = ("active", "inactive")
 LESSON_STATUSES = ("booked", "completed", "cancelled", "no_show")
 CREDIT_STATES = ("none", "reserved", "consumed", "refunded", "forfeited")
@@ -51,18 +58,6 @@ _CODE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,30}$")
 
 
 audit = domain_audit("lesson")
-
-
-def stamp(at: str | None) -> str:
-    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
-
-
-def parse_stamp(value: str, field: str) -> datetime:
-    return datetime.fromisoformat(parse_iso_datetime(value, field).replace("Z", "+00:00"))
-
-
-def format_stamp(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def ends_at(starts_at: str, duration_min: int) -> str:

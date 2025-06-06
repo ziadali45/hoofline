@@ -17,11 +17,11 @@ from hoofline.records import (
     new_reference,
     page_of,
     require_sort,
+    stamp,
     utc_now_iso,
     where_of,
 )
 from hoofline.store import Store, audit_entry
-from hoofline.validation import parse_iso_datetime as _parse_stamp
 from hoofline.validation import (
     require_actor,
     require_int,
@@ -54,8 +54,7 @@ def _horse_id(value: int) -> int:
     return require_int(value, "horse_id", minimum=1)
 
 
-def _stamp(at: str | None) -> str:
-    return _parse_stamp(at, "at") if at is not None else utc_now_iso()
+_stamp = stamp
 
 
 def _on_hand_conn(conn: sqlite3.Connection, item_id: int) -> int:

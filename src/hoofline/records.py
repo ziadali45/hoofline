@@ -11,7 +11,13 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.validation import require_actor, require_choice, require_int, require_text
+from hoofline.validation import (
+    parse_iso_datetime,
+    require_actor,
+    require_choice,
+    require_int,
+    require_text,
+)
 
 if TYPE_CHECKING:
     from hoofline.store import Store
@@ -23,6 +29,21 @@ MAX_PAGE_SIZE = 500
 def utc_now_iso() -> str:
     """Current UTC time as ISO text with a ``Z`` suffix."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def stamp(at: str | None) -> str:
+    """Explicit ISO timestamp normalized to UTC, else now (UTC ``Z``)."""
+    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
+
+
+def parse_stamp(value: str, field: str) -> datetime:
+    """Parse a stored UTC ISO timestamp into an aware datetime."""
+    return datetime.fromisoformat(parse_iso_datetime(value, field).replace("Z", "+00:00"))
+
+
+def format_stamp(moment: datetime) -> str:
+    """Format an aware datetime as UTC ISO text with ``Z``."""
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def new_reference(prefix: str) -> str:
