@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import competition
-from hoofline.lessons_cli import _actor, _page_args
+from hoofline.feed_cli import _actor, _page_args
 
 
 def _competition_dates(parser: argparse.ArgumentParser) -> None:

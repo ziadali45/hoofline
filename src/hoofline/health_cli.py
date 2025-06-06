@@ -15,7 +15,8 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from hoofline import health_records as health
-from hoofline.feed_cli import _render
+from hoofline.feed_cli import _actor, _render
+from hoofline.feed_cli import _page_args as _page
 from hoofline.records import Page
 
 Result = tuple[dict[str, object], str, int]
@@ -37,16 +38,6 @@ def today_of(args: argparse.Namespace) -> str:
     if args.today is not None:
         return str(args.today)
     return datetime.now(timezone.utc).date().isoformat()
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
-
-
-def _page(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
 
 
 def _due_args(parser: argparse.ArgumentParser) -> None:
