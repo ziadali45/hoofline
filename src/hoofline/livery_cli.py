@@ -14,16 +14,8 @@ import argparse
 from hoofline import livery
 from hoofline.contract_changes import FIELDS
 from hoofline.contract_documents import KINDS as DOCUMENT_KINDS
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
-
-
-def _page(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
+from hoofline.feed_cli import _actor
+from hoofline.feed_cli import _page_args as _page
 
 
 def _ref(parser: argparse.ArgumentParser) -> None:
