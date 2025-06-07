@@ -6,7 +6,10 @@ import argparse
 
 from hoofline import health_records as health
 from hoofline.errors import ValidationError
-from hoofline.health_cli import Result, page_of_args, result_of, today_of
+from hoofline.feed_cli import Result
+from hoofline.feed_cli import _page as page_of_args
+from hoofline.feed_cli import _result as result_of
+from hoofline.health_cli import today_of
 from hoofline.store import Store
 
 

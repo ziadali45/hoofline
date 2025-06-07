@@ -8,22 +8,12 @@ from datetime import datetime, timezone
 from hoofline import competition
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _render as render_text
+from hoofline.feed_cli import Result, _page, _result
 from hoofline.observability import configure_runtime
-from hoofline.records import Page
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
-Result = tuple[dict[str, object], str, int]
 _TARGETS = {"open": "open", "close": "closed", "start": "running", "finish": "finished"}
-
-
-def _result(payload: dict[str, object]) -> Result:
-    return payload, render_text(payload), 0
-
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def _today(args: argparse.Namespace) -> str:

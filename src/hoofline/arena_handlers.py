@@ -7,8 +7,7 @@ import argparse
 from hoofline import arena
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import Result, _result
-from hoofline.feed_cli import _page_from_args as _page
+from hoofline.feed_cli import Result, _page, _result
 from hoofline.observability import configure_runtime
 from hoofline.schema import apply_migrations
 from hoofline.store import Store

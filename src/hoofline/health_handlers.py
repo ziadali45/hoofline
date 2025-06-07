@@ -13,9 +13,7 @@ import argparse
 from hoofline import health_records as health
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.health_cli import Result
-from hoofline.health_cli import page_of_args as _page
-from hoofline.health_cli import result_of as _result
+from hoofline.feed_cli import Result, _page, _result
 from hoofline.health_cli import today_of as _today
 from hoofline.observability import bind_context, configure_logging
 from hoofline.programme_handlers import handle_programme

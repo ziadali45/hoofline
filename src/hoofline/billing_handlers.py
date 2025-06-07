@@ -31,16 +31,12 @@ from hoofline.billing_report_handlers import (
     _setting_show,
 )
 from hoofline.errors import HooflineError, ValidationError
-from hoofline.records import Page
+from hoofline.feed_cli import _page
 from hoofline.store import Store
 from hoofline.yard_cli import render_payload
 
 Result = tuple[dict[str, object], str, int]
 Handler = Callable[[Store, argparse.Namespace], dict[str, object]]
-
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def parse_line_spec(spec: str) -> billing.LineInput:
