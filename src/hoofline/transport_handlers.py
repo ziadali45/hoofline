@@ -7,21 +7,10 @@ import argparse
 from hoofline import transport
 from hoofline.config import from_env as load_config
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _render as render_payload
+from hoofline.feed_cli import Result, _page, _result
 from hoofline.observability import configure_runtime as configure
-from hoofline.records import Page as PageRequest
 from hoofline.schema import apply_migrations as migrate
 from hoofline.store import Store
-
-Result = tuple[dict[str, object], str, int]
-
-
-def _result(payload: dict[str, object]) -> Result:
-    return payload, render_payload(payload), 0
-
-
-def _page(args: argparse.Namespace) -> PageRequest:
-    return PageRequest(limit=args.limit, offset=args.offset)
 
 
 def _handle_vehicle(store: Store, args: argparse.Namespace) -> Result:

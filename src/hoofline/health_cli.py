@@ -15,22 +15,11 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from hoofline import health_records as health
-from hoofline.feed_cli import _actor, _render
+from hoofline.feed_cli import _actor
 from hoofline.feed_cli import _page_args as _page
-from hoofline.records import Page
 
-Result = tuple[dict[str, object], str, int]
 if TYPE_CHECKING:
     SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
-
-
-def result_of(payload: dict[str, object]) -> Result:
-    """JSON payload plus its exact text mirror."""
-    return payload, _render(payload), 0
-
-
-def page_of_args(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def today_of(args: argparse.Namespace) -> str:

@@ -55,10 +55,6 @@ def _result(payload: dict[str, object]) -> Result:
     return payload, _render(payload), 0
 
 
-def _page_from_args(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
-
-
 def _add_stock_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     stock = sub.add_parser("stock", help="feed, hay, and bedding stock")
     commands = stock.add_subparsers(dest="stock_command", required=True)
