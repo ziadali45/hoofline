@@ -15,7 +15,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
+from hoofline.lesson_common import check_transition, format_stamp, meta, parse_stamp, stamp
 from hoofline.stock import round_half_up_div
 from hoofline.store import append_audit
 from hoofline.validation import require_int, require_text
@@ -114,8 +114,9 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
     return dict(row)
 
 
-def meta(row: dict[str, object]) -> dict[str, object]:
-    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+def meta_tuple(stamp: str, who: str) -> tuple[str, str, str, str]:
+    """``created_at/by, updated_at/by`` values for one insert."""
+    return stamp, who, stamp, who
 
 
 def vehicle_view(row: dict[str, object]) -> dict[str, object]:

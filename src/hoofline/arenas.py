@@ -22,18 +22,16 @@ from hoofline.arena_common import (
     fetch_ref,
     paged,
     rate_view,
-    total,
-)
-from hoofline.errors import ConflictError, ValidationError
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
-from hoofline.store import Store
-from hoofline.validation import (
     require_actor,
     require_choice,
     require_int,
     require_money_cents,
     require_text,
+    total,
 )
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.store import Store
 
 
 def add_arena(
