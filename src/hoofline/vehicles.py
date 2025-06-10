@@ -21,6 +21,7 @@ from hoofline.transport_common import (
     audit,
     check_transition,
     fetch_ref,
+    meta_tuple,
     vehicle_view,
 )
 from hoofline.validation import (
@@ -78,10 +79,7 @@ def add_vehicle(
                 clean_plate,
                 base,
                 per_km,
-                stamp,
-                who,
-                stamp,
-                who,
+                *meta_tuple(stamp, who),
             ),
         )
         audit(

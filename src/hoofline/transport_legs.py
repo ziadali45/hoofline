@@ -14,7 +14,7 @@ from hoofline import validation as v
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import utc_now_iso
 from hoofline.store import Store
-from hoofline.transport_common import MAX_DISTANCE_KM_X10, audit, fetch_ref, parse_stamp
+from hoofline.transport_common import MAX_DISTANCE_KM_X10, audit, fetch_ref, meta_tuple, parse_stamp
 
 
 def leg_view(row: dict[str, object]) -> dict[str, object]:
@@ -91,10 +91,7 @@ def add_leg(
                 distance,
                 depart,
                 arrive,
-                stamp,
-                who,
-                stamp,
-                who,
+                *meta_tuple(stamp, who),
             ),
         )
         audit(

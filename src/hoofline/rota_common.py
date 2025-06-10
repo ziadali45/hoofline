@@ -20,6 +20,7 @@ from datetime import date, datetime, time, timedelta
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import audit as _lesson_audit
 from hoofline.lesson_common import check_transition as check_transition
+from hoofline.lesson_common import meta as meta
 from hoofline.lesson_common import paged as paged
 from hoofline.lesson_common import total as total
 from hoofline.lesson_common import type_code as type_code
@@ -93,10 +94,6 @@ def active_staff(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if staff["status"] != "active":
         raise ConflictError("staff member is not active", detail=str(staff["ref"]))
     return staff
-
-
-def meta(row: dict[str, object]) -> dict[str, object]:
-    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
 
 
 def staff_view(row: dict[str, object]) -> dict[str, object]:
