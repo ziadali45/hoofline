@@ -99,3 +99,44 @@ def seed_lesson(store: Store, owner_id: int, *, starts_at: str = "2027-01-06T09:
     _insert(store, "INSERT INTO lesson_riders (lesson_id, owner_id, rider_name, created_at,"
             " created_by, updated_at, updated_by) VALUES (1, ?, 'Sam', ?, 'seed', ?, 'seed')",
             (owner_id, STAMP, STAMP))
+
+
+def seed_passport(store: Store, horse_id: int, *, expires_on: str = "2027-01-20") -> None:
+    _insert(store, "INSERT INTO passports (horse_id, number, issuer, issued_on, expires_on,"
+            " microchip, created_at, created_by, updated_at, updated_by) VALUES"
+            " (?, 'P123', 'FEI', '2020-01-01', ?, '123456789012345', ?, 'seed', ?, 'seed')",
+            (horse_id, expires_on, STAMP, STAMP))
+
+
+def seed_stock(store: Store, *, on_hand_x100: int = 500, reorder_x100: int = 1000,
+               status: str = "active") -> None:
+    _insert(store, "INSERT INTO stock_items (ref, name, kind, unit, reorder_level_x100,"
+            " avg_cost_cents, status, created_at, created_by, updated_at, updated_by)"
+            " VALUES ('STK-SEED01', 'Oats', 'feed', 'kg', ?, 200, ?, ?, 'seed', ?, 'seed')",
+            (reorder_x100, status, STAMP, STAMP))
+    if on_hand_x100:
+        _insert(store, "INSERT INTO stock_movements (item_id, kind, qty_x100,"
+                " unit_cost_cents, at, actor) VALUES (1, 'receipt', ?, 200, ?, 'seed')",
+                (on_hand_x100, STAMP))
+
+
+def seed_contract(store: Store, horse_id: int, owner_id: int, *,
+                  termination_on: str = "2027-01-07", status: str = "notice") -> None:
+    _insert(store, "INSERT INTO contracts (ref, horse_id, owner_id, package, monthly_cents,"
+            " starts_on, notice_days, status, notice_given_on, termination_on, created_at,"
+            " created_by, updated_at, updated_by) VALUES ('CON-SEED01', ?, ?, 'full',"
+            " 90000, '2026-01-01', 30, ?, '2026-12-08', ?, ?, 'seed', ?, 'seed')",
+            (horse_id, owner_id, status, termination_on, STAMP, STAMP))
+
+
+def seed_tack(store: Store) -> None:
+    """Fake group-13 tables with the design's names, for tack events."""
+    with store.transaction() as conn:
+        conn.execute("CREATE TABLE tack_maintenance (id INTEGER PRIMARY KEY,"
+                     " item_id INTEGER, kind TEXT, next_due_on TEXT)")
+        conn.execute("CREATE TABLE tack_loans (id INTEGER PRIMARY KEY, item_id INTEGER,"
+                     " borrower TEXT, due_on TEXT, returned_at TEXT)")
+        conn.execute("INSERT INTO tack_maintenance (item_id, kind, next_due_on)"
+                     " VALUES (7, 'fit_check', '2027-01-06')")
+        conn.execute("INSERT INTO tack_loans (item_id, borrower, due_on, returned_at)"
+                     " VALUES (9, 'Ana Ruiz', '2027-01-02', NULL)")
