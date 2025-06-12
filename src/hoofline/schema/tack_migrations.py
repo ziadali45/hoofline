@@ -39,4 +39,36 @@ TACK_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_tack_items_condition ON tack_items (condition, kind)",
         ),
     ),
+    Migration(
+        71,
+        "tack_assignments",
+        _table(
+            "tack_assignments",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES tack_items (id), "
+            "horse_id INTEGER NOT NULL REFERENCES horses (id), "
+            "from_date TEXT NOT NULL, to_date TEXT, " + _META + ", "
+            "CHECK (to_date IS NULL OR to_date >= from_date)",
+            "CREATE UNIQUE INDEX idx_tack_assign_active ON tack_assignments (item_id) "
+            "WHERE to_date IS NULL",
+            "CREATE INDEX idx_tack_assign_horse ON tack_assignments (horse_id, from_date)",
+            "CREATE INDEX idx_tack_assign_item ON tack_assignments (item_id, from_date)",
+        ),
+    ),
+    Migration(
+        72,
+        "tack_maintenance",
+        _table(
+            "tack_maintenance",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES tack_items (id), "
+            "at TEXT NOT NULL, "
+            "kind TEXT NOT NULL CHECK (kind IN ('clean', 'repair', 'fit_check')), "
+            "cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0), "
+            "next_due_on TEXT, note TEXT, " + _META + ", "
+            "CHECK ((kind = 'fit_check') = (next_due_on IS NOT NULL))",
+            "CREATE INDEX idx_tack_maint_item ON tack_maintenance (item_id, at)",
+            "CREATE INDEX idx_tack_maint_due ON tack_maintenance (next_due_on, kind)",
+        ),
+    ),
 )
