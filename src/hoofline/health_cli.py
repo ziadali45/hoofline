@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
 result_of = result
 page_of_args = page_of
+__all__ = ["Result", "add_health_commands", "add_health_subcommands",
+           "page_of_args", "result_of", "today_of"]
 
 
 def today_of(args: argparse.Namespace) -> str:

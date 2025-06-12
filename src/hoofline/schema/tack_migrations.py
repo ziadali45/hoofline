@@ -71,4 +71,34 @@ TACK_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_tack_maint_due ON tack_maintenance (next_due_on, kind)",
         ),
     ),
+    Migration(
+        73,
+        "tack_checks",
+        _table(
+            "tack_checks",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES tack_items (id), "
+            "at TEXT NOT NULL, actor TEXT NOT NULL, "
+            "result TEXT NOT NULL CHECK (result IN ('pass', 'fail')), "
+            "notes TEXT, " + _META,
+            "CREATE INDEX idx_tack_checks_item ON tack_checks (item_id, at)",
+            "CREATE INDEX idx_tack_checks_result ON tack_checks (result, at)",
+        ),
+    ),
+    Migration(
+        74,
+        "tack_loans",
+        _table(
+            "tack_loans",
+            "id INTEGER PRIMARY KEY, "
+            "item_id INTEGER NOT NULL REFERENCES tack_items (id), "
+            "borrower TEXT NOT NULL, out_at TEXT NOT NULL, "
+            "due_on TEXT NOT NULL, returned_at TEXT, " + _META + ", "
+            "CHECK (returned_at IS NULL OR returned_at >= out_at)",
+            "CREATE UNIQUE INDEX idx_tack_loans_active ON tack_loans (item_id) "
+            "WHERE returned_at IS NULL",
+            "CREATE INDEX idx_tack_loans_due ON tack_loans (due_on, returned_at)",
+            "CREATE INDEX idx_tack_loans_borrower ON tack_loans (borrower, out_at)",
+        ),
+    ),
 )
