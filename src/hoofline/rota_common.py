@@ -23,6 +23,8 @@ from hoofline.lesson_common import check_transition as check_transition
 from hoofline.lesson_common import paged as paged
 from hoofline.lesson_common import total as total
 from hoofline.lesson_common import type_code as type_code
+from hoofline.records import fetch_by_ref
+from hoofline.records import meta_view as meta
 from hoofline.validation import parse_iso_date, parse_iso_datetime, require_text
 
 STAFF_ROLES = ("groom", "instructor", "manager", "yard_hand")
@@ -73,11 +75,7 @@ _TABLES = {"staff": "staff", "assignment": "rota_assignments", "leave": "leave_r
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def fetch_shift(conn: sqlite3.Connection, code: str) -> dict[str, object]:
@@ -93,10 +91,6 @@ def active_staff(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if staff["status"] != "active":
         raise ConflictError("staff member is not active", detail=str(staff["ref"]))
     return staff
-
-
-def meta(row: dict[str, object]) -> dict[str, object]:
-    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
 
 
 def staff_view(row: dict[str, object]) -> dict[str, object]:
