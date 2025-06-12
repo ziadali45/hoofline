@@ -37,16 +37,13 @@ from hoofline.owners import (
     transition_owner,
     update_owner,
 )
+from hoofline.cli_common import Result
+from hoofline.cli_common import actor_arg as _actor
 from hoofline.records import Page
 from hoofline.store import Store
 
-Result = tuple[dict[str, object], str, int]
 if TYPE_CHECKING:
     SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is making this change")
 
 
 def _ref(parser: argparse.ArgumentParser) -> None:
