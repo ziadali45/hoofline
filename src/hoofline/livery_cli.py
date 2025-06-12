@@ -12,18 +12,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline import livery
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
 from hoofline.contract_changes import FIELDS
 from hoofline.contract_documents import KINDS as DOCUMENT_KINDS
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
-
-
-def _page(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
 
 
 def _ref(parser: argparse.ArgumentParser) -> None:
