@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from hoofline.records import counts_by_status as _by_status
 from hoofline.records import scalar_int as _count
+from hoofline.records import tables_present
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
 from hoofline.yard_common import yard_today
@@ -30,9 +31,7 @@ YARD_TABLES = (
 
 def yard_tables_present(store: Store) -> bool:
     """True when every yard table exists (migrations 20-24 applied)."""
-    rows = store.query("SELECT name FROM sqlite_master WHERE type = 'table'")
-    present = {str(row["name"]) for row in rows}
-    return all(table in present for table in YARD_TABLES)
+    return tables_present(store, YARD_TABLES)
 
 
 def occupancy(store: Store, *, on_date: str | None = None) -> dict[str, object]:
