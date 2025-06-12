@@ -6,50 +6,16 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.conftest import run_cli
 
+from conftest import cli_horse, cli_owner, run_cli
 from hoofline.cli import main
 
 
 def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
     db = str(tmp_path / "yard.db")
     run_cli(capsys, db, "init", "--actor", "jo")
-    owner = run_cli(
-        capsys,
-        db,
-        "owner",
-        "add",
-        "--actor",
-        "jo",
-        "--kind",
-        "person",
-        "--display-name",
-        "Ana Ruiz",
-        "--status",
-        "active",
-    )
-    horse = run_cli(
-        capsys,
-        db,
-        "horse",
-        "add",
-        "--actor",
-        "jo",
-        "--name",
-        "Amber",
-        "--breed",
-        "Arabian",
-        "--sex",
-        "mare",
-        "--birth-date",
-        "2020-05-01",
-        "--colour",
-        "bay",
-        "--height-cm",
-        "152",
-        "--status",
-        "resident",
-    )
+    owner = cli_owner(capsys, db, "Ana Ruiz")
+    horse = cli_horse(capsys, db)
     vehicle = run_cli(
         capsys,
         db,
@@ -93,31 +59,15 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, di
     return db, refs
 
 
+def _book_argv(refs: dict, starts_at: str, ends_at: str, purpose: str) -> list[str]:
+    argv = ["transport", "book", "--actor", "jo", "--vehicle", refs["vehicle"]]
+    argv += ["--owner", refs["owner"], "--starts-at", starts_at, "--ends-at", ends_at]
+    return [*argv, "--purpose", purpose, "--horse", refs["horse"]]
+
+
 def _book(capsys: pytest.CaptureFixture[str], db: str, refs: dict) -> dict:
-    return run_cli(
-        capsys,
-        db,
-        "transport",
-        "book",
-        "--actor",
-        "jo",
-        "--vehicle",
-        refs["vehicle"],
-        "--owner",
-        refs["owner"],
-        "--starts-at",
-        "2027-02-01T08:00:00Z",
-        "--ends-at",
-        "2027-02-01T18:00:00Z",
-        "--purpose",
-        "show",
-        "--horse",
-        refs["horse"],
-        "--external-driver",
-        "Rita Fox",
-        "--hire-box",
-        refs["box"],
-    )
+    argv = _book_argv(refs, "2027-02-01T08:00:00Z", "2027-02-01T18:00:00Z", "show")
+    return run_cli(capsys, db, *argv, "--external-driver", "Rita Fox", "--hire-box", refs["box"])
 
 
 def test_cli_vehicle_and_box(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -208,60 +158,14 @@ def test_cli_errors_exit_codes(capsys: pytest.CaptureFixture[str], tmp_path: Pat
     db, refs = _seeded(capsys, tmp_path)
     # Conflict: double-book the vehicle.
     _book(capsys, db, refs)
-    code = main(
-        [
-            "--db",
-            db,
-            "--json",
-            "transport",
-            "book",
-            "--actor",
-            "jo",
-            "--vehicle",
-            refs["vehicle"],
-            "--owner",
-            refs["owner"],
-            "--starts-at",
-            "2027-02-01T09:00:00Z",
-            "--ends-at",
-            "2027-02-01T12:00:00Z",
-            "--purpose",
-            "vet",
-            "--horse",
-            refs["horse"],
-            "--external-driver",
-            "Rita Fox",
-        ]
-    )
+    argv = _book_argv(refs, "2027-02-01T09:00:00Z", "2027-02-01T12:00:00Z", "vet")
+    code = main(["--db", db, "--json", *argv, "--external-driver", "Rita Fox"])
     assert code == 4
     err = json.loads(capsys.readouterr().err)
     assert err["error"] == "conflict"
     # Not found and validation exit codes.
     assert main(["--db", db, "vehicle", "show", "VEH-NOPE00"]) == 3
     capsys.readouterr()
-    assert (
-        main(
-            [
-                "--db",
-                db,
-                "transport",
-                "book",
-                "--actor",
-                "jo",
-                "--vehicle",
-                refs["vehicle"],
-                "--owner",
-                refs["owner"],
-                "--starts-at",
-                "2027-03-01T08:00:00Z",
-                "--ends-at",
-                "2027-03-01T18:00:00Z",
-                "--purpose",
-                "show",
-                "--horse",
-                refs["horse"],
-            ]
-        )
-        == 2
-    )  # no driver
+    argv = _book_argv(refs, "2027-03-01T08:00:00Z", "2027-03-01T18:00:00Z", "show")
+    assert main(["--db", db, *argv]) == 2  # no driver
     capsys.readouterr()
