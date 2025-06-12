@@ -16,8 +16,8 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from hoofline.errors import NotFoundError
-from hoofline.records import Page, page_of, require_sort, utc_now_iso
+from hoofline.lesson_common import total
+from hoofline.records import Page, fetch_by_ref, meta_view, page_of, require_sort, utc_now_iso
 from hoofline.stock import _check_transition
 from hoofline.store import Store, append_audit
 from hoofline.validation import (
@@ -25,9 +25,9 @@ from hoofline.validation import (
     parse_iso_datetime,
     require_actor,
     require_int,
-    require_text,
 )
 
+__all__ = ["meta_view", "total"]
 check_transition = _check_transition
 
 PRO_KINDS = ("farrier", "vet", "dentist", "physio")
@@ -103,26 +103,8 @@ def audit(
     )
 
 
-def meta_view(row: dict[str, object]) -> dict[str, object]:
-    return {
-        "created_at": str(row["created_at"]),
-        "created_by": str(row["created_by"]),
-        "updated_at": str(row["updated_at"]),
-        "updated_by": str(row["updated_by"]),
-    }
-
-
-def total(store: Store, where: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(f"SELECT COUNT(*) AS n FROM {where}", params)
-    return int(str(row["n"])) if row else 0
-
-
 def row_by_ref(conn: sqlite3.Connection, table: str, ref: str, entity: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {entity: table}, entity, ref)
 
 
 def paged(
