@@ -12,11 +12,14 @@ over 60 months. See ``docs/tack.md``.
 from __future__ import annotations
 
 import sqlite3
+from datetime import date, timedelta
 
+from hoofline.errors import ValidationError
 from hoofline.lesson_common import check_transition
 from hoofline.records import fetch_by_ref
 from hoofline.records import meta_view as meta
 from hoofline.store import append_audit
+from hoofline.validation import parse_iso_date, require_int, round_half_up_div
 
 __all__ = ["check_transition", "meta"]
 
@@ -49,3 +52,45 @@ _TABLES = {"tack item": "tack_items", "owner": "owners", "horse": "horses"}
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
     return fetch_by_ref(conn, _TABLES, entity, ref)
+
+
+def item_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
+    owner_ref = None
+    if row["owner_id"] is not None:
+        owner = conn.execute("SELECT ref FROM owners WHERE id = ?", (row["owner_id"],)).fetchone()
+        owner_ref = str(owner[0]) if owner else None
+    return {
+        "id": int(str(row["id"])), "ref": str(row["ref"]), "kind": str(row["kind"]),
+        "name": str(row["name"]), "size": row["size"], "owner_ref": owner_ref,
+        "condition": str(row["condition"]), "status": str(row["status"]),
+        "purchase_cents": int(str(row["purchase_cents"])),
+        "purchased_on": str(row["purchased_on"]), "status_note": row["status_note"],
+        **meta(row),
+    }
+
+
+def age_months(purchased_on: str, on: str) -> int:
+    """Whole calendar months from purchase to ``on`` (never negative)."""
+    start = date.fromisoformat(parse_iso_date(purchased_on, "purchased_on"))
+    end = date.fromisoformat(parse_iso_date(on, "on"))
+    if end < start:
+        raise ValidationError("on must not precede purchased_on", detail=on)
+    months = (end.year - start.year) * 12 + end.month - start.month
+    return months - (1 if end.day < start.day else 0)
+
+
+def depreciated_cents(purchase_cents: int, purchased_on: str, on: str) -> int:
+    """Straight-line over 60 months, half-up, floored at zero.
+
+    ``max(0, purchase - round_half_up(purchase * age_months / 60))``:
+    full value at purchase, half at 30 months, zero at 60 and after.
+    """
+    purchase = require_int(purchase_cents, "purchase_cents", minimum=0)
+    age = age_months(purchased_on, on)
+    return max(0, purchase - round_half_up_div(purchase * age, DEPRECIATION_MONTHS))
+
+
+def fit_due_on(last_fit_on: str) -> str:
+    """Next saddle fit check: 180 days after the last one."""
+    day = date.fromisoformat(parse_iso_date(last_fit_on, "last_fit_on"))
+    return (day + timedelta(days=FIT_CHECK_DAYS)).isoformat()
