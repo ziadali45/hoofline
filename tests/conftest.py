@@ -197,6 +197,19 @@ def run_cli(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
     return json.loads(capsys.readouterr().out)
 
 
+def cli_owner(capsys: pytest.CaptureFixture[str], db: str, name: str) -> dict:
+    """Create one active person owner through the CLI."""
+    argv = ["owner", "add", "--actor", "jo", "--kind", "person"]
+    return run_cli(capsys, db, *argv, "--display-name", name, "--status", "active")
+
+
+def cli_horse(capsys: pytest.CaptureFixture[str], db: str, *, actor: str = "jo") -> dict:
+    """Create Amber the resident Arabian mare through the CLI."""
+    argv = ["horse", "add", "--actor", actor, "--name", "Amber", "--breed", "Arabian"]
+    argv += ["--sex", "mare", "--birth-date", "2020-05-01", "--colour", "bay"]
+    return run_cli(capsys, db, *argv, "--height-cm", "152", "--status", "resident")
+
+
 def lesson_cli_seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
     """CLI-seeded yard: owner, horse, instructor, PRIVATE type refs."""
     db = str(tmp_path / "yard.db")

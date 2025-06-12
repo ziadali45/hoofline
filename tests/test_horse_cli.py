@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import seed_db_refs
+from conftest import cli_horse, seed_db_refs
 from hoofline.cli import main
 
 
@@ -17,29 +17,7 @@ def run(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> dict:
 
 
 def add_amber(db: Path, capsys: pytest.CaptureFixture[str]) -> str:
-    horse = run(
-        db,
-        capsys,
-        "horse",
-        "add",
-        "--actor",
-        "mgr",
-        "--name",
-        "Amber",
-        "--breed",
-        "Arabian",
-        "--sex",
-        "mare",
-        "--birth-date",
-        "2020-05-01",
-        "--colour",
-        "bay",
-        "--height-cm",
-        "152",
-        "--status",
-        "resident",
-    )
-    return str(horse["ref"])
+    return str(cli_horse(capsys, str(db), actor="mgr")["ref"])
 
 
 def set_passport_cli(

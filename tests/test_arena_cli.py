@@ -7,27 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from conftest import run_cli
+from conftest import cli_owner, run_cli
 from hoofline.cli import main
 
 
 def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
     db = str(tmp_path / "yard.db")
     run_cli(capsys, db, "init", "--actor", "jo")
-    owner = run_cli(
-        capsys,
-        db,
-        "owner",
-        "add",
-        "--actor",
-        "jo",
-        "--kind",
-        "person",
-        "--display-name",
-        "Arena Owner",
-        "--status",
-        "active",
-    )
+    owner = cli_owner(capsys, db, "Arena Owner")
     yard_arena = run_cli(
         capsys,
         db,
