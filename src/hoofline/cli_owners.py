@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 from typing import TYPE_CHECKING
 
+from hoofline.cli_common import Result
+from hoofline.cli_common import actor_arg as _actor
 from hoofline.owner_details import (
     ADDRESS_LABELS,
     CHANNELS,
@@ -37,8 +39,6 @@ from hoofline.owners import (
     transition_owner,
     update_owner,
 )
-from hoofline.cli_common import Result
-from hoofline.cli_common import actor_arg as _actor
 from hoofline.records import Page
 from hoofline.store import Store
 
