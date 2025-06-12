@@ -14,8 +14,12 @@ from __future__ import annotations
 import re
 import sqlite3
 from datetime import date, timedelta
+from functools import partial
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.lesson_common import (
+    audit as _lesson_audit,
+)
 from hoofline.lesson_common import (
     check_transition,
     format_stamp,
@@ -25,7 +29,6 @@ from hoofline.lesson_common import (
     stamp,
     total,
 )
-from hoofline.store import audit_entry
 from hoofline.validation import (
     parse_iso_date,
     parse_iso_datetime,
@@ -74,15 +77,8 @@ HOLD_HOURS = 48
 MAX_SERIES_OCCURRENCES = 260
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    at_stamp: str,
-) -> None:
-    audit_entry(conn, actor, action, "arena", entity_id, detail, at_stamp)
+# One audit shape for every domain; only the entity type differs.
+audit = partial(_lesson_audit, entity="arena")
 
 
 def add_minutes(starts_at: str, minutes: int) -> str:
