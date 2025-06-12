@@ -5,11 +5,12 @@ and bounded pagination that rejects out-of-range requests, never clamps.
 from __future__ import annotations
 
 import secrets
+import sqlite3
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
-from hoofline.errors import ValidationError
-from hoofline.validation import require_actor, require_int
+from hoofline.errors import NotFoundError, ValidationError
+from hoofline.validation import require_actor, require_int, require_text
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 500
@@ -75,6 +76,25 @@ def require_sort(value: str, allowed: tuple[str, ...]) -> tuple[str, bool]:
             detail=value,
         )
     return field, descending
+
+
+def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
+                 entity: str, ref: str) -> dict[str, object]:
+    """One row by human reference; ``tables`` is the caller's allow-list.
+
+    The table name only ever comes from that static mapping, never
+    from caller text; the ref itself is a bound parameter.
+    """
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"SELECT * FROM {tables[entity]} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def meta_view(row: dict[str, object]) -> dict[str, object]:
+    """The created/updated attribution fields every view carries."""
+    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
 
 
 def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:

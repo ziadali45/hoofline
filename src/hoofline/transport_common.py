@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
+from hoofline.records import fetch_by_ref
+from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
 from hoofline.store import append_audit
-from hoofline.validation import require_int, require_text
+from hoofline.validation import require_int
 
 __all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
 
@@ -93,15 +95,7 @@ _TABLES = {
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
-
-
-def meta(row: dict[str, object]) -> dict[str, object]:
-    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def vehicle_view(row: dict[str, object]) -> dict[str, object]:

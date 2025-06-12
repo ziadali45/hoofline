@@ -13,12 +13,12 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import NotFoundError
 from hoofline.lesson_common import check_transition
+from hoofline.records import fetch_by_ref
+from hoofline.records import meta_view as meta
 from hoofline.store import append_audit
-from hoofline.validation import require_text
 
-__all__ = ["check_transition"]
+__all__ = ["check_transition", "meta"]
 
 KINDS = ("saddle", "bridle", "rug", "boots", "other")
 CONDITIONS = ("new", "good", "worn", "repair")
@@ -48,8 +48,4 @@ _TABLES = {"tack item": "tack_items", "owner": "owners", "horse": "horses"}
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
