@@ -64,3 +64,42 @@ def assign_item(store: Store, *, actor: str, ref: str, horse_ref: str,
         audit(conn, who, "tack.assign", ref,
               {"horse_ref": horse_ref, "from_date": start}, stamp)
         return item_view(conn, fetch_ref(conn, "tack item", ref))
+
+
+def active_assignment(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
+    row = conn.execute(
+        "SELECT * FROM tack_assignments WHERE item_id = ? AND to_date IS NULL",
+        (item_id,)).fetchone()
+    return dict(row) if row is not None else None
+
+
+def close_assignment(conn: sqlite3.Connection, assignment: dict[str, object],
+                     *, to_date: str, actor: str, stamp: str) -> None:
+    """Close one assignment row; the caller moves the item status."""
+    conn.execute(
+        "UPDATE tack_assignments SET to_date = ?, updated_at = ?, updated_by = ?"
+        " WHERE id = ?", (to_date, stamp, actor, assignment["id"]))
+
+
+def unassign_item(store: Store, *, actor: str, ref: str, to_date: str) -> dict[str, object]:
+    """Return an in-use item to storage, closing its assignment.
+
+    ``to_date`` may equal ``from_date`` (same-day return) but never
+    precede it; the closed row stays as dated history.
+    """
+    who = require_actor(actor)
+    end = parse_iso_date(to_date, "to_date")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        item = fetch_ref(conn, "tack item", ref)
+        assignment = active_assignment(conn, item["id"])
+        if assignment is None:
+            raise ConflictError("item has no active assignment", detail=ref)
+        if end < str(assignment["from_date"]):
+            raise ConflictError("to_date precedes from_date", detail=str(assignment["from_date"]))
+        close_assignment(conn, assignment, to_date=end, actor=who, stamp=stamp)
+        conn.execute(
+            "UPDATE tack_items SET status = 'stored', updated_at = ?, updated_by = ?"
+            " WHERE id = ?", (stamp, who, item["id"]))
+        audit(conn, who, "tack.unassign", ref, {"to_date": end}, stamp)
+        return item_view(conn, fetch_ref(conn, "tack item", ref))
