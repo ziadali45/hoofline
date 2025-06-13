@@ -16,7 +16,7 @@ from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.horses import fetch_horse
 from hoofline.owners import fetch_owner
-from hoofline.records import Page, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, page_of, require_sort, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -125,7 +125,7 @@ def list_contracts(
         if value is not None:
             clauses.append(f"{column} = ?")
             params.append(value)
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     total_row = store.query_one(
         f"SELECT COUNT(*) AS n FROM contracts c JOIN horses h ON h.id = c.horse_id"
         f" JOIN owners o ON o.id = c.owner_id{where}",
