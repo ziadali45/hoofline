@@ -22,8 +22,8 @@ from hoofline.records import (
     fetch_by_ref,
     meta_view,
     page_of,
+    stamp,
     total,
-    utc_now_iso,
     where_of,
 )
 from hoofline.records import paged as records_paged
@@ -31,11 +31,10 @@ from hoofline.store import Store
 from hoofline.store import audit_entry as audit
 from hoofline.validation import (
     parse_iso_date,
-    parse_iso_datetime,
     require_int,
 )
 
-__all__ = ["audit", "check_transition", "meta_view", "total"]
+__all__ = ["audit", "check_transition", "meta_view", "stamp", "total"]
 
 PRO_KINDS = ("farrier", "vet", "dentist", "physio")
 PRO_STATUSES = ("active", "archived")
@@ -64,11 +63,6 @@ PRO_TRANSITIONS: dict[str, tuple[str, ...]] = {
 def horse_id(value: int) -> int:
     """Plain positive horse reference; no FK exists yet (see docs)."""
     return require_int(value, "horse_id", minimum=1)
-
-
-def stamp(at: str | None) -> str:
-    """Explicit timestamp normalized to UTC, else the current time."""
-    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
 
 
 def yard_date(value: str, field: str) -> date:
