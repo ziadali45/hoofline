@@ -8,11 +8,22 @@ and nothing is hard-deleted. See ``docs/tack.md``.
 
 from __future__ import annotations
 
+import sqlite3
+
 from hoofline.errors import ConflictError
 from hoofline.lesson_common import paged, total
 from hoofline.records import Page, new_reference, page_of, utc_now_iso
 from hoofline.store import Store
-from hoofline.tack_common import CONDITIONS, KINDS, STATUSES, audit, fetch_ref, item_view
+from hoofline.tack_common import (
+    CONDITIONS,
+    KINDS,
+    STATUSES,
+    TRANSITIONS,
+    audit,
+    check_transition,
+    fetch_ref,
+    item_view,
+)
 from hoofline.validation import (
     optional_text,
     parse_iso_date,
@@ -99,3 +110,47 @@ def list_items(store: Store, *, page: Page, sort: str = "name", status: str | No
     with store.transaction() as conn:
         items = [item_view(conn, row) for row in rows]
     return page_of(items, count, page)
+
+
+def active_loan_id(conn: sqlite3.Connection, item_id: object) -> int | None:
+    row = conn.execute(
+        "SELECT id FROM tack_loans WHERE item_id = ? AND returned_at IS NULL", (item_id,)
+    ).fetchone()
+    return int(str(row[0])) if row is not None else None
+
+
+def set_status(store: Store, *, actor: str, ref: str, status: str,
+               note: str | None = None) -> dict[str, object]:
+    """Move stored/repair/retired/lost; assign/unassign own ``in_use``.
+
+    ``lost`` requires a note, other moves must not carry one, and
+    an assigned or loaned item cannot change status here.
+    """
+    who = require_actor(actor)
+    target = require_choice(status, "status", STATUSES)
+    clean_note = optional_text(note, "note", max_length=500)
+    if target == "lost" and clean_note is None:
+        raise ConflictError("lost item requires a note", detail=ref)
+    if target != "lost" and clean_note is not None:
+        raise ConflictError("note is only for marking an item lost", detail=ref)
+    if target == "in_use":
+        raise ConflictError("assign the item to a horse to move it in use", detail=ref)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "tack item", ref)
+        check_transition(TRANSITIONS, "tack item", str(row["status"]), target)
+        if row["status"] == "in_use":
+            raise ConflictError("unassign the item before changing status", detail=ref)
+        if active_loan_id(conn, row["id"]) is not None:
+            raise ConflictError("item is out on loan", detail=ref)
+        condition = "repair" if target == "repair" else (
+            "worn" if row["condition"] == "repair" else str(row["condition"]))
+        conn.execute(
+            "UPDATE tack_items SET status = ?, condition = ?, status_note = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, condition, clean_note, stamp, who, row["id"]),
+        )
+        audit(conn, who, f"tack.{target}", str(row["ref"]),
+              {"from": row["status"], "note": clean_note}, stamp)
+        return item_view(conn, fetch_ref(conn, "tack item", ref))
+
