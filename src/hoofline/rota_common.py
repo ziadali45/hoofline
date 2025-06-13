@@ -18,13 +18,13 @@ import sqlite3
 from datetime import date, datetime, time, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import audit as _lesson_audit
 from hoofline.lesson_common import check_transition as check_transition
 from hoofline.lesson_common import paged as paged
 from hoofline.lesson_common import total as total
 from hoofline.lesson_common import type_code as type_code
 from hoofline.records import fetch_by_ref
 from hoofline.records import meta_view as meta
+from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, parse_iso_datetime, require_text
 
 STAFF_ROLES = ("groom", "instructor", "manager", "yard_hand")
@@ -59,16 +59,7 @@ MAX_WEEK_HOURS_X100 = 16800
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-) -> None:
-    """Audit one rota mutation under the ``rota`` entity type."""
-    _lesson_audit(conn, actor, action, entity_id, detail, stamp, entity="rota")
+audit = domain_audit("rota")
 
 
 _TABLES = {"staff": "staff", "assignment": "rota_assignments", "leave": "leave_requests"}
