@@ -12,7 +12,7 @@ import sqlite3
 
 from hoofline.errors import ConflictError
 from hoofline.lesson_common import paged, total
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.records import Page, choice_filters, new_reference, page_of, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.tack_common import (
     CONDITIONS,
@@ -89,13 +89,9 @@ def list_items(store: Store, *, page: Page, sort: str = "name", status: str | No
     say whose items to list; passing both is a validation error
     via the conflict check below, never a silent precedence.
     """
-    clauses: list[str] = []
-    params: list[object] = []
-    for column, value, choices in (("t.status", status, STATUSES), ("t.kind", kind, KINDS),
-                                   ("t.condition", condition, CONDITIONS)):
-        if value is not None:
-            clauses.append(f"{column} = ?")
-            params.append(require_choice(value, column[2:], choices))
+    clauses, params = choice_filters(
+        (("t.status", status, STATUSES), ("t.kind", kind, KINDS),
+         ("t.condition", condition, CONDITIONS)))
     if yard_owned and owner_ref is not None:
         raise ConflictError("yard_owned and owner_ref are mutually exclusive")
     if yard_owned:
@@ -103,8 +99,7 @@ def list_items(store: Store, *, page: Page, sort: str = "name", status: str | No
     if owner_ref is not None:
         clauses.append("o.ref = ?")
         params.append(require_text(owner_ref, "owner ref", max_length=20))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    from_where = f"tack_items t LEFT JOIN owners o ON o.id = t.owner_id{where}"
+    from_where = f"tack_items t LEFT JOIN owners o ON o.id = t.owner_id{where_of(clauses)}"
     rows = paged(store, select="SELECT t.*", from_where=from_where, params=tuple(params),
                  order="t.id", page=page, sort=sort, sorts=_SORTS)
     count = total(store, from_where, tuple(params))

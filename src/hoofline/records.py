@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from hoofline.errors import NotFoundError, ValidationError
-from hoofline.validation import require_actor, require_int, require_text
+from hoofline.validation import require_actor, require_choice, require_int, require_text
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 500
@@ -95,6 +95,29 @@ def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
 def meta_view(row: dict[str, object]) -> dict[str, object]:
     """The created/updated attribution fields every view carries."""
     return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+
+
+def choice_filters(
+    filters: tuple[tuple[str, str | None, tuple[str, ...]], ...],
+) -> tuple[list[str], list[object]]:
+    """Exact-match WHERE clauses/params for validated choice filters.
+
+    Each entry is ``(column, value, choices)``; ``None`` values are
+    skipped, present values must be in ``choices``. Columns come
+    from static caller code, values are always bound parameters.
+    """
+    clauses: list[str] = []
+    params: list[object] = []
+    for column, value, choices in filters:
+        if value is not None:
+            clauses.append(f"{column} = ?")
+            params.append(require_choice(value, column.rsplit(".", 1)[-1], choices))
+    return clauses, params
+
+
+def where_of(clauses: list[str]) -> str:
+    """`` WHERE a AND b`` for clauses, or empty when unfiltered."""
+    return f" WHERE {' AND '.join(clauses)}" if clauses else ""
 
 
 def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:
