@@ -17,8 +17,15 @@ from collections.abc import Callable
 from datetime import date, timedelta
 
 from hoofline.lesson_common import total
-from hoofline.records import Page, fetch_by_ref, meta_view, page_of, require_sort, utc_now_iso
-from hoofline.stock import _check_transition
+from hoofline.records import (
+    Page,
+    check_transition,
+    fetch_by_ref,
+    meta_view,
+    page_of,
+    require_sort,
+    utc_now_iso,
+)
 from hoofline.store import Store
 from hoofline.store import audit_entry as audit
 from hoofline.validation import (
@@ -27,8 +34,7 @@ from hoofline.validation import (
     require_int,
 )
 
-__all__ = ["audit", "meta_view", "total"]
-check_transition = _check_transition
+__all__ = ["audit", "check_transition", "meta_view", "total"]
 
 PRO_KINDS = ("farrier", "vet", "dentist", "physio")
 PRO_STATUSES = ("active", "archived")

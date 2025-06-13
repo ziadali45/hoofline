@@ -14,7 +14,6 @@ import sqlite3
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.records import (
     Page,
-    check_transition,
     new_reference,
     page_of,
     require_sort,
@@ -57,9 +56,6 @@ def _horse_id(value: int) -> int:
 
 def _stamp(at: str | None) -> str:
     return _parse_stamp(at, "at") if at is not None else utc_now_iso()
-
-
-_check_transition = check_transition
 
 
 def _on_hand_conn(conn: sqlite3.Connection, item_id: int) -> int:
