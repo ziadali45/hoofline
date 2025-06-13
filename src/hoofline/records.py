@@ -8,9 +8,13 @@ import secrets
 import sqlite3
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.validation import require_actor, require_choice, require_int, require_text
+
+if TYPE_CHECKING:
+    from hoofline.store import Store
 
 DEFAULT_PAGE_SIZE = 50
 MAX_PAGE_SIZE = 500
@@ -126,6 +130,23 @@ def choice_filters(
 def where_of(clauses: list[str]) -> str:
     """`` WHERE a AND b`` for clauses, or empty when unfiltered."""
     return f" WHERE {' AND '.join(clauses)}" if clauses else ""
+
+
+def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int:
+    """Row count for a static ``FROM``/``WHERE`` fragment, bound params."""
+    row = store.query_one(f"SELECT COUNT(*) AS n FROM {from_where}", params)
+    return int(str(row["n"])) if row else 0
+
+
+def paged(store: Store, *, select: str, from_where: str, params: tuple[object, ...],
+          order: str, page: Page, sort: str, sorts: dict[str, str]) -> list[dict[str, object]]:
+    """One allow-list-sorted page; sort column only from ``sorts``."""
+    field, descending = require_sort(sort, tuple(sorts))
+    direction = "DESC" if descending else "ASC"
+    return store.query(
+        f"{select} FROM {from_where} ORDER BY {sorts[field]} {direction}, {order} LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset),
+    )
 
 
 def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:

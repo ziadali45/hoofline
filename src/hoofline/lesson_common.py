@@ -17,16 +17,16 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, check_transition, fetch_by_ref, require_sort, utc_now_iso
+from hoofline.records import check_transition, fetch_by_ref, paged, total, utc_now_iso
 from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
-from hoofline.store import Store, domain_audit
+from hoofline.store import domain_audit
 from hoofline.validation import (
     parse_iso_datetime,
     require_text,
 )
 
-__all__ = ["check_transition", "meta"]
+__all__ = ["check_transition", "meta", "paged", "total"]
 INSTRUCTOR_STATUSES = ("active", "inactive")
 LESSON_STATUSES = ("booked", "completed", "cancelled", "no_show")
 CREDIT_STATES = ("none", "reserved", "consumed", "refunded", "forfeited")
@@ -146,30 +146,6 @@ def type_view(row: dict[str, object]) -> dict[str, object]:
         "total_cents": price + round_half_up_div(price * tax_bp, 10000),
         **meta(row),
     }
-
-
-def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(f"SELECT COUNT(*) AS n FROM {from_where}", params)
-    return int(str(row["n"])) if row else 0
-
-
-def paged(
-    store: Store,
-    *,
-    select: str,
-    from_where: str,
-    params: tuple[object, ...],
-    order: str,
-    page: Page,
-    sort: str,
-    sorts: dict[str, str],
-) -> list[dict[str, object]]:
-    field, descending = require_sort(sort, tuple(sorts))
-    direction = "DESC" if descending else "ASC"
-    return store.query(
-        f"{select} FROM {from_where} ORDER BY {sorts[field]} {direction}, {order} LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset),
-    )
 
 
 _LIVE = "status IN ('booked', 'completed') AND starts_at < ? AND ends_at > ?"
