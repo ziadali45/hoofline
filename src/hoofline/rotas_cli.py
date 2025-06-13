@@ -12,7 +12,8 @@ from __future__ import annotations
 import argparse
 
 from hoofline import rota
-from hoofline.feed_cli import _actor, _page_args
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page_args
 
 
 def _staff_fields(parser: argparse.ArgumentParser) -> None:

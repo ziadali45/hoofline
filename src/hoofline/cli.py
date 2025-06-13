@@ -15,6 +15,7 @@ from collections.abc import Callable
 from hoofline import __version__
 from hoofline.billing_cli import BILLING_COMMANDS, register_billing_commands
 from hoofline.billing_handlers import run_billing_command
+from hoofline.cli_common import Result
 from hoofline.cli_horses import register_horse_commands, run_horse_command
 from hoofline.cli_owners import add_owner_commands, handle_owner
 from hoofline.config import Config, from_env
@@ -45,8 +46,6 @@ from hoofline.transport_cli import add_transport_commands
 from hoofline.transport_handlers import handle_transport_command
 from hoofline.validation import require_actor
 from hoofline.yard_cli import YARD_COMMANDS, register_yard_commands, run_yard_command
-
-Result = tuple[dict[str, object], str, int]
 
 
 def build_parser() -> argparse.ArgumentParser:
