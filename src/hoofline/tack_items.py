@@ -18,6 +18,7 @@ from hoofline.tack_common import (
     CONDITIONS,
     KINDS,
     STATUSES,
+    TERMINAL_STATUSES,
     TRANSITIONS,
     audit,
     check_transition,
@@ -152,5 +153,35 @@ def set_status(store: Store, *, actor: str, ref: str, status: str,
         )
         audit(conn, who, f"tack.{target}", str(row["ref"]),
               {"from": row["status"], "note": clean_note}, stamp)
+        return item_view(conn, fetch_ref(conn, "tack item", ref))
+
+
+def set_condition(store: Store, *, actor: str, ref: str, condition: str) -> dict[str, object]:
+    """Record condition; ``repair`` parks the item, leaving it stores it.
+
+    A worn saddle can be regraded while in use, but sending an
+    assigned or loaned item to repair is refused: unassign or
+    return it first so the horse/borrower is never stranded.
+    """
+    who = require_actor(actor)
+    target = require_choice(condition, "condition", CONDITIONS)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "tack item", ref)
+        if row["status"] in TERMINAL_STATUSES:
+            raise ConflictError(f"{row['status']} item condition is frozen", detail=ref)
+        if target == "repair" and row["status"] == "in_use":
+            raise ConflictError("unassign the item before repair", detail=ref)
+        if target == "repair" and active_loan_id(conn, row["id"]) is not None:
+            raise ConflictError("item is out on loan", detail=ref)
+        status = "repair" if target == "repair" else (
+            "stored" if row["status"] == "repair" else str(row["status"]))
+        conn.execute(
+            "UPDATE tack_items SET condition = ?, status = ?, updated_at = ?,"
+            " updated_by = ? WHERE id = ?",
+            (target, status, stamp, who, row["id"]),
+        )
+        audit(conn, who, "tack.condition", str(row["ref"]),
+              {"from": row["condition"], "to": target, "status": status}, stamp)
         return item_view(conn, fetch_ref(conn, "tack item", ref))
 
