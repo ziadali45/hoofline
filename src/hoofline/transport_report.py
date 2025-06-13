@@ -10,7 +10,7 @@ mirroring the lesson invariants.
 
 from __future__ import annotations
 
-from hoofline.lesson_common import total
+from hoofline.records import total
 from hoofline.store import Store
 from hoofline.transport_charges import charge_components, stored_charges
 from hoofline.transport_common import booking_view, fetch_ref
