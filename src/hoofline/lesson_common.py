@@ -52,16 +52,6 @@ _CODE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,30}$")
 audit = domain_audit("lesson")
 
 
-def check_transition(
-    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
-) -> None:
-    if target not in table.get(current, ()):
-        raise ConflictError(
-            f"{entity} cannot move from {current} to {target}",
-            detail=f"{current} -> {target}",
-        )
-
-
 def stamp(at: str | None) -> str:
     return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
 

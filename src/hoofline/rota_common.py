@@ -18,10 +18,10 @@ import sqlite3
 from datetime import date, datetime, time, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import check_transition as check_transition
 from hoofline.lesson_common import paged as paged
 from hoofline.lesson_common import total as total
 from hoofline.lesson_common import type_code as type_code
+from hoofline.records import check_transition as check_transition
 from hoofline.records import fetch_by_ref
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit

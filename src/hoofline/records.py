@@ -9,7 +9,7 @@ import sqlite3
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
-from hoofline.errors import NotFoundError, ValidationError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.validation import require_actor, require_choice, require_int, require_text
 
 DEFAULT_PAGE_SIZE = 50
@@ -95,6 +95,14 @@ def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
 def meta_view(row: dict[str, object]) -> dict[str, object]:
     """The created/updated attribution fields every view carries."""
     return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
+
+
+def check_transition(table: dict[str, tuple[str, ...]], entity: str,
+                     current: str, target: str) -> None:
+    """Raise ConflictError naming from/to for any unlisted pair."""
+    if target not in table.get(current, ()):
+        raise ConflictError(f"{entity} cannot move from {current} to {target}",
+                            detail=f"{current} -> {target}")
 
 
 def choice_filters(
