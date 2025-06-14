@@ -162,3 +162,35 @@ def record_check(store: Store, *, actor: str, ref: str, result: str,
         row = conn.execute("SELECT * FROM tack_checks WHERE id = ?",
                            (cursor.lastrowid,)).fetchone()
         return check_view(conn, dict(row))
+
+
+_CHECK_SORTS = {"at": "c.at", "result": "c.result", "item": "t.ref", "id": "c.id"}
+
+
+def list_checks(store: Store, *, page: Page, sort: str = "-at",
+                item_ref: str | None = None,
+                result: str | None = None) -> dict[str, object]:
+    """Paged check history; filter by item and/or pass/fail result."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if item_ref is not None:
+        clauses.append("t.ref = ?")
+        params.append(require_text(item_ref, "item ref", max_length=20))
+    if result is not None:
+        clauses.append("c.result = ?")
+        params.append(require_choice(result, "result", CHECK_RESULTS))
+    from_where = f"tack_checks c JOIN tack_items t ON t.id = c.item_id{where_of(clauses)}"
+    rows = paged(store, select="SELECT c.*", from_where=from_where, params=tuple(params),
+                 order="c.id", page=page, sort=sort, sorts=_CHECK_SORTS)
+    count = total(store, from_where, tuple(params))
+    with store.transaction() as conn:
+        items = [check_view(conn, row) for row in rows]
+    return page_of(items, count, page)
+
+
+def last_check(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
+    """Most recent check row for an item, or None if never checked."""
+    row = conn.execute(
+        "SELECT * FROM tack_checks WHERE item_id = ? ORDER BY at DESC, id DESC LIMIT 1",
+        (item_id,)).fetchone()
+    return dict(row) if row is not None else None
