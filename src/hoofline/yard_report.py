@@ -12,6 +12,8 @@ sessions); any violation is an error, stale open sessions a warning.
 
 from __future__ import annotations
 
+from hoofline.records import counts_by_status as _by_status
+from hoofline.records import scalar_int as _count
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
 from hoofline.yard_common import yard_today
@@ -24,16 +26,6 @@ YARD_TABLES = (
     "turnout_group_members",
     "turnout_sessions",
 )
-
-
-def _count(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(sql, params)
-    return int(str(row["n"])) if row else 0
-
-
-def _by_status(store: Store, table: str) -> dict[str, int]:
-    rows = store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
-    return {str(row["status"]): int(str(row["n"])) for row in rows}
 
 
 def yard_tables_present(store: Store) -> bool:
