@@ -182,6 +182,20 @@ def counts_by_status(store: Store, table: str) -> dict[str, int]:
     return {str(row["status"]): int(str(row["n"])) for row in rows}
 
 
+def table_present(store: Store, name: str) -> bool:
+    """True when one table exists (its migration block has applied)."""
+    row = store.query_one(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", (name,))
+    return row is not None
+
+
+def tables_present(store: Store, names: tuple[str, ...]) -> bool:
+    """True when every named table exists."""
+    rows = store.query("SELECT name FROM sqlite_master WHERE type = 'table'")
+    present = {str(row["name"]) for row in rows}
+    return all(name in present for name in names)
+
+
 def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:
     """Wrap one page of row dicts with its total for JSON output."""
     require_int(total, "total", minimum=0)

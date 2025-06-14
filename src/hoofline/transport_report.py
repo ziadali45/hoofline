@@ -10,7 +10,7 @@ mirroring the lesson invariants.
 
 from __future__ import annotations
 
-from hoofline.records import counts_by_status, total
+from hoofline.records import counts_by_status, table_present, total
 from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.transport_charges import charge_components, stored_charges
@@ -101,11 +101,7 @@ def transport_metrics(store: Store) -> dict[str, object]:
 
 
 def transport_tables_present(store: Store) -> bool:
-    row = store.query_one(
-        "SELECT COUNT(*) AS n FROM sqlite_master"
-        " WHERE type = 'table' AND name = 'transport_bookings'"
-    )
-    return bool(row and int(str(row["n"])))
+    return table_present(store, "transport_bookings")
 
 
 def transport_health(store: Store) -> dict[str, object]:
