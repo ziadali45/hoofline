@@ -14,9 +14,17 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.records import Page, page_of, paged, total, utc_now_iso, where_of
+from hoofline.records import Page, page_of, paged, stamp, total, utc_now_iso, where_of
 from hoofline.store import Store
-from hoofline.tack_common import MAINTENANCE_KINDS, audit, fetch_ref, fit_due_on, meta
+from hoofline.tack_assignments import active_assignment, close_assignment
+from hoofline.tack_common import (
+    CHECK_RESULTS,
+    MAINTENANCE_KINDS,
+    audit,
+    fetch_ref,
+    fit_due_on,
+    meta,
+)
 from hoofline.validation import (
     optional_text,
     parse_iso_date,
@@ -107,3 +115,50 @@ def next_fit_due(conn: sqlite3.Connection, item: dict[str, object]) -> str | Non
         " AND kind = 'fit_check' ORDER BY at DESC, id DESC LIMIT 1",
         (item["id"],)).fetchone()
     return str(row[0]) if row else fit_due_on(str(item["purchased_on"]))
+
+
+def check_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
+    item = conn.execute("SELECT ref, name, kind FROM tack_items WHERE id = ?",
+                        (row["item_id"],)).fetchone()
+    return {
+        "id": int(str(row["id"])), "item_ref": str(item[0]) if item else None,
+        "item_name": str(item[1]) if item else None, "at": str(row["at"]),
+        "actor": str(row["actor"]), "result": str(row["result"]),
+        "notes": row["notes"], **meta(row),
+    }
+
+
+def record_check(store: Store, *, actor: str, ref: str, result: str,
+                 at: str | None = None, notes: str | None = None) -> dict[str, object]:
+    """Record a pass/fail safety check; fail parks the item in repair.
+
+    A failed check ends any active assignment on the check date so
+    the horse is never left with unsafe tack, and moves condition
+    and status to ``repair`` together. A pass changes no state.
+    """
+    who = require_actor(actor)
+    clean_result = require_choice(result, "result", CHECK_RESULTS)
+    moment = stamp(at)
+    clean_notes = optional_text(notes, "notes", max_length=500)
+    with store.transaction() as conn:
+        item = fetch_ref(conn, "tack item", ref)
+        if item["status"] in ("retired", "lost"):
+            raise ConflictError(f"{item['status']} item takes no checks", detail=ref)
+        cursor = conn.execute(
+            "INSERT INTO tack_checks (item_id, at, actor, result, notes, created_at,"
+            " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (item["id"], moment, who, clean_result, clean_notes,
+             moment, who, moment, who))
+        if clean_result == "fail":
+            assignment = active_assignment(conn, item["id"])
+            if assignment is not None:
+                close_assignment(conn, assignment, to_date=moment[:10],
+                                 actor=who, stamp=moment)
+            conn.execute(
+                "UPDATE tack_items SET status = 'repair', condition = 'repair',"
+                " updated_at = ?, updated_by = ? WHERE id = ?", (moment, who, item["id"]))
+        audit(conn, who, f"tack.check.{clean_result}", ref,
+              {"at": moment, "notes": clean_notes}, moment)
+        row = conn.execute("SELECT * FROM tack_checks WHERE id = ?",
+                           (cursor.lastrowid,)).fetchone()
+        return check_view(conn, dict(row))
