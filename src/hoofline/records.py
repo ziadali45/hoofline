@@ -170,6 +170,18 @@ def paged(store: Store, *, select: str, from_where: str, params: tuple[object, .
     )
 
 
+def scalar_int(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
+    """One aggregate ``n`` column as int; SQL NULL/missing reads 0."""
+    row = store.query_one(sql, params)
+    return int(str(row["n"])) if row and row["n"] is not None else 0
+
+
+def counts_by_status(store: Store, table: str) -> dict[str, int]:
+    """``{status: count}`` for a static table name from caller code."""
+    rows = store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
+    return {str(row["status"]): int(str(row["n"])) for row in rows}
+
+
 def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:
     """Wrap one page of row dicts with its total for JSON output."""
     require_int(total, "total", minimum=0)
