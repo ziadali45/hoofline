@@ -12,8 +12,12 @@ with their audit entry in the same commit. See
 
 from __future__ import annotations
 
+import re
+
+from hoofline.errors import ValidationError
 from hoofline.health_common import audit, meta_view, paged, total
 from hoofline.stock import _check_transition
+from hoofline.validation import require_choice, require_text
 
 __all__ = ["audit", "meta_view", "paged", "total"]
 
@@ -53,3 +57,33 @@ PERMISSIONS: tuple[str, ...] = tuple(
     f"{domain}.{action}" for domain, actions in _CATALOG.items() for action in actions
 )
 READ_PERMISSIONS: tuple[str, ...] = tuple(code for code in PERMISSIONS if code.endswith(".read"))
+
+_STAFF = (
+    "owner.create", "owner.update", "horse.create", "horse.update", "yard.manage",
+    "contract.create", "contract.update", "payment.record", "stock.manage",
+    "feed.plan", "health.manage", "lesson.manage", "arena.manage",
+    "transport.manage", "competition.manage", "tack.manage", "notify.manage", "dq.run",
+)  # fmt: skip
+SEED_MATRIX: dict[str, tuple[str, ...]] = {
+    "owner": PERMISSIONS,
+    "manager": tuple(code for code in PERMISSIONS if code != "user.manage"),
+    "staff": (*_STAFF, *READ_PERMISSIONS),
+    "instructor": ("lesson.manage", "arena.manage", *READ_PERMISSIONS),
+    "viewer": READ_PERMISSIONS,
+}
+
+_CODE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
+
+
+def role(value: str) -> str:
+    return require_choice(value, "role", ROLES)
+
+
+def permission_code(value: str) -> str:
+    """Validate ``domain.action`` shape and catalog membership."""
+    cleaned = require_text(value, "permission", max_length=60)
+    if not _CODE.match(cleaned):
+        raise ValidationError("permission must be domain.action", detail=cleaned)
+    if cleaned not in PERMISSIONS:
+        raise ValidationError("unknown permission", detail=cleaned)
+    return cleaned
