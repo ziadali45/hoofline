@@ -12,7 +12,11 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.tack_common import meta
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import stamp
+from hoofline.store import Store
+from hoofline.tack_common import audit, fetch_ref, meta
+from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
 def loan_view(conn: sqlite3.Connection, row: dict[str, object], *,
@@ -27,3 +31,32 @@ def loan_view(conn: sqlite3.Connection, row: dict[str, object], *,
         "due_on": str(row["due_on"]), "returned_at": row["returned_at"],
         "active": row["returned_at"] is None, "overdue": overdue, **meta(row),
     }
+
+
+def loan_item(store: Store, *, actor: str, ref: str, borrower: str, due_on: str,
+              out_at: str | None = None) -> dict[str, object]:
+    """Loan a stored item to a named borrower until ``due_on``."""
+    who = require_actor(actor)
+    clean_borrower = require_text(borrower, "borrower", max_length=120)
+    due = parse_iso_date(due_on, "due_on")
+    moment = stamp(out_at)
+    if due < moment[:10]:
+        raise ValidationError("due_on must not precede the loan date", detail=due)
+    with store.transaction() as conn:
+        item = fetch_ref(conn, "tack item", ref)
+        if item["status"] != "stored":
+            raise ConflictError(f"{item['status']} item cannot be loaned", detail=ref)
+        active = conn.execute(
+            "SELECT borrower FROM tack_loans WHERE item_id = ? AND returned_at IS NULL",
+            (item["id"],)).fetchone()
+        if active is not None:
+            raise ConflictError("item is already on loan", detail=str(active[0]))
+        cursor = conn.execute(
+            "INSERT INTO tack_loans (item_id, borrower, out_at, due_on, created_at,"
+            " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (item["id"], clean_borrower, moment, due, moment, who, moment, who))
+        audit(conn, who, "tack.loan", ref,
+              {"borrower": clean_borrower, "due_on": due}, moment)
+        row = conn.execute("SELECT * FROM tack_loans WHERE id = ?",
+                           (cursor.lastrowid,)).fetchone()
+        return loan_view(conn, dict(row), today=moment[:10])
