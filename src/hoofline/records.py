@@ -103,6 +103,15 @@ def require_sort(value: str, allowed: tuple[str, ...]) -> tuple[str, bool]:
     return field, descending
 
 
+def fetch_by(conn: sqlite3.Connection, table: str, column: str,
+             entity: str, value: str) -> dict[str, object]:
+    """One row by a unique column; table/column are static caller code."""
+    row = conn.execute(f"SELECT * FROM {table} WHERE {column} = ?", (value,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=value)
+    return dict(row)
+
+
 def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
                  entity: str, ref: str) -> dict[str, object]:
     """One row by human reference; ``tables`` is the caller's allow-list.
@@ -111,10 +120,7 @@ def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
     from caller text; the ref itself is a bound parameter.
     """
     cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {tables[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, tables[entity], "ref", entity, cleaned)
 
 
 def meta_view(row: dict[str, object]) -> dict[str, object]:
