@@ -16,9 +16,10 @@ import re
 import sqlite3
 from datetime import timedelta
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import (
     check_transition,
+    fetch_by,
     fetch_by_ref,
     format_stamp,
     paged,
@@ -85,11 +86,7 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 
 
 def fetch_type(conn: sqlite3.Connection, code: str) -> dict[str, object]:
-    cleaned = type_code(code)
-    row = conn.execute("SELECT * FROM lesson_types WHERE code = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("lesson type not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, "lesson_types", "code", "lesson type", type_code(code))
 
 
 def usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:

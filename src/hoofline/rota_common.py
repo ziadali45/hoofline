@@ -20,7 +20,7 @@ from datetime import date, datetime, time, timedelta
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import type_code as type_code
 from hoofline.records import check_transition as check_transition
-from hoofline.records import fetch_by_ref
+from hoofline.records import fetch_by, fetch_by_ref
 from hoofline.records import meta_view as meta
 from hoofline.records import paged as paged
 from hoofline.records import total as total
@@ -70,11 +70,7 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 
 
 def fetch_shift(conn: sqlite3.Connection, code: str) -> dict[str, object]:
-    cleaned = type_code(code)
-    row = conn.execute("SELECT * FROM shifts WHERE code = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("shift not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, "shifts", "code", "shift", type_code(code))
 
 
 def active_staff(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
