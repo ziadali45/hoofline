@@ -12,9 +12,11 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from hoofline.access_common import meta_view
-from hoofline.errors import NotFoundError, ValidationError
-from hoofline.validation import require_text
+from hoofline.access_common import audit, meta_view, role
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.records import utc_now_iso
+from hoofline.store import Store
+from hoofline.validation import require_actor, require_text
 
 _USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 
@@ -46,3 +48,22 @@ def fetch_user(conn: sqlite3.Connection, name: str) -> dict[str, object]:
         raise NotFoundError("user not found", detail=name)
     return dict(row)
 
+
+def add_user(
+    store: Store, *, actor: str, name: str, display_name: str, user_role: str
+) -> dict[str, object]:
+    who, clean_name = require_actor(actor), username(name)
+    clean_display = require_text(display_name, "display name", max_length=120)
+    clean_role, stamp = role(user_role), utc_now_iso()
+    with store.transaction() as conn:
+        exists = conn.execute("SELECT 1 FROM users WHERE username = ?", (clean_name,)).fetchone()
+        if exists:
+            raise ConflictError("username already exists", detail=clean_name)
+        conn.execute(
+            "INSERT INTO users (username, display_name, role, is_active,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
+            (clean_name, clean_display, clean_role, stamp, who, stamp, who),
+        )
+        audit(conn, who, "user.create", "user", clean_name, {"role": clean_role}, stamp)
+        return user_view(fetch_user(conn, clean_name))
