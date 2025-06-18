@@ -117,3 +117,22 @@ def set_user_role(store: Store, *, actor: str, name: str, user_role: str) -> dic
         detail = {"from": str(row["role"]), "to": clean_role}
         audit(conn, who, "user.role", "user", str(row["username"]), detail, stamp)
         return user_view(fetch_user(conn, name))
+
+
+def set_user_active(store: Store, *, actor: str, name: str, active: bool) -> dict[str, object]:
+    """Activate/deactivate; deactivation is the soft terminal-ish state."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_user(conn, name)
+        if bool(int(str(row["is_active"]))) == active:
+            state = "active" if active else "inactive"
+            raise ConflictError(f"user is already {state}", detail=str(row["username"]))
+        if not active:
+            _guard_last_owner(conn, row, "deactivate")
+        conn.execute(
+            "UPDATE users SET is_active = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (1 if active else 0, stamp, who, row["id"]),
+        )
+        action = "user.activate" if active else "user.deactivate"
+        audit(conn, who, action, "user", str(row["username"]), {}, stamp)
+        return user_view(fetch_user(conn, name))
