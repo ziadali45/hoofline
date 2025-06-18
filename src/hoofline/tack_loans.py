@@ -60,3 +60,39 @@ def loan_item(store: Store, *, actor: str, ref: str, borrower: str, due_on: str,
         row = conn.execute("SELECT * FROM tack_loans WHERE id = ?",
                            (cursor.lastrowid,)).fetchone()
         return loan_view(conn, dict(row), today=moment[:10])
+
+
+def active_loan(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
+    row = conn.execute(
+        "SELECT * FROM tack_loans WHERE item_id = ? AND returned_at IS NULL",
+        (item_id,)).fetchone()
+    return dict(row) if row is not None else None
+
+
+def return_loan(store: Store, *, actor: str, ref: str,
+                returned_at: str | None = None) -> dict[str, object]:
+    """Return the item's active loan; late returns stay on record.
+
+    The returned view carries ``overdue`` as it stood on the return
+    date (due before that date), so a late return is visible in
+    the result and the audit detail, never silently forgiven.
+    """
+    who = require_actor(actor)
+    moment = stamp(returned_at)
+    with store.transaction() as conn:
+        item = fetch_ref(conn, "tack item", ref)
+        loan = active_loan(conn, item["id"])
+        if loan is None:
+            raise ConflictError("item has no active loan", detail=ref)
+        if moment < str(loan["out_at"]):
+            raise ValidationError("returned_at precedes out_at", detail=moment)
+        conn.execute(
+            "UPDATE tack_loans SET returned_at = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?", (moment, moment, who, loan["id"]))
+        late = str(loan["due_on"]) < moment[:10]
+        audit(conn, who, "tack.return", ref,
+              {"borrower": loan["borrower"], "due_on": loan["due_on"], "late": late}, moment)
+        row = conn.execute("SELECT * FROM tack_loans WHERE id = ?", (loan["id"],)).fetchone()
+        view = loan_view(conn, dict(row), today=moment[:10])
+        view["overdue"] = late
+        return view
