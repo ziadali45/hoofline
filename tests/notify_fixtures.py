@@ -140,3 +140,10 @@ def seed_tack(store: Store) -> None:
                      " VALUES (7, 'fit_check', '2027-01-06')")
         conn.execute("INSERT INTO tack_loans (item_id, borrower, due_on, returned_at)"
                      " VALUES (9, 'Ana Ruiz', '2027-01-02', NULL)")
+
+
+
+def page_values(page: dict[str, object], key: str) -> list[object]:
+    items = page["items"]
+    assert isinstance(items, list)
+    return [item[key] for item in items]

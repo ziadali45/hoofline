@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.notify_fixtures import make_rule
+from tests.notify_fixtures import make_rule, page_values
 
 from hoofline import notifications
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
@@ -37,9 +37,7 @@ def test_rule_code_normalized_and_validated(yard_store: Store) -> None:
 
 
 def _codes(page: dict[str, object]) -> list[object]:
-    items = page["items"]
-    assert isinstance(items, list)
-    return [item["code"] for item in items]
+    return page_values(page, "code")
 
 
 def test_rule_list_filters_sort_and_page(yard_store: Store) -> None:
