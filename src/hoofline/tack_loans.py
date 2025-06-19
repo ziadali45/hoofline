@@ -15,7 +15,7 @@ import sqlite3
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import stamp
 from hoofline.store import Store
-from hoofline.tack_common import audit, fetch_ref, meta
+from hoofline.tack_common import active_loan, audit, fetch_ref, meta
 from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
@@ -60,13 +60,6 @@ def loan_item(store: Store, *, actor: str, ref: str, borrower: str, due_on: str,
         row = conn.execute("SELECT * FROM tack_loans WHERE id = ?",
                            (cursor.lastrowid,)).fetchone()
         return loan_view(conn, dict(row), today=moment[:10])
-
-
-def active_loan(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
-    row = conn.execute(
-        "SELECT * FROM tack_loans WHERE item_id = ? AND returned_at IS NULL",
-        (item_id,)).fetchone()
-    return dict(row) if row is not None else None
 
 
 def return_loan(store: Store, *, actor: str, ref: str,
