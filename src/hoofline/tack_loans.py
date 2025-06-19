@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.records import stamp
+from hoofline.records import Page, page_of, paged, stamp, total, where_of
 from hoofline.store import Store
 from hoofline.tack_common import active_loan, audit, fetch_ref, meta
 from hoofline.validation import parse_iso_date, require_actor, require_text
@@ -89,3 +89,35 @@ def return_loan(store: Store, *, actor: str, ref: str,
         view = loan_view(conn, dict(row), today=moment[:10])
         view["overdue"] = late
         return view
+
+
+_SORTS = {"out_at": "l.out_at", "due_on": "l.due_on", "borrower": "l.borrower",
+          "item": "t.ref", "id": "l.id"}
+
+
+def list_loans(store: Store, *, page: Page, sort: str = "-out_at", today: str,
+               item_ref: str | None = None, borrower: str | None = None,
+               active: bool | None = None,
+               overdue_only: bool = False) -> dict[str, object]:
+    """Paged loans; ``today`` (explicit) drives the overdue flag/filter."""
+    day = parse_iso_date(today, "today")
+    clauses: list[str] = []
+    params: list[object] = []
+    if item_ref is not None:
+        clauses.append("t.ref = ?")
+        params.append(require_text(item_ref, "item ref", max_length=20))
+    if borrower is not None:
+        clauses.append("l.borrower = ?")
+        params.append(require_text(borrower, "borrower", max_length=120))
+    if active is not None:
+        clauses.append("l.returned_at IS NULL" if active else "l.returned_at IS NOT NULL")
+    if overdue_only:
+        clauses.append("l.returned_at IS NULL AND l.due_on < ?")
+        params.append(day)
+    from_where = f"tack_loans l JOIN tack_items t ON t.id = l.item_id{where_of(clauses)}"
+    rows = paged(store, select="SELECT l.*", from_where=from_where, params=tuple(params),
+                 order="l.id", page=page, sort=sort, sorts=_SORTS)
+    count = total(store, from_where, tuple(params))
+    with store.transaction() as conn:
+        items = [loan_view(conn, row, today=day) for row in rows]
+    return page_of(items, count, page)
