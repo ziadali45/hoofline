@@ -8,8 +8,6 @@ and nothing is hard-deleted. See ``docs/tack.md``.
 
 from __future__ import annotations
 
-import sqlite3
-
 from hoofline.errors import ConflictError
 from hoofline.records import (
     Page,
@@ -28,6 +26,7 @@ from hoofline.tack_common import (
     STATUSES,
     TERMINAL_STATUSES,
     TRANSITIONS,
+    active_loan,
     audit,
     check_transition,
     fetch_ref,
@@ -116,13 +115,6 @@ def list_items(store: Store, *, page: Page, sort: str = "name", status: str | No
     return page_of(items, count, page)
 
 
-def active_loan_id(conn: sqlite3.Connection, item_id: object) -> int | None:
-    row = conn.execute(
-        "SELECT id FROM tack_loans WHERE item_id = ? AND returned_at IS NULL", (item_id,)
-    ).fetchone()
-    return int(str(row[0])) if row is not None else None
-
-
 def set_status(store: Store, *, actor: str, ref: str, status: str,
                note: str | None = None) -> dict[str, object]:
     """Move stored/repair/retired/lost; assign/unassign own ``in_use``.
@@ -145,7 +137,7 @@ def set_status(store: Store, *, actor: str, ref: str, status: str,
         check_transition(TRANSITIONS, "tack item", str(row["status"]), target)
         if row["status"] == "in_use":
             raise ConflictError("unassign the item before changing status", detail=ref)
-        if active_loan_id(conn, row["id"]) is not None:
+        if active_loan(conn, row["id"]) is not None:
             raise ConflictError("item is out on loan", detail=ref)
         condition = "repair" if target == "repair" else (
             "worn" if row["condition"] == "repair" else str(row["condition"]))
@@ -175,7 +167,7 @@ def set_condition(store: Store, *, actor: str, ref: str, condition: str) -> dict
             raise ConflictError(f"{row['status']} item condition is frozen", detail=ref)
         if target == "repair" and row["status"] == "in_use":
             raise ConflictError("unassign the item before repair", detail=ref)
-        if target == "repair" and active_loan_id(conn, row["id"]) is not None:
+        if target == "repair" and active_loan(conn, row["id"]) is not None:
             raise ConflictError("item is out on loan", detail=ref)
         status = "repair" if target == "repair" else (
             "stored" if row["status"] == "repair" else str(row["status"]))

@@ -89,3 +89,11 @@ def fit_due_on(last_fit_on: str) -> str:
     """Next saddle fit check: 180 days after the last one."""
     day = date.fromisoformat(parse_iso_date(last_fit_on, "last_fit_on"))
     return (day + timedelta(days=FIT_CHECK_DAYS)).isoformat()
+
+
+def active_loan(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
+    """The item's unreturned loan row, or None."""
+    row = conn.execute(
+        "SELECT * FROM tack_loans WHERE item_id = ? AND returned_at IS NULL",
+        (item_id,)).fetchone()
+    return dict(row) if row is not None else None

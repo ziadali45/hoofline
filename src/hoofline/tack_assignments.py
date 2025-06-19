@@ -12,8 +12,7 @@ import sqlite3
 from hoofline.errors import ConflictError
 from hoofline.records import Page, page_of, paged, total, utc_now_iso, where_of
 from hoofline.store import Store
-from hoofline.tack_common import audit, fetch_ref, item_view, meta
-from hoofline.tack_items import active_loan_id
+from hoofline.tack_common import active_loan, audit, fetch_ref, item_view, meta
 from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
@@ -44,7 +43,7 @@ def assign_item(store: Store, *, actor: str, ref: str, horse_ref: str,
         horse = fetch_ref(conn, "horse", horse_ref)
         if item["status"] != "stored":
             raise ConflictError(f"{item['status']} item cannot be assigned", detail=ref)
-        if active_loan_id(conn, item["id"]) is not None:
+        if active_loan(conn, item["id"]) is not None:
             raise ConflictError("item is out on loan", detail=ref)
         if horse["status"] in ("retired", "deceased", "expected"):
             raise ConflictError(f"{horse['status']} horse cannot take tack", detail=horse_ref)
