@@ -10,7 +10,8 @@ once any user exists, unknown or inactive actors are denied.
 
 from __future__ import annotations
 
-from hoofline.access_common import PERMISSIONS, SEED_MATRIX, audit, role
+from hoofline.access_common import PERMISSIONS, SEED_MATRIX, audit, permission_code, role
+from hoofline.errors import ConflictError
 from hoofline.records import utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import require_actor
@@ -56,3 +57,51 @@ def list_permissions(store: Store, *, for_role: str | None = None) -> dict[str, 
         if for_role is None or role(for_role) in by_code.get(str(row["code"]), [])
     ]
     return {"items": items, "total": len(items)}
+
+
+def _grant_guard(role_name: str, code: str) -> None:
+    if role_name == "owner":
+        raise ConflictError("owner role bypasses grants; grants are not editable", detail=code)
+    if role_name == "viewer" and not code.endswith(".read"):
+        raise ConflictError("viewer is read-only everywhere", detail=code)
+
+
+def grant_permission(store: Store, *, actor: str, for_role: str, code: str) -> dict[str, object]:
+    who, clean_role, clean_code = require_actor(actor), role(for_role), permission_code(code)
+    _grant_guard(clean_role, clean_code)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        domain, action = clean_code.split(".")
+        conn.execute(
+            "INSERT OR IGNORE INTO permissions (code, domain, action, description,"
+            " created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (clean_code, domain, action, f"{domain} {action}", stamp, who, stamp, who),
+        )
+        cursor = conn.execute(
+            "INSERT OR IGNORE INTO role_permissions"
+            " (role, permission_code, granted_by, granted_at) VALUES (?, ?, ?, ?)",
+            (clean_role, clean_code, who, stamp),
+        )
+        if cursor.rowcount == 0:
+            raise ConflictError(
+                "role already holds permission", detail=f"{clean_role}:{clean_code}"
+            )
+        audit(conn, who, "perm.grant", "permission", clean_code, {"role": clean_role}, stamp)
+    return {"role": clean_role, "permission": clean_code, "granted": True}
+
+
+def revoke_permission(store: Store, *, actor: str, for_role: str, code: str) -> dict[str, object]:
+    who, clean_role, clean_code = require_actor(actor), role(for_role), permission_code(code)
+    _grant_guard(clean_role, clean_code)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        cursor = conn.execute(
+            "DELETE FROM role_permissions WHERE role = ? AND permission_code = ?",
+            (clean_role, clean_code),
+        )
+        if cursor.rowcount == 0:
+            raise ConflictError(
+                "role does not hold permission", detail=f"{clean_role}:{clean_code}"
+            )
+        audit(conn, who, "perm.revoke", "permission", clean_code, {"role": clean_role}, stamp)
+    return {"role": clean_role, "permission": clean_code, "granted": False}
