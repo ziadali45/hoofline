@@ -11,7 +11,7 @@ once any user exists, unknown or inactive actors are denied.
 from __future__ import annotations
 
 from hoofline.access_common import PERMISSIONS, SEED_MATRIX, audit, permission_code, role
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, PermissionDeniedError
 from hoofline.records import utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import require_actor
@@ -105,3 +105,41 @@ def revoke_permission(store: Store, *, actor: str, for_role: str, code: str) -> 
             )
         audit(conn, who, "perm.revoke", "permission", clean_code, {"role": clean_role}, stamp)
     return {"role": clean_role, "permission": clean_code, "granted": False}
+
+
+def check_permission(store: Store, *, actor: str, code: str) -> dict[str, object]:
+    """Resolve one actor/code pair; never raises for a denial."""
+    who, clean_code = require_actor(actor), permission_code(code)
+    result: dict[str, object] = {"actor": who, "permission": clean_code}
+    user = store.query_one("SELECT role, is_active FROM users WHERE username = ?", (who,))
+    if user is None:
+        any_user = store.query_one("SELECT COUNT(*) AS n FROM users")
+        bootstrap = any_user is not None and int(str(any_user["n"])) == 0
+        reason = "bootstrap: no users yet" if bootstrap else "unknown actor"
+        return {**result, "role": None, "allowed": bootstrap, "reason": reason}
+    user_role = str(user["role"])
+    if not int(str(user["is_active"])):
+        return {**result, "role": user_role, "allowed": False, "reason": "inactive user"}
+    if user_role == "owner":
+        return {**result, "role": user_role, "allowed": True, "reason": "owner bypass"}
+    grant = store.query_one(
+        "SELECT 1 AS held FROM role_permissions WHERE role = ? AND permission_code = ?",
+        (user_role, clean_code),
+    )
+    allowed = grant is not None
+    reason = "granted" if allowed else f"role {user_role} lacks {clean_code}"
+    return {**result, "role": user_role, "allowed": allowed, "reason": reason}
+
+
+def require_permission(store: Store, *, actor: str, code: str) -> dict[str, object]:
+    """Allow, or audit ``auth.denied`` and raise PermissionDeniedError."""
+    verdict = check_permission(store, actor=actor, code=code)
+    if verdict["allowed"]:
+        return verdict
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        detail = {"permission": code, "reason": str(verdict["reason"])}
+        audit(
+            conn, str(verdict["actor"]), "auth.denied", "user", str(verdict["actor"]), detail, stamp
+        )
+    raise PermissionDeniedError(f"permission denied: {code}", detail=str(verdict["reason"]))

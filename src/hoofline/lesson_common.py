@@ -18,8 +18,9 @@ from datetime import datetime, timedelta, timezone
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, require_sort, utc_now_iso
-from hoofline.stock import _audit, round_half_up_div
+from hoofline.stock import round_half_up_div
 from hoofline.store import Store
+from hoofline.store import audit_entry as _audit
 from hoofline.validation import (
     parse_iso_datetime,
     require_text,
