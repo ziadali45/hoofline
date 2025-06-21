@@ -91,6 +91,12 @@ def fit_due_on(last_fit_on: str) -> str:
     return (day + timedelta(days=FIT_CHECK_DAYS)).isoformat()
 
 
+def item_label(conn: sqlite3.Connection, item_id: object) -> tuple[str | None, str | None]:
+    """``(ref, name)`` for an item id, for child-record views."""
+    row = conn.execute("SELECT ref, name FROM tack_items WHERE id = ?", (item_id,)).fetchone()
+    return (str(row[0]), str(row[1])) if row else (None, None)
+
+
 def active_loan(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
     """The item's unreturned loan row, or None."""
     row = conn.execute(

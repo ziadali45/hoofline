@@ -15,18 +15,16 @@ import sqlite3
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, page_of, paged, stamp, total, where_of
 from hoofline.store import Store
-from hoofline.tack_common import active_loan, audit, fetch_ref, meta
+from hoofline.tack_common import active_loan, audit, fetch_ref, item_label, meta
 from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
 def loan_view(conn: sqlite3.Connection, row: dict[str, object], *,
               today: str | None = None) -> dict[str, object]:
-    item = conn.execute("SELECT ref, name, kind FROM tack_items WHERE id = ?",
-                        (row["item_id"],)).fetchone()
+    item_ref, item_name = item_label(conn, row["item_id"])
     overdue = bool(today and row["returned_at"] is None and str(row["due_on"]) < today)
     return {
-        "id": int(str(row["id"])), "item_ref": str(item[0]) if item else None,
-        "item_name": str(item[1]) if item else None,
+        "id": int(str(row["id"])), "item_ref": item_ref, "item_name": item_name,
         "borrower": str(row["borrower"]), "out_at": str(row["out_at"]),
         "due_on": str(row["due_on"]), "returned_at": row["returned_at"],
         "active": row["returned_at"] is None, "overdue": overdue, **meta(row),
@@ -46,11 +44,9 @@ def loan_item(store: Store, *, actor: str, ref: str, borrower: str, due_on: str,
         item = fetch_ref(conn, "tack item", ref)
         if item["status"] != "stored":
             raise ConflictError(f"{item['status']} item cannot be loaned", detail=ref)
-        active = conn.execute(
-            "SELECT borrower FROM tack_loans WHERE item_id = ? AND returned_at IS NULL",
-            (item["id"],)).fetchone()
+        active = active_loan(conn, item["id"])
         if active is not None:
-            raise ConflictError("item is already on loan", detail=str(active[0]))
+            raise ConflictError("item is already on loan", detail=str(active["borrower"]))
         cursor = conn.execute(
             "INSERT INTO tack_loans (item_id, borrower, out_at, due_on, created_at,"
             " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
