@@ -23,6 +23,7 @@ from hoofline.tack_common import (
     audit,
     fetch_ref,
     fit_due_on,
+    item_label,
     meta,
 )
 from hoofline.validation import (
@@ -36,11 +37,9 @@ from hoofline.validation import (
 
 
 def maintenance_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
-    item = conn.execute("SELECT ref, name, kind FROM tack_items WHERE id = ?",
-                        (row["item_id"],)).fetchone()
+    item_ref, item_name = item_label(conn, row["item_id"])
     return {
-        "id": int(str(row["id"])), "item_ref": str(item[0]) if item else None,
-        "item_name": str(item[1]) if item else None,
+        "id": int(str(row["id"])), "item_ref": item_ref, "item_name": item_name,
         "kind": str(row["kind"]), "at": str(row["at"]),
         "cost_cents": int(str(row["cost_cents"])),
         "next_due_on": row["next_due_on"], "note": row["note"], **meta(row),
@@ -118,11 +117,10 @@ def next_fit_due(conn: sqlite3.Connection, item: dict[str, object]) -> str | Non
 
 
 def check_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
-    item = conn.execute("SELECT ref, name, kind FROM tack_items WHERE id = ?",
-                        (row["item_id"],)).fetchone()
+    item_ref, item_name = item_label(conn, row["item_id"])
     return {
-        "id": int(str(row["id"])), "item_ref": str(item[0]) if item else None,
-        "item_name": str(item[1]) if item else None, "at": str(row["at"]),
+        "id": int(str(row["id"])), "item_ref": item_ref,
+        "item_name": item_name, "at": str(row["at"]),
         "actor": str(row["actor"]), "result": str(row["result"]),
         "notes": row["notes"], **meta(row),
     }
