@@ -6,8 +6,9 @@ from __future__ import annotations
 
 from tests.conftest import make_horse, make_owner
 
-from hoofline import notifications  # facade under test
+from hoofline import notifications
 from hoofline.horse_records import set_shares
+from hoofline.records import Page
 from hoofline.store import Store
 
 STAMP, TODAY = "2027-01-01T09:00:00Z", "2027-01-05"
@@ -147,3 +148,10 @@ def page_values(page: dict[str, object], key: str) -> list[object]:
     items = page["items"]
     assert isinstance(items, list)
     return [item[key] for item in items]
+
+
+
+def listed_notifications(store: Store) -> list[dict[str, object]]:
+    items = notifications.list_notifications(store, page=Page(limit=100), sort="due_at")["items"]
+    assert isinstance(items, list)
+    return items
