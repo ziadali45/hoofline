@@ -52,3 +52,24 @@ _OVERRIDES: dict[tuple[str, str], str] = {
     ("audit", "export"): "audit.export",
 }
 
+_READ_VERBS = frozenset(
+    {"list", "show", "metrics", "statement", "fees", "timetable", "bookings",
+     "booking", "due", "check", "verify", "balance", "pay", "manifest",
+     "charge", "overdue", "value-report"}
+)  # fmt: skip
+
+
+def permission_for(command: str, subcommands: tuple[str, ...]) -> str | None:
+    """Permission a mutating command needs, or None for reads."""
+    for sub in subcommands:
+        override = _OVERRIDES.get((command, sub))
+        if override is not None:
+            return override
+    if command in ("report", "dq", "audit"):
+        return None  # only their override verbs above mutate
+    if subcommands and subcommands[-1] in _READ_VERBS:
+        return None
+    if command == "perm" and subcommands[:1] in (("list",), ("check",)):
+        return None
+    return _DOMAIN.get(command)
+
