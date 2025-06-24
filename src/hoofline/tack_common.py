@@ -15,7 +15,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ValidationError
-from hoofline.records import check_transition, fetch_by_ref
+from hoofline.records import check_transition, fetch_by_ref, ref_name
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_int, round_half_up_div
@@ -93,8 +93,7 @@ def fit_due_on(last_fit_on: str) -> str:
 
 def item_label(conn: sqlite3.Connection, item_id: object) -> tuple[str | None, str | None]:
     """``(ref, name)`` for an item id, for child-record views."""
-    row = conn.execute("SELECT ref, name FROM tack_items WHERE id = ?", (item_id,)).fetchone()
-    return (str(row[0]), str(row[1])) if row else (None, None)
+    return ref_name(conn, "tack_items", item_id)
 
 
 def active_loan(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:

@@ -112,6 +112,13 @@ def fetch_by(conn: sqlite3.Connection, table: str, column: str,
     return dict(row)
 
 
+def ref_name(conn: sqlite3.Connection, table: str,
+             row_id: object) -> tuple[str | None, str | None]:
+    """``(ref, name)`` for a row id, for child-record views."""
+    row = conn.execute(f"SELECT ref, name FROM {table} WHERE id = ?", (row_id,)).fetchone()
+    return (str(row[0]), str(row[1])) if row else (None, None)
+
+
 def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
                  entity: str, ref: str) -> dict[str, object]:
     """One row by human reference; ``tables`` is the caller's allow-list.
