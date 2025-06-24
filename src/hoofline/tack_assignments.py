@@ -10,23 +10,21 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.records import Page, page_of, paged, total, utc_now_iso, where_of
+from hoofline.records import Page, page_of, paged, ref_name, total, utc_now_iso, where_of
 from hoofline.store import Store
-from hoofline.tack_common import active_loan, audit, fetch_ref, item_view, meta
+from hoofline.tack_common import active_loan, audit, fetch_ref, item_label, item_view, meta
 from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
 def assignment_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
-    item = conn.execute("SELECT ref, name, kind FROM tack_items WHERE id = ?",
+    item_ref, item_name = item_label(conn, row["item_id"])
+    horse_ref, horse_name = ref_name(conn, "horses", row["horse_id"])
+    kind = conn.execute("SELECT kind FROM tack_items WHERE id = ?",
                         (row["item_id"],)).fetchone()
-    horse = conn.execute("SELECT ref, name FROM horses WHERE id = ?",
-                         (row["horse_id"],)).fetchone()
     return {
-        "id": int(str(row["id"])), "item_ref": str(item[0]) if item else None,
-        "item_name": str(item[1]) if item else None,
-        "kind": str(item[2]) if item else None,
-        "horse_ref": str(horse[0]) if horse else None,
-        "horse_name": str(horse[1]) if horse else None,
+        "id": int(str(row["id"])), "item_ref": item_ref, "item_name": item_name,
+        "kind": str(kind[0]) if kind else None,
+        "horse_ref": horse_ref, "horse_name": horse_name,
         "from_date": str(row["from_date"]), "to_date": row["to_date"],
         "active": row["to_date"] is None, **meta(row),
     }
