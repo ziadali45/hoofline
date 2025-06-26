@@ -1,8 +1,9 @@
 """Permission seeding, grants, and checks (migrations 80-81).
 
-Seeding is idempotent: catalog rows and seed-matrix grants are
-inserted only when missing, so re-running never resets a grant an
-owner revoked. The owner role bypasses grant checks but is still
+Seeding is idempotent: catalog rows are inserted only when
+missing, and a role's seed grants only when that role holds no
+grants at all, so re-running (e.g. via ``init``) never resurrects
+a grant an owner revoked. The owner role bypasses grant checks but is still
 audited by the mutation it performs. Until the first user exists,
 checks pass as ``bootstrap`` so a fresh yard can create its owner;
 once any user exists, unknown or inactive actors are denied.
@@ -32,6 +33,11 @@ def seed_permissions(store: Store, *, actor: str) -> dict[str, object]:
             )
             added_codes += cursor.rowcount
         for role_name, codes in SEED_MATRIX.items():
+            held = conn.execute(
+                "SELECT COUNT(*) FROM role_permissions WHERE role = ?", (role_name,)
+            ).fetchone()
+            if held is not None and int(held[0]) > 0:
+                continue  # role already seeded/customized; never resurrect revokes
             for code in codes:
                 cursor = conn.execute(
                     "INSERT OR IGNORE INTO role_permissions"
