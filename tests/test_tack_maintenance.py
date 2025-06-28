@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from tests.tack_fixtures import make_item
+from tests.tack_fixtures import make_item, tack_setup
 
-from hoofline import tack_items, tack_maintenance
+from hoofline import tack_assignments, tack_items, tack_maintenance
 from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import Page
 from hoofline.store import Store
 
 maintain = tack_maintenance.record_maintenance
@@ -50,3 +51,52 @@ def test_maintenance_validation_and_terminal(yard_store: Store) -> None:
     tack_items.set_status(yard_store, actor="jo", ref=ref, status="retired")
     with pytest.raises(ConflictError, match="retired item takes no maintenance"):
         maintain(yard_store, actor="jo", ref=ref, kind="clean", on="2026-01-02", cost_cents=0)
+
+
+def test_check_pass_changes_no_state(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    check = tack_maintenance.record_check(
+        yard_store, actor="jo", ref=ref, result="pass", at="2026-01-10T09:00:00Z",
+        notes="stitching sound")
+    assert check["result"] == "pass" and check["actor"] == "jo"
+    item = tack_items.get_item(yard_store, ref)
+    assert item["status"] == "stored" and item["condition"] == "good"
+
+
+def test_check_fail_while_assigned_ends_assignment(yard_store: Store) -> None:
+    refs, ref = tack_setup(yard_store), str(make_item(yard_store)["ref"])
+    tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
+                                 horse_ref=refs["horse"], from_date="2026-01-01")
+    tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result="fail",
+                                  at="2026-01-12T09:00:00Z", notes="cracked tree")
+    item = tack_items.get_item(yard_store, ref)
+    assert item["status"] == "repair" and item["condition"] == "repair"
+    assert tack_assignments.current_assignment(yard_store, ref) is None
+    history = tack_assignments.list_assignments(yard_store, page=Page(limit=5, offset=0),
+                                                item_ref=ref)
+    assert history["items"][0]["to_date"] == "2026-01-12"  # type: ignore[index]
+
+
+def test_check_fail_stored_and_terminal_block(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result="fail",
+                                  at="2026-01-12T09:00:00Z")
+    assert tack_items.get_item(yard_store, ref)["status"] == "repair"
+    lost = str(make_item(yard_store, name="Lost rug", kind="rug")["ref"])
+    tack_items.set_status(yard_store, actor="jo", ref=lost, status="lost", note="gone")
+    with pytest.raises(ConflictError, match="lost item takes no checks"):
+        tack_maintenance.record_check(yard_store, actor="jo", ref=lost, result="pass")
+    with pytest.raises(ValidationError, match="result must be one of"):
+        tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result="maybe")
+
+
+def test_list_checks_filters_and_last(yard_store: Store) -> None:
+    ref = str(make_item(yard_store)["ref"])
+    for result, at in (("pass", "2026-01-01T09:00:00Z"), ("pass", "2026-02-01T09:00:00Z")):
+        tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result=result, at=at)
+    page = tack_maintenance.list_checks(yard_store, page=Page(limit=5, offset=0),
+                                        item_ref=ref, result="pass")
+    assert page["total"] == 2
+    with yard_store.transaction() as conn:
+        item = tack_maintenance.fetch_ref(conn, "tack item", ref)
+        assert tack_maintenance.last_check(conn, item["id"])["at"] == "2026-02-01T09:00:00Z"  # type: ignore[index]
