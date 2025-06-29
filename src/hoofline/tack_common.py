@@ -15,7 +15,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ValidationError
-from hoofline.records import check_transition, fetch_by_ref, ref_name
+from hoofline.records import check_transition, fetch_by_ref, ref_name, ref_of
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_int, round_half_up_div
@@ -50,10 +50,7 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 
 
 def item_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
-    owner_ref = None
-    if row["owner_id"] is not None:
-        owner = conn.execute("SELECT ref FROM owners WHERE id = ?", (row["owner_id"],)).fetchone()
-        owner_ref = str(owner[0]) if owner else None
+    owner_ref = ref_of(conn, "owners", row["owner_id"]) if row["owner_id"] is not None else None
     return {
         "id": int(str(row["id"])), "ref": str(row["ref"]), "kind": str(row["kind"]),
         "name": str(row["name"]), "size": row["size"], "owner_ref": owner_ref,
