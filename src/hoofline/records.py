@@ -112,6 +112,12 @@ def fetch_by(conn: sqlite3.Connection, table: str, column: str,
     return dict(row)
 
 
+def ref_of(conn: sqlite3.Connection, table: str, row_id: object) -> str | None:
+    """The human ref for a row id, or None when the row is gone."""
+    row = conn.execute(f"SELECT ref FROM {table} WHERE id = ?", (row_id,)).fetchone()
+    return str(row[0]) if row else None
+
+
 def ref_name(conn: sqlite3.Connection, table: str,
              row_id: object) -> tuple[str | None, str | None]:
     """``(ref, name)`` for a row id, for child-record views."""
