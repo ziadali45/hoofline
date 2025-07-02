@@ -13,6 +13,7 @@ from datetime import date, timedelta
 
 from hoofline.report_common import kpi, period
 from hoofline.store import Store
+from hoofline.validation import parse_iso_date
 
 
 def occupancy_report(store: Store, *, start: str, end: str) -> dict[str, object]:
@@ -52,4 +53,45 @@ def revenue_report(store: Store, *, start: str, end: str) -> dict[str, object]:
         "revenue", total, total + tax,
         period_start=start, period_end=end, currency="USD",
         revenue_cents=total, tax_cents=tax, gross_cents=total + tax, rows=rows,
+    )  # fmt: skip
+
+
+BUCKETS = ("0-30", "31-60", "61-90", "90+")
+
+
+def bucket_for(days_overdue: int) -> str:
+    """Ageing bucket; not-yet-due balances sit in 0-30 (documented)."""
+    if days_overdue <= 30:
+        return "0-30"
+    if days_overdue <= 60:
+        return "31-60"
+    return "61-90" if days_overdue <= 90 else "90+"
+
+
+def arrears_report(store: Store, *, today: str) -> dict[str, object]:
+    """Open balances (total - paid - credited) aged by due date."""
+    as_of = date.fromisoformat(parse_iso_date(today, "today"))
+    rows = store.query(
+        "SELECT ref, owner_id, due_on, status,"
+        " total_cents - paid_cents - credited_cents AS balance_cents"
+        " FROM invoices WHERE status IN ('issued', 'part_paid', 'overdue')"
+        " AND total_cents - paid_cents - credited_cents > 0 ORDER BY due_on, ref"
+    )
+    buckets = {name: {"invoices": 0, "balance_cents": 0} for name in BUCKETS}
+    items: list[dict[str, object]] = []
+    for row in rows:
+        overdue = (as_of - date.fromisoformat(str(row["due_on"]))).days
+        bucket = bucket_for(overdue)
+        balance = int(str(row["balance_cents"]))
+        buckets[bucket]["invoices"] += 1
+        buckets[bucket]["balance_cents"] += balance
+        items.append({**row, "days_overdue": overdue, "bucket": bucket})
+    total = sum(int(str(item["balance_cents"])) for item in items)
+    overdue_total = sum(
+        int(str(item["balance_cents"])) for item in items if int(str(item["days_overdue"])) > 0
+    )
+    return kpi(
+        "arrears", overdue_total, total,
+        today=today, currency="USD", total_balance_cents=total,
+        overdue_cents=overdue_total, buckets=buckets, items=items,
     )  # fmt: skip
