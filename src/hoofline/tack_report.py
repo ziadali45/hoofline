@@ -12,7 +12,7 @@ their value but excluded from the yard total. See docs/tack.md.
 from __future__ import annotations
 
 from hoofline.store import Store
-from hoofline.tack_common import item_view
+from hoofline.tack_common import age_months, depreciated_cents, item_view
 from hoofline.tack_loans import loan_view
 from hoofline.tack_maintenance import next_fit_due
 from hoofline.validation import parse_iso_date
@@ -41,3 +41,30 @@ def overdue_report(store: Store, *, today: str) -> dict[str, object]:
     return {"today": day, "fit_overdue": fit, "fit_overdue_count": len(fit),
             "loans_overdue": overdue_loans, "loans_overdue_count": len(overdue_loans),
             "in_repair": repair, "in_repair_count": len(repair)}
+
+
+def value_report(store: Store, *, on: str) -> dict[str, object]:
+    """Depreciated value per item on a date, straight-line 60 months.
+
+    Every item is listed; ``total_value_cents`` counts only live
+    items (not retired/lost), ``yard_value_cents`` only yard-owned
+    live items, so owner tack never inflates the yard's books.
+    Items bought after ``on`` are a validation error via age maths.
+    """
+    day = parse_iso_date(on, "on")
+    items: list[dict[str, object]] = []
+    with store.transaction() as conn:
+        rows = conn.execute("SELECT * FROM tack_items ORDER BY ref").fetchall()
+        for row in rows:
+            item = dict(row)
+            view = item_view(conn, item)
+            view["age_months"] = age_months(str(item["purchased_on"]), day)
+            view["value_cents"] = depreciated_cents(
+                int(str(item["purchase_cents"])), str(item["purchased_on"]), day)
+            items.append(view)
+    live = [i for i in items if i["status"] not in ("retired", "lost")]
+    yard = [i for i in live if i["owner_ref"] is None]
+    return {"on": day, "items": items, "item_count": len(items),
+            "total_purchase_cents": sum(int(str(i["purchase_cents"])) for i in live),
+            "total_value_cents": sum(int(str(i["value_cents"])) for i in live),
+            "yard_value_cents": sum(int(str(i["value_cents"])) for i in yard)}
