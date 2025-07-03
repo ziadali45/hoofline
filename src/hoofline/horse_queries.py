@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from hoofline.horses import SORTABLE, STATUSES, get_horse, resolve_today
-from hoofline.records import Page, page_of, require_sort, table_present, where_of
+from hoofline.records import Page, missing_health, page_of, require_sort, table_present, where_of
 from hoofline.store import Store
 from hoofline.validation import MAX_NAME, require_choice, require_int, require_text
 
@@ -126,7 +126,7 @@ def horse_stats(store: Store, *, today: date | None = None) -> dict[str, object]
 def horse_health(store: Store) -> dict[str, object]:
     """Health summary: passport risk warns; counters for metrics."""
     if not table_present(store, "horses"):
-        return {"status": "warn", "detail": "horses table missing; run init", "counters": {}}
+        return missing_health("horses", counters={})
     stats = horse_stats(store)
     risk_keys = ("passport_missing", "passport_expired", "passport_expires_soon")
     risk = sum(int(str(stats[key])) for key in risk_keys)
