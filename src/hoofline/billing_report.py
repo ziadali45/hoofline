@@ -19,7 +19,7 @@ from hoofline.billing_common import (
 )
 from hoofline.errors import NotFoundError, ValidationError
 from hoofline.invoices import LineInput, create_invoice_conn, view_conn
-from hoofline.records import counts_by_status, table_present, utc_now_iso
+from hoofline.records import counts_by_status, missing_health, table_present, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int
 
@@ -264,11 +264,7 @@ def billing_settings(store: Store) -> dict[str, object]:
 def billing_health(store: Store) -> dict[str, object]:
     """Health summary: overdue money warns, outstanding is detail."""
     if not table_present(store, "invoices"):
-        return {
-            "status": "warn",
-            "detail": "invoices table missing; run init",
-            "metrics": {"error": "not migrated"},
-        }
+        return missing_health("invoices", metrics={"error": "not migrated"})
     metrics = billing_metrics(store)
     overdue = int(str(metrics["overdue_cents"]))
     detail = (

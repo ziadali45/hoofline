@@ -208,6 +208,11 @@ def table_present(store: Store, name: str) -> bool:
     return row is not None
 
 
+def missing_health(name: str, **extra: object) -> dict[str, object]:
+    """Health payload when a domain's tables are not migrated yet."""
+    return {"status": "warn", "detail": f"{name} table missing; run init", **extra}
+
+
 def tables_present(store: Store, names: tuple[str, ...]) -> bool:
     """True when every named table exists."""
     rows = store.query("SELECT name FROM sqlite_master WHERE type = 'table'")
