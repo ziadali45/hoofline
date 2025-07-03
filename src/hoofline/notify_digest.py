@@ -66,7 +66,7 @@ def generate_digest(store: Store, *, actor: str, period: str, replace: bool = Fa
         if existing is not None and not replace:
             raise ConflictError("digest already generated for this period; "
                                 "pass replace to regenerate", detail=clean)
-        counts = {status: 0 for status in STATUSES}
+        counts = dict.fromkeys(STATUSES, 0)
         for row in conn.execute("SELECT status, COUNT(*) AS n FROM notifications"
                                 " WHERE date(created_at) BETWEEN ? AND ? GROUP BY status",
                                 (start, end)):
