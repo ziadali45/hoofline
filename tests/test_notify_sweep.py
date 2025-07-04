@@ -3,8 +3,18 @@ from __future__ import annotations
 
 import pytest
 from tests.notify_fixtures import (
-    TODAY, listed_notifications, make_rule, owned_horse, owner_with_email, seed_contract,
-    seed_invoice, seed_lesson, seed_passport, seed_programme, seed_stock, seed_tack,
+    TODAY,
+    listed_notifications,
+    make_rule,
+    owned_horse,
+    owner_with_email,
+    seed_contract,
+    seed_invoice,
+    seed_lesson,
+    seed_passport,
+    seed_programme,
+    seed_stock,
+    seed_tack,
     seed_visit,
 )
 

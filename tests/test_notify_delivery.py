@@ -88,7 +88,7 @@ def test_retry_schedule_then_dead(yard_store: Store) -> None:
     revived = notifications.retry_notification(yard_store, actor="jo", ref=ref, at=STAMP)
     assert (revived["status"], revived["attempt_count"]) == ("queued", 0)
     sent = notifications.send_pending(yard_store, actor="jo", at=STAMP,
-                                      transport=lambda view: "smtp accepted")
+                                      transport=lambda _view: "smtp accepted")
     assert sent["sent"] == 1
     assert notifications.get_notification(yard_store, ref)["last_detail"] == "smtp accepted"
 
