@@ -11,8 +11,8 @@ from __future__ import annotations
 import argparse
 
 from hoofline import livery
+from hoofline.cli_common import page_from_args as _page
 from hoofline.errors import ValidationError
-from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.yard_cli import render_payload
 
@@ -22,9 +22,6 @@ Result = tuple[dict[str, object], str, int]
 def _result(payload: dict[str, object]) -> Result:
     return payload, render_payload(payload), 0
 
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def run_contract_command(store: Store, args: argparse.Namespace) -> Result:
