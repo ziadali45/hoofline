@@ -14,13 +14,25 @@ import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.notify_common import (
-    CHANNELS, EVENTS, STATUSES, audit, dedupe_key, fetch, filtered_page,
-    notification_view, rule_code, stamp,
+    CHANNELS,
+    EVENTS,
+    STATUSES,
+    audit,
+    dedupe_key,
+    fetch,
+    filtered_page,
+    notification_view,
+    rule_code,
+    stamp,
 )
 from hoofline.records import Page, new_reference
 from hoofline.store import Store
 from hoofline.validation import (
-    parse_iso_date, parse_iso_datetime, require_actor, require_choice, require_text,
+    parse_iso_date,
+    parse_iso_datetime,
+    require_actor,
+    require_choice,
+    require_text,
 )
 
 
