@@ -10,7 +10,7 @@ mirroring the lesson invariants.
 
 from __future__ import annotations
 
-from hoofline.records import counts_by_status, table_present, total
+from hoofline.records import counts_by_status, missing_health, table_present, total
 from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.transport_charges import charge_components, stored_charges
@@ -107,7 +107,7 @@ def transport_tables_present(store: Store) -> bool:
 def transport_health(store: Store) -> dict[str, object]:
     """Invariant status/detail for the top-level health report."""
     if not transport_tables_present(store):
-        return {"status": "error", "detail": "transport tables not migrated; run init"}
+        return missing_health("transport", status="error")
     metrics = transport_metrics(store)
     broken = int(str(metrics["overlapping_live_bookings"])) + int(
         str(metrics["over_capacity_bookings"])
