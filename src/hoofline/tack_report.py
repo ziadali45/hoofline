@@ -11,6 +11,8 @@ their value but excluded from the yard total. See docs/tack.md.
 
 from __future__ import annotations
 
+from hoofline.records import counts_by_status, table_present, total
+from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.tack_common import age_months, depreciated_cents, item_view
 from hoofline.tack_loans import loan_view
@@ -68,3 +70,49 @@ def value_report(store: Store, *, on: str) -> dict[str, object]:
             "total_purchase_cents": sum(int(str(i["purchase_cents"])) for i in live),
             "total_value_cents": sum(int(str(i["value_cents"])) for i in live),
             "yard_value_cents": sum(int(str(i["value_cents"])) for i in yard)}
+
+
+def tack_tables_present(store: Store) -> bool:
+    return table_present(store, "tack_items")
+
+
+def tack_metrics(store: Store) -> dict[str, object]:
+    """Aggregate tack counters for health/metrics reporting."""
+    return {
+        "items_total": total(store, "tack_items"),
+        "items_by_status": counts_by_status(store, "tack_items"),
+        "items_by_kind": counts_by_status(store, "tack_items", column="kind"),
+        "items_by_condition": counts_by_status(store, "tack_items", column="condition"),
+        "yard_owned": total(store, "tack_items WHERE owner_id IS NULL"),
+        "assignments_total": total(store, "tack_assignments"),
+        "assignments_active": total(store, "tack_assignments WHERE to_date IS NULL"),
+        "maintenance_total": total(store, "tack_maintenance"),
+        "maintenance_cost_cents": _sum(
+            store, "SELECT SUM(cost_cents) AS n FROM tack_maintenance"),
+        "checks_total": total(store, "tack_checks"),
+        "checks_failed": total(store, "tack_checks WHERE result = 'fail'"),
+        "loans_total": total(store, "tack_loans"),
+        "loans_active": total(store, "tack_loans WHERE returned_at IS NULL"),
+        "purchase_cents": _sum(store, "SELECT SUM(purchase_cents) AS n FROM tack_items"
+                               " WHERE status NOT IN ('retired', 'lost')"),
+        "double_active_assignments": _sum(store, _DOUBLE_ASSIGNMENTS),
+        "double_active_loans": _sum(store, _DOUBLE_LOANS),
+        "repair_mismatch": total(store, "tack_items WHERE (condition = 'repair')"
+                                 " != (status = 'repair')"),
+        "in_use_without_assignment": total(store, _IN_USE_ORPHAN),
+        "stored_with_assignment": total(store, _STORED_ASSIGNED),
+    }
+
+
+_DOUBLE_ASSIGNMENTS = (
+    "SELECT COUNT(*) AS n FROM (SELECT item_id FROM tack_assignments"
+    " WHERE to_date IS NULL GROUP BY item_id HAVING COUNT(*) > 1)")
+_DOUBLE_LOANS = (
+    "SELECT COUNT(*) AS n FROM (SELECT item_id FROM tack_loans"
+    " WHERE returned_at IS NULL GROUP BY item_id HAVING COUNT(*) > 1)")
+_IN_USE_ORPHAN = (
+    "tack_items t WHERE t.status = 'in_use' AND NOT EXISTS (SELECT 1"
+    " FROM tack_assignments a WHERE a.item_id = t.id AND a.to_date IS NULL)")
+_STORED_ASSIGNED = (
+    "tack_items t WHERE t.status != 'in_use' AND EXISTS (SELECT 1"
+    " FROM tack_assignments a WHERE a.item_id = t.id AND a.to_date IS NULL)")
