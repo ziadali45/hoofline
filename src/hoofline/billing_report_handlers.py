@@ -10,12 +10,8 @@ from __future__ import annotations
 import argparse
 
 from hoofline import billing
-from hoofline.records import Page
+from hoofline.cli_common import page_from_args as _page
 from hoofline.store import Store
-
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def _payment_record(store: Store, args: argparse.Namespace) -> dict[str, object]:
