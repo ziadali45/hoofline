@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from hoofline.health_common import horse_id as _horse_id
 from hoofline.health_common import total, yard_date
 from hoofline.health_common import window_days as _window_days
+from hoofline.records import counts_by_status
 from hoofline.store import Store
 from hoofline.vaccinations import vacc_due, worm_due
 
@@ -65,8 +66,7 @@ def _overdue(store: Store, table: str, today: str) -> int:
 def health_metrics(store: Store, *, today: str) -> dict[str, object]:
     """Aggregate counters for the health report and ``health metrics``."""
     yard_date(today, "today")
-    visit_rows = store.query("SELECT status, COUNT(*) AS n FROM visits GROUP BY status")
-    by_status = {str(r["status"]): int(str(r["n"])) for r in visit_rows}
+    by_status = counts_by_status(store, "visits")
     cost_row = store.query_one(
         "SELECT COALESCE(SUM(cost_cents), 0) AS s FROM visits WHERE status = 'completed'"
     )
