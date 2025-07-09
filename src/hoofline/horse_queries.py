@@ -10,7 +10,15 @@ from __future__ import annotations
 from datetime import date
 
 from hoofline.horses import SORTABLE, STATUSES, get_horse, resolve_today
-from hoofline.records import Page, missing_health, page_of, require_sort, table_present, where_of
+from hoofline.records import (
+    Page,
+    counts_by_status,
+    missing_health,
+    page_of,
+    require_sort,
+    table_present,
+    where_of,
+)
 from hoofline.store import Store
 from hoofline.validation import MAX_NAME, require_choice, require_int, require_text
 
@@ -95,9 +103,7 @@ def show_horse(store: Store, ref: str, *, today: date | None = None) -> dict[str
 def horse_stats(store: Store, *, today: date | None = None) -> dict[str, object]:
     """Counts for metrics/health: by status, passport risk, active flags."""
     day = resolve_today(today)
-    by_status = dict.fromkeys(STATUSES, 0)
-    for row in store.query("SELECT status, COUNT(*) AS n FROM horses GROUP BY status"):
-        by_status[str(row["status"])] = int(str(row["n"]))
+    by_status = {**dict.fromkeys(STATUSES, 0), **counts_by_status(store, "horses")}
     risk = store.query_one(
         "SELECT"
         " SUM(CASE WHEN p.id IS NULL THEN 1 ELSE 0 END) AS missing,"

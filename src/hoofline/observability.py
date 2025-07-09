@@ -26,6 +26,7 @@ from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics
+from hoofline.records import counts_by_status
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -146,8 +147,7 @@ def check_owners(store: Store) -> Check:
     """Owner counts by status; missing table means init has not run."""
     if current_version(store) < 14:
         return Check("owners", "error", "owners table not migrated; run init")
-    rows = store.query("SELECT status, count(*) AS n FROM owners GROUP BY status")
-    counts = {str(row["status"]): int(str(row["n"])) for row in rows}
+    counts = counts_by_status(store, "owners")
     total = sum(counts.values())
     detail = f"{total} owners" + (
         " (" + ", ".join(f"{k}={counts[k]}" for k in sorted(counts)) + ")" if counts else ""
