@@ -8,7 +8,13 @@ unapproved entries earn nothing. See ``docs/staff-rotas.md``.
 
 from __future__ import annotations
 
-from hoofline.records import counts_by_status, table_present, total
+from hoofline.records import (
+    counts_by_status,
+    invariant_health,
+    missing_health,
+    table_present,
+    total,
+)
 from hoofline.records import scalar_int as _sum
 from hoofline.rota_common import check_period, fetch_ref
 from hoofline.store import Store
@@ -106,13 +112,12 @@ def rota_tables_present(store: Store) -> bool:
 def rota_health(store: Store) -> dict[str, object]:
     """Invariant status/detail for the top-level health report."""
     if not rota_tables_present(store):
-        return {"status": "error", "detail": "rota tables not migrated; run init"}
+        return missing_health("rota", status="error")
     metrics = rota_metrics(store)
-    broken = int(str(metrics["overlapping_live_assignments"])) + int(
-        str(metrics["assignments_on_approved_leave"])
-    )
-    if broken:
-        return {"status": "error", "detail": f"{broken} rota invariant violations"}
+    broken = invariant_health(
+        "rota", metrics, ("overlapping_live_assignments", "assignments_on_approved_leave"))
+    if broken is not None:
+        return broken
     return {
         "status": "ok",
         "detail": (

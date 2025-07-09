@@ -195,10 +195,10 @@ def scalar_int(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
     return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
-def counts_by_status(store: Store, table: str) -> dict[str, int]:
-    """``{status: count}`` for a static table name from caller code."""
-    rows = store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
-    return {str(row["status"]): int(str(row["n"])) for row in rows}
+def counts_by_status(store: Store, table: str, column: str = "status") -> dict[str, int]:
+    """``{value: count}`` grouped by a static table/column from caller code."""
+    rows = store.query(f"SELECT {column} AS v, COUNT(*) AS n FROM {table} GROUP BY {column}")
+    return {str(row["v"]): int(str(row["n"])) for row in rows}
 
 
 def table_present(store: Store, name: str) -> bool:
@@ -208,9 +208,18 @@ def table_present(store: Store, name: str) -> bool:
     return row is not None
 
 
-def missing_health(name: str, **extra: object) -> dict[str, object]:
+def invariant_health(name: str, metrics: dict[str, object],
+                     keys: tuple[str, ...]) -> dict[str, object] | None:
+    """Error payload when any named invariant counter is non-zero."""
+    broken = sum(int(str(metrics[key])) for key in keys)
+    if broken:
+        return {"status": "error", "detail": f"{broken} {name} invariant violations"}
+    return None
+
+
+def missing_health(name: str, *, status: str = "warn", **extra: object) -> dict[str, object]:
     """Health payload when a domain's tables are not migrated yet."""
-    return {"status": "warn", "detail": f"{name} table missing; run init", **extra}
+    return {"status": status, "detail": f"{name} tables not migrated; run init", **extra}
 
 
 def tables_present(store: Store, names: tuple[str, ...]) -> bool:
