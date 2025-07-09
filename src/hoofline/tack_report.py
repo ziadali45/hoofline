@@ -11,7 +11,13 @@ their value but excluded from the yard total. See docs/tack.md.
 
 from __future__ import annotations
 
-from hoofline.records import counts_by_status, missing_health, table_present, total
+from hoofline.records import (
+    counts_by_status,
+    invariant_health,
+    missing_health,
+    table_present,
+    total,
+)
 from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.tack_common import age_months, depreciated_cents, item_view
@@ -117,10 +123,9 @@ def tack_health(store: Store, *, today: str) -> dict[str, object]:
     if not tack_tables_present(store):
         return missing_health("tack", status="error")
     metrics = tack_metrics(store)
-    broken = sum(int(str(metrics[key])) for key in _INVARIANTS)
-    if broken:
-        return {"status": "error", "detail": f"{broken} tack invariant violations",
-                "metrics": metrics}
+    broken = invariant_health("tack", metrics, _INVARIANTS)
+    if broken is not None:
+        return {**broken, "metrics": metrics}
     overdue = overdue_report(store, today=today)
     fit, loans = int(str(overdue["fit_overdue_count"])), int(str(overdue["loans_overdue_count"]))
     detail = (f"{metrics['items_total']} items, {metrics['assignments_active']} assigned, "
