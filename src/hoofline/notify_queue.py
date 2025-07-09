@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.notify_common import audit, dedupe_key, fetch, notification_view, rule_code, stamp
 from hoofline.records import new_reference
 from hoofline.store import Store
@@ -47,3 +47,47 @@ def insert_notification(conn: sqlite3.Connection, *, actor: str, rule: dict[str,
         (ref, rule["code"], rule["event"], rule["channel"], entity_type, entity_id,
          recipient, subject, body, due_at, key, at, actor, at, actor))
     return fetch(conn, "notification", ref)
+
+
+def queue_notification(store: Store, *, actor: str, rule: str, entity_type: str,
+                       entity_id: str, recipient: str, subject: str, body: str,
+                       due_at: str, dedupe: str | None = None,
+                       at: str | None = None) -> dict[str, object]:
+    """Queue one notification by hand under an enabled rule.
+
+    The dedupe key defaults to ``rule|entity|due_date``; an explicit
+    key is validated the same way. A collision conflicts loudly --
+    the existing notification is named, never silently returned.
+    """
+    who, clean_rule, moment = require_actor(actor), rule_code(rule), stamp(at)
+    clean_entity = require_text(entity_type, "entity_type", max_length=40)
+    clean_id = require_text(entity_id, "entity_id", max_length=80)
+    clean_recipient = require_text(recipient, "recipient", max_length=254)
+    clean_subject = require_text(subject, "subject", max_length=200)
+    clean_body = require_text(body, "body", max_length=4000)
+    clean_due = due_stamp(due_at)
+    key = require_text(dedupe, "dedupe_key", max_length=200) if dedupe is not None else \
+        dedupe_key(clean_rule, clean_entity, clean_id, clean_due[:10])
+    if key.count("|") != 3:
+        raise ValidationError("dedupe_key must be rule|entity|id|due_date", detail=key)
+    with store.transaction() as conn:
+        rule_row = fetch(conn, "rule", clean_rule)
+        if not int(str(rule_row["enabled"])):
+            raise ConflictError("rule is disabled; enable it before queueing",
+                                detail=clean_rule)
+        row = insert_notification(
+            conn, actor=who, rule=rule_row, entity_type=clean_entity,
+            entity_id=clean_id, recipient=clean_recipient, subject=clean_subject,
+            body=clean_body, due_at=clean_due, key=key, at=moment,
+            ignore_collision=False)
+        assert row is not None
+        audit(conn, who, "notify.queue", str(row["ref"]),
+              {"rule": clean_rule, "dedupe_key": key, "channel": str(row["channel"])},
+              moment)
+    return notification_view(row)
+
+
+def get_notification(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return notification_view(fetch(conn, "notification",
+                                       require_text(ref, "ref", max_length=20)))
