@@ -77,6 +77,16 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "rota_assignments",
             "time_entries",
             "leave_requests",
+            "vehicles",
+            "transport_bookings",
+            "hire_boxes",
+            "journey_legs",
+            "transport_charges",
+            "tack_items",
+            "tack_assignments",
+            "tack_maintenance",
+            "tack_checks",
+            "tack_loans",
         } <= tables
         assert [v for v in VERSIONS if 50 <= v <= 54] == [50, 51, 52, 53, 54]
 

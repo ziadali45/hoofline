@@ -13,7 +13,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 from hoofline.errors import ConflictError, NotFoundError
-from hoofline.records import Page, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, check_transition, page_of, require_sort, utc_now_iso
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_int
 
@@ -71,11 +71,7 @@ def require_transition(
     label: str, current: str, target: str, allowed: dict[str, tuple[str, ...]]
 ) -> None:
     """Raise ConflictError naming from/to for unlisted transitions."""
-    if target not in allowed.get(current, ()):
-        raise ConflictError(
-            f"{label} cannot move from {current} to {target}",
-            detail=f"{current} -> {target}",
-        )
+    check_transition(allowed, label, current, target)
 
 
 def audit(

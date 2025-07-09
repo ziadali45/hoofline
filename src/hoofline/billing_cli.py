@@ -13,8 +13,8 @@ from __future__ import annotations
 import argparse
 
 from hoofline.billing import INVOICE_KINDS, INVOICE_STATUSES, PAYMENT_METHODS
-from hoofline.feed_cli import _actor
-from hoofline.feed_cli import _page_args as _page
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
 
 BILLING_COMMANDS = ("price", "invoice", "payment", "credit", "billing")
 

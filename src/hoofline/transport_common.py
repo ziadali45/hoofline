@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import check_transition, format_stamp, meta, parse_stamp, stamp
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.lesson_common import format_stamp, parse_stamp, stamp
+from hoofline.records import check_transition, fetch_by_ref
+from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
-from hoofline.store import append_audit
-from hoofline.validation import require_int, require_text
+from hoofline.store import domain_audit
+from hoofline.validation import require_int
 
 __all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
 
@@ -67,24 +69,7 @@ NO_SHOW_BP = 10_000
 LIVE_STATUSES = ("requested", "confirmed", "in_transit", "completed")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    at: str,
-) -> None:
-    """Audit one transport mutation inside its transaction."""
-    append_audit(
-        conn,
-        actor=actor,
-        action=action,
-        entity_type="transport",
-        entity_id=entity_id,
-        detail=detail,
-        at=at,
-    )
+audit = domain_audit("transport")
 
 
 def hire_days(starts_at: str, ends_at: str) -> int:
@@ -107,11 +92,7 @@ _TABLES = {
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def meta_tuple(stamp: str, who: str) -> tuple[str, str, str, str]:

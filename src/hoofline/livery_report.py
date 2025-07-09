@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from hoofline.contract_common import resolve_today
+from hoofline.records import missing_health, table_present
 from hoofline.store import Store
 
 
@@ -62,16 +63,13 @@ def livery_metrics(store: Store, *, today: date | None = None) -> dict[str, obje
 
 def livery_tables_present(store: Store) -> bool:
     """True once migration 25 has created the contracts table."""
-    row = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'contracts'"
-    )
-    return row is not None
+    return table_present(store, "contracts")
 
 
 def livery_health(store: Store) -> dict[str, object]:
     """Invariant check: violations mean direct database edits."""
     if not livery_tables_present(store):
-        return {"status": "warn", "detail": "contracts table missing; run init", "violations": []}
+        return missing_health("contracts", violations=[])
     checks = {
         "multiple live contracts per horse": (
             "SELECT COUNT(*) AS n FROM (SELECT horse_id FROM contracts"

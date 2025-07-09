@@ -1,6 +1,6 @@
 """Billing CLI handlers: argparse namespace in, payload dict out.
 
-Text rendering reuses the yard ``render_payload`` so ``--json``
+Text rendering reuses ``cli_common.render_compact`` so ``--json``
 and text mirror the same fields. Line specs for manual invoices
 are ``CODE:QTY_X100:UNIT_CENTS:TAX_BP:DISCOUNT_BP:DESCRIPTION``;
 malformed specs raise ValidationError naming the spec, never a
@@ -30,12 +30,12 @@ from hoofline.billing_report_handlers import (
     _setting_set,
     _setting_show,
 )
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import render_compact as render_payload
 from hoofline.errors import HooflineError, ValidationError
-from hoofline.feed_cli import _page
 from hoofline.store import Store
-from hoofline.yard_cli import render_payload
 
-Result = tuple[dict[str, object], str, int]
 Handler = Callable[[Store, argparse.Namespace], dict[str, object]]
 
 

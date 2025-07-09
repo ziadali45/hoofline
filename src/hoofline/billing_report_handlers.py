@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import billing
-from hoofline.feed_cli import _page
+from hoofline.cli_common import page_of as _page
 from hoofline.store import Store
 
 

@@ -15,11 +15,23 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from hoofline import health_records as health
-from hoofline.feed_cli import _actor
-from hoofline.feed_cli import _page_args as _page
+from hoofline.cli_common import Result, page_of, result
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
 
 if TYPE_CHECKING:
     SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
+
+result_of = result
+page_of_args = page_of
+__all__ = [
+    "Result",
+    "add_health_commands",
+    "add_health_subcommands",
+    "page_of_args",
+    "result_of",
+    "today_of",
+]
 
 
 def today_of(args: argparse.Namespace) -> str:

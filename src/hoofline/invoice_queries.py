@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from hoofline.billing_common import INVOICE_KINDS, INVOICE_STATUSES, invoice_row
 from hoofline.invoices import invoice_view, lines_conn, view_conn
-from hoofline.records import Page, page_of, require_sort
+from hoofline.records import Page, page_of, require_sort, where_of
 from hoofline.store import Store
 from hoofline.validation import require_choice, require_int
 
@@ -49,7 +49,7 @@ def list_invoices(
     if kind is not None:
         clauses.append("kind = ?")
         params.append(require_choice(kind, "kind", INVOICE_KINDS))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT * FROM invoices{where}"

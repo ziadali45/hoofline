@@ -17,7 +17,7 @@ import sqlite3
 from hoofline import validation as v
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import paged, total
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.transport_common import (
     BOOKING_STATUSES,
@@ -226,7 +226,7 @@ def list_bookings(
     if owner_ref is not None:
         clauses.append("own.ref = ?")
         params.append(v.require_text(owner_ref, "owner ref", max_length=20))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     from_where = (
         "transport_bookings b JOIN vehicles veh ON veh.id = b.vehicle_id"
         f" JOIN owners own ON own.id = b.owner_id{where}"

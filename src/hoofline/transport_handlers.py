@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 
 from hoofline import transport
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
 from hoofline.config import from_env as load_config
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import Result, _page, _result
 from hoofline.observability import configure_runtime as configure
 from hoofline.schema import apply_migrations as migrate
 from hoofline.store import Store

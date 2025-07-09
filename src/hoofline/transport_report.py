@@ -10,7 +10,8 @@ mirroring the lesson invariants.
 
 from __future__ import annotations
 
-from hoofline.lesson_common import total
+from hoofline.records import counts_by_status, table_present, total
+from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.transport_charges import charge_components, stored_charges
 from hoofline.transport_common import booking_view, fetch_ref
@@ -54,22 +55,12 @@ def manifest(store: Store, ref: str) -> dict[str, object]:
     }
 
 
-def _sum(store: Store, sql: str) -> int:
-    row = store.query_one(sql)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
-
-
 _LIVE = "status IN ('requested', 'confirmed', 'in_transit', 'completed')"
 
 
 def transport_metrics(store: Store) -> dict[str, object]:
     """Aggregate transport counters for health/metrics reporting."""
-    by_status = {
-        str(row["status"]): int(str(row["n"]))
-        for row in store.query(
-            "SELECT status, COUNT(*) AS n FROM transport_bookings GROUP BY status"
-        )
-    }
+    by_status = counts_by_status(store, "transport_bookings")
     return {
         "vehicles_active": total(store, "vehicles WHERE status = 'active'"),
         "vehicles_total": total(store, "vehicles"),
@@ -110,11 +101,7 @@ def transport_metrics(store: Store) -> dict[str, object]:
 
 
 def transport_tables_present(store: Store) -> bool:
-    row = store.query_one(
-        "SELECT COUNT(*) AS n FROM sqlite_master"
-        " WHERE type = 'table' AND name = 'transport_bookings'"
-    )
-    return bool(row and int(str(row["n"])))
+    return table_present(store, "transport_bookings")
 
 
 def transport_health(store: Store) -> dict[str, object]:

@@ -16,19 +16,25 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from hoofline.errors import NotFoundError
-from hoofline.records import Page, page_of, require_sort, utc_now_iso
-from hoofline.stock import _check_transition
-from hoofline.store import Store, append_audit
+from hoofline.records import (
+    Page,
+    check_transition,
+    fetch_by_ref,
+    meta_view,
+    page_of,
+    stamp,
+    total,
+    where_of,
+)
+from hoofline.records import paged as records_paged
+from hoofline.store import Store
+from hoofline.store import audit_entry as audit
 from hoofline.validation import (
     parse_iso_date,
-    parse_iso_datetime,
-    require_actor,
     require_int,
-    require_text,
 )
 
-check_transition = _check_transition
+__all__ = ["audit", "check_transition", "meta_view", "stamp", "total"]
 
 PRO_KINDS = ("farrier", "vet", "dentist", "physio")
 PRO_STATUSES = ("active", "archived")
@@ -59,11 +65,6 @@ def horse_id(value: int) -> int:
     return require_int(value, "horse_id", minimum=1)
 
 
-def stamp(at: str | None) -> str:
-    """Explicit timestamp normalized to UTC, else the current time."""
-    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
-
-
 def yard_date(value: str, field: str) -> date:
     """Parse a yard-local ``YYYY-MM-DD`` date, loudly."""
     return date.fromisoformat(parse_iso_date(value, field))
@@ -83,46 +84,8 @@ def window_days(value: int) -> int:
     return require_int(value, "window_days", minimum=0, maximum=MAX_WINDOW_DAYS)
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_type: str,
-    entity_id: str,
-    detail: dict[str, object],
-    at: str,
-) -> None:
-    append_audit(
-        conn,
-        actor=require_actor(actor),
-        action=action,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        detail=detail,
-        at=at,
-    )
-
-
-def meta_view(row: dict[str, object]) -> dict[str, object]:
-    return {
-        "created_at": str(row["created_at"]),
-        "created_by": str(row["created_by"]),
-        "updated_at": str(row["updated_at"]),
-        "updated_by": str(row["updated_by"]),
-    }
-
-
-def total(store: Store, where: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(f"SELECT COUNT(*) AS n FROM {where}", params)
-    return int(str(row["n"])) if row else 0
-
-
 def row_by_ref(conn: sqlite3.Connection, table: str, ref: str, entity: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {entity: table}, entity, ref)
 
 
 def paged(
@@ -141,18 +104,13 @@ def paged(
     ``conditions`` are fixed SQL fragments with bound parameters
     (e.g. ``("severity >= ?", (3,))``), never caller text.
     """
-    field, descending = require_sort(sort, tuple(columns))
     parts = [f"{column} = ?" for column, _ in filters]
     params: tuple[object, ...] = tuple(value for _, value in filters)
     for fragment, values in conditions or []:
         parts.append(fragment)
         params += values
-    clause = f" WHERE {' AND '.join(parts)}" if parts else ""
-    direction = "DESC" if descending else "ASC"
-    rows = store.query(
-        f"SELECT * FROM {table}{clause} ORDER BY {columns[field]} {direction},"
-        " id DESC LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset),
-    )
-    items = [view(row) for row in rows]
-    return page_of(items, total(store, table + clause, params), page)
+    clause = where_of(parts)
+    rows = records_paged(store, select="SELECT *", from_where=table + clause,
+                         params=params, order="id DESC", page=page, sort=sort,
+                         sorts=columns)
+    return page_of([view(row) for row in rows], total(store, table + clause, params), page)

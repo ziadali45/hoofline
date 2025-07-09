@@ -5,10 +5,10 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso, where_of
+from hoofline.records import check_transition as _check_transition
 from hoofline.stock import (
     _audit,
-    _check_transition,
     _horse_id,
     _item_row_conn,
     _qty,
@@ -221,7 +221,7 @@ def list_plans(
     if status is not None:
         clauses.append("status = ?")
         params.append(require_choice(status, "status", PLAN_STATUSES))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT id FROM feed_plans{where}"
