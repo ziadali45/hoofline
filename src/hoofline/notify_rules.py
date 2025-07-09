@@ -10,10 +10,10 @@ event and channel they were created with.
 
 from __future__ import annotations
 
-from hoofline.errors import ConflictError
 from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
     CHANNELS, EVENTS, MAX_LEAD_DAYS, audit, fetch, rule_code, rule_view, stamp,
+    toggle_enabled,
 )
 from hoofline.records import Page, page_of
 from hoofline.store import Store
@@ -94,16 +94,7 @@ def set_rule_enabled(store: Store, *, actor: str, code: str, enabled: bool,
                      at: str | None = None) -> dict[str, object]:
     """Enable/disable one rule; queued messages suppress at send time."""
     who, clean, moment = require_actor(actor), rule_code(code), stamp(at)
-    require_bool(enabled, "enabled")
     with store.transaction() as conn:
-        row = fetch(conn, "rule", clean)
-        if bool(int(str(row["enabled"]))) == enabled:
-            raise ConflictError(f"rule already {'enabled' if enabled else 'disabled'}",
-                                detail=clean)
-        conn.execute(
-            "UPDATE notification_rules SET enabled = ?, updated_at = ?, updated_by = ?"
-            " WHERE code = ?", (int(enabled), moment, who, clean))
-        audit(conn, who, "notify.rule.enable" if enabled else "notify.rule.disable",
-              clean, {"enabled": enabled}, moment)
-        updated = fetch(conn, "rule", clean)
+        updated = toggle_enabled(conn, entity="rule", code=clean, enabled=enabled,
+                                 actor=who, at=moment)
     return rule_view(updated)

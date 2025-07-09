@@ -15,10 +15,10 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from hoofline.errors import NotFoundError, ValidationError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import check_transition, format_stamp, meta, parse_stamp, stamp
 from hoofline.store import append_audit
-from hoofline.validation import require_text
+from hoofline.validation import require_bool, require_text
 
 __all__ = ["check_transition", "format_stamp", "meta", "parse_stamp", "stamp"]
 
@@ -158,3 +158,19 @@ def cron_like(value: str) -> str:
         raise ValidationError("cron_like must be 5 fields: minute hour day month weekday",
                               detail=cleaned)
     return " ".join(fields)
+
+
+def toggle_enabled(conn: sqlite3.Connection, *, entity: str, code: str, enabled: bool,
+                   actor: str, at: str) -> dict[str, object]:
+    """Flip a rule/schedule enabled flag, audited; same state conflicts."""
+    require_bool(enabled, "enabled")
+    row = fetch(conn, entity, code)
+    if bool(int(str(row["enabled"]))) == enabled:
+        raise ConflictError(f"{entity} already {'enabled' if enabled else 'disabled'}",
+                            detail=code)
+    conn.execute(
+        f"UPDATE {_TABLES[entity]} SET enabled = ?, updated_at = ?, updated_by = ?"
+        f" WHERE {_KEYS[entity]} = ?", (int(enabled), at, actor, code))
+    audit(conn, actor, f"notify.{entity}.{'enable' if enabled else 'disable'}",
+          code, {"enabled": enabled}, at)
+    return fetch(conn, entity, code)

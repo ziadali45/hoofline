@@ -9,9 +9,10 @@ so a double invocation creates zero duplicates.
 
 from __future__ import annotations
 
-from hoofline.errors import ConflictError
 from hoofline.lesson_common import paged, total
-from hoofline.notify_common import audit, cron_like, fetch, rule_code, schedule_view, stamp
+from hoofline.notify_common import (
+    audit, cron_like, fetch, rule_code, schedule_view, stamp, toggle_enabled,
+)
 from hoofline.records import Page, page_of
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_bool
@@ -71,17 +72,7 @@ def set_schedule_enabled(store: Store, *, actor: str, code: str, enabled: bool,
                          at: str | None = None) -> dict[str, object]:
     """Enable/disable one schedule; a disabled schedule cannot sweep."""
     who, clean, moment = require_actor(actor), rule_code(code), stamp(at)
-    require_bool(enabled, "enabled")
     with store.transaction() as conn:
-        row = fetch(conn, "schedule", clean)
-        if bool(int(str(row["enabled"]))) == enabled:
-            raise ConflictError(
-                f"schedule already {'enabled' if enabled else 'disabled'}", detail=clean)
-        conn.execute(
-            "UPDATE reminder_schedules SET enabled = ?, updated_at = ?, updated_by = ?"
-            " WHERE code = ?", (int(enabled), moment, who, clean))
-        audit(conn, who,
-              "notify.schedule.enable" if enabled else "notify.schedule.disable",
-              clean, {"enabled": enabled}, moment)
-        updated = fetch(conn, "schedule", clean)
+        updated = toggle_enabled(conn, entity="schedule", code=clean, enabled=enabled,
+                                 actor=who, at=moment)
     return schedule_view(updated)
