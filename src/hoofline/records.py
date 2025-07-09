@@ -208,9 +208,9 @@ def table_present(store: Store, name: str) -> bool:
     return row is not None
 
 
-def missing_health(name: str, **extra: object) -> dict[str, object]:
+def missing_health(name: str, *, status: str = "warn", **extra: object) -> dict[str, object]:
     """Health payload when a domain's tables are not migrated yet."""
-    return {"status": "warn", "detail": f"{name} table missing; run init", **extra}
+    return {"status": status, "detail": f"{name} tables not migrated; run init", **extra}
 
 
 def tables_present(store: Store, names: tuple[str, ...]) -> bool:
