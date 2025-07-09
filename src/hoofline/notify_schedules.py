@@ -9,11 +9,11 @@ so a double invocation creates zero duplicates.
 
 from __future__ import annotations
 
-from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
-    audit, cron_like, fetch, rule_code, schedule_view, stamp, toggle_enabled,
+    audit, cron_like, fetch, filtered_page, rule_code, schedule_view, stamp,
+    toggle_enabled,
 )
-from hoofline.records import Page, page_of
+from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_bool
 
@@ -58,14 +58,14 @@ _SORTS = {"code": "code", "cron_like": "cron_like", "last_run_at": "last_run_at"
 def list_schedules(store: Store, *, page: Page, sort: str = "code",
                    enabled: bool | None = None) -> dict[str, object]:
     """Paged schedules; exact enabled filter, allow-list sort."""
-    where, params = "", ()
+    clauses: list[str] = []
+    params: list[object] = []
     if enabled is not None:
-        where = " WHERE enabled = ?"
-        params = (int(require_bool(enabled, "enabled")),)
-    rows = paged(store, select="SELECT *", from_where=f"reminder_schedules{where}",
-                 params=params, order="id", page=page, sort=sort, sorts=_SORTS)
-    count = total(store, f"reminder_schedules{where}", params)
-    return page_of([schedule_view(row) for row in rows], count, page)
+        clauses.append("enabled = ?")
+        params.append(int(require_bool(enabled, "enabled")))
+    return filtered_page(store, table="reminder_schedules", clauses=clauses,
+                         params=params, page=page, sort=sort, sorts=_SORTS,
+                         view=schedule_view)
 
 
 def set_schedule_enabled(store: Store, *, actor: str, code: str, enabled: bool,

@@ -10,12 +10,11 @@ event and channel they were created with.
 
 from __future__ import annotations
 
-from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
-    CHANNELS, EVENTS, MAX_LEAD_DAYS, audit, fetch, rule_code, rule_view, stamp,
-    toggle_enabled,
+    CHANNELS, EVENTS, MAX_LEAD_DAYS, audit, fetch, filtered_page, rule_code, rule_view,
+    stamp, toggle_enabled,
 )
-from hoofline.records import Page, page_of
+from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text, require_actor, require_bool, require_choice, require_int,
@@ -83,11 +82,8 @@ def list_rules(store: Store, *, page: Page, sort: str = "code",
         require_bool(enabled, "enabled")
         clauses.append("enabled = ?")
         params.append(int(enabled))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
-    rows = paged(store, select="SELECT *", from_where=f"notification_rules{where}",
-                 params=tuple(params), order="id", page=page, sort=sort, sorts=_SORTS)
-    count = total(store, f"notification_rules{where}", tuple(params))
-    return page_of([rule_view(row) for row in rows], count, page)
+    return filtered_page(store, table="notification_rules", clauses=clauses,
+                         params=params, page=page, sort=sort, sorts=_SORTS, view=rule_view)
 
 
 def set_rule_enabled(store: Store, *, actor: str, code: str, enabled: bool,
