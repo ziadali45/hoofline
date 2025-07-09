@@ -27,6 +27,7 @@ def test_health_ok_after_init(yard_store: Store) -> None:
         "lessons",
         "rotas",
         "transport",
+        "notifications",
     }
     metrics = report["metrics"]
     assert isinstance(metrics, dict)
@@ -36,6 +37,7 @@ def test_health_ok_after_init(yard_store: Store) -> None:
     assert metrics["health_records"]["visits_total"] == 0
     assert metrics["health_records"]["vacc_overdue"] == 0
     assert metrics["lessons"]["lessons_total"] == 0
+    assert metrics["notifications"]["notifications_total"] == 0
     assert all(check["status"] == "ok" for check in checks)
     yard = report["yard"]
     assert isinstance(yard, dict) and yard["status"] == "ok"
