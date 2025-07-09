@@ -195,10 +195,10 @@ def scalar_int(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
     return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
-def counts_by_status(store: Store, table: str) -> dict[str, int]:
-    """``{status: count}`` for a static table name from caller code."""
-    rows = store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
-    return {str(row["status"]): int(str(row["n"])) for row in rows}
+def counts_by_status(store: Store, table: str, column: str = "status") -> dict[str, int]:
+    """``{value: count}`` grouped by a static table/column from caller code."""
+    rows = store.query(f"SELECT {column} AS v, COUNT(*) AS n FROM {table} GROUP BY {column}")
+    return {str(row["v"]): int(str(row["n"])) for row in rows}
 
 
 def table_present(store: Store, name: str) -> bool:
