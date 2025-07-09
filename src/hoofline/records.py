@@ -208,6 +208,15 @@ def table_present(store: Store, name: str) -> bool:
     return row is not None
 
 
+def invariant_health(name: str, metrics: dict[str, object],
+                     keys: tuple[str, ...]) -> dict[str, object] | None:
+    """Error payload when any named invariant counter is non-zero."""
+    broken = sum(int(str(metrics[key])) for key in keys)
+    if broken:
+        return {"status": "error", "detail": f"{broken} {name} invariant violations"}
+    return None
+
+
 def missing_health(name: str, *, status: str = "warn", **extra: object) -> dict[str, object]:
     """Health payload when a domain's tables are not migrated yet."""
     return {"status": status, "detail": f"{name} tables not migrated; run init", **extra}
