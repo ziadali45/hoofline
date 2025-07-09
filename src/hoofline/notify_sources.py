@@ -87,3 +87,45 @@ def programme_candidates(conn: sqlite3.Connection, *, event: str, channel: str,
                   f"{label} due for {row['horse_name']} ({row['horse_ref']})",
                   f"{label} {row[field]} for {row['horse_name']} is due"
                   f" {row['next_due_on']}.", row["next_due_on"]) for row in rows]
+
+
+def visit_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
+                     lead_days: int) -> list[Candidate]:
+    """Scheduled/confirmed visits inside ``[today, today + lead]``."""
+    rows = conn.execute(
+        "SELECT v.*, h.name AS horse_name, h.ref AS horse_ref,"
+        " p.name AS pro_name FROM visits v JOIN horses h ON h.id = v.horse_id"
+        " JOIN professionals p ON p.id = v.professional_id"
+        " WHERE v.status IN ('scheduled', 'confirmed')"
+        " AND date(v.scheduled_at) BETWEEN ? AND ? ORDER BY v.scheduled_at, v.ref",
+        (today.isoformat(), window_end(today, lead_days))).fetchall()
+    return [_cand("visit", row["ref"],
+                  _recipient(channel, _horse_owner(conn, row["horse_id"])),
+                  f"Visit {row['ref']} for {row['horse_name']} {row['scheduled_at']}",
+                  f"{row['kind']} visit by {row['pro_name']} for"
+                  f" {row['horse_name']} ({row['horse_ref']}) at {row['scheduled_at']}.",
+                  str(row["scheduled_at"])[:10]) for row in rows]
+
+
+def lesson_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
+                      lead_days: int) -> list[Candidate]:
+    """Booked lessons inside ``[today, today + lead]``."""
+    rows = conn.execute(
+        "SELECT l.*, i.name AS instructor_name FROM lessons l"
+        " JOIN instructors i ON i.id = l.instructor_id"
+        " WHERE l.status = 'booked' AND date(l.starts_at) BETWEEN ? AND ?"
+        " ORDER BY l.starts_at, l.ref",
+        (today.isoformat(), window_end(today, lead_days))).fetchall()
+    out: list[Candidate] = []
+    for row in rows:
+        rider = conn.execute(
+            "SELECT o.* FROM lesson_riders r JOIN owners o ON o.id = r.owner_id"
+            " WHERE r.lesson_id = ? ORDER BY o.ref LIMIT 1", (row["id"],)).fetchone()
+        owner = dict(rider) if rider is not None else (
+            _horse_owner(conn, row["horse_id"]) if row["horse_id"] else None)
+        out.append(_cand("lesson", row["ref"], _recipient(channel, owner),
+                         f"Lesson {row['ref']} {row['starts_at']}",
+                         f"Lesson with {row['instructor_name']} starts"
+                         f" {row['starts_at']}, price {row['price_cents']} USD cents.",
+                         str(row["starts_at"])[:10]))
+    return out
