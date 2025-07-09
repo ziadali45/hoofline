@@ -16,15 +16,19 @@ Candidate = dict[str, str]
 
 
 def _recipient(channel: str, owner: dict[str, object] | None) -> str:
+    field = {"email": "email", "sms": "phone"}.get(channel)
     if owner is None:
         return "yard"
-    field = {"email": "email", "sms": "phone"}.get(channel)
     return str(owner[field]) if field and owner.get(field) else str(owner["ref"])
 
 
-def _owner(conn: sqlite3.Connection, owner_id: object) -> dict[str, object] | None:
-    row = conn.execute("SELECT * FROM owners WHERE id = ?", (owner_id,)).fetchone()
+def _owner_row(conn: sqlite3.Connection, sql: str, param: object) -> dict[str, object] | None:
+    row = conn.execute(sql, (param,)).fetchone()
     return dict(row) if row is not None else None
+
+
+def _owner(conn: sqlite3.Connection, owner_id: object) -> dict[str, object] | None:
+    return _owner_row(conn, "SELECT * FROM owners WHERE id = ?", owner_id)
 
 
 def window_end(today: date, lead_days: int) -> str:
@@ -55,10 +59,9 @@ def invoice_candidates(conn: sqlite3.Connection, *, event: str, channel: str,
 
 
 def _horse_owner(conn: sqlite3.Connection, horse_id: object) -> dict[str, object] | None:
-    row = conn.execute(
-        "SELECT o.* FROM horse_owners ho JOIN owners o ON o.id = ho.owner_id"
-        " WHERE ho.horse_id = ? AND ho.is_primary = 1", (horse_id,)).fetchone()
-    return dict(row) if row is not None else None
+    return _owner_row(conn, "SELECT o.* FROM horse_owners ho JOIN owners o"
+                      " ON o.id = ho.owner_id WHERE ho.horse_id = ? AND ho.is_primary = 1",
+                      horse_id)
 
 
 def _cand(entity_type: str, entity_id: object, recipient: str, subject: str,
@@ -118,10 +121,9 @@ def lesson_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
         (today.isoformat(), window_end(today, lead_days))).fetchall()
     out: list[Candidate] = []
     for row in rows:
-        rider = conn.execute(
-            "SELECT o.* FROM lesson_riders r JOIN owners o ON o.id = r.owner_id"
-            " WHERE r.lesson_id = ? ORDER BY o.ref LIMIT 1", (row["id"],)).fetchone()
-        owner = dict(rider) if rider is not None else (
+        owner = _owner_row(conn, "SELECT o.* FROM lesson_riders r JOIN owners o"
+                           " ON o.id = r.owner_id WHERE r.lesson_id = ?"
+                           " ORDER BY o.ref LIMIT 1", row["id"]) or (
             _horse_owner(conn, row["horse_id"]) if row["horse_id"] else None)
         out.append(_cand("lesson", row["ref"], _recipient(channel, owner),
                          f"Lesson {row['ref']} {row['starts_at']}",
@@ -129,3 +131,50 @@ def lesson_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
                          f" {row['starts_at']}, price {row['price_cents']} USD cents.",
                          str(row["starts_at"])[:10]))
     return out
+
+
+def passport_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
+                        lead_days: int) -> list[Candidate]:
+    """Passports expiring within the lead window (expired included)."""
+    rows = conn.execute(
+        "SELECT p.*, h.name AS horse_name, h.ref AS horse_ref FROM passports p"
+        " JOIN horses h ON h.id = p.horse_id WHERE h.status != 'deceased'"
+        " AND p.expires_on <= ? ORDER BY p.expires_on, h.ref",
+        (window_end(today, lead_days),)).fetchall()
+    return [_cand("passport", row["horse_ref"],
+                  _recipient(channel, _horse_owner(conn, row["horse_id"])),
+                  f"Passport for {row['horse_name']} expires {row['expires_on']}",
+                  f"Passport {row['number']} ({row['issuer']}) for"
+                  f" {row['horse_name']} expires {row['expires_on']}.",
+                  row["expires_on"]) for row in rows]
+
+
+def stock_candidates(conn: sqlite3.Connection, *, today: date) -> list[Candidate]:
+    """Active stock at/below reorder level; due today, so daily."""
+    rows = conn.execute(
+        "SELECT i.*, COALESCE(SUM(m.qty_x100), 0) AS on_hand_x100"
+        " FROM stock_items i LEFT JOIN stock_movements m ON m.item_id = i.id"
+        " WHERE i.status = 'active' GROUP BY i.id"
+        " HAVING on_hand_x100 <= i.reorder_level_x100 ORDER BY i.ref").fetchall()
+    return [_cand("stock_item", row["ref"], "yard",
+                  f"Stock reorder: {row['name']} ({row['ref']})",
+                  f"{row['name']} on hand {row['on_hand_x100']} x100 {row['unit']},"
+                  f" reorder level {row['reorder_level_x100']} x100.",
+                  today.isoformat()) for row in rows]
+
+
+def contract_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
+                        lead_days: int) -> list[Candidate]:
+    """Contracts in notice whose termination lands in the window."""
+    rows = conn.execute(
+        "SELECT c.*, h.name AS horse_name FROM contracts c"
+        " JOIN horses h ON h.id = c.horse_id WHERE c.status = 'notice'"
+        " AND c.termination_on IS NOT NULL AND c.termination_on <= ?"
+        " ORDER BY c.termination_on, c.ref",
+        (window_end(today, lead_days),)).fetchall()
+    return [_cand("contract", row["ref"],
+                  _recipient(channel, _owner(conn, row["owner_id"])),
+                  f"Contract {row['ref']} notice ends {row['termination_on']}",
+                  f"Livery contract for {row['horse_name']} ends"
+                  f" {row['termination_on']}; monthly {row['monthly_cents']} USD cents.",
+                  row["termination_on"]) for row in rows]
