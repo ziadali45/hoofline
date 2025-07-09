@@ -19,7 +19,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import utc_now_iso
+from hoofline.records import check_transition, utc_now_iso
 from hoofline.store import audit_entry
 from hoofline.validation import (
     parse_iso_date,
@@ -110,17 +110,6 @@ def late_fee_cents(balance_cents: int, bp: int, periods: int, cap_cents: int | N
         require_int(cap_cents, "cap_cents", minimum=0, maximum=MAX_CENTS)
         fee = min(fee, cap_cents)
     return fee
-
-
-def check_transition(
-    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
-) -> None:
-    """Raise ConflictError naming from/to for any unlisted pair."""
-    if target not in table.get(current, ()):
-        raise ConflictError(
-            f"{entity} cannot move from {current} to {target}",
-            detail=f"{current} -> {target}",
-        )
 
 
 def clean_code(value: str, field: str = "code") -> str:

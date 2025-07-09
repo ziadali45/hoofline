@@ -19,7 +19,7 @@ from hoofline.billing_common import (
 )
 from hoofline.errors import NotFoundError, ValidationError
 from hoofline.invoices import LineInput, create_invoice_conn, view_conn
-from hoofline.records import utc_now_iso
+from hoofline.records import counts_by_status, missing_health, table_present, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int
 
@@ -204,20 +204,14 @@ def generate_late_fees(
 
 def billing_metrics(store: Store) -> dict[str, object]:
     """Counts and money totals for health/metrics; zero-safe on empty."""
-    by_status = {
-        str(row["status"]): int(str(row["n"]))
-        for row in store.query("SELECT status, COUNT(*) AS n FROM invoices GROUP BY status")
-    }
+    by_status = counts_by_status(store, "invoices")
     totals = store.query_one(
         "SELECT COALESCE(SUM(total_cents - paid_cents - credited_cents), 0) AS outstanding,"
         " COALESCE(SUM(CASE WHEN status = 'overdue'"
         " THEN total_cents - paid_cents - credited_cents ELSE 0 END), 0) AS overdue"
         " FROM invoices WHERE status IN ('issued', 'part_paid', 'overdue')"
     )
-    payments = {
-        str(row["status"]): int(str(row["n"]))
-        for row in store.query("SELECT status, COUNT(*) AS n FROM payments GROUP BY status")
-    }
+    payments = counts_by_status(store, "payments")
     credit = store.query_one(
         "SELECT COALESCE(SUM(amount_cents - applied_cents), 0) AS remaining FROM credit_notes"
     )
@@ -269,15 +263,8 @@ def billing_settings(store: Store) -> dict[str, object]:
 
 def billing_health(store: Store) -> dict[str, object]:
     """Health summary: overdue money warns, outstanding is detail."""
-    table = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'invoices'"
-    )
-    if table is None:
-        return {
-            "status": "warn",
-            "detail": "invoices table missing; run init",
-            "metrics": {"error": "not migrated"},
-        }
+    if not table_present(store, "invoices"):
+        return missing_health("invoices", metrics={"error": "not migrated"})
     metrics = billing_metrics(store)
     overdue = int(str(metrics["overdue_cents"]))
     detail = (

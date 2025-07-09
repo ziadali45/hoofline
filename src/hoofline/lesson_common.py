@@ -14,17 +14,27 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, require_sort, utc_now_iso
-from hoofline.stock import _audit, round_half_up_div
-from hoofline.store import Store
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import (
+    check_transition,
+    fetch_by,
+    fetch_by_ref,
+    format_stamp,
+    paged,
+    parse_stamp,
+    stamp,
+    total,
+)
+from hoofline.records import meta_view as meta
+from hoofline.stock import round_half_up_div
+from hoofline.store import domain_audit
 from hoofline.validation import (
-    parse_iso_datetime,
     require_text,
 )
 
+__all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 INSTRUCTOR_STATUSES = ("active", "inactive")
 LESSON_STATUSES = ("booked", "completed", "cancelled", "no_show")
 CREDIT_STATES = ("none", "reserved", "consumed", "refunded", "forfeited")
@@ -48,38 +58,7 @@ CANCEL_REFUND_HOURS = 24
 _CODE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,30}$")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-    entity: str = "lesson",
-) -> None:
-    _audit(conn, actor, action, entity, entity_id, detail, stamp)
-
-
-def check_transition(
-    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
-) -> None:
-    if target not in table.get(current, ()):
-        raise ConflictError(
-            f"{entity} cannot move from {current} to {target}",
-            detail=f"{current} -> {target}",
-        )
-
-
-def stamp(at: str | None) -> str:
-    return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()
-
-
-def parse_stamp(value: str, field: str) -> datetime:
-    return datetime.fromisoformat(parse_iso_datetime(value, field).replace("Z", "+00:00"))
-
-
-def format_stamp(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+audit = domain_audit("lesson")
 
 
 def ends_at(starts_at: str, duration_min: int) -> str:
@@ -103,19 +82,11 @@ _TABLES = {
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def fetch_type(conn: sqlite3.Connection, code: str) -> dict[str, object]:
-    cleaned = type_code(code)
-    row = conn.execute("SELECT * FROM lesson_types WHERE code = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("lesson type not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, "lesson_types", "code", "lesson type", type_code(code))
 
 
 def usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
@@ -139,10 +110,6 @@ def active_instructor(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     if instructor["status"] != "active":
         raise ConflictError("instructor is not active", detail=str(instructor["ref"]))
     return instructor
-
-
-def meta(row: dict[str, object]) -> dict[str, object]:
-    return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
 
 
 def instructor_view(row: dict[str, object]) -> dict[str, object]:
@@ -171,30 +138,6 @@ def type_view(row: dict[str, object]) -> dict[str, object]:
         "total_cents": price + round_half_up_div(price * tax_bp, 10000),
         **meta(row),
     }
-
-
-def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(f"SELECT COUNT(*) AS n FROM {from_where}", params)
-    return int(str(row["n"])) if row else 0
-
-
-def paged(
-    store: Store,
-    *,
-    select: str,
-    from_where: str,
-    params: tuple[object, ...],
-    order: str,
-    page: Page,
-    sort: str,
-    sorts: dict[str, str],
-) -> list[dict[str, object]]:
-    field, descending = require_sort(sort, tuple(sorts))
-    direction = "DESC" if descending else "ASC"
-    return store.query(
-        f"{select} FROM {from_where} ORDER BY {sorts[field]} {direction}, {order} LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset),
-    )
 
 
 _LIVE = "status IN ('booked', 'completed') AND starts_at < ? AND ends_at > ?"

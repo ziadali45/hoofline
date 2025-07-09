@@ -223,8 +223,7 @@ def check_arena(store: Store) -> Check:
 
 def check_transport(store: Store) -> Check:
     """Transport: overlapping live bookings or over-capacity is an error."""
-    result = transport_health(store)
-    return Check("transport", str(result["status"]), str(result["detail"]))
+    return _check_from("transport", transport_health(store))
 
 
 def check_competitions(store: Store) -> Check:
@@ -241,14 +240,12 @@ def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dic
 
 def check_rotas(store: Store) -> Check:
     """Rotas: overlapping live assignments or leave clashes error."""
-    result = rota_health(store)
-    return Check("rotas", str(result["status"]), str(result["detail"]))
+    return _check_from("rotas", rota_health(store))
 
 
 def check_livery(store: Store) -> Check:
     """Livery invariants (contracts/deposits) as a health check."""
-    result = livery_health(store)
-    return Check("livery", str(result["status"]), str(result["detail"]))
+    return _check_from("livery", livery_health(store))
 
 
 def health_report(store: Store) -> dict[str, object]:

@@ -6,6 +6,10 @@ from __future__ import annotations
 import argparse
 from typing import TypedDict
 
+from hoofline.cli_common import Result
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page
+from hoofline.cli_common import page_of as _page_args
 from hoofline.errors import ValidationError
 from hoofline.horse_care import (
     add_flag,
@@ -25,25 +29,12 @@ from hoofline.horses import (
     transition_horse,
     update_horse,
 )
-from hoofline.records import Page
 from hoofline.store import Store
-
-Result = tuple[dict[str, object], str, int]
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is making this change")
 
 
 def _ref_actor(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("ref")
     _actor(parser)
-
-
-def _page(parser: argparse.ArgumentParser, sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=sort)
 
 
 def _group(
@@ -193,10 +184,6 @@ def _parse_shares(raw: list[str]) -> list[Share]:
             raise ValidationError("share owner and bp must be integers", detail=entry) from None
         shares.append((owner_id, share_bp, len(parts) == 3))
     return shares
-
-
-def _page_args(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 class _IdentityKwargs(TypedDict):

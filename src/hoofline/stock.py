@@ -12,9 +12,16 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import (
+    Page,
+    new_reference,
+    page_of,
+    require_sort,
+    stamp,
+    utc_now_iso,
+    where_of,
+)
 from hoofline.store import Store, audit_entry
-from hoofline.validation import parse_iso_datetime as _parse_stamp
 from hoofline.validation import (
     require_actor,
     require_int,
@@ -47,18 +54,7 @@ def _horse_id(value: int) -> int:
     return require_int(value, "horse_id", minimum=1)
 
 
-def _stamp(at: str | None) -> str:
-    return _parse_stamp(at, "at") if at is not None else utc_now_iso()
-
-
-def _check_transition(
-    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
-) -> None:
-    if target not in table.get(current, ()):
-        raise ConflictError(
-            f"{entity} cannot move from {current} to {target}",
-            detail=f"{current} -> {target}",
-        )
+_stamp = stamp
 
 
 def _on_hand_conn(conn: sqlite3.Connection, item_id: int) -> int:
@@ -193,7 +189,7 @@ def list_items(
     if status is not None:
         clauses.append("i.status = ?")
         params.append(_choice(status, "status", ITEM_STATUSES))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         _ITEM_SELECT + where + f" GROUP BY i.id ORDER BY {_ITEM_SORTS[field]} {direction}, i.id"

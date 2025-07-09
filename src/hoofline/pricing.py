@@ -13,7 +13,7 @@ import sqlite3
 
 from hoofline.billing_common import MAX_CENTS, audit, clean_code
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, page_of, require_sort, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int, require_text
 
@@ -164,7 +164,7 @@ def list_prices(
             raise ValidationError("active filter must be boolean", detail=repr(active))
         clauses.append("active = ?")
         params.append(1 if active else 0)
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT * FROM price_list{where}"

@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from hoofline.rota_common import meta, parse_clock
+from hoofline.records import meta_view as meta
+from hoofline.rota_common import parse_clock
 from hoofline.validation import round_half_up_div
 
 

@@ -12,7 +12,7 @@ import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
-from hoofline.store import Store, append_audit
+from hoofline.store import Store, domain_audit
 from hoofline.validation import (
     MAX_NAME,
     optional_text,
@@ -85,23 +85,7 @@ def _check_email_free(
         raise ConflictError("email already belongs to another owner", detail=str(row[1]))
 
 
-def audit_owner(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    ref: str,
-    detail: dict[str, object],
-    at: str,
-) -> None:
-    append_audit(
-        conn,
-        actor=actor,
-        action=action,
-        entity_type="owner",
-        entity_id=ref,
-        detail=detail,
-        at=at,
-    )
+audit_owner = domain_audit("owner")
 
 
 def add_owner(

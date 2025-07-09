@@ -8,7 +8,9 @@ unapproved entries earn nothing. See ``docs/staff-rotas.md``.
 
 from __future__ import annotations
 
-from hoofline.rota_common import check_period, fetch_ref, total
+from hoofline.records import counts_by_status, table_present, total
+from hoofline.records import scalar_int as _sum
+from hoofline.rota_common import check_period, fetch_ref
 from hoofline.store import Store
 from hoofline.validation import round_half_up_div
 
@@ -60,16 +62,7 @@ def staff_pay(store: Store, *, staff_ref: str, from_date: str, to_date: str) -> 
     }
 
 
-def _sum(store: Store, sql: str) -> int:
-    row = store.query_one(sql)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
-
-
-def _by_status(store: Store, table: str) -> dict[str, int]:
-    return {
-        str(row["status"]): int(str(row["n"]))
-        for row in store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
-    }
+_by_status = counts_by_status
 
 
 def rota_metrics(store: Store) -> dict[str, object]:
@@ -107,10 +100,7 @@ def rota_metrics(store: Store) -> dict[str, object]:
 
 
 def rota_tables_present(store: Store) -> bool:
-    row = store.query_one(
-        "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'staff'"
-    )
-    return bool(row and int(str(row["n"])))
+    return table_present(store, "staff")
 
 
 def rota_health(store: Store) -> dict[str, object]:

@@ -10,8 +10,16 @@ unique across the fleet, normalized to upper case without spaces.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.lesson_common import paged, total
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.records import (
+    Page,
+    choice_filters,
+    new_reference,
+    page_of,
+    paged,
+    total,
+    utc_now_iso,
+    where_of,
+)
 from hoofline.store import Store
 from hoofline.transport_common import (
     MAX_VEHICLE_CAPACITY,
@@ -117,15 +125,10 @@ def list_vehicles(
     kind: str | None = None,
 ) -> dict[str, object]:
     """Paged vehicles; exact status/kind filters, allow-list sort."""
-    clauses: list[str] = []
-    params: list[object] = []
-    if status is not None:
-        clauses.append("status = ?")
-        params.append(require_choice(status, "status", VEHICLE_STATUSES))
-    if kind is not None:
-        clauses.append("kind = ?")
-        params.append(require_choice(kind, "kind", VEHICLE_KINDS))
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    clauses, params = choice_filters(
+        (("status", status, VEHICLE_STATUSES), ("kind", kind, VEHICLE_KINDS))
+    )
+    where = where_of(clauses)
     rows = paged(
         store,
         select="SELECT *",

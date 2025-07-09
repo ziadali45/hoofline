@@ -23,7 +23,7 @@ from hoofline.billing_common import (
     refresh_invoice_status,
 )
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int, require_text
 
@@ -273,7 +273,7 @@ def list_credits(
             raise ValidationError("status must be issued or applied", detail=status)
         clauses.append("status = ?")
         params.append(status)
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = where_of(clauses)
     direction = "DESC" if descending else "ASC"
     rows = store.query(
         f"SELECT * FROM credit_notes{where}"

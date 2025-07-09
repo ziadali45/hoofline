@@ -15,15 +15,11 @@ import sqlite3
 
 from hoofline.errors import ValidationError
 from hoofline.health_common import meta_view, paged, row_by_ref, total
-from hoofline.records import utc_now_iso
-from hoofline.stock import _check_transition
+from hoofline.records import check_transition, utc_now_iso
 from hoofline.store import audit_entry
 from hoofline.validation import parse_iso_date, require_text, round_half_up_div
 
-__all__ = ["meta_view", "paged", "row_by_ref", "total"]
-
-# Generic transition guard and paging already exist; reuse, never copy.
-check_transition = _check_transition
+__all__ = ["check_transition", "meta_view", "paged", "row_by_ref", "total"]
 
 COMPETITION_STATUSES = ("draft", "open", "closed", "running", "finished", "cancelled")
 ENTRY_STATUSES = ("entered", "withdrawn", "started", "placed", "eliminated", "retired")

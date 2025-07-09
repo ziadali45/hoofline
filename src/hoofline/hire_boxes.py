@@ -12,8 +12,7 @@ from __future__ import annotations
 
 from hoofline import validation as v
 from hoofline.errors import ConflictError
-from hoofline.lesson_common import paged, total
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.records import Page, new_reference, page_of, paged, total, utc_now_iso
 from hoofline.store import Store
 from hoofline.transport_common import (
     HIRE_BOX_STATUSES,

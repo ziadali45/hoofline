@@ -12,47 +12,20 @@ from __future__ import annotations
 import argparse
 
 from hoofline import feed
+from hoofline.cli_common import Result
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page_args
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import render as _render
+from hoofline.cli_common import result as _result
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
 from hoofline.observability import configure_runtime
-from hoofline.records import Page
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
-Result = tuple[dict[str, object], str, int]
-
-
-def _page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--offset", type=int, default=0)
-    parser.add_argument("--sort", default=default_sort)
-
-
-def _actor(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--actor", required=True, help="who is performing this")
-
-
-def _render(payload: dict[str, object], indent: int = 0) -> str:
-    lines: list[str] = []
-    pad = "  " * indent
-    for key, value in payload.items():
-        if isinstance(value, dict):
-            lines.append(f"{pad}{key}:")
-            lines.append(_render(value, indent + 1))
-        elif isinstance(value, list):
-            lines.append(f"{pad}{key}:")
-            for entry in value:
-                if isinstance(entry, dict):
-                    lines.append(_render(entry, indent + 1))
-                else:
-                    lines.append(f"{pad}  {entry}")
-        else:
-            lines.append(f"{pad}{key}: {value}")
-    return "\n".join(lines)
-
-
-def _result(payload: dict[str, object]) -> Result:
-    return payload, _render(payload), 0
+__all__ = ["Result", "_actor", "_page", "_page_args", "_render", "_result",
+           "add_feed_commands", "handle_feed_command"]
 
 
 def _add_stock_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
@@ -186,10 +159,6 @@ def _parse_plan_items(specs: list[str]) -> list[feed.PlanItemInput]:
             raise ValidationError("plan item qty and meals must be integers", detail=spec) from None
         items.append((parts[0], qty, meals))
     return items
-
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 def _handle_item(store: Store, args: argparse.Namespace) -> Result:

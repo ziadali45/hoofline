@@ -15,7 +15,6 @@ from hoofline.billing_common import (
     INVOICE_TRANSITIONS,
     audit,
     balance_of,
-    check_transition,
     due_date,
     invoice_row,
     resolve_terms_days,
@@ -23,7 +22,7 @@ from hoofline.billing_common import (
 from hoofline.credits import apply_credit_conn, insert_credit_conn
 from hoofline.errors import ConflictError
 from hoofline.invoices import view_conn
-from hoofline.records import utc_now_iso
+from hoofline.records import check_transition, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_text
 

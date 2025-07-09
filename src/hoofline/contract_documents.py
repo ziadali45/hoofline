@@ -12,7 +12,7 @@ import sqlite3
 
 from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, utc_now_iso
+from hoofline.records import Page, ref_of, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
     MAX_NAME,
@@ -114,10 +114,7 @@ def void_document(store: Store, *, actor: str, document_id: int, reason: str) ->
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (clean_reason, stamp, who, document["id"]),
         )
-        row = conn.execute(
-            "SELECT ref FROM contracts WHERE id = ?", (document["contract_id"],)
-        ).fetchone()
-        ref = str(row[0]) if row else ""
+        ref = ref_of(conn, "contracts", document["contract_id"]) or ""
         contract = cc.fetch_contract(conn, ref)
         view = _document_view(_fetch_document(conn, document_id), ref)
         cc.audit_contract(conn, who, "contract.document.void", contract, view, stamp)

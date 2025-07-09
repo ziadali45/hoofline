@@ -20,6 +20,7 @@ from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.schema.rota_migrations import ROTA_MIGRATIONS
+from hoofline.schema.tack_migrations import TACK_MIGRATIONS
 from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
 from hoofline.store import Store
 
@@ -385,12 +386,13 @@ MIGRATIONS: tuple[Migration, ...] = (
     # registry stays within the file-size budget.
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
-    # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69
-    # in ascending order; integrity 85-89 stays last (version 89).
+    # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69,
+    # tack 70-74 in ascending order; integrity 85-89 stays last.
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
     *COMPETITION_MIGRATIONS,
+    *TACK_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 

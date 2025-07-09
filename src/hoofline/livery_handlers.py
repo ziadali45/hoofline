@@ -11,12 +11,11 @@ from __future__ import annotations
 import argparse
 
 from hoofline import livery
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import render_compact as render_payload
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _page
 from hoofline.store import Store
-from hoofline.yard_cli import render_payload
-
-Result = tuple[dict[str, object], str, int]
 
 
 def _result(payload: dict[str, object]) -> Result:

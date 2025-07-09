@@ -10,7 +10,7 @@ import sqlite3
 
 from hoofline import contract_common as cc
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, utc_now_iso
+from hoofline.records import Page, ref_of, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import MAX_NAME as _MAX_NAME
 from hoofline.validation import (
@@ -131,12 +131,10 @@ def deduct_deposit(
 
 
 def _contract_ref(conn: sqlite3.Connection, deposit: dict[str, object]) -> str:
-    row = conn.execute(
-        "SELECT ref FROM contracts WHERE id = ?", (deposit["contract_id"],)
-    ).fetchone()
-    if row is None:
+    ref = ref_of(conn, "contracts", deposit["contract_id"])
+    if ref is None:
         raise NotFoundError("contract not found", detail=str(deposit["contract_id"]))
-    return str(row[0])
+    return ref
 
 
 def return_deposit(

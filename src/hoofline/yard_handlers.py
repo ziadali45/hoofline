@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from hoofline.assignments import assign_box, list_assignments, unassign_box
 from hoofline.boxes import add_box, get_box, list_boxes, set_box_status
-from hoofline.feed_cli import _page
+from hoofline.cli_common import page_of as _page
 from hoofline.paddocks import add_paddock, get_paddock, list_paddocks, set_paddock_status
 from hoofline.store import Store
 from hoofline.turnout import (
