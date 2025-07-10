@@ -48,3 +48,55 @@ def _move(conn: sqlite3.Connection, row: dict[str, object], *, actor: str, targe
         (target, attempts, next_attempt, detail, sent_at, at, actor, row["id"]))
     audit(conn, actor, f"notify.{target}", str(row["ref"]),
           {"channel": str(row["channel"]), "attempts": attempts, "detail": detail}, at)
+
+
+def _attempt(conn: sqlite3.Connection, row: dict[str, object], *, actor: str,
+             at: str, transport: Transport | None) -> str:
+    """Attempt one queued notification; returns the outcome name."""
+    attempts = int(str(row["attempt_count"]))
+
+    def record(result: str, detail: str) -> None:
+        record_delivery(conn, notification_id=int(str(row["id"])), actor=actor,
+                        result=result, detail=detail, at=at)
+
+    rule = conn.execute("SELECT enabled FROM notification_rules WHERE code = ?",
+                        (row["rule_code"],)).fetchone()
+    if rule is None or not int(rule[0]):
+        detail = f"rule {row['rule_code']} disabled before send"
+        record("suppressed", detail)
+        _move(conn, row, actor=actor, target="suppressed", detail=detail, at=at,
+              attempts=attempts, next_attempt=None)
+        return "suppressed"
+    if row["channel"] != "log" and transport is None:
+        detail = f"no transport configured for {row['channel']}; stays queued"
+        record("no_transport", detail)
+        conn.execute(
+            "UPDATE notifications SET last_detail = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?", (detail, at, actor, row["id"]))
+        audit(conn, actor, "notify.no_transport", str(row["ref"]),
+              {"channel": str(row["channel"])}, at)
+        return "no_transport"
+    try:
+        detail = ("written to yard log" if row["channel"] == "log"
+                  else require_text(transport(notification_view(row)), "detail",  # type: ignore[misc]
+                                    max_length=500))
+    except Exception as exc:  # transport failure is data, recorded below
+        attempts += 1
+        detail = f"{type(exc).__name__}: {exc}"[:500]
+        record("failed", detail)
+        if attempts >= MAX_ATTEMPTS:
+            _move(conn, row, actor=actor, target="failed", detail=detail, at=at,
+                  attempts=attempts, next_attempt=None)
+            dead = {**row, "status": "failed"}
+            _move(conn, dead, actor=actor, target="dead", detail=detail, at=at,
+                  attempts=attempts, next_attempt=None)
+            return "dead"
+        retry_at = format_stamp(parse_stamp(at, "at")
+                                + timedelta(hours=RETRY_HOURS[attempts - 1]))
+        _move(conn, row, actor=actor, target="failed", detail=detail, at=at,
+              attempts=attempts, next_attempt=retry_at)
+        return "failed"
+    record("sent", detail)
+    _move(conn, row, actor=actor, target="sent", detail=detail, at=at,
+          attempts=attempts + 1, next_attempt=None, sent_at=at)
+    return "sent"
