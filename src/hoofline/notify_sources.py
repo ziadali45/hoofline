@@ -178,3 +178,57 @@ def contract_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
                   f"Livery contract for {row['horse_name']} ends"
                   f" {row['termination_on']}; monthly {row['monthly_cents']} USD cents.",
                   row["termination_on"]) for row in rows]
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def tack_candidates(conn: sqlite3.Connection, *, event: str, today: date,
+                    lead_days: int) -> list[Candidate]:
+    """Tack fit-check due / loan overdue, once group 13 tables exist.
+
+    On a base without tack migrations these events yield no
+    candidates; the column guard keeps the sweep working when the
+    tack block lands with the design's table/column names.
+    """
+    if event == "tack_fit_due":
+        if not {"item_id", "kind", "next_due_on"} <= _columns(conn, "tack_maintenance"):
+            return []
+        rows = conn.execute(
+            "SELECT item_id, MIN(next_due_on) AS due FROM tack_maintenance"
+            " WHERE kind = 'fit_check' AND next_due_on IS NOT NULL AND next_due_on <= ?"
+            " GROUP BY item_id ORDER BY due, item_id",
+            (window_end(today, lead_days),)).fetchall()
+        return [_cand("tack_item", row["item_id"], "yard",
+                      f"Tack fit check due {row['due']}",
+                      f"Saddle fit check for tack item {row['item_id']}"
+                      f" is due {row['due']}.", row["due"]) for row in rows]
+    if not {"item_id", "borrower", "due_on", "returned_at"} <= _columns(conn, "tack_loans"):
+        return []
+    rows = conn.execute(
+        "SELECT * FROM tack_loans WHERE returned_at IS NULL AND due_on < ?"
+        " ORDER BY due_on, item_id", (today.isoformat(),)).fetchall()
+    return [_cand("tack_loan", row["item_id"], str(row["borrower"]),
+                  f"Tack loan overdue since {row['due_on']}",
+                  f"Tack item {row['item_id']} loaned to {row['borrower']}"
+                  f" was due back {row['due_on']}.", row["due_on"]) for row in rows]
+
+
+def candidates_for(conn: sqlite3.Connection, *, event: str, channel: str,
+                   today: date, lead_days: int) -> list[Candidate]:
+    """Dispatch one rule event to its source query."""
+    if event in ("invoice_due", "invoice_overdue"):
+        return invoice_candidates(conn, event=event, channel=channel,
+                                  today=today, lead_days=lead_days)
+    if event in _PROGRAMMES:
+        return programme_candidates(conn, event=event, channel=channel,
+                                    today=today, lead_days=lead_days)
+    if event == "stock_reorder":
+        return stock_candidates(conn, today=today)
+    simple = {"visit_tomorrow": visit_candidates, "lesson_tomorrow": lesson_candidates,
+              "passport_expiry": passport_candidates,
+              "contract_notice_end": contract_candidates}
+    if event in simple:
+        return simple[event](conn, channel=channel, today=today, lead_days=lead_days)
+    return tack_candidates(conn, event=event, today=today, lead_days=lead_days)
