@@ -8,6 +8,7 @@ unapproved entries earn nothing. See ``docs/staff-rotas.md``.
 
 from __future__ import annotations
 
+from hoofline.lesson_common import scalar_sum as _sum
 from hoofline.rota_common import check_period, fetch_ref, total
 from hoofline.store import Store
 from hoofline.validation import round_half_up_div
@@ -58,11 +59,6 @@ def staff_pay(store: Store, *, staff_ref: str, from_date: str, to_date: str) -> 
         "absent_assignments": int(absent[0]) if absent else 0,
         "entries": entries,
     }
-
-
-def _sum(store: Store, sql: str) -> int:
-    row = store.query_one(sql)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
 def _by_status(store: Store, table: str) -> dict[str, int]:
