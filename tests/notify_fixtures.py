@@ -44,12 +44,58 @@ def seed_invoice(store: Store, owner_id: int, *, ref: str = "INV-SEED01",
                  due_on: str = "2027-01-08", status: str = "issued",
                  total_cents: int = 12000, paid_cents: int = 0, credited_cents: int = 0,
                  ) -> None:
-    with store.transaction() as conn:
-        conn.execute(
-            "INSERT INTO invoices (ref, owner_id, kind, period_start, period_end, issued_on,"
-            " due_on, terms_days, status, subtotal_cents, tax_cents, total_cents, paid_cents,"
-            " credited_cents, created_at, created_by, updated_at, updated_by) VALUES"
-            " (?, ?, 'manual', '2027-01-01', '2027-01-31', '2027-01-01', ?, 14, ?, ?, 0,"
-            " ?, ?, ?, ?, 'seed', ?, 'seed')",
+    _insert(store, "INSERT INTO invoices (ref, owner_id, kind, period_start, period_end,"
+            " issued_on, due_on, terms_days, status, subtotal_cents, tax_cents, total_cents,"
+            " paid_cents, credited_cents, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, 'manual', '2027-01-01', '2027-01-31', '2027-01-01', ?, 14, ?,"
+            " ?, 0, ?, ?, ?, ?, 'seed', ?, 'seed')",
             (ref, owner_id, due_on, status, total_cents, total_cents, paid_cents,
              credited_cents, STAMP, STAMP))
+
+
+def _insert(store: Store, sql: str, params: tuple[object, ...]) -> None:
+    with store.transaction() as conn:
+        conn.execute(sql, params)
+
+
+def seed_programme(store: Store, horse_id: int, *, kind: str = "vaccination",
+                   next_due_on: str = "2027-01-07", status: str = "active") -> None:
+    table, field, label = (("vaccination_programmes", "vaccine", "flu")
+                           if kind == "vaccination" else
+                           ("worming_programmes", "product", "wormer"))
+    _insert(store, f"INSERT INTO {table} (horse_id, {field}, interval_days, next_due_on,"
+            " status, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, 180, ?, ?, ?, 'seed', ?, 'seed')",
+            (horse_id, label, next_due_on, status, STAMP, STAMP))
+
+
+def seed_visit(store: Store, horse_id: int, *, scheduled_at: str = "2027-01-06T10:00:00Z",
+               status: str = "scheduled") -> None:
+    _insert(store, "INSERT INTO professionals (ref, kind, name, status, created_at,"
+            " created_by, updated_at, updated_by) VALUES ('PRO-SEED01', 'vet',"
+            " 'Dr Vale', 'active', ?, 'seed', ?, 'seed')", (STAMP, STAMP))
+    _insert(store, "INSERT INTO visits (ref, horse_id, professional_id, scheduled_at,"
+            " ends_at, duration_min, kind, status, created_at, created_by, updated_at,"
+            " updated_by) VALUES ('VIS-SEED01', ?, 1, ?, '2027-01-06T11:00:00Z', 60,"
+            " 'routine', ?, ?, 'seed', ?, 'seed')",
+            (horse_id, scheduled_at, status, STAMP, STAMP))
+
+
+def seed_lesson(store: Store, owner_id: int, *, starts_at: str = "2027-01-06T09:00:00Z",
+                status: str = "booked") -> None:
+    _insert(store, "INSERT INTO instructors (ref, name, hourly_cents, status, created_at,"
+            " created_by, updated_at, updated_by) VALUES ('INS-SEED01', 'Pat Lane',"
+            " 4500, 'active', ?, 'seed', ?, 'seed')", (STAMP, STAMP))
+    _insert(store, "INSERT INTO lesson_types (code, name, duration_min, price_cents,"
+            " max_riders, tax_bp, created_at, created_by, updated_at, updated_by)"
+            " VALUES ('PRIVATE', 'Private', 60, 6000, 2, 1000, ?, 'seed', ?, 'seed')",
+            (STAMP, STAMP))
+    _insert(store, "INSERT INTO lessons (ref, type_id, instructor_id, starts_at, ends_at,"
+            " duration_min, status, price_cents, tax_bp, tax_cents,"
+            " instructor_hourly_cents, credit_state, created_at, created_by, updated_at,"
+            " updated_by) VALUES ('LES-SEED01', 1, 1, ?, '2027-01-06T10:00:00Z', 60, ?,"
+            " 6000, 1000, 600, 4500, 'none', ?, 'seed', ?, 'seed')",
+            (starts_at, status, STAMP, STAMP))
+    _insert(store, "INSERT INTO lesson_riders (lesson_id, owner_id, rider_name, created_at,"
+            " created_by, updated_at, updated_by) VALUES (1, ?, 'Sam', ?, 'seed', ?, 'seed')",
+            (owner_id, STAMP, STAMP))
