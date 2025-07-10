@@ -28,6 +28,8 @@ from hoofline.lessons_handlers import handle_lesson_command
 from hoofline.livery_cli import add_contract_commands
 from hoofline.livery_handlers import run_contract_command
 from hoofline.metrics import render_prometheus
+from hoofline.notify_cli import add_notify_commands
+from hoofline.notify_handlers import handle_notify_command
 from hoofline.observability import (
     bind_context,
     clear_context,
@@ -71,6 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_lesson_commands(sub)
     add_rota_commands(sub)
     add_transport_commands(sub)
+    add_notify_commands(sub)
     return parser
 
 
@@ -221,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
         "vehicle": lambda: handle_transport_command(args),
         "hire-box": lambda: handle_transport_command(args),
         "transport": lambda: handle_transport_command(args),
+        "notify": lambda: handle_notify_command(args),
+        "digest": lambda: handle_notify_command(args),
     }
     try:
         handler = handlers.get(args.command)

@@ -26,6 +26,7 @@ from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics
+from hoofline.notify_report import notification_health, notification_metrics
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -211,14 +212,17 @@ def check_health_records(store: Store) -> Check:
 
 def check_lessons(store: Store) -> Check:
     """Lessons: overlapping live lessons or over-capacity is an error."""
-    result = lesson_health(store)
-    return Check("lessons", str(result["status"]), str(result["detail"]))
+    return _check_from("lessons", lesson_health(store))
 
 
 def check_transport(store: Store) -> Check:
     """Transport: overlapping live bookings or over-capacity is an error."""
-    result = transport_health(store)
-    return Check("transport", str(result["status"]), str(result["detail"]))
+    return _check_from("transport", transport_health(store))
+
+
+def check_notifications(store: Store) -> Check:
+    """Notifications: broken invariants error, dead messages warn."""
+    return _check_from("notifications", notification_health(store))
 
 
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
@@ -230,14 +234,12 @@ def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dic
 
 def check_rotas(store: Store) -> Check:
     """Rotas: overlapping live assignments or leave clashes error."""
-    result = rota_health(store)
-    return Check("rotas", str(result["status"]), str(result["detail"]))
+    return _check_from("rotas", rota_health(store))
 
 
 def check_livery(store: Store) -> Check:
     """Livery invariants (contracts/deposits) as a health check."""
-    result = livery_health(store)
-    return Check("livery", str(result["status"]), str(result["detail"]))
+    return _check_from("livery", livery_health(store))
 
 
 def health_report(store: Store) -> dict[str, object]:
@@ -256,6 +258,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("lessons", check_lessons),
         ("rotas", check_rotas),
         ("transport", check_transport),
+        ("notifications", check_notifications),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -268,6 +271,7 @@ def health_report(store: Store) -> dict[str, object]:
     lessons = _safe_metrics(lesson_metrics, store)
     rotas = _safe_metrics(rota_metrics, store)
     transport = _safe_metrics(transport_metrics, store)
+    notify = _safe_metrics(notification_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -290,6 +294,7 @@ def health_report(store: Store) -> dict[str, object]:
             "lessons": lessons,
             "rotas": rotas,
             "transport": transport,
+            "notifications": notify,
         },
     }
 
@@ -320,6 +325,6 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 _flatten(str(name), counters[name], out)
-        for group in ("stock", "lessons", "rotas", "transport"):
+        for group in ("stock", "lessons", "rotas", "transport", "notifications"):
             _flatten(group, metrics.get(group), out)
     return out
