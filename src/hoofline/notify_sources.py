@@ -218,12 +218,9 @@ def tack_candidates(conn: sqlite3.Connection, *, event: str, today: date,
 def candidates_for(conn: sqlite3.Connection, *, event: str, channel: str,
                    today: date, lead_days: int) -> list[Candidate]:
     """Dispatch one rule event to its source query."""
-    if event in ("invoice_due", "invoice_overdue"):
-        return invoice_candidates(conn, event=event, channel=channel,
-                                  today=today, lead_days=lead_days)
-    if event in _PROGRAMMES:
-        return programme_candidates(conn, event=event, channel=channel,
-                                    today=today, lead_days=lead_days)
+    if event in ("invoice_due", "invoice_overdue") or event in _PROGRAMMES:
+        source = invoice_candidates if event.startswith("invoice") else programme_candidates
+        return source(conn, event=event, channel=channel, today=today, lead_days=lead_days)
     if event == "stock_reorder":
         return stock_candidates(conn, today=today)
     simple = {"visit_tomorrow": visit_candidates, "lesson_tomorrow": lesson_candidates,

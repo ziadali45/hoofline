@@ -32,8 +32,7 @@ def due_stamp(value: str) -> str:
 
 
 def insert_notification(conn: sqlite3.Connection, *, actor: str, rule: dict[str, object],
-                        entity_type: str, entity_id: str, recipient: str, subject: str,
-                        body: str, due_at: str, key: str, at: str,
+                        cand: dict[str, str], key: str, at: str,
                         ignore_collision: bool) -> dict[str, object] | None:
     """Insert one queued notification inside ``conn``'s transaction."""
     clash = conn.execute(
@@ -49,8 +48,9 @@ def insert_notification(conn: sqlite3.Connection, *, actor: str, rule: dict[str,
         " entity_id, recipient, subject, body, due_at, status, dedupe_key,"
         " created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
-        (ref, rule["code"], rule["event"], rule["channel"], entity_type, entity_id,
-         recipient, subject, body, due_at, key, at, actor, at, actor))
+        (ref, rule["code"], rule["event"], rule["channel"], cand["entity_type"],
+         cand["entity_id"], cand["recipient"], cand["subject"], cand["body"],
+         cand["due_date"], key, at, actor, at, actor))
     return fetch(conn, "notification", ref)
 
 
@@ -80,11 +80,11 @@ def queue_notification(store: Store, *, actor: str, rule: str, entity_type: str,
         if not int(str(rule_row["enabled"])):
             raise ConflictError("rule is disabled; enable it before queueing",
                                 detail=clean_rule)
-        row = insert_notification(
-            conn, actor=who, rule=rule_row, entity_type=clean_entity,
-            entity_id=clean_id, recipient=clean_recipient, subject=clean_subject,
-            body=clean_body, due_at=clean_due, key=key, at=moment,
-            ignore_collision=False)
+        cand = {"entity_type": clean_entity, "entity_id": clean_id,
+                "recipient": clean_recipient, "subject": clean_subject,
+                "body": clean_body, "due_date": clean_due}
+        row = insert_notification(conn, actor=who, rule=rule_row, cand=cand, key=key,
+                                  at=moment, ignore_collision=False)
         assert row is not None
         audit(conn, who, "notify.queue", str(row["ref"]),
               {"rule": clean_rule, "dedupe_key": key, "channel": str(row["channel"])},
