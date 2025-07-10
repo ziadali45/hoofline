@@ -100,3 +100,38 @@ def _attempt(conn: sqlite3.Connection, row: dict[str, object], *, actor: str,
     _move(conn, row, actor=actor, target="sent", detail=detail, at=at,
           attempts=attempts + 1, next_attempt=None, sent_at=at)
     return "sent"
+
+
+def send_pending(store: Store, *, actor: str, at: str | None = None, limit: int = 50,
+                 transport: Transport | None = None) -> dict[str, object]:
+    """Attempt due queued notifications, requeueing due failures first.
+
+    ``limit`` bounds one pass (1-500, never clamped). Outcomes are
+    counted and listed by ref: sent, failed, dead, suppressed, and
+    no_transport (still queued, explicitly not sent).
+    """
+    who, moment = require_actor(actor), stamp(at)
+    batch = require_int(limit, "limit", minimum=1, maximum=500)
+    counts = {"sent": 0, "failed": 0, "dead": 0, "suppressed": 0, "no_transport": 0}
+    refs: dict[str, list[str]] = {name: [] for name in counts}
+    with store.transaction() as conn:
+        due_failed = [dict(r) for r in conn.execute(
+            "SELECT * FROM notifications WHERE status = 'failed'"
+            " AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?"
+            " ORDER BY next_attempt_at, id LIMIT ?", (moment, batch))]
+        for row in due_failed:
+            _move(conn, row, actor=who, target="queued",
+                  detail=str(row["last_detail"] or "retry due"), at=moment,
+                  attempts=int(str(row["attempt_count"])), next_attempt=None)
+        rows = [dict(r) for r in conn.execute(
+            "SELECT * FROM notifications WHERE status = 'queued'"
+            " AND (next_attempt_at IS NULL OR next_attempt_at <= ?)"
+            " ORDER BY due_at, id LIMIT ?", (moment, batch))]
+        for row in rows:
+            outcome = _attempt(conn, row, actor=who, at=moment, transport=transport)
+            counts[outcome] += 1
+            refs[outcome].append(str(row["ref"]))
+        audit(conn, who, "notify.send_pending", "all",
+              {**counts, "requeued": len(due_failed), "attempted": len(rows)}, moment)
+    return {"at": moment, "requeued": len(due_failed), "attempted": len(rows),
+            **counts, "refs": refs}
