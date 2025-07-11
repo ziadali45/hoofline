@@ -48,7 +48,8 @@ def test_upgrade_preserves_rows_and_adds_foreign_keys(
             " VALUES (?, 7, '2027-01-01', 'active', ?, 'sam', ?, 'sam')",
             (box["id"], STAMP, STAMP),
         )
-    expected = [55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 85, 86, 87, 88, 89]
+    expected = [55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 75, 76, 77, 78, 79,
+                85, 86, 87, 88, 89]
     assert apply_migrations(store) == expected
     assert current_version(store) == 89
     owners = store.query("SELECT horse_id, owner_id, share_bp FROM horse_owners")
@@ -82,8 +83,8 @@ def test_orphan_rows_refuse_loudly_until_fixed(
         )
     with pytest.raises(StorageError, match="orphan rows block migration"):
         apply_migrations(store)
-    # Transport 60-64 applied first; the orphan guard stops at 85.
-    assert current_version(store) == 64
+    # Transport 60-64 and notifications 75-79 applied first; guard stops at 85.
+    assert current_version(store) == 79
     assert _fk_parents(store, "horse_owners") == {"horses"}
     seed_refs(store, owners=(999,))
     assert apply_migrations(store) == [85, 86, 87, 88, 89]
