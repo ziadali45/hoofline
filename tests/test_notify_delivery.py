@@ -1,9 +1,11 @@
 """Delivery: log sends, no fake-sent, suppression, retries."""
 from __future__ import annotations
 
+import pytest
 from tests.notify_fixtures import STAMP, make_rule, queue_one
 
 from hoofline import notifications
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
 
@@ -89,3 +91,44 @@ def test_retry_schedule_then_dead(yard_store: Store) -> None:
                                       transport=lambda view: "smtp accepted")
     assert sent["sent"] == 1
     assert notifications.get_notification(yard_store, ref)["last_detail"] == "smtp accepted"
+
+
+def test_manual_suppress_and_terminal_conflicts(yard_store: Store) -> None:
+    make_rule(yard_store)
+    queued = queue_one(yard_store)
+    ref = str(queued["ref"])
+    suppressed = notifications.suppress_notification(
+        yard_store, actor="jo", ref=ref, reason="owner asked", at=STAMP)
+    assert suppressed["status"] == "suppressed"
+    assert [row["result"] for row in _deliveries(yard_store, ref)] == ["suppressed"]
+    with pytest.raises(ConflictError, match="suppressed to queued"):
+        notifications.retry_notification(yard_store, actor="jo", ref=ref)
+    with pytest.raises(ConflictError, match="suppressed to suppressed"):
+        notifications.suppress_notification(yard_store, actor="jo", ref=ref, reason="again")
+    with pytest.raises(ValidationError):
+        notifications.suppress_notification(yard_store, actor="jo", ref=ref, reason=" ")
+
+
+def test_send_pending_limit_bounds(yard_store: Store) -> None:
+    make_rule(yard_store)
+    queue_one(yard_store, entity_id="INV-1")
+    queue_one(yard_store, entity_id="INV-2")
+    for bad in (0, 501, True):
+        with pytest.raises(ValidationError):
+            notifications.send_pending(yard_store, actor="jo", at=STAMP, limit=bad)  # type: ignore[arg-type]
+    result = notifications.send_pending(yard_store, actor="jo", at=STAMP, limit=1)
+    assert (result["attempted"], result["sent"]) == (1, 1)
+
+
+def test_list_deliveries_result_filter(yard_store: Store) -> None:
+    make_rule(yard_store)
+    make_rule(yard_store, "MAIL", channel="email")
+    queue_one(yard_store, entity_id="INV-1")
+    queue_one(yard_store, rule="MAIL", entity_id="INV-2", recipient="sam@example.com")
+    notifications.send_pending(yard_store, actor="jo", at=STAMP)
+    sent = notifications.list_deliveries(yard_store, page=Page(), result="sent")
+    assert sent["total"] == 1
+    held = notifications.list_deliveries(yard_store, page=Page(), result="no_transport")
+    assert held["total"] == 1
+    with pytest.raises(ValidationError):
+        notifications.list_deliveries(yard_store, page=Page(), result="bogus")
