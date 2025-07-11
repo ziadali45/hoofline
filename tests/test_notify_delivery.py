@@ -50,3 +50,42 @@ def test_disabled_rule_suppresses_at_send(yard_store: Store) -> None:
     suppressed = notifications.get_notification(yard_store, str(queued["ref"]))
     assert suppressed["status"] == "suppressed"
     assert "disabled before send" in str(suppressed["last_detail"])
+
+
+def _boom(_view: dict[str, object]) -> str:
+    raise RuntimeError("smtp down")
+
+
+def test_retry_schedule_then_dead(yard_store: Store) -> None:
+    make_rule(yard_store, channel="email")
+    queued = queue_one(yard_store, recipient="sam@example.com")
+    ref = str(queued["ref"])
+    first = notifications.send_pending(yard_store, actor="jo", at=STAMP, transport=_boom)
+    assert first["failed"] == 1
+    failed = notifications.get_notification(yard_store, ref)
+    assert (failed["status"], failed["attempt_count"]) == ("failed", 1)
+    assert failed["next_attempt_at"] == "2027-01-01T10:00:00Z"  # +1h
+    early = notifications.send_pending(yard_store, actor="jo", at="2027-01-01T09:30:00Z",
+                                       transport=_boom)
+    assert early["attempted"] == 0 and early["requeued"] == 0
+    second = notifications.send_pending(yard_store, actor="jo", at="2027-01-01T10:00:00Z",
+                                        transport=_boom)
+    assert (second["requeued"], second["failed"]) == (1, 1)
+    assert notifications.get_notification(yard_store, ref)["next_attempt_at"] == \
+        "2027-01-01T16:00:00Z"  # +6h
+    notifications.send_pending(yard_store, actor="jo", at="2027-01-01T16:00:00Z",
+                               transport=_boom)
+    assert notifications.get_notification(yard_store, ref)["next_attempt_at"] == \
+        "2027-01-02T16:00:00Z"  # +24h
+    fourth = notifications.send_pending(yard_store, actor="jo", at="2027-01-02T16:00:00Z",
+                                        transport=_boom)
+    assert fourth["dead"] == 1
+    dead = notifications.get_notification(yard_store, ref)
+    assert (dead["status"], dead["attempt_count"], dead["next_attempt_at"]) == ("dead", 4, None)
+    assert [row["result"] for row in _deliveries(yard_store, ref)] == ["failed"] * 4
+    revived = notifications.retry_notification(yard_store, actor="jo", ref=ref, at=STAMP)
+    assert (revived["status"], revived["attempt_count"]) == ("queued", 0)
+    sent = notifications.send_pending(yard_store, actor="jo", at=STAMP,
+                                      transport=lambda view: "smtp accepted")
+    assert sent["sent"] == 1
+    assert notifications.get_notification(yard_store, ref)["last_detail"] == "smtp accepted"
