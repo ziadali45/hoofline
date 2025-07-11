@@ -7,6 +7,19 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Notifications and reminders (migrations 75-79): rules binding
+  events (invoice due/overdue, vaccination/worming due, visit and
+  lesson tomorrow, passport expiry, stock reorder, tack fit due and
+  loan overdue, contract notice end) to log/email/sms/webhook
+  channels with lead days; an idempotent sweep queueing `NTF-`
+  notifications under a unique `rule|entity|due_date` dedupe key;
+  delivery attempts recorded honestly (no configured transport
+  stays queued with an explicit reason, never fake-sent; failures
+  retry +1h/+6h/+24h then go dead; disabled rules suppress);
+  reminder schedules with validated cron-like expressions; period
+  digests (day/month/ISO week) with snapshotted status counts;
+  `notify`/`digest` CLI commands, a `notifications` health check,
+  and `metrics.notifications`. See `docs/notifications.md`.
 - Staff rotas (migrations 55-59): staff (`STF-` refs) with roles,
   hourly USD-cent rates, and weekly caps in hundredths of an hour;
   shift definitions by code with unpaid breaks and explicit
