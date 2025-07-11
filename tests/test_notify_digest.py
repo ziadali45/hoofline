@@ -44,3 +44,25 @@ def test_digest_totals_match_source_queries(yard_store: Store) -> None:
     assert "log: 1" in body and "email: 1" in body
     month = notifications.generate_digest(yard_store, actor="jo", period="2027-01", at=STAMP)
     assert month["total_count"] == 3
+
+
+def test_digest_replace_conflict_and_listing(yard_store: Store) -> None:
+    make_rule(yard_store)
+    queue_one(yard_store, at="2027-01-05T09:00:00Z")
+    first = notifications.generate_digest(yard_store, actor="jo", period="2027-W01", at=STAMP)
+    assert first["total_count"] == 1 and first["period_start"] == "2027-01-04"
+    with pytest.raises(ConflictError, match="already generated"):
+        notifications.generate_digest(yard_store, actor="jo", period="2027-W01", at=STAMP)
+    queue_one(yard_store, entity_id="INV-2", at="2027-01-06T09:00:00Z")
+    replaced = notifications.generate_digest(yard_store, actor="jo", period="2027-W01",
+                                             replace=True, at=STAMP)
+    assert replaced["id"] == first["id"] and replaced["total_count"] == 2
+    assert notifications.get_digest(yard_store, "2027-W01")["total_count"] == 2
+    empty = notifications.generate_digest(yard_store, actor="jo", period="2026-12", at=STAMP)
+    assert empty["total_count"] == 0 and "(none)" in str(empty["body"])
+    page = notifications.list_digests(yard_store, page=Page(), sort="period_start")
+    assert page_values(page, "period") == ["2026-12", "2027-W01"]
+    with pytest.raises(NotFoundError):
+        notifications.get_digest(yard_store, "2025-01")
+    with pytest.raises(ValidationError):
+        notifications.list_digests(yard_store, page=Page(), sort="body")
