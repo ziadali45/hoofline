@@ -29,8 +29,8 @@ and turnout (migrations 20-24), livery contracts (migrations
 (migrations 35-39), visits and health records (migrations 40-44),
 lessons and instructors (migrations 45-49), staff rotas
 (migrations 55-59), transport and box hire (migrations 60-64),
-and the integrity block (85-89) adding foreign
-keys for cross-block references.
+notifications and reminders (migrations 75-79), and the integrity
+block (85-89) adding foreign keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -99,8 +99,18 @@ capacity in one `BEGIN IMMEDIATE` transaction, staff-or-external
 driver rules, journey legs in km x10, exact mileage charges split
 among horses' primary owners (remainder to the first by ref), and
 48h cancellation / no-show fees in basis points. See
-[docs/transport.md](docs/transport.md). Remaining domain modules
-land in later slices on this base.
+[docs/transport.md](docs/transport.md).
+
+Notifications: rules binding events (invoice due/overdue,
+vaccination/worming due, visit/lesson tomorrow, passport expiry,
+stock reorder, tack fit/loan, contract notice end) to channels with
+lead days; an idempotent sweep queueing `NTF-` messages under a
+unique dedupe key; delivery attempts recorded honestly (email/sms/
+webhook stay queued with an explicit no-transport reason, never
+fake-sent; failures retry +1h/+6h/+24h then go dead); reminder
+schedules; and period digests. See
+[docs/notifications.md](docs/notifications.md). Remaining domain
+modules land in later slices on this base.
 
 ## Quick start
 
@@ -153,7 +163,7 @@ src/hoofline/
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, rotas 55-59, transport 60-64,
-                    integrity FKs 85-89)
+                    notifications 75-79, integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -250,6 +260,18 @@ src/hoofline/
   transport.py       facade re-exporting the transport surface
   transport_cli.py   vehicle/hire-box/transport CLI parsers
   transport_handlers.py vehicle/hire-box/transport dispatch
+  notify_common.py   shared notification helpers (75-79)
+  notify_rules.py    rules by code, enable/disable
+  notify_schedules.py reminder schedules, cron-like validation
+  notify_queue.py    manual queue, list/show, dedupe insert
+  notify_sources.py  one candidate query per event
+  notify_sweep.py    idempotent sweep, schedule stamping
+  notify_delivery.py send-pending, retry, suppress, deliveries
+  notify_digest.py   period digests with status snapshots
+  notify_report.py   metrics, health invariants
+  notifications.py   facade re-exporting the notify surface
+  notify_cli.py      notify/digest CLI parsers
+  notify_handlers.py notify/digest dispatch
 
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
