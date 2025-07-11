@@ -11,13 +11,25 @@ event and channel they were created with.
 from __future__ import annotations
 
 from hoofline.notify_common import (
-    CHANNELS, EVENTS, MAX_LEAD_DAYS, audit, fetch, filtered_page, rule_code, rule_view,
-    stamp, toggle_enabled,
+    CHANNELS,
+    EVENTS,
+    MAX_LEAD_DAYS,
+    audit,
+    fetch,
+    filtered_page,
+    rule_code,
+    rule_view,
+    stamp,
+    toggle_enabled,
 )
 from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.validation import (
-    optional_text, require_actor, require_bool, require_choice, require_int,
+    optional_text,
+    require_actor,
+    require_bool,
+    require_choice,
+    require_int,
 )
 
 

@@ -10,7 +10,13 @@ so a double invocation creates zero duplicates.
 from __future__ import annotations
 
 from hoofline.notify_common import (
-    audit, cron_like, fetch, filtered_page, rule_code, schedule_view, stamp,
+    audit,
+    cron_like,
+    fetch,
+    filtered_page,
+    rule_code,
+    schedule_view,
+    stamp,
     toggle_enabled,
 )
 from hoofline.records import Page
