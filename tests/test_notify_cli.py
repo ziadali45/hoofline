@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from tests.conftest import run_cli
 
+from hoofline.cli import main
+
 
 def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
     db = str(tmp_path / "yard.db")
@@ -44,3 +46,43 @@ def test_cli_queue_sweep_send_digest(capsys: pytest.CaptureFixture[str],
     assert run_cli(capsys, db, "digest", "show", "2027-01-05")["period"] == "2027-01-05"
     metrics = run_cli(capsys, db, "notify", "metrics")
     assert metrics["notifications_total"] == 1 and metrics["rules_enabled"] == 1
+
+
+def test_cli_rule_schedule_views_and_toggles(capsys: pytest.CaptureFixture[str],
+                                             tmp_path: Path) -> None:
+    db = _seeded(capsys, tmp_path)
+    assert run_cli(capsys, db, "notify", "rule", "show", "INV-DUE")["lead_days"] == 3
+    assert run_cli(capsys, db, "notify", "rule", "list")["total"] == 1
+    off = run_cli(capsys, db, "notify", "rule", "disable", "INV-DUE", "--actor", "jo")
+    assert off["enabled"] is False
+    assert run_cli(capsys, db, "notify", "schedule", "show", "DAILY")["cron_like"] == "0 7 * * *"
+    assert run_cli(capsys, db, "notify", "schedule", "list", "--enabled")["total"] == 1
+    assert run_cli(capsys, db, "digest", "list")["total"] == 0
+
+
+def test_cli_text_mirror_and_exit_codes(capsys: pytest.CaptureFixture[str],
+                                        tmp_path: Path) -> None:
+    db = _seeded(capsys, tmp_path)
+    assert main(["--db", db, "notify", "rule", "show", "INV-DUE"]) == 0
+    text = capsys.readouterr().out
+    assert "code: INV-DUE" in text and "lead_days: 3" in text
+    assert main(["--db", db, "--json", "notify", "show", "NTF-NOPE01"]) == 3
+    err = capsys.readouterr().err
+    assert '"error": "not_found"' in err
+    assert main(["--db", db, "notify", "rule", "set", "--actor", "jo", "--code", "X-1",
+                 "--event", "invoice_due", "--channel", "log", "--lead-days", "-1"]) == 2
+    capsys.readouterr()
+    assert main(["--db", db, "notify", "sweep", "--actor", "jo", "--schedule", "NOPE"]) == 3
+    capsys.readouterr()
+
+
+def test_cli_health_and_metrics_wiring(capsys: pytest.CaptureFixture[str],
+                                       tmp_path: Path) -> None:
+    db = _seeded(capsys, tmp_path)
+    health = run_cli(capsys, db, "health")
+    checks = {check["name"]: check for check in health["checks"]}
+    assert checks["notifications"]["status"] == "ok"
+    assert health["metrics"]["notifications"]["rules_enabled"] == 1
+    assert main(["--db", db, "metrics"]) == 0
+    out = capsys.readouterr().out
+    assert "notifications_rules_enabled" in out
