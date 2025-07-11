@@ -18,7 +18,13 @@ from collections.abc import Callable
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import (
-    check_transition, format_stamp, meta, paged, parse_stamp, stamp, total,
+    check_transition,
+    format_stamp,
+    meta,
+    paged,
+    parse_stamp,
+    stamp,
+    total,
 )
 from hoofline.records import Page, page_of
 from hoofline.store import Store, append_audit

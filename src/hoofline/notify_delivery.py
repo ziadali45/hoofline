@@ -17,8 +17,18 @@ from datetime import timedelta
 
 from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
-    DELIVERY_RESULTS, MAX_ATTEMPTS, RETRY_HOURS, TRANSITIONS, audit, check_transition,
-    delivery_view, fetch, format_stamp, notification_view, parse_stamp, stamp,
+    DELIVERY_RESULTS,
+    MAX_ATTEMPTS,
+    RETRY_HOURS,
+    TRANSITIONS,
+    audit,
+    check_transition,
+    delivery_view,
+    fetch,
+    format_stamp,
+    notification_view,
+    parse_stamp,
+    stamp,
 )
 from hoofline.records import Page, page_of
 from hoofline.store import Store
