@@ -1,17 +1,17 @@
 """Sweep generation: lead windows, idempotence, recipients."""
 from __future__ import annotations
 
-from tests.notify_fixtures import TODAY, make_rule, owner_with_email, seed_invoice
+import pytest
+from tests.notify_fixtures import (
+    TODAY, listed_notifications, make_rule, owned_horse, owner_with_email, seed_invoice,
+    seed_lesson, seed_programme, seed_visit,
+)
 
 from hoofline import notifications
-from hoofline.records import Page
+from hoofline.errors import ConflictError
 from hoofline.store import Store
 
-
-def _listed(store: Store) -> list[dict[str, object]]:
-    items = notifications.list_notifications(store, page=Page(limit=100), sort="due_at")["items"]
-    assert isinstance(items, list)
-    return items
+_listed = listed_notifications
 
 
 def test_invoice_due_lead_boundary_and_idempotence(yard_store: Store) -> None:
@@ -41,3 +41,36 @@ def test_invoice_overdue_balance_and_sms_recipient(yard_store: Store) -> None:
     listed = _listed(yard_store)
     assert (listed[0]["entity_id"], listed[0]["recipient"]) == ("INV-OVER01", "+447700900123")
     assert "9000 USD cents" in str(listed[0]["body"])
+
+
+def test_programme_visit_lesson_sources(yard_store: Store) -> None:
+    owner = owner_with_email(yard_store)
+    horse = owned_horse(yard_store, owner)
+    horse_id, owner_id = int(str(horse["id"])), int(str(owner["id"]))
+    seed_programme(yard_store, horse_id, next_due_on="2027-01-08")
+    seed_programme(yard_store, horse_id, kind="worming", next_due_on="2027-01-20")
+    seed_visit(yard_store, horse_id)
+    seed_lesson(yard_store, owner_id)
+    make_rule(yard_store, "VACC", event="vaccination_due", channel="email", lead_days=3)
+    make_rule(yard_store, "WORM", event="worming_due", lead_days=3)
+    make_rule(yard_store, "VISIT", event="visit_tomorrow", lead_days=1)
+    make_rule(yard_store, "LESSON", event="lesson_tomorrow", channel="email", lead_days=1)
+    result = notifications.sweep(yard_store, actor="jo", today=TODAY)
+    assert result["created"] == 3
+    listed = _listed(yard_store)
+    assert [item["event"] for item in listed] == [
+        "lesson_tomorrow", "visit_tomorrow", "vaccination_due"]
+    assert {item["recipient"] for item in listed} == {"sam@example.com", str(owner["ref"])}
+
+
+def test_sweep_disabled_rule_and_schedule_stamp(yard_store: Store) -> None:
+    seed_invoice(yard_store, int(str(owner_with_email(yard_store)["id"])))
+    make_rule(yard_store, enabled=False)
+    notifications.set_schedule(yard_store, actor="jo", code="DAILY", cron="0 7 * * *")
+    result = notifications.sweep(yard_store, actor="jo", today=TODAY, schedule="DAILY",
+                                 at="2027-01-05T07:00:00Z")
+    assert (result["created"], result["rules"]) == (0, [])
+    assert notifications.get_schedule(yard_store, "DAILY")["last_run_at"] == "2027-01-05T07:00:00Z"
+    notifications.set_schedule_enabled(yard_store, actor="jo", code="DAILY", enabled=False)
+    with pytest.raises(ConflictError, match="disabled"):
+        notifications.sweep(yard_store, actor="jo", today=TODAY, schedule="DAILY")
