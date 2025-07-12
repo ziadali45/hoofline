@@ -171,15 +171,24 @@ def append_audit(
     return entry_hash
 
 
-def verify_chain(rows: list[dict[str, object]]) -> bool:
-    """True when every row links to and hashes from its predecessor."""
+def first_broken_id(rows: list[dict[str, object]]) -> int | None:
+    """Id of the first row that does not link/hash from its predecessor.
+
+    Rows must be in chain order starting from the genesis entry;
+    ``None`` means the whole chain verifies.
+    """
     prev_hash = GENESIS_HASH
     for row in rows:
         expected = _entry_hash(prev_hash, tuple(str(row[field]) for field in _AUDIT_FIELDS))
         if row["prev_hash"] != prev_hash or row["entry_hash"] != expected:
-            return False
+            return int(str(row["id"]))
         prev_hash = expected
-    return True
+    return None
+
+
+def verify_chain(rows: list[dict[str, object]]) -> bool:
+    """True when every row links to and hashes from its predecessor."""
+    return first_broken_id(rows) is None
 
 
 def audit_entry(
