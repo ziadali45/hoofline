@@ -81,3 +81,48 @@ def check_expired_passports(store: Store, today: str) -> list[Finding]:
         ("horse", str(row["ref"]), f"passport expired {row['expires_on']}", "medium")
         for row in rows
     ]
+
+
+def check_contract_without_box(store: Store) -> list[Finding]:
+    """Active non-grass contracts need a live box assignment."""
+    rows = store.query(
+        "SELECT c.ref, c.package FROM contracts c"
+        " WHERE c.status IN ('active', 'notice') AND c.package != 'grass'"
+        " AND NOT EXISTS (SELECT 1 FROM box_assignments a"
+        " WHERE a.horse_id = c.horse_id AND a.status = 'active')"
+    )
+    return [
+        ("contract", str(row["ref"]),
+         f"{row['package']} contract has no active box assignment", "medium")
+        for row in rows
+    ]  # fmt: skip
+
+
+def check_duplicates(store: Store) -> list[Finding]:
+    findings: list[Finding] = []
+    specs = (
+        ("horse", "SELECT microchip AS value, COUNT(*) AS n FROM passports"
+                  " GROUP BY microchip HAVING n > 1", "microchip"),
+        ("owner", "SELECT email AS value, COUNT(*) AS n FROM owners"
+                  " WHERE email IS NOT NULL GROUP BY email HAVING n > 1", "email"),
+    )  # fmt: skip
+    for entity, sql, label in specs:
+        for row in store.query(sql):
+            findings.append(
+                (entity, str(row["value"]), f"{label} appears {row['n']} times", "high")
+            )
+    return findings
+
+
+def run_checks(store: Store, *, today: str) -> dict[str, list[Finding]]:
+    """Every check by code; passport check is the only dated one."""
+    return {
+        "orphan_reference": check_orphans(store),
+        "shares_total": check_shares(store),
+        "negative_stock": check_negative_stock(store),
+        "invoice_totals": check_invoice_totals(store),
+        "audit_chain": check_audit_chain(store),
+        "expired_passport": check_expired_passports(store, today),
+        "contract_without_box": check_contract_without_box(store),
+        "duplicate_identity": check_duplicates(store),
+    }
