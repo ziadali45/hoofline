@@ -10,11 +10,12 @@ note; data itself is never auto-fixed.
 
 from __future__ import annotations
 
-from hoofline.access_common import audit, meta_view
+from hoofline.access_common import audit, check_transition, meta_view, paged
 from hoofline.dq_checks import run_checks
-from hoofline.records import new_reference, utc_now_iso
+from hoofline.errors import NotFoundError, ValidationError
+from hoofline.records import Page, new_reference, utc_now_iso
 from hoofline.store import Store
-from hoofline.validation import require_actor
+from hoofline.validation import optional_text, require_actor, require_choice, require_text
 
 ISSUE_STATUSES = ("open", "acknowledged", "resolved", "wontfix")
 ISSUE_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -85,3 +86,57 @@ def run_dq(store: Store, *, actor: str, today: str) -> dict[str, object]:
         audit(conn, who, "dq.run", "data_quality", "run", summary, stamp)
     counts = {code: len(items) for code, items in findings.items()}
     return {"today": today, "findings": counts, "total": sum(counts.values()), **summary}
+
+
+def get_issue(store: Store, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "issue ref", max_length=20)
+    row = store.query_one("SELECT * FROM data_quality_issues WHERE ref = ?", (cleaned,))
+    if row is None:
+        raise NotFoundError("data quality issue not found", detail=cleaned)
+    return issue_view(row)
+
+
+def list_issues(
+    store: Store, *, page: Page, sort: str = "id", status: str | None = None,
+    check_code: str | None = None, severity: str | None = None,
+) -> dict[str, object]:  # fmt: skip
+    filters: list[tuple[str, object]] = []
+    if status is not None:
+        filters.append(("status", require_choice(status, "status", ISSUE_STATUSES)))
+    if check_code is not None:
+        filters.append(("check_code", require_text(check_code, "check code", max_length=60)))
+    if severity is not None:
+        filters.append(
+            ("severity", require_choice(severity, "severity", ("low", "medium", "high")))
+        )
+    columns = {"id": "id", "severity": "severity", "last_seen_at": "last_seen_at"}
+    return paged(store, table="data_quality_issues", filters=filters, sort=sort,
+                 columns=columns, page=page, view=issue_view)  # fmt: skip
+
+
+def transition_issue(
+    store: Store, *, actor: str, ref: str, target: str, note: str | None = None
+) -> dict[str, object]:
+    who, stamp = require_actor(actor), utc_now_iso()
+    clean_target = require_choice(target, "target status", ISSUE_STATUSES)
+    clean_note = optional_text(note, "note")
+    if clean_target in ("resolved", "wontfix") and clean_note is None:
+        raise ValidationError("resolution note is required", detail=clean_target)
+    with store.transaction() as conn:
+        row = conn.execute(
+            "SELECT * FROM data_quality_issues WHERE ref = ?",
+            (require_text(ref, "issue ref", max_length=20),),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError("data quality issue not found", detail=ref)
+        check_transition(ISSUE_TRANSITIONS, "data quality issue", str(row["status"]), clean_target)
+        closed = clean_target in ("resolved", "wontfix")
+        conn.execute(
+            "UPDATE data_quality_issues SET status = ?, resolution_note = ?,"
+            " resolved_by = ?, resolved_at = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_target, clean_note, who if closed else None,
+             stamp if closed else None, stamp, who, row["id"]),
+        )  # fmt: skip
+        audit(conn, who, f"dq.{clean_target}", "data_quality_issue", ref,
+              {"note": clean_note}, stamp)  # fmt: skip
+    return get_issue(store, ref)
