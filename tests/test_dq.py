@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from conftest import make_owner
-from hoofline.dq import list_issues, run_dq
+from hoofline.dq import get_issue, list_issues, run_dq, transition_issue
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
 from test_reports import META, STAMP, _invoice, _seed_boxes
@@ -52,3 +55,40 @@ def test_planted_issues_detected(yard_store: Store) -> None:
     again = run_dq(yard_store, actor="joh", today="2026-01-16")
     assert again["created"] == 0 and again["updated"] == 5
     assert list_issues(yard_store, page=Page(), status="open")["total"] == 5
+
+
+def test_issue_lifecycle_and_reopen(yard_store: Store) -> None:
+    _plant(yard_store)
+    run_dq(yard_store, actor="joh", today="2026-01-15")
+    issue = list_issues(yard_store, page=Page(), check_code="shares_total")["items"][0]  # type: ignore[index]
+    ref = str(issue["ref"])
+    with pytest.raises(ValidationError, match="note"):
+        transition_issue(yard_store, actor="joh", ref=ref, target="resolved")
+    acked = transition_issue(yard_store, actor="joh", ref=ref, target="acknowledged")
+    assert acked["status"] == "acknowledged"
+    resolved = transition_issue(yard_store, actor="joh", ref=ref, target="resolved",
+                                note="shares fixed in source")  # fmt: skip
+    assert resolved["resolved_by"] == "joh"
+    with pytest.raises(ConflictError):
+        transition_issue(yard_store, actor="joh", ref=ref, target="acknowledged")
+    rerun = run_dq(yard_store, actor="joh", today="2026-01-17")
+    assert rerun["reopened"] == 1
+    assert get_issue(yard_store, ref)["status"] == "open"
+
+
+def test_tamper_orphan_duplicate(yard_store: Store) -> None:
+    _plant(yard_store)
+    yard_store.conn.execute("PRAGMA foreign_keys = OFF")
+    with yard_store.transaction() as conn:
+        conn.execute("UPDATE audit_log SET detail_json = '{}' WHERE id = 1")
+        conn.execute(f"INSERT INTO owner_notes (owner_id, body, pinned, {META})"
+                     " VALUES (999, 'orphan', 0, ?, 'jo', ?, 'jo')", (STAMP, STAMP))  # fmt: skip
+        conn.execute("DROP INDEX idx_owners_email")
+        conn.execute(f"INSERT INTO owners (ref, kind, display_name, email, status, {META})"
+                     " VALUES ('OWN-DUP001', 'person', 'Copy', 'sam@example.com', 'active',"
+                     " ?, 'jo', ?, 'jo')", (STAMP, STAMP))  # fmt: skip
+    result = run_dq(yard_store, actor="joh", today="2026-01-15")
+    findings = result["findings"]
+    assert findings["audit_chain"] == 1  # type: ignore[index]
+    assert findings["orphan_reference"] >= 1  # type: ignore[index]
+    assert findings["duplicate_identity"] == 1  # type: ignore[index]
