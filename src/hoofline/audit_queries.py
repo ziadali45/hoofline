@@ -7,9 +7,10 @@ from __future__ import annotations
 import json
 
 from hoofline.access_common import paged
+from hoofline.errors import NotFoundError
 from hoofline.records import Page
-from hoofline.store import Store
-from hoofline.validation import optional_text, parse_iso_date
+from hoofline.store import Store, first_broken_id
+from hoofline.validation import optional_text, parse_iso_date, require_int
 
 
 def entry_view(row: dict[str, object]) -> dict[str, object]:
@@ -49,3 +50,17 @@ def list_audit(
     columns = {"id": "id", "at": "at", "actor": "actor", "action": "action"}
     return paged(store, table="audit_log", filters=filters, sort=sort, columns=columns,
                  page=page, view=entry_view, conditions=conditions)  # fmt: skip
+
+
+def get_audit_entry(store: Store, entry_id: int) -> dict[str, object]:
+    clean_id = require_int(entry_id, "entry id", minimum=1)
+    row = store.query_one("SELECT * FROM audit_log WHERE id = ?", (clean_id,))
+    if row is None:
+        raise NotFoundError("audit entry not found", detail=str(clean_id))
+    return entry_view(row)
+
+
+def verify_audit(store: Store) -> dict[str, object]:
+    rows = store.query("SELECT * FROM audit_log ORDER BY id")
+    broken = first_broken_id(rows)
+    return {"ok": broken is None, "entries": len(rows), "first_broken_id": broken}
