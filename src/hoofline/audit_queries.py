@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import json
 
-from hoofline.access_common import paged
+from hoofline.access_common import audit, paged
 from hoofline.errors import NotFoundError
-from hoofline.records import Page
-from hoofline.store import Store, first_broken_id
-from hoofline.validation import optional_text, parse_iso_date, require_int
+from hoofline.records import Page, new_reference, utc_now_iso
+from hoofline.store import GENESIS_HASH, Store, first_broken_id
+from hoofline.validation import optional_text, parse_iso_date, require_actor, require_int
 
 
 def entry_view(row: dict[str, object]) -> dict[str, object]:
@@ -64,3 +64,49 @@ def verify_audit(store: Store) -> dict[str, object]:
     rows = store.query("SELECT * FROM audit_log ORDER BY id")
     broken = first_broken_id(rows)
     return {"ok": broken is None, "entries": len(rows), "first_broken_id": broken}
+
+
+def export_audit(
+    store: Store, *, actor: str, entity_type: str | None = None,
+    entity_id: str | None = None, filter_actor: str | None = None,
+    since: str | None = None, until: str | None = None,
+) -> dict[str, object]:  # fmt: skip
+    """Export filtered entries as JSON lines; record and audit it."""
+    who, stamp = require_actor(actor), utc_now_iso()
+    filters: dict[str, object] = {}
+    parts: list[str] = []
+    params: list[object] = []
+    for column, value in (
+        ("entity_type", entity_type),
+        ("entity_id", entity_id),
+        ("actor", filter_actor),
+    ):
+        cleaned = optional_text(value, column, max_length=120)
+        if cleaned is not None:
+            parts.append(f"{column} = ?")
+            params.append(cleaned)
+            filters[column] = cleaned
+    for label, value, op in (("since", since, ">="), ("until", until, "<=")):
+        if value is not None:
+            parts.append(f"substr(at, 1, 10) {op} ?")
+            params.append(parse_iso_date(value, label))
+            filters[label] = value
+    clause = f" WHERE {' AND '.join(parts)}" if parts else ""
+    rows = store.query(f"SELECT * FROM audit_log{clause} ORDER BY id", tuple(params))
+    lines = [json.dumps(row, sort_keys=True) for row in rows]
+    ref = new_reference("EXP")
+    head = str(rows[-1]["entry_hash"]) if rows else GENESIS_HASH
+    with store.transaction() as conn:
+        conn.execute(
+            "INSERT INTO audit_exports (ref, actor, filter_json, row_count,"
+            " first_entry_id, last_entry_id, chain_head_hash,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ref, who, json.dumps(filters, sort_keys=True), len(rows),
+             rows[0]["id"] if rows else None, rows[-1]["id"] if rows else None,
+             head, stamp, who, stamp, who),
+        )  # fmt: skip
+        audit(conn, who, "audit.export", "audit_export", ref, {"rows": len(rows)}, stamp)
+    return {"ref": ref, "rows": len(rows), "filters": filters,
+            "chain_head_hash": head, "lines": lines}  # fmt: skip
+
