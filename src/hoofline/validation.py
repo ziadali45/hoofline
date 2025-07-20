@@ -62,6 +62,13 @@ def require_actor(value: str) -> str:
     return require_text(value, "actor", max_length=MAX_NAME)
 
 
+def require_bool(value: bool, field: str) -> bool:
+    """Return ``value`` if it is a true bool; 0/1 and text are rejected."""
+    if not isinstance(value, bool):
+        raise ValidationError(f"{field} must be a boolean", detail=repr(value))
+    return value
+
+
 def require_money_cents(value: int, field: str, *, allow_negative: bool = False) -> int:
     """Money is integer USD cents; floats and bools are rejected."""
     cents = require_int(value, field)

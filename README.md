@@ -30,8 +30,9 @@ and turnout (migrations 20-24), livery contracts (migrations
 lessons and instructors (migrations 45-49), arena bookings
 (migrations 50-54), staff rotas (migrations 55-59), transport
 and box hire (migrations 60-64), competitions and entries
-(migrations 65-69), and the integrity block (85-89) adding
-foreign keys for cross-block references.
+(migrations 65-69), tack and equipment (migrations 70-74),
+notifications and reminders (migrations 75-79), and the integrity
+block (85-89) adding foreign keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -117,8 +118,18 @@ and capacity, entries (`ENT-` refs) gated on passport coverage and
 current vaccination, fee snapshots with tiered withdrawal refunds
 (100/50/0%), tied placings, prize recording, and entry fees linked
 to owner invoices, under `hoofline competition/class/entry/result
-...`. See [docs/competitions.md](docs/competitions.md). Remaining
-domain modules land in later slices on this base.
+...`. See [docs/competitions.md](docs/competitions.md).
+
+Notifications: rules binding events (invoice due/overdue,
+vaccination/worming due, visit/lesson tomorrow, passport expiry,
+stock reorder, tack fit/loan, contract notice end) to channels with
+lead days; an idempotent sweep queueing `NTF-` messages under a
+unique dedupe key; delivery attempts recorded honestly (email/sms/
+webhook stay queued with an explicit no-transport reason, never
+fake-sent; failures retry +1h/+6h/+24h then go dead); reminder
+schedules; and period digests. See
+[docs/notifications.md](docs/notifications.md). Remaining domain
+modules land in later slices on this base.
 
 ## Quick start
 
@@ -171,8 +182,8 @@ src/hoofline/
                     10-14, horses 15-19, yard 20-24, livery 25-29,
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, arena 50-54, rotas 55-59,
-                    transport 60-64, competitions 65-69,
-                    integrity FKs 85-89)
+                    transport 60-64, competitions 65-69, tack 70-74,
+                    notifications 75-79, integrity FKs 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -288,6 +299,24 @@ src/hoofline/
   competition.py    facade re-exporting the competition surface
   competitions_cli.py competition/class/entry/result parsers
   competitions_handlers.py competition CLI dispatch
+  tack_common.py     shared tack helpers (70-74)
+  tack_items.py      tack item lifecycle, condition moves
+  tack_assignments.py one active assignment per item
+  tack_maintenance.py maintenance and fit checks
+  tack_loans.py      loans, returns, overdue tracking
+  tack_report.py     overdue work, value, health, metrics
+  notify_common.py   shared notification helpers (75-79)
+  notify_rules.py    rules by code, enable/disable
+  notify_schedules.py reminder schedules, cron-like validation
+  notify_queue.py    manual queue, list/show, dedupe insert
+  notify_sources.py  one candidate query per event
+  notify_sweep.py    idempotent sweep, schedule stamping
+  notify_delivery.py send-pending, retry, suppress, deliveries
+  notify_digest.py   period digests with status snapshots
+  notify_report.py   metrics, health invariants
+  notifications.py   facade re-exporting the notify surface
+  notify_cli.py      notify/digest CLI parsers
+  notify_handlers.py notify/digest dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -296,7 +325,7 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (tack, reports) land as services above
+Remaining domain modules (reports) land as services above
 this foundation, each with its own migration block.
 
 ## Development
