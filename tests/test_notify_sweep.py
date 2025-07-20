@@ -109,7 +109,7 @@ def test_passport_stock_contract_sources(yard_store: Store) -> None:
     assert tomorrow["created"] == 1  # stock reorder reminds daily
 
 
-def test_tack_sources_absent_then_present(yard_store: Store) -> None:
+def test_tack_sources_empty_then_seeded(yard_store: Store) -> None:
     make_rule(yard_store, "FIT", event="tack_fit_due", lead_days=7)
     make_rule(yard_store, "LOAN", event="loan_overdue", lead_days=0)
     assert notifications.sweep(yard_store, actor="jo", today=TODAY)["created"] == 0

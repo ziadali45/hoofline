@@ -8,6 +8,9 @@ from tests.conftest import make_horse, make_owner
 
 from hoofline import notifications
 from hoofline.horse_records import set_shares
+from hoofline.tack_items import add_item
+from hoofline.tack_loans import loan_item
+from hoofline.tack_maintenance import record_maintenance
 from hoofline.records import Page
 from hoofline.store import Store
 
@@ -131,16 +134,18 @@ def seed_contract(store: Store, horse_id: int, owner_id: int, *,
 
 
 def seed_tack(store: Store) -> None:
-    """Fake group-13 tables with the design's names, for tack events."""
-    with store.transaction() as conn:
-        conn.execute("CREATE TABLE tack_maintenance (id INTEGER PRIMARY KEY,"
-                     " item_id INTEGER, kind TEXT, next_due_on TEXT)")
-        conn.execute("CREATE TABLE tack_loans (id INTEGER PRIMARY KEY, item_id INTEGER,"
-                     " borrower TEXT, due_on TEXT, returned_at TEXT)")
-        conn.execute("INSERT INTO tack_maintenance (item_id, kind, next_due_on)"
-                     " VALUES (7, 'fit_check', '2027-01-06')")
-        conn.execute("INSERT INTO tack_loans (item_id, borrower, due_on, returned_at)"
-                     " VALUES (9, 'Ana Ruiz', '2027-01-02', NULL)")
+    """Real tack rows: fit check due 2027-01-06, loan overdue 2027-01-02."""
+    saddle = add_item(store, actor="jo", kind="saddle", name="Seed saddle",
+                      size="17.5", owner_ref=None, condition="good",
+                      purchase_cents=120000, purchased_on="2026-01-01")
+    record_maintenance(store, actor="jo", ref=str(saddle["ref"]),
+                       kind="fit_check", on="2026-07-10", cost_cents=5000)
+    bridle = add_item(store, actor="jo", kind="bridle", name="Seed bridle",
+                      size=None, owner_ref=None, condition="good",
+                      purchase_cents=20000, purchased_on="2026-01-01")
+    loan_item(store, actor="jo", ref=str(bridle["ref"]),
+              borrower="Ana Ruiz", due_on="2027-01-02",
+              out_at="2026-12-20T09:00:00Z")
 
 
 
