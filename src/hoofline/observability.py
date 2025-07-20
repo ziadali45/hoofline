@@ -28,6 +28,7 @@ from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics, flatten_counters
+from hoofline.notify_report import notification_health, notification_metrics
 from hoofline.records import counts_by_status
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
@@ -231,6 +232,11 @@ def check_competitions(store: Store) -> Check:
     return _check_from("competitions", competition_health(store))
 
 
+def check_notifications(store: Store) -> Check:
+    """Notifications: broken invariants error, dead messages warn."""
+    return _check_from("notifications", notification_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -266,6 +272,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("rotas", check_rotas),
         ("transport", check_transport),
         ("competitions", check_competitions),
+        ("notifications", check_notifications),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -280,6 +287,7 @@ def health_report(store: Store) -> dict[str, object]:
     rotas = _safe_metrics(rota_metrics, store)
     transport = _safe_metrics(transport_metrics, store)
     competitions = _safe_metrics(competition_metrics, store)
+    notify = _safe_metrics(notification_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -304,6 +312,7 @@ def health_report(store: Store) -> dict[str, object]:
             "rotas": rotas,
             "transport": transport,
             "competitions": competitions,
+            "notifications": notify,
         },
     }
 
@@ -321,7 +330,15 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 flatten_counters(str(name), counters[name], out)
-        groups = ("stock", "lessons", "arena", "rotas", "transport", "competitions")
+        groups = (
+            "stock",
+            "lessons",
+            "arena",
+            "rotas",
+            "transport",
+            "competitions",
+            "notifications",
+        )
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
     return out

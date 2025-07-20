@@ -22,7 +22,7 @@ from hoofline.stock import round_half_up_div
 from hoofline.store import domain_audit
 from hoofline.validation import require_int
 
-__all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
+__all__ = ["check_transition", "format_stamp", "meta", "parse_stamp", "stamp"]
 
 VEHICLE_KINDS = ("lorry", "trailer")
 VEHICLE_STATUSES = ("active", "maintenance", "retired")

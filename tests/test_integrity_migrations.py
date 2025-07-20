@@ -16,13 +16,13 @@ STAMP = "2026-01-01T00:00:00Z"
 
 
 def _legacy_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Store:
-    """A database migrated to 69 (arena..competitions), pre-integrity."""
+    """A database migrated to 79 (arena..notifications), pre-integrity."""
     store = Store(tmp_path / "yard.db").open()
     legacy = tuple(m for m in registry.MIGRATIONS if m.version < 85)
     monkeypatch.setattr(registry, "MIGRATIONS", legacy)
     apply_migrations(store)
     monkeypatch.undo()
-    assert current_version(store) == 69
+    assert current_version(store) == 79
     return store
 
 
@@ -82,8 +82,8 @@ def test_orphan_rows_refuse_loudly_until_fixed(
         )
     with pytest.raises(StorageError, match="orphan rows block migration"):
         apply_migrations(store)
-    # Blocks 50-69 applied first; the orphan guard stops at 85.
-    assert current_version(store) == 69
+    # Blocks through notifications 75-79 applied; orphan guard stops at 85.
+    assert current_version(store) == 79
     assert _fk_parents(store, "horse_owners") == {"horses"}
     seed_refs(store, owners=(999,))
     assert apply_migrations(store) == [85, 86, 87, 88, 89]
