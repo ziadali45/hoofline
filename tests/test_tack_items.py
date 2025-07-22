@@ -8,7 +8,6 @@ from tests.tack_fixtures import make_item, tack_setup
 
 from hoofline import tack_items
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page
 from hoofline.store import Store
 
 
