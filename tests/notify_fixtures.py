@@ -8,11 +8,11 @@ from tests.conftest import make_horse, make_owner
 
 from hoofline import notifications
 from hoofline.horse_records import set_shares
+from hoofline.records import Page
+from hoofline.store import Store
 from hoofline.tack_items import add_item
 from hoofline.tack_loans import loan_item
 from hoofline.tack_maintenance import record_maintenance
-from hoofline.records import Page
-from hoofline.store import Store
 
 STAMP, TODAY = "2027-01-01T09:00:00Z", "2027-01-05"
 

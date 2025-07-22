@@ -186,11 +186,10 @@ def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
 
 def tack_candidates(conn: sqlite3.Connection, *, event: str, today: date,
                     lead_days: int) -> list[Candidate]:
-    """Tack fit-check due / loan overdue, once group 13 tables exist.
+    """Tack fit-check due / loan overdue from the group-13 tables.
 
-    On a base without tack migrations these events yield no
-    candidates; the column guard keeps the sweep working when the
-    tack block lands with the design's table/column names.
+    The column guard keeps the sweep working on a database that
+    has not applied the tack migrations (70-74) yet.
     """
     if event == "tack_fit_due":
         if not {"item_id", "kind", "next_due_on"} <= _columns(conn, "tack_maintenance"):
