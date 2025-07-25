@@ -120,6 +120,12 @@ current vaccination, fee snapshots with tiered withdrawal refunds
 to owner invoices, under `hoofline competition/class/entry/result
 ...`. See [docs/competitions.md](docs/competitions.md).
 
+Tack: items (`TAC-` refs, yard- or owner-owned) with condition and
+lifecycle moves, one active assignment and one active loan per
+item, maintenance and saddle fit checks scheduling the next check
+180 days out, loans with overdue tracking, and depreciated-value
+reporting over 60 months.
+
 Notifications: rules binding events (invoice due/overdue,
 vaccination/worming due, visit/lesson tomorrow, passport expiry,
 stock reorder, tack fit/loan, contract notice end) to channels with
