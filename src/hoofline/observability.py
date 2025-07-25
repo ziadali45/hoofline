@@ -320,7 +320,8 @@ def health_report(store: Store) -> dict[str, object]:
 def metric_counters(store: Store) -> dict[str, int]:
     """Health counters flattened for ``hoofline metrics`` export.
 
-    Horse/yard counters as-is; stock, lesson, and arena counters
+    Horse/yard counters as-is; stock, lesson, arena, rota,
+    transport, competition, and notification counters
     group-prefixed. Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]
