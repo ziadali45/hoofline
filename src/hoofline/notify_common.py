@@ -17,17 +17,18 @@ import sqlite3
 from collections.abc import Callable
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.lesson_common import (
+from hoofline.records import (
+    Page,
     check_transition,
     format_stamp,
-    meta,
+    page_of,
     paged,
     parse_stamp,
     stamp,
     total,
 )
-from hoofline.records import Page, page_of
-from hoofline.store import Store, append_audit
+from hoofline.records import meta_view as meta
+from hoofline.store import Store, domain_audit
 from hoofline.validation import require_bool, require_text
 
 __all__ = ["check_transition", "format_stamp", "meta", "parse_stamp", "stamp"]
@@ -55,11 +56,7 @@ MAX_ATTEMPTS = len(RETRY_HOURS) + 1
 _CODE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,40}$")
 
 
-def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
-          detail: dict[str, object], at: str) -> None:
-    """Audit one notification mutation inside its transaction."""
-    append_audit(conn, actor=actor, action=action, entity_type="notification",
-                 entity_id=entity_id, detail=detail, at=at)
+audit = domain_audit("notification")
 
 
 def rule_code(value: str) -> str:

@@ -15,7 +15,6 @@ import sqlite3
 from collections.abc import Callable
 from datetime import timedelta
 
-from hoofline.lesson_common import paged, total
 from hoofline.notify_common import (
     DELIVERY_RESULTS,
     MAX_ATTEMPTS,
@@ -30,7 +29,7 @@ from hoofline.notify_common import (
     parse_stamp,
     stamp,
 )
-from hoofline.records import Page, page_of
+from hoofline.records import Page, page_of, paged, total
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_int, require_text
 

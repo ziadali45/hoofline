@@ -9,7 +9,8 @@ from __future__ import annotations
 import argparse
 
 from hoofline import notifications
-from hoofline.feed_cli import _actor, _page_args
+from hoofline.cli_common import actor_arg as _actor
+from hoofline.cli_common import page_args as _page_args
 
 
 def _toggle_parsers(sub: argparse._SubParsersAction, noun: str) -> None:  # type: ignore[type-arg]
