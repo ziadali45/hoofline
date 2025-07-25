@@ -5,11 +5,14 @@ from __future__ import annotations
 import argparse
 
 from hoofline import notifications
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
+from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import _open_store, _page, _result
+from hoofline.observability import configure_runtime
+from hoofline.schema import apply_migrations
 from hoofline.store import Store
-
-Result = tuple[dict[str, object], str, int]
 
 
 def _handle_rule(store: Store, args: argparse.Namespace) -> Result:
@@ -103,8 +106,13 @@ def _handle_digest(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_notify_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``notify``/``digest`` invocation."""
-    store = _open_store(args)
+    config = from_env(db_override=args.db)
+    configure_runtime(
+        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
+    )
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
     try:
+        apply_migrations(store)
         if args.command == "digest":
             return _handle_digest(store, args)
         return _handle_notify(store, args)
