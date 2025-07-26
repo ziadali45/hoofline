@@ -65,6 +65,12 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   exit codes; competitions health check, `competition metrics`,
   and `competitions_*` Prometheus counters. See
   `docs/competitions.md`.
+- Tack and equipment (migrations 70-74): items (`TAC-` refs,
+  yard- or owner-owned) with condition/lifecycle moves, one active
+  assignment and one active loan per item, maintenance and saddle
+  fit checks scheduling the next check 180 days out, safety
+  checks, loans with overdue tracking, and straight-line
+  depreciated value over 60 months.
 - Integrity block (migrations 85-89): foreign keys for references
   that shipped as plain integers — `horse_owners.owner_id`,
   box/turnout/feed `horse_id`, `stock_movements.plan_id`, and
