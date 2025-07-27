@@ -12,11 +12,16 @@ from hoofline.access_permissions import (
     seed_permissions,
 )
 from hoofline.access_users import add_user, get_user, list_users, set_user_active, set_user_role
+from hoofline.audit_queries import export_audit, get_audit_entry, list_audit, verify_audit
 from hoofline.cli_common import page_from_args, result, today_from_args
+from hoofline.config import from_env
+from hoofline.dq import get_issue, list_issues, run_dq, transition_issue
 from hoofline.errors import ValidationError
+from hoofline.observability import configure_runtime
 from hoofline.report_snapshots import get_snapshot, list_snapshots, save_snapshot
 from hoofline.reports import arrears_report, occupancy_report, revenue_report
 from hoofline.reports_ops import feed_cost_report, health_report_kpi, lessons_report, staff_report
+from hoofline.schema import apply_migrations
 from hoofline.store import Store
 from hoofline.validation import require_actor
 
@@ -89,3 +94,53 @@ def _handle_report(store: Store, args: argparse.Namespace) -> Result:
         saved = save_snapshot(store, actor=actor, payload=payload, start=start, end=end)
         payload = {**payload, "snapshot_ref": saved["ref"]}
     return result(payload)
+
+
+def _handle_dq(store: Store, args: argparse.Namespace) -> Result:
+    command = args.dq_command
+    if command == "run":
+        return result(run_dq(store, actor=args.actor, today=today_from_args(args)))
+    if command == "list":
+        return result(list_issues(store, page=page_from_args(args), sort=args.sort,
+                                  status=args.status, check_code=args.check,
+                                  severity=args.severity))  # fmt: skip
+    if command == "show":
+        return result(get_issue(store, args.ref))
+    if command in (targets := {"acknowledge": "acknowledged", "resolve": "resolved",
+                               "wontfix": "wontfix"}):  # fmt: skip
+        return result(transition_issue(store, actor=args.actor, ref=args.ref,
+                                       target=targets[command], note=args.note))  # fmt: skip
+    raise ValidationError(f"unknown dq command: {command}")
+
+
+def _handle_audit(store: Store, args: argparse.Namespace) -> Result:
+    command = args.audit_command
+    if command == "list":
+        return result(list_audit(store, page=page_from_args(args), sort=args.sort,
+            actor=args.actor, action=args.action, entity_type=args.entity_type,
+            entity_id=args.entity_id, since=args.since, until=args.until))  # fmt: skip
+    if command == "show":
+        return result(get_audit_entry(store, args.entry_id))
+    if command == "verify":
+        return result(verify_audit(store))
+    if command == "export":
+        return result(export_audit(store, actor=args.actor, entity_type=args.entity_type,
+                                   entity_id=args.entity_id, filter_actor=args.filter_actor,
+                                   since=args.since, until=args.until))  # fmt: skip
+    raise ValidationError(f"unknown audit command: {command}")
+
+
+_HANDLERS = {"user": _handle_user, "perm": _handle_perm, "report": _handle_report,
+             "dq": _handle_dq, "audit": _handle_audit}  # fmt: skip
+
+
+def handle_access_command(args: argparse.Namespace) -> Result:
+    config = from_env(db_override=args.db)
+    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn,
+                      command=args.command)  # fmt: skip
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        return _HANDLERS[args.command](store, args)
+    finally:
+        store.close()
