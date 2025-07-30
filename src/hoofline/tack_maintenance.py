@@ -26,14 +26,10 @@ from hoofline.tack_common import (
     item_label,
     meta,
 )
-from hoofline.validation import (
-    optional_text,
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_money_cents,
-    require_text,
-)
+from hoofline.validation import optional_text, parse_iso_date, require_actor
+from hoofline.validation import require_choice as require_choice
+from hoofline.validation import require_money_cents as require_money_cents
+from hoofline.validation import require_text as require_text
 
 
 def maintenance_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
