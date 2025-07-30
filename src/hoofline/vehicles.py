@@ -10,16 +10,10 @@ unique across the fleet, normalized to upper case without spaces.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.records import (
-    Page,
-    choice_filters,
-    new_reference,
-    page_of,
-    paged,
-    total,
-    utc_now_iso,
-    where_of,
-)
+from hoofline.records import Page, choice_filters, new_reference, page_of, paged
+from hoofline.records import total as total
+from hoofline.records import utc_now_iso as utc_now_iso
+from hoofline.records import where_of as where_of
 from hoofline.store import Store
 from hoofline.transport_common import (
     MAX_VEHICLE_CAPACITY,

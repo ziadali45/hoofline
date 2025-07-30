@@ -10,14 +10,10 @@ mirroring the lesson invariants.
 
 from __future__ import annotations
 
-from hoofline.records import (
-    counts_by_status,
-    invariant_health,
-    missing_health,
-    table_present,
-    total,
-)
+from hoofline.records import counts_by_status, invariant_health, missing_health
 from hoofline.records import scalar_int as _sum
+from hoofline.records import table_present as table_present
+from hoofline.records import total as total
 from hoofline.store import Store
 from hoofline.transport_charges import charge_components, stored_charges
 from hoofline.transport_common import booking_view, fetch_ref

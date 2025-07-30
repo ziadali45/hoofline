@@ -11,14 +11,10 @@ their value but excluded from the yard total. See docs/tack.md.
 
 from __future__ import annotations
 
-from hoofline.records import (
-    counts_by_status,
-    invariant_health,
-    missing_health,
-    table_present,
-    total,
-)
+from hoofline.records import counts_by_status, invariant_health, missing_health
 from hoofline.records import scalar_int as _sum
+from hoofline.records import table_present as table_present
+from hoofline.records import total as total
 from hoofline.store import Store
 from hoofline.tack_common import age_months, depreciated_cents, item_view
 from hoofline.tack_loans import loan_view
