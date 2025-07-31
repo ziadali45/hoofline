@@ -39,4 +39,35 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "(status, code)",
         ),
     ),
+    Migration(
+        91,
+        "report_runs",
+        _table(
+            "report_runs",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "definition_id INTEGER NOT NULL "
+            "REFERENCES report_definitions (id), "
+            f"kind TEXT NOT NULL CHECK (kind IN ({_KINDS})), "
+            "period_start TEXT NOT NULL, period_end TEXT NOT NULL, "
+            "as_of TEXT NOT NULL, "
+            "status TEXT NOT NULL DEFAULT 'completed' "
+            "CHECK (status IN ('completed', 'failed')), "
+            "started_at TEXT NOT NULL, finished_at TEXT NOT NULL, "
+            "row_count INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (row_count >= 0), "
+            "total_cents INTEGER NOT NULL DEFAULT 0, "
+            "result_json TEXT NOT NULL DEFAULT '{}' "
+            "CHECK (json_valid(result_json)), "
+            "error_detail TEXT, " + _META
+            + ", CHECK (period_end > period_start), "
+            "CHECK (finished_at >= started_at), "
+            "CHECK ((status = 'failed') = (error_detail IS NOT NULL))",
+            "CREATE INDEX idx_report_runs_definition ON report_runs "
+            "(definition_id, started_at)",
+            "CREATE INDEX idx_report_runs_kind ON report_runs "
+            "(kind, as_of, status)",
+            "CREATE INDEX idx_report_runs_status ON report_runs "
+            "(status, started_at)",
+        ),
+    ),
 )
