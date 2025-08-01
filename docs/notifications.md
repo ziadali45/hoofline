@@ -45,8 +45,9 @@ stops repeats), tomorrow-style events use `[today, today + lead_days]`,
 overdue events are strictly past, and stock reorder is due today so
 it reminds daily until restocked. Recipients resolve to the owner
 (email or phone by channel, else the owner ref) or to `yard` for
-yard-level events. Tack events yield nothing until the group 13 tack
-tables exist, then read them by the design's table and column names.
+yard-level events. Tack events read the group 13 tack tables
+(migrations 70-74): fit checks by `next_due_on`, loans by `due_on`
+with the borrower as recipient.
 A sweep may name a reminder schedule, which stamps its `last_run_at`;
 a disabled schedule refuses loudly. Schedules are validated 5-field
 cron-like expressions; an external timer invokes the sweep.
