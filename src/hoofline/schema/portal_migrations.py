@@ -52,4 +52,40 @@ PORTAL_MIGRATIONS: tuple[Migration, ...] = (
             _index("idx_portal_scopes_scope", "portal_token_scopes", "scope, token_id"),
         ),
     ),
+    Migration(
+        97,
+        "portal_requests",
+        _table(
+            "portal_requests",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            + _fk("owner_id", "owners")
+            + "token_id INTEGER REFERENCES portal_tokens (id), "
+            "horse_id INTEGER REFERENCES horses (id), kind TEXT NOT NULL "
+            + _in("kind", _KINDS)
+            + ", subject TEXT NOT NULL, body TEXT NOT NULL, "
+            "amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0), "
+            "status TEXT NOT NULL DEFAULT 'pending' "
+            + _in("status", ("pending", "approved", "rejected", "cancelled"))
+            + ", decided_at TEXT, decided_by TEXT, decision_note TEXT, " + _META
+            + ", CHECK ((status = 'pending') = (decided_at IS NULL)), "
+            "CHECK ((decided_at IS NULL) = (decided_by IS NULL))",
+            _index("idx_portal_requests_owner", "portal_requests", "owner_id, status, id"),
+            _index("idx_portal_requests_status", "portal_requests", "status, kind, id"),
+            _index("idx_portal_requests_horse", "portal_requests", "horse_id, status"),
+        ),
+    ),
+    Migration(
+        98,
+        "portal_request_events",
+        _table(
+            "portal_request_events",
+            "id INTEGER PRIMARY KEY, "
+            + _fk("request_id", "portal_requests")
+            + "event TEXT NOT NULL "
+            + _in("event", ("submitted", "approved", "rejected", "cancelled", "comment"))
+            + ", actor TEXT NOT NULL, note TEXT, at TEXT NOT NULL",
+            _index("idx_portal_events_request", "portal_request_events", "request_id, id"),
+            _index("idx_portal_events_actor", "portal_request_events", "actor, at"),
+        ),
+    ),
 )
