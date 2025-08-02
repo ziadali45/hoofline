@@ -16,7 +16,7 @@ and timestamps are UTC ISO with ``Z``. See ``docs/facilities.md``.
 
 from __future__ import annotations
 
-from hoofline.schema.base import _META, Migration, _table
+from hoofline.schema.base import _META, Migration, _table, index
 
 FACILITY_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -41,12 +41,9 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "status_note TEXT, " + _META + ", "
             "CHECK (status != 'out_of_service' OR status_note IS NOT NULL), "
             "CHECK (condition != 'unsafe' OR status IN ('out_of_service', 'retired'))",
-            "CREATE INDEX idx_facility_assets_status "
-            "ON facility_assets (status, kind, name)",
-            "CREATE INDEX idx_facility_assets_location "
-            "ON facility_assets (location, status)",
-            "CREATE INDEX idx_facility_assets_condition "
-            "ON facility_assets (condition, kind)",
+            index("idx_facility_assets_status", "facility_assets", "status, kind, name"),
+            index("idx_facility_assets_location", "facility_assets", "location, status"),
+            index("idx_facility_assets_condition", "facility_assets", "condition, kind"),
         ),
     ),
     Migration(
@@ -63,12 +60,12 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (status IN ('active', 'suspended', 'archived')), "
             "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
             "insurance_expires_on TEXT, license_no TEXT, " + _META,
-            "CREATE UNIQUE INDEX idx_facility_contractors_email "
-            "ON facility_contractors (email) WHERE email IS NOT NULL",
-            "CREATE INDEX idx_facility_contractors_status "
-            "ON facility_contractors (status, trade, name)",
-            "CREATE INDEX idx_facility_contractors_insurance "
-            "ON facility_contractors (insurance_expires_on, status)",
+            index("idx_facility_contractors_email", "facility_contractors", "email",
+                  unique=True, where="email IS NOT NULL"),
+            index("idx_facility_contractors_status", "facility_contractors",
+                  "status, trade, name"),
+            index("idx_facility_contractors_insurance", "facility_contractors",
+                  "insurance_expires_on, status"),
         ),
     ),
 )
