@@ -20,6 +20,7 @@ from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.schema.notification_migrations import NOTIFICATION_MIGRATIONS
+from hoofline.schema.portal_migrations import PORTAL_MIGRATIONS
 from hoofline.schema.rota_migrations import ROTA_MIGRATIONS
 from hoofline.schema.tack_migrations import TACK_MIGRATIONS
 from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
@@ -388,8 +389,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
     # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69,
-    # tack 70-74, notifications 75-79 in ascending order; integrity
-    # 85-89 stays last.
+    # tack 70-74, notifications 75-79, integrity 85-89, then the
+    # owner portal 95-99 last (90-94 reserved for access).
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
@@ -397,6 +398,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     *TACK_MIGRATIONS,
     *NOTIFICATION_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
+    *PORTAL_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version

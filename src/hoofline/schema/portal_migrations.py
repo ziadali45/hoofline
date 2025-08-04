@@ -88,4 +88,22 @@ PORTAL_MIGRATIONS: tuple[Migration, ...] = (
             _index("idx_portal_events_actor", "portal_request_events", "actor, at"),
         ),
     ),
+    Migration(
+        99,
+        "portal_access_log",
+        _table(
+            "portal_access_log",
+            "id INTEGER PRIMARY KEY, token_id INTEGER REFERENCES portal_tokens (id), "
+            "owner_id INTEGER REFERENCES owners (id), action TEXT NOT NULL "
+            + _in("action", ("authenticate", "view", "request_create",
+                             "request_cancel", "request_list", "request_comment"))
+            + ", scope TEXT " + _in("scope", SCOPES)
+            + ", result TEXT NOT NULL " + _in("result", ("allowed", "denied"))
+            + ", reason TEXT, actor TEXT NOT NULL, at TEXT NOT NULL, "
+            "CHECK ((result = 'denied') = (reason IS NOT NULL))",
+            _index("idx_portal_access_token", "portal_access_log", "token_id, at"),
+            _index("idx_portal_access_result", "portal_access_log", "result, at"),
+            _index("idx_portal_access_owner", "portal_access_log", "owner_id, at"),
+        ),
+    ),
 )
