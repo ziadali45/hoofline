@@ -52,4 +52,43 @@ PORTABILITY_MIGRATIONS: tuple[Migration, ...] = (
             "(section, bundle_id)",
         ),
     ),
+    Migration(
+        102,
+        "import_runs",
+        _table(
+            "import_runs",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "source TEXT NOT NULL CHECK (source IN "
+            "('bundle', 'csv_owners', 'csv_horses')), "
+            "status TEXT NOT NULL CHECK (status IN "
+            "('preview', 'applied', 'failed')), "
+            "file_name TEXT NOT NULL, checksum TEXT NOT NULL " + _SHA + ", "
+            "rows_total INTEGER NOT NULL CHECK (rows_total >= 0), "
+            "rows_created INTEGER NOT NULL CHECK (rows_created >= 0), "
+            "rows_skipped INTEGER NOT NULL CHECK (rows_skipped >= 0), "
+            "rows_failed INTEGER NOT NULL CHECK (rows_failed >= 0), "
+            "detail_json TEXT NOT NULL DEFAULT '{}', " + _META + ", "
+            "CHECK (rows_total = rows_created + rows_skipped + rows_failed)",
+            "CREATE INDEX idx_import_runs_source ON import_runs (source, status)",
+            "CREATE INDEX idx_import_runs_checksum ON import_runs (checksum)",
+        ),
+    ),
+    Migration(
+        103,
+        "backup_records",
+        _table(
+            "backup_records",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "kind TEXT NOT NULL CHECK (kind IN ('backup', 'restore')), "
+            "status TEXT NOT NULL CHECK (status IN "
+            "('verified', 'restored', 'failed')), "
+            "file_name TEXT NOT NULL, checksum TEXT NOT NULL " + _SHA + ", "
+            "byte_count INTEGER NOT NULL CHECK (byte_count > 0), "
+            "schema_version INTEGER NOT NULL CHECK (schema_version > 0), "
+            "verified_at TEXT NOT NULL, detail TEXT, " + _META,
+            "CREATE INDEX idx_backup_records_kind ON backup_records "
+            "(kind, status, verified_at)",
+            "CREATE INDEX idx_backup_records_checksum ON backup_records (checksum)",
+        ),
+    ),
 )
