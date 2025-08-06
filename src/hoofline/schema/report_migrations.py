@@ -121,4 +121,28 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "(group_key, run_id)",
         ),
     ),
+    Migration(
+        94,
+        "report_ageing_entries",
+        _table(
+            "report_ageing_entries",
+            "id INTEGER PRIMARY KEY, "
+            "run_id INTEGER NOT NULL REFERENCES report_runs (id), "
+            "invoice_id INTEGER NOT NULL REFERENCES invoices (id), "
+            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            "bucket TEXT NOT NULL CHECK (bucket IN "
+            "('not_due', 'days_0_30', 'days_31_60', 'days_61_90', "
+            "'days_90_plus')), "
+            "due_on TEXT NOT NULL, days_overdue INTEGER NOT NULL, "
+            "balance_cents INTEGER NOT NULL CHECK (balance_cents > 0), "
+            + _META
+            + ", UNIQUE (run_id, invoice_id)",
+            "CREATE INDEX idx_ageing_run_bucket "
+            "ON report_ageing_entries (run_id, bucket)",
+            "CREATE INDEX idx_ageing_owner_bucket "
+            "ON report_ageing_entries (owner_id, bucket, run_id)",
+            "CREATE INDEX idx_ageing_invoice "
+            "ON report_ageing_entries (invoice_id, run_id)",
+        ),
+    ),
 )
