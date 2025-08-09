@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from functools import partial
 
 from hoofline.errors import ValidationError
 from hoofline.health_common import meta_view, paged, row_by_ref, total
-from hoofline.records import utc_now_iso
+from hoofline.lesson_common import audit as _lesson_audit
 from hoofline.stock import _check_transition
-from hoofline.store import audit_entry
 from hoofline.validation import parse_iso_date, require_text, round_half_up_div
 
 __all__ = ["meta_view", "paged", "row_by_ref", "total"]
@@ -74,15 +74,8 @@ def class_code(value: str) -> str:
     return cleaned
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str | None = None,
-) -> None:
-    audit_entry(conn, actor, action, "competition", entity_id, detail, stamp or utc_now_iso())
+# One audit shape for every domain; only the entity type differs.
+audit = partial(_lesson_audit, entity="competition")
 
 
 def competition_view(row: dict[str, object]) -> dict[str, object]:
