@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from datetime import date, datetime, time, timedelta
+from functools import partial
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import audit as _lesson_audit
@@ -57,16 +58,8 @@ MAX_WEEK_HOURS_X100 = 16800
 _TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    stamp: str,
-) -> None:
-    """Audit one rota mutation under the ``rota`` entity type."""
-    _lesson_audit(conn, actor, action, entity_id, detail, stamp, entity="rota")
+# One audit shape for every domain; only the entity type differs.
+audit = partial(_lesson_audit, entity="rota")
 
 
 _TABLES = {"staff": "staff", "assignment": "rota_assignments", "leave": "leave_requests"}
