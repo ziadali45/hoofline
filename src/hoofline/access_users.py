@@ -12,9 +12,9 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from hoofline.access_common import audit, meta_view, role
+from hoofline.access_common import audit, meta_view, paged, role
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import utc_now_iso
+from hoofline.records import Page, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_text
 
@@ -67,3 +67,53 @@ def add_user(
         )
         audit(conn, who, "user.create", "user", clean_name, {"role": clean_role}, stamp)
         return user_view(fetch_user(conn, clean_name))
+
+
+def get_user(store: Store, name: str) -> dict[str, object]:
+    return user_view(fetch_user(store.conn, name))
+
+
+def list_users(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "username",
+    user_role: str | None = None,
+    active: bool | None = None,
+) -> dict[str, object]:
+    filters: list[tuple[str, object]] = []
+    if user_role is not None:
+        filters.append(("role", role(user_role)))
+    if active is not None:
+        filters.append(("is_active", 1 if active else 0))
+    columns = {"username": "username", "role": "role", "created_at": "created_at"}
+    return paged(
+        store, table="users", filters=filters, sort=sort, columns=columns, page=page, view=user_view
+    )
+
+
+def _guard_last_owner(conn: sqlite3.Connection, row: dict[str, object], action: str) -> None:
+    """Refuse demoting/deactivating the last active owner."""
+    if row["role"] != "owner" or not int(str(row["is_active"])):
+        return
+    others = conn.execute(
+        "SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1 AND id != ?",
+        (row["id"],),
+    ).fetchone()
+    if others is not None and int(others[0]) == 0:
+        raise ConflictError(f"cannot {action} the last active owner", detail=str(row["username"]))
+
+
+def set_user_role(store: Store, *, actor: str, name: str, user_role: str) -> dict[str, object]:
+    who, clean_role, stamp = require_actor(actor), role(user_role), utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_user(conn, name)
+        if clean_role != "owner":
+            _guard_last_owner(conn, row, "demote")
+        conn.execute(
+            "UPDATE users SET role = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (clean_role, stamp, who, row["id"]),
+        )
+        detail = {"from": str(row["role"]), "to": clean_role}
+        audit(conn, who, "user.role", "user", str(row["username"]), detail, stamp)
+        return user_view(fetch_user(conn, name))
