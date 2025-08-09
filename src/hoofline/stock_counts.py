@@ -10,7 +10,6 @@ from __future__ import annotations
 from hoofline.records import Page, page_of, require_sort
 from hoofline.stock import (
     _ITEM_SELECT,
-    _audit,
     _item_row_conn,
     _item_view,
     _on_hand_conn,
@@ -21,6 +20,7 @@ from hoofline.stock import (
 )
 from hoofline.stock_movements import _insert_movement
 from hoofline.store import Store
+from hoofline.store import audit_entry as _audit
 from hoofline.validation import optional_text, require_actor
 
 
