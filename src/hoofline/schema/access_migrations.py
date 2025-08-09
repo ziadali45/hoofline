@@ -36,8 +36,42 @@ ACCESS_MIGRATIONS: tuple[Migration, ...] = (
             "permission_code TEXT NOT NULL REFERENCES permissions (code), "
             "granted_by TEXT NOT NULL, granted_at TEXT NOT NULL, "
             "PRIMARY KEY (role, permission_code)",
-            "CREATE INDEX idx_role_permissions_code "
-            "ON role_permissions (permission_code, role)",
+            "CREATE INDEX idx_role_permissions_code ON role_permissions (permission_code, role)",
+        ),
+    ),
+    Migration(
+        82,
+        "report_snapshots",
+        table(
+            "report_snapshots",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "kind TEXT NOT NULL CHECK (kind IN ('occupancy', 'revenue', 'arrears', "
+            "'lessons', 'feed_cost', 'health', 'staff')), "
+            "period_start TEXT NOT NULL, period_end TEXT NOT NULL, "
+            "numerator INTEGER NOT NULL, denominator INTEGER NOT NULL "
+            "CHECK (denominator >= 0), value_bp INTEGER, "
+            "payload_json TEXT NOT NULL, " + META + ", "
+            "CHECK (period_end >= period_start)",
+            "CREATE INDEX idx_snapshots_kind ON report_snapshots (kind, period_start)",
+        ),
+    ),
+    Migration(
+        83,
+        "data_quality_issues",
+        table(
+            "data_quality_issues",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "check_code TEXT NOT NULL, entity_type TEXT NOT NULL, "
+            "entity_id TEXT NOT NULL, detail TEXT NOT NULL, "
+            "severity TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high')), "
+            "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN "
+            "('open', 'acknowledged', 'resolved', 'wontfix')), "
+            "dedupe_key TEXT NOT NULL UNIQUE, first_seen_at TEXT NOT NULL, "
+            "last_seen_at TEXT NOT NULL, seen_count INTEGER NOT NULL DEFAULT 1 "
+            "CHECK (seen_count >= 1), resolution_note TEXT, resolved_by TEXT, "
+            "resolved_at TEXT, " + META,
+            "CREATE INDEX idx_dq_status ON data_quality_issues (status, severity, id)",
+            "CREATE INDEX idx_dq_check ON data_quality_issues (check_code, status)",
         ),
     ),
 )
