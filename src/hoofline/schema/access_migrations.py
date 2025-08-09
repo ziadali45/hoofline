@@ -74,4 +74,19 @@ ACCESS_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_dq_check ON data_quality_issues (check_code, status)",
         ),
     ),
+    Migration(
+        84,
+        "audit_exports",
+        table(
+            "audit_exports",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "actor TEXT NOT NULL, filter_json TEXT NOT NULL DEFAULT '{}', "
+            "row_count INTEGER NOT NULL CHECK (row_count >= 0), "
+            "first_entry_id INTEGER, last_entry_id INTEGER, "
+            "chain_head_hash TEXT NOT NULL, " + META + ", "
+            "CHECK ((first_entry_id IS NULL) = (last_entry_id IS NULL)), "
+            "CHECK (last_entry_id IS NULL OR last_entry_id >= first_entry_id)",
+            "CREATE INDEX idx_audit_exports_actor ON audit_exports (actor, id)",
+        ),
+    ),
 )
