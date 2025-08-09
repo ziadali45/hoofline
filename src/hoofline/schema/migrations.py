@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
+from hoofline.schema.access_migrations import ACCESS_MIGRATIONS
 from hoofline.schema.arena_migrations import ARENA_MIGRATIONS
 from hoofline.schema.base import (
     _META,
@@ -391,6 +392,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
     *COMPETITION_MIGRATIONS,
+    # Access/reports/DQ/audit 80-84; tack 70-74 and notifications
+    # 75-79 insert before this block when they land, no renumbering.
+    *ACCESS_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 
