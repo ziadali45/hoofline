@@ -10,9 +10,28 @@ from __future__ import annotations
 
 import argparse
 
+from hoofline.config import from_env
+from hoofline.observability import configure_runtime
 from hoofline.records import Page
+from hoofline.schema import apply_migrations
+from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
+
+
+def open_store(args: argparse.Namespace) -> Store:
+    """Configured, migrated store for one CLI invocation."""
+    config = from_env(db_override=args.db)
+    configure_runtime(
+        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
+    )
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+    except BaseException:
+        store.close()
+        raise
+    return store
 
 
 def actor_arg(parser: argparse.ArgumentParser) -> None:

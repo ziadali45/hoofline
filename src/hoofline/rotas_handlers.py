@@ -5,13 +5,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline import rota
-from hoofline.cli_common import Result
+from hoofline.cli_common import Result, open_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
-from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.observability import configure_runtime
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 
@@ -189,13 +186,8 @@ def _handle_leave(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_rota_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``staff``/``shift``/``rota``/``leave`` invocation."""
-    config = from_env(db_override=args.db)
-    configure_runtime(
-        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
-    )
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    store = open_store(args)
     try:
-        apply_migrations(store)
         handlers = {
             "staff": _handle_staff,
             "shift": _handle_shift,
