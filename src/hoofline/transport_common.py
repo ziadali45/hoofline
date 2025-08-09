@@ -13,11 +13,12 @@ See ``docs/transport.md``.
 from __future__ import annotations
 
 import sqlite3
+from functools import partial
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.lesson_common import audit as _lesson_audit
 from hoofline.lesson_common import check_transition, format_stamp, parse_stamp, stamp
 from hoofline.stock import round_half_up_div
-from hoofline.store import append_audit
 from hoofline.validation import require_int, require_text
 
 __all__ = ["check_transition", "format_stamp", "parse_stamp", "stamp"]
@@ -67,24 +68,8 @@ NO_SHOW_BP = 10_000
 LIVE_STATUSES = ("requested", "confirmed", "in_transit", "completed")
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    at: str,
-) -> None:
-    """Audit one transport mutation inside its transaction."""
-    append_audit(
-        conn,
-        actor=actor,
-        action=action,
-        entity_type="transport",
-        entity_id=entity_id,
-        detail=detail,
-        at=at,
-    )
+# One audit shape for every domain; only the entity type differs.
+audit = partial(_lesson_audit, entity="transport")
 
 
 def hire_days(starts_at: str, ends_at: str) -> int:
