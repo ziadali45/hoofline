@@ -6,12 +6,14 @@ import pytest
 
 from hoofline.access_permissions import (
     check_permission,
+    grant_permission,
     list_permissions,
     require_permission,
+    revoke_permission,
     seed_permissions,
 )
-from hoofline.access_users import add_user
-from hoofline.errors import PermissionDeniedError
+from hoofline.access_users import add_user, set_user_active
+from hoofline.errors import ConflictError, PermissionDeniedError
 from hoofline.store import Store
 
 
@@ -48,4 +50,22 @@ def test_denial_is_audited_and_typed(yard_store: Store) -> None:
     assert caught.value.exit_code == 5
     rows = yard_store.query("SELECT action FROM audit_log WHERE action = 'auth.denied'")
     assert len(rows) == 1
+
+
+def test_grant_revoke_and_viewer_guard(yard_store: Store) -> None:
+    _seeded(yard_store)
+    with pytest.raises(ConflictError, match="read-only"):
+        grant_permission(yard_store, actor="joh", for_role="viewer", code="horse.create")
+    grant_permission(yard_store, actor="joh", for_role="staff", code="invoice.issue")
+    assert check_permission(yard_store, actor="sam", code="invoice.issue")["allowed"]
+    revoke_permission(yard_store, actor="joh", for_role="staff", code="invoice.issue")
+    assert not check_permission(yard_store, actor="sam", code="invoice.issue")["allowed"]
+
+
+def test_bootstrap_and_inactive(yard_store: Store) -> None:
+    verdict = check_permission(yard_store, actor="anyone", code="user.manage")
+    assert verdict["allowed"] and "bootstrap" in str(verdict["reason"])
+    _seeded(yard_store)
+    set_user_active(yard_store, actor="joh", name="sam", active=False)
+    assert not check_permission(yard_store, actor="sam", code="horse.read")["allowed"]
 
