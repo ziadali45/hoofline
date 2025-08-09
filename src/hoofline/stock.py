@@ -23,8 +23,6 @@ from hoofline.validation import (
 from hoofline.validation import require_choice as _choice
 from hoofline.validation import round_half_up_div as round_half_up_div
 
-_audit = audit_entry
-
 ITEM_KINDS = ("feed", "hay", "bedding", "supplement")
 ITEM_UNITS = ("kg", "bale", "bag", "scoop")
 ITEM_STATUSES = ("active", "discontinued")
@@ -132,7 +130,7 @@ def add_item(
             " VALUES (?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?)",
             (ref, clean_name, clean_kind, clean_unit, reorder, stamp, who, stamp, who),
         )
-        _audit(
+        audit_entry(
             conn,
             who,
             "stock.item.add",
