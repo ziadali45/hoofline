@@ -13,8 +13,8 @@ from collections.abc import Callable
 
 from hoofline.assignments import assign_box, list_assignments, unassign_box
 from hoofline.boxes import add_box, get_box, list_boxes, set_box_status
+from hoofline.cli_common import page_from_args as _page
 from hoofline.paddocks import add_paddock, get_paddock, list_paddocks, set_paddock_status
-from hoofline.records import Page
 from hoofline.store import Store
 from hoofline.turnout import (
     add_horse,
@@ -29,9 +29,6 @@ from hoofline.yard_report import occupancy, yard_health, yard_metrics
 
 Handler = Callable[[Store, argparse.Namespace], dict[str, object]]
 
-
-def _page(args: argparse.Namespace) -> Page:
-    return Page(limit=args.limit, offset=args.offset)
 
 
 BOX_HANDLERS: dict[str, Handler] = {
