@@ -7,9 +7,9 @@ from __future__ import annotations
 import json
 
 from hoofline.access_common import audit, paged
-from hoofline.errors import NotFoundError
+from hoofline.errors import NotFoundError, ValidationError
 from hoofline.records import Page, new_reference, utc_now_iso
-from hoofline.store import GENESIS_HASH, Store, first_broken_id
+from hoofline.store import AUDIT_FIELDS, GENESIS_HASH, Store, entry_hash_for, first_broken_id
 from hoofline.validation import optional_text, parse_iso_date, require_actor, require_int
 
 
@@ -109,4 +109,23 @@ def export_audit(
         audit(conn, who, "audit.export", "audit_export", ref, {"rows": len(rows)}, stamp)
     return {"ref": ref, "rows": len(rows), "filters": filters,
             "chain_head_hash": head, "lines": lines}  # fmt: skip
+
+
+def verify_export(lines: list[str]) -> dict[str, object]:
+    """Recompute each exported row's hash and consecutive linkage."""
+    previous: dict[str, object] | None = None
+    for number, line in enumerate(lines, start=1):
+        try:
+            row = json.loads(line)
+            fields = tuple(str(row[field]) for field in AUDIT_FIELDS)
+            expected = entry_hash_for(str(row["prev_hash"]), fields)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValidationError("export line is malformed", detail=f"line {number}") from exc
+        if row["entry_hash"] != expected:
+            return {"ok": False, "entries": len(lines), "first_broken_id": row.get("id")}
+        consecutive = previous is not None and int(row["id"]) == int(previous["id"]) + 1
+        if consecutive and previous is not None and row["prev_hash"] != previous["entry_hash"]:
+            return {"ok": False, "entries": len(lines), "first_broken_id": row["id"]}
+        previous = row
+    return {"ok": True, "entries": len(lines), "first_broken_id": None}
 
