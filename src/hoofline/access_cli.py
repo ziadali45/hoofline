@@ -12,6 +12,7 @@ import argparse
 
 from hoofline.access_common import ROLES
 from hoofline.cli_common import actor_arg, page_args
+from hoofline.dq import ISSUE_STATUSES
 from hoofline.report_common import REPORT_KINDS
 
 
@@ -77,7 +78,52 @@ def _add_report_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore
     show.add_argument("ref")
 
 
+def _add_dq_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    parser = sub.add_parser("dq", help="data-quality checks and issues")
+    commands = parser.add_subparsers(dest="dq_command", required=True)
+    run = commands.add_parser("run", help="run all checks and upsert issues")
+    actor_arg(run)
+    run.add_argument("--today", help="YYYY-MM-DD (default: UTC today)")
+    listing = commands.add_parser("list", help="list issues")
+    listing.add_argument("--status", choices=ISSUE_STATUSES)
+    listing.add_argument("--check")
+    listing.add_argument("--severity", choices=("low", "medium", "high"))
+    page_args(listing, "id")
+    show = commands.add_parser("show", help="show one issue")
+    show.add_argument("ref")
+    for name in ("acknowledge", "resolve", "wontfix"):
+        change = commands.add_parser(name, help=f"{name} an issue")
+        actor_arg(change)
+        change.add_argument("ref")
+        change.add_argument("--note")
+
+
+def _add_audit_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    parser = sub.add_parser("audit", help="audit log list/verify/export")
+    commands = parser.add_subparsers(dest="audit_command", required=True)
+    listing = commands.add_parser("list", help="list audit entries")
+    listing.add_argument("--actor")
+    listing.add_argument("--action")
+    listing.add_argument("--entity-type")
+    listing.add_argument("--entity-id")
+    listing.add_argument("--since", help="YYYY-MM-DD")
+    listing.add_argument("--until", help="YYYY-MM-DD")
+    page_args(listing, "-id")
+    show = commands.add_parser("show", help="show one entry")
+    show.add_argument("entry_id", type=int)
+    commands.add_parser("verify", help="verify the hash chain")
+    export = commands.add_parser("export", help="export JSON lines")
+    actor_arg(export)
+    export.add_argument("--entity-type")
+    export.add_argument("--entity-id")
+    export.add_argument("--filter-actor")
+    export.add_argument("--since", help="YYYY-MM-DD")
+    export.add_argument("--until", help="YYYY-MM-DD")
+
+
 def add_access_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     _add_user_parser(sub)
     _add_perm_parser(sub)
     _add_report_parser(sub)
+    _add_dq_parser(sub)
+    _add_audit_parser(sub)
