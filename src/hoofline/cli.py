@@ -13,7 +13,9 @@ import sys
 from collections.abc import Callable
 
 from hoofline import __version__
+from hoofline.access_cli import add_access_commands
 from hoofline.access_guard import permission_for
+from hoofline.access_handlers import handle_access_command
 from hoofline.access_permissions import require_permission, seed_permissions
 from hoofline.arena_cli import add_arena_commands
 from hoofline.arena_handlers import handle_arena_command
@@ -79,6 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_rota_commands(sub)
     add_transport_commands(sub)
     add_competition_commands(sub)
+    add_access_commands(sub)
     return parser
 
 
@@ -260,6 +263,10 @@ def main(argv: list[str] | None = None) -> int:
         "vehicle": lambda: handle_transport_command(args),
         "hire-box": lambda: handle_transport_command(args),
         "transport": lambda: handle_transport_command(args),
+        **{
+            name: (lambda: handle_access_command(args))
+            for name in ("user", "perm", "report", "dq", "audit")
+        },
     }
     try:
         _enforce_permission(args)
