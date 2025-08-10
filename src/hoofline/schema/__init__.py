@@ -8,7 +8,8 @@ feed stock 35-39, health 40-44, lessons 45-49 (in
 ``arena_migrations``), and later domain blocks step by five so a
 new area never renumbers an old one. The integrity block 85-89 (in
 ``integrity_migrations``) adds foreign keys for references that
-shipped as plain integers while blocks were built in parallel.
+shipped as plain integers while blocks were built in parallel, and
+reports/analytics are 90-94 (in ``report_migrations``).
 ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.
