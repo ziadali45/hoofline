@@ -12,9 +12,13 @@ from hoofline.access_permissions import (
     seed_permissions,
 )
 from hoofline.access_users import add_user, get_user, list_users, set_user_active, set_user_role
-from hoofline.cli_common import page_from_args, result
+from hoofline.cli_common import page_from_args, result, today_from_args
 from hoofline.errors import ValidationError
+from hoofline.report_snapshots import get_snapshot, list_snapshots, save_snapshot
+from hoofline.reports import arrears_report, occupancy_report, revenue_report
+from hoofline.reports_ops import feed_cost_report, health_report_kpi, lessons_report, staff_report
 from hoofline.store import Store
+from hoofline.validation import require_actor
 
 Result = tuple[dict[str, object], str, int]
 
@@ -51,3 +55,37 @@ def _handle_perm(store: Store, args: argparse.Namespace) -> Result:
         fn = grant_permission if command == "grant" else revoke_permission
         return result(fn(store, actor=args.actor, for_role=args.role, code=args.permission))
     raise ValidationError(f"unknown perm command: {command}")
+
+
+_PERIOD_REPORTS = {
+    "occupancy": occupancy_report,
+    "revenue": revenue_report,
+    "lessons": lessons_report,
+    "feed-cost": feed_cost_report,
+    "staff": staff_report,
+}
+
+
+def _handle_report(store: Store, args: argparse.Namespace) -> Result:
+    command = args.report_command
+    if command == "snapshots":
+        return result(list_snapshots(store, page=page_from_args(args), sort=args.sort,
+                                     kind=args.kind))  # fmt: skip
+    if command == "snapshot":
+        return result(get_snapshot(store, args.ref))
+    if command in _PERIOD_REPORTS:
+        payload = _PERIOD_REPORTS[command](store, start=args.from_date, end=args.to_date)
+        start, end = args.from_date, args.to_date
+    elif command == "arrears":
+        start = end = today_from_args(args)
+        payload = arrears_report(store, today=start)
+    elif command == "health":
+        start = end = today_from_args(args)
+        payload = health_report_kpi(store, today=start)
+    else:
+        raise ValidationError(f"unknown report command: {command}")
+    if args.save:
+        actor = require_actor(args.actor or "")
+        saved = save_snapshot(store, actor=actor, payload=payload, start=start, end=end)
+        payload = {**payload, "snapshot_ref": saved["ref"]}
+    return result(payload)
