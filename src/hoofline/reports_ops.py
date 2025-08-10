@@ -14,7 +14,7 @@ from datetime import date
 
 from hoofline.report_common import kpi, period
 from hoofline.store import Store
-from hoofline.validation import round_half_up_div
+from hoofline.validation import parse_iso_date, round_half_up_div
 
 
 def lessons_report(store: Store, *, start: str, end: str) -> dict[str, object]:
@@ -68,3 +68,56 @@ def feed_cost_report(store: Store, *, start: str, end: str) -> dict[str, object]
         cents_per_horse_day=per_day, movements=len(rows),
     )  # fmt: skip
 
+
+def health_report_kpi(store: Store, *, today: str) -> dict[str, object]:
+    """Resident horses current on vacc + worm programmes."""
+    parse_iso_date(today, "today")
+    residents = store.query("SELECT id, ref FROM horses WHERE status = 'resident' ORDER BY ref")
+    current: list[str] = []
+    overdue: list[str] = []
+    for horse in residents:
+        ok = True
+        for table in ("vaccination_programmes", "worming_programmes"):
+            row = store.query_one(
+                f"SELECT COUNT(*) AS n FROM {table}"
+                " WHERE horse_id = ? AND status = 'active' AND next_due_on >= ?",
+                (horse["id"], today),
+            )
+            ok = ok and row is not None and int(str(row["n"])) > 0
+        (current if ok else overdue).append(str(horse["ref"]))
+    return kpi("health", len(current), len(residents), today=today,
+               current_horses=current, overdue_horses=overdue)  # fmt: skip
+
+
+def staff_report(store: Store, *, start: str, end: str) -> dict[str, object]:
+    """Rota minutes by ISO week, overtime and approved split out."""
+    period(start, end)
+    rows = store.query(
+        "SELECT date, minutes, overtime, status FROM rota_assignments"
+        " WHERE date BETWEEN ? AND ? AND status != 'absent' ORDER BY date",
+        (start, end),
+    )
+    weeks: dict[str, dict[str, int]] = {}
+    for row in rows:
+        iso = date.fromisoformat(str(row["date"])).isocalendar()
+        key = f"{iso.year}-W{iso.week:02d}"
+        week = weeks.setdefault(key, {"minutes": 0, "overtime_minutes": 0, "assignments": 0})
+        week["minutes"] += int(str(row["minutes"]))
+        week["assignments"] += 1
+        if int(str(row["overtime"])):
+            week["overtime_minutes"] += int(str(row["minutes"]))
+    total = sum(week["minutes"] for week in weeks.values())
+    overtime = sum(week["overtime_minutes"] for week in weeks.values())
+    approved = store.query_one(
+        "SELECT COALESCE(SUM(e.approved_minutes), 0) AS n FROM time_entries e"
+        " JOIN rota_assignments a ON a.id = e.assignment_id"
+        " WHERE a.date BETWEEN ? AND ? AND e.status = 'approved'",
+        (start, end),
+    )
+    return kpi(
+        "staff", overtime, total,
+        period_start=start, period_end=end, total_minutes=total,
+        overtime_minutes=overtime,
+        approved_minutes=int(str(approved["n"])) if approved else 0,
+        weeks=[{"week": key, **weeks[key]} for key in sorted(weeks)],
+    )  # fmt: skip
