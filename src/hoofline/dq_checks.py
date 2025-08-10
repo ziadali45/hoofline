@@ -4,7 +4,8 @@ Each returns (entity_type, entity_id, detail, severity) findings;
 
 from __future__ import annotations
 
-from hoofline.store import Store
+from hoofline.store import Store, first_broken_id
+from hoofline.validation import parse_iso_date
 
 Finding = tuple[str, str, str, str]
 
@@ -43,3 +44,40 @@ def check_negative_stock(store: Store) -> list[Finding]:
         for row in rows
     ]
 
+
+def check_invoice_totals(store: Store) -> list[Finding]:
+    rows = store.query(
+        "SELECT i.ref, i.subtotal_cents, i.tax_cents,"
+        " COALESCE(SUM(l.amount_cents), 0) AS lines_amount,"
+        " COALESCE(SUM(l.tax_cents), 0) AS lines_tax"
+        " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
+        " GROUP BY i.ref HAVING i.subtotal_cents != lines_amount"
+        " OR i.tax_cents != lines_tax"
+    )
+    return [
+        ("invoice", str(row["ref"]),
+         f"totals {row['subtotal_cents']}+{row['tax_cents']} cents != line sums"
+         f" {row['lines_amount']}+{row['lines_tax']} cents", "high")
+        for row in rows
+    ]  # fmt: skip
+
+
+def check_audit_chain(store: Store) -> list[Finding]:
+    rows = store.query("SELECT * FROM audit_log ORDER BY id")
+    broken = first_broken_id(rows)
+    if broken is None:
+        return []
+    return [("audit_log", str(broken), f"hash chain breaks at entry {broken}", "high")]
+
+
+def check_expired_passports(store: Store, today: str) -> list[Finding]:
+    parse_iso_date(today, "today")
+    rows = store.query(
+        "SELECT h.ref, p.expires_on FROM passports p JOIN horses h ON h.id = p.horse_id"
+        " WHERE h.status = 'resident' AND p.expires_on < ?",
+        (today,),
+    )
+    return [
+        ("horse", str(row["ref"]), f"passport expired {row['expires_on']}", "medium")
+        for row in rows
+    ]
