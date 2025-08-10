@@ -12,6 +12,7 @@ import argparse
 
 from hoofline.access_common import ROLES
 from hoofline.cli_common import actor_arg, page_args
+from hoofline.report_common import REPORT_KINDS
 
 
 def _add_user_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
@@ -53,3 +54,30 @@ def _add_perm_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[t
         actor_arg(change)
         change.add_argument("--role", required=True, choices=ROLES)
         change.add_argument("permission")
+
+
+def _add_report_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    parser = sub.add_parser("report", help="KPI reports and snapshots")
+    commands = parser.add_subparsers(dest="report_command", required=True)
+    for name in ("occupancy", "revenue", "lessons", "feed-cost", "staff"):
+        report = commands.add_parser(name, help=f"{name} KPI for a period")
+        report.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
+        report.add_argument("--to", dest="to_date", required=True, help="YYYY-MM-DD")
+        report.add_argument("--save", action="store_true", help="save a snapshot")
+        report.add_argument("--actor", help="required with --save")
+    for name in ("arrears", "health"):
+        report = commands.add_parser(name, help=f"{name} KPI as of a date")
+        report.add_argument("--today", help="YYYY-MM-DD (default: UTC today)")
+        report.add_argument("--save", action="store_true", help="save a snapshot")
+        report.add_argument("--actor", help="required with --save")
+    snapshots = commands.add_parser("snapshots", help="list saved snapshots")
+    snapshots.add_argument("--kind", choices=REPORT_KINDS)
+    page_args(snapshots, "created_at")
+    show = commands.add_parser("snapshot", help="show one snapshot")
+    show.add_argument("ref")
+
+
+def add_access_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    _add_user_parser(sub)
+    _add_perm_parser(sub)
+    _add_report_parser(sub)
