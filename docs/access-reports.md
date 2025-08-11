@@ -46,3 +46,40 @@ to the access block and at least one user exists; before the
 first user, checks pass as bootstrap so a fresh yard can create
 its owner. Once any user exists, unknown or inactive actors are
 denied. The last active owner cannot be demoted or deactivated.
+
+## Reports and KPIs
+
+```bash
+hoofline --db yard.db report occupancy --from 2026-01-01 --to 2026-01-31
+hoofline --db yard.db report revenue --from 2026-01-01 --to 2026-01-31 --save --actor joh
+hoofline --db yard.db report arrears --today 2026-02-15
+hoofline --db yard.db report lessons --from 2026-01-01 --to 2026-01-31
+hoofline --db yard.db report feed-cost --from 2026-01-01 --to 2026-01-31
+hoofline --db yard.db report health --today 2026-01-31
+hoofline --db yard.db report staff --from 2026-01-01 --to 2026-01-31
+hoofline --db yard.db report snapshots --kind revenue
+hoofline --db yard.db report snapshot RPT-ABC123
+```
+
+Every KPI prints numerator, denominator, and basis points — never
+a bare percent. A zero denominator yields `value_bp: null` with
+the counts still shown. Periods are inclusive yard-local dates.
+
+- Occupancy: occupied box-days / available box-days (retired
+  boxes excluded; assignment ranges are half-open `[from, to)`).
+- Revenue: issued invoice lines (draft/void excluded) summed in
+  USD cents by livery package and issued month, tax split out.
+- Arrears: open balances (total - paid - credited) aged into
+  0-30 / 31-60 / 61-90 / 90+ day buckets by due date;
+  not-yet-due balances sit in 0-30.
+- Lessons: completed / non-cancelled lessons in the period.
+- Feed cost: issued stock value (x100 quantities, half-up per
+  movement) per active-contract horse-day, in USD cents.
+- Health: resident horses current on both vaccination and
+  worming programmes, with the overdue refs listed.
+- Staff: rota minutes by ISO week, overtime and approved
+  minutes split out; absent assignments excluded.
+
+`--save --actor NAME` freezes the payload as an immutable
+snapshot (`RPT-` ref, permission `report.snapshot`) that can be
+reprinted exactly after the underlying records move on.
