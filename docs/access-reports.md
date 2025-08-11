@@ -83,3 +83,49 @@ the counts still shown. Periods are inclusive yard-local dates.
 `--save --actor NAME` freezes the payload as an immutable
 snapshot (`RPT-` ref, permission `report.snapshot`) that can be
 reprinted exactly after the underlying records move on.
+
+## Data quality
+
+```bash
+hoofline --db yard.db dq run --actor sam --today 2026-01-31
+hoofline --db yard.db dq list --status open
+hoofline --db yard.db dq show DQI-ABC123
+hoofline --db yard.db dq acknowledge DQI-ABC123 --actor joh
+hoofline --db yard.db dq resolve DQI-ABC123 --actor joh --note "fixed in source"
+hoofline --db yard.db dq wontfix DQI-ABC123 --actor joh --note "accepted"
+```
+
+Checks detect, never auto-fix: orphan references (foreign-key
+check), ownership shares not summing to 10000 bp, negative stock
+on-hand, invoice totals differing from line sums, audit hash
+chain breaks, expired passports on resident horses, active
+non-grass contracts without a live box assignment, and duplicate
+microchips/emails. Findings persist as issues (`DQI-` refs)
+deduplicated by `check|entity_type|entity_id`: repeats bump
+`seen_count`, and a resolved/wontfix issue that reappears
+reopens. Issues move `open -> acknowledged -> resolved|wontfix`;
+closing requires a note and records actor and time.
+
+## Audit
+
+```bash
+hoofline --db yard.db audit list --actor joh --action user.create
+hoofline --db yard.db audit show 42
+hoofline --db yard.db audit verify
+hoofline --db yard.db audit export --actor joh --entity-type user
+```
+
+`verify` recomputes the hash chain from genesis and reports the
+first broken entry id. Export is JSON lines with hash fields,
+filterable by entity/actor/date; each export is recorded
+(`EXP-` ref, row count, chain head) and audited itself.
+Exported lines round-trip through `verify_export`, which
+recomputes every row hash and consecutive linkage.
+
+## Health and metrics
+
+`hoofline health` gains an `access` check: a broken audit chain
+or users without an active owner is an error, open DQ issues
+warn with the count. `hoofline metrics` exports `access_*`
+counters (users by role, grants, snapshots, DQ issues by status,
+audit entries/chain state, exports, denials).
