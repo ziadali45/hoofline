@@ -18,6 +18,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
+from hoofline.access_report import access_health, access_metrics
 from hoofline.arena_report import arena_health, arena_metrics
 from hoofline.billing_report import billing_health
 from hoofline.competition_report import competition_health, competition_metrics
@@ -232,6 +233,11 @@ def check_competitions(store: Store) -> Check:
     return _check_from("competitions", competition_health(store))
 
 
+def check_access(store: Store) -> Check:
+    """Access: broken audit chain/no owner errors, open DQ warns."""
+    return _check_from("access", access_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -269,6 +275,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("rotas", check_rotas),
         ("transport", check_transport),
         ("competitions", check_competitions),
+        ("access", check_access),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -283,6 +290,7 @@ def health_report(store: Store) -> dict[str, object]:
     rotas = _safe_metrics(rota_metrics, store)
     transport = _safe_metrics(transport_metrics, store)
     competitions = _safe_metrics(competition_metrics, store)
+    access = _safe_metrics(access_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -307,6 +315,7 @@ def health_report(store: Store) -> dict[str, object]:
             "rotas": rotas,
             "transport": transport,
             "competitions": competitions,
+            "access": access,
         },
     }
 
@@ -324,7 +333,7 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 flatten_counters(str(name), counters[name], out)
-        groups = ("stock", "lessons", "arena", "rotas", "transport", "competitions")
+        groups = ("stock", "lessons", "arena", "rotas", "transport", "competitions", "access")
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
     return out

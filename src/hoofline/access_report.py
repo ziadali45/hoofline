@@ -46,3 +46,20 @@ def access_metrics(store: Store) -> dict[str, object]:
         "auth_denied_total": total(store, "audit_log WHERE action = 'auth.denied'"),
     }
 
+
+def access_health(store: Store) -> dict[str, object]:
+    if not access_tables_present(store):
+        return {"status": "warn", "detail": "access tables missing; run init"}
+    metrics = access_metrics(store)
+    if not metrics["audit_chain_ok"]:
+        return {"status": "error", "detail": "audit hash chain is broken"}
+    owners = metrics["users_by_role"]
+    if metrics["users_total"] and isinstance(owners, dict) and not owners.get("owner"):
+        return {"status": "error", "detail": "users exist but no active owner"}
+    if metrics["open_dq_issues"]:
+        return {"status": "warn",
+                "detail": f"{metrics['open_dq_issues']} open data-quality issues"}  # fmt: skip
+    return {"status": "ok",
+            "detail": f"{metrics['users_active']} active users, audit chain ok, "
+                      f"{metrics['report_snapshots_total']} snapshots"}  # fmt: skip
+
