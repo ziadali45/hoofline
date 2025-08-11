@@ -44,3 +44,25 @@ def test_bootstrap_then_guard_enforces(capsys: pytest.CaptureFixture[str], tmp_p
     created = run_cli(capsys, db, "owner", "add", "--actor", "sam", "--kind", "person",
                       "--display-name", "Sam Reed", "--status", "active")  # fmt: skip
     assert created["display_name"] == "Sam Reed"
+
+
+def test_report_dq_audit_cli(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    db = _yard(capsys, tmp_path)
+    report = run_cli(capsys, db, "report", "occupancy",
+                     "--from", "2026-01-01", "--to", "2026-01-31")  # fmt: skip
+    assert report["kind"] == "occupancy" and report["value_bp"] is None
+    saved = run_cli(capsys, db, "report", "arrears", "--today", "2026-01-31",
+                    "--save", "--actor", "joh")  # fmt: skip
+    assert str(saved["snapshot_ref"]).startswith("RPT-")
+    snapshots = run_cli(capsys, db, "report", "snapshots")
+    assert snapshots["total"] == 1
+    dq = run_cli(capsys, db, "dq", "run", "--actor", "sam", "--today", "2026-01-31")
+    assert dq["total"] == 0
+    assert run_cli(capsys, db, "audit", "verify")["ok"] is True
+    exported = run_cli(capsys, db, "audit", "export", "--actor", "joh",
+                       "--entity-type", "user")  # fmt: skip
+    assert exported["rows"] == 3
+    # Viewer may read reports but may not save snapshots.
+    assert main(["--db", db, "report", "arrears", "--today", "2026-01-31",
+                 "--save", "--actor", "vic"]) == 5  # fmt: skip
+    capsys.readouterr()
