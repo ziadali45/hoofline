@@ -15,8 +15,9 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
     with Store(tmp_path / "yard.db") as store:
         assert current_version(store) == 0
         assert apply_migrations(store) == VERSIONS
-        assert current_version(store) == VERSIONS[-1] == SCHEMA_VERSION == 89
+        assert current_version(store) == VERSIONS[-1] == SCHEMA_VERSION == 109
         assert {75, 76, 77, 78, 79} <= set(VERSIONS)
+        assert [v for v in VERSIONS if 105 <= v <= 109] == [105, 106, 107, 108, 109]
         tables = {
             r["name"] for r in store.query("SELECT name FROM sqlite_master WHERE type='table'")
         }
@@ -92,6 +93,11 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
             "notification_deliveries",
             "reminder_schedules",
             "digests",
+            "facility_assets",
+            "facility_contractors",
+            "facility_work_orders",
+            "facility_inspections",
+            "facility_costs",
         } <= tables
         assert [v for v in VERSIONS if 50 <= v <= 54] == [50, 51, 52, 53, 54]
 
