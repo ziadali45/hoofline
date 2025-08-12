@@ -16,13 +16,12 @@ from hoofline.notify_common import (
     MAX_LEAD_DAYS,
     audit,
     fetch,
-    filtered_page,
     rule_code,
     rule_view,
     stamp,
     toggle_enabled,
 )
-from hoofline.records import Page
+from hoofline.records import Page, filtered_page
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
