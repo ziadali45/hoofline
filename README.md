@@ -30,7 +30,8 @@ and turnout (migrations 20-24), livery contracts (migrations
 lessons and instructors (migrations 45-49), arena bookings
 (migrations 50-54), staff rotas (migrations 55-59), transport
 and box hire (migrations 60-64), competitions and entries
-(migrations 65-69), and the integrity block (85-89) adding
+(migrations 65-69), access, reports, data quality, and audit
+(migrations 80-84), and the integrity block (85-89) adding
 foreign keys for cross-block references.
 
 Owners: person/business owners with a prospect/active/suspended/
@@ -117,8 +118,19 @@ and capacity, entries (`ENT-` refs) gated on passport coverage and
 current vaccination, fee snapshots with tiered withdrawal refunds
 (100/50/0%), tied placings, prize recording, and entry fees linked
 to owner invoices, under `hoofline competition/class/entry/result
-...`. See [docs/competitions.md](docs/competitions.md). Remaining
-domain modules land in later slices on this base.
+...`. See [docs/competitions.md](docs/competitions.md).
+
+Access, reports, data quality, audit: role permissions
+(`domain.action` codes, seed matrix, viewer read-only) enforced
+by a CLI guard on every mutating command with audited denials;
+KPI reports (occupancy, revenue, arrears ageing, lessons, feed
+cost, health, staff) always printing numerator, denominator, and
+basis points, with immutable snapshots (`RPT-` refs);
+data-quality checks that detect and persist issues (`DQI-` refs)
+without auto-fixing; and audit list/verify/export over the hash
+chain, under `hoofline user/perm/report/dq/audit ...`. See
+[docs/access-reports.md](docs/access-reports.md). Remaining
+domain modules (tack, notifications) land in later slices.
 
 ## Quick start
 
@@ -172,7 +184,7 @@ src/hoofline/
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, arena 50-54, rotas 55-59,
                     transport 60-64, competitions 65-69,
-                    integrity FKs 85-89)
+                    access/reports/DQ/audit 80-84, integrity 85-89)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -288,6 +300,21 @@ src/hoofline/
   competition.py    facade re-exporting the competition surface
   competitions_cli.py competition/class/entry/result parsers
   competitions_handlers.py competition CLI dispatch
+  access_common.py  permission catalog, seed matrix (80-84)
+  access_users.py   user accounts, roles, last-owner guard
+  access_permissions.py seeding, grants, audited denial checks
+  access_guard.py   static command-to-permission table
+  reports.py        occupancy, revenue, arrears KPIs
+  reports_ops.py    lessons, feed-cost, health, staff KPIs
+  report_snapshots.py immutable KPI snapshots (RPT- refs)
+  dq_checks.py      data-quality checks (detect, never fix)
+  dq.py             issue lifecycle (DQI- refs)
+  audit_queries.py  audit list/verify/export (EXP- refs)
+  access_report.py  access health invariants and metrics
+  access.py         facade re-exporting the access surface
+  access_cli.py     user/perm/report/dq/audit parsers
+  access_handlers.py access CLI dispatch
+  cli_common.py     shared rendering/paging/actor CLI helpers
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -296,8 +323,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (tack, reports) land as services above
-this foundation, each with its own migration block.
+Remaining domain modules (tack, notifications) land as services
+above this foundation, each with its own migration block.
 
 ## Development
 
