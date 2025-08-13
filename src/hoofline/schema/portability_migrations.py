@@ -91,4 +91,19 @@ PORTABILITY_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_backup_records_checksum ON backup_records (checksum)",
         ),
     ),
+    Migration(
+        104,
+        "search_index_entries",
+        _table(
+            "search_index_entries",
+            "id INTEGER PRIMARY KEY, "
+            "entity_type TEXT NOT NULL CHECK (entity_type IN ('owner', 'horse')), "
+            "entity_ref TEXT NOT NULL, title TEXT NOT NULL, "
+            "body TEXT NOT NULL, " + _META + ", "
+            "UNIQUE (entity_type, entity_ref)",
+            "CREATE INDEX idx_search_entries_type ON search_index_entries "
+            "(entity_type, title)",
+            "CREATE INDEX idx_search_entries_ref ON search_index_entries (entity_ref)",
+        ),
+    ),
 )
