@@ -7,6 +7,28 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Access, reports, data quality, audit (migrations 80-84):
+  permission catalog (`domain.action`) and role grants with a
+  seed matrix (manager all but `user.manage`, staff daily ops
+  without invoice issue/void, instructor lessons/arena plus
+  health read, viewer read-only, owner bypass still audited);
+  a static command-to-permission CLI guard denying with exit 5
+  and an audited `auth.denied` entry, bootstrap until the first
+  user exists, last-active-owner protection.
+- KPI reports (occupancy, revenue by package/month, arrears
+  ageing, lesson utilization, feed cost per horse-day, health
+  compliance, staff hours/overtime by week) always printing
+  numerator, denominator, and basis points in USD cents, with
+  immutable snapshots (`RPT-` refs).
+- Data-quality checks (orphans, shares, negative stock, invoice
+  totals, audit chain, expired passports, contract without box,
+  duplicates) persisting deduplicated issues (`DQI-` refs) with
+  an acknowledge/resolve/wontfix lifecycle; never auto-fix.
+- Audit list/show/verify/export over the hash chain, exports
+  recorded (`EXP-` refs) and round-tripping through verification.
+- `user`, `perm`, `report`, `dq`, and `audit` CLI commands with
+  `--json` mirroring text, an `access` health check, and
+  `metrics.access` counters. Guide: `docs/access-reports.md`.
 - Staff rotas (migrations 55-59): staff (`STF-` refs) with roles,
   hourly USD-cent rates, and weekly caps in hundredths of an hour;
   shift definitions by code with unpaid breaks and explicit
