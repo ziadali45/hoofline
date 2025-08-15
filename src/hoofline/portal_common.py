@@ -87,3 +87,56 @@ def token_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, ob
             "last_used_at": row["last_used_at"], "use_count": int(str(row["use_count"])),
             "revoked_at": row["revoked_at"], "revoked_by": row["revoked_by"],
             "revoke_reason": row["revoke_reason"], **meta(row)}
+
+
+def request_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
+    """Request view with owner/token/horse refs; amount is USD cents."""
+    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
+            "owner_ref": row.get("owner_ref") or ref_of(conn, "owners", row["owner_id"]),
+            "token_ref": ref_of(conn, "portal_tokens", row["token_id"])
+            if row["token_id"] is not None else None,
+            "horse_ref": ref_of(conn, "horses", row["horse_id"])
+            if row["horse_id"] is not None else None,
+            "kind": str(row["kind"]), "subject": str(row["subject"]),
+            "body": str(row["body"]),
+            "amount_cents": int(str(row["amount_cents"]))
+            if row["amount_cents"] is not None else None,
+            "status": str(row["status"]), "decided_at": row["decided_at"],
+            "decided_by": row["decided_by"], "decision_note": row["decision_note"],
+            **meta(row)}
+
+
+def event_view(row: dict[str, object]) -> dict[str, object]:
+    return {"id": int(str(row["id"])), "request_ref": row.get("request_ref"),
+            "event": str(row["event"]), "actor": str(row["actor"]),
+            "note": row["note"], "at": str(row["at"])}
+
+
+def access_view(row: dict[str, object]) -> dict[str, object]:
+    return {"id": int(str(row["id"])), "token_ref": row.get("token_ref"),
+            "owner_ref": row.get("owner_ref"), "action": str(row["action"]),
+            "scope": row["scope"], "result": str(row["result"]),
+            "reason": row["reason"], "actor": str(row["actor"]), "at": str(row["at"])}
+
+
+def log_access(conn: sqlite3.Connection, *, token_id: object, owner_id: object,
+               action: str, scope: str | None, result: str, reason: str | None,
+               actor: str, at: str) -> None:
+    """Append one access-log row; the raw token is never recorded."""
+    conn.execute(
+        "INSERT INTO portal_access_log (token_id, owner_id, action, scope, result,"
+        " reason, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (token_id, owner_id, action, scope, result, reason, actor, at))
+
+
+def log_denial(store: Store, raw: str, *, action: str, scope: str | None,
+               reason: str, at: str) -> None:
+    """Persist a denied attempt in its own transaction, then caller raises."""
+    with store.transaction() as conn:
+        row = conn.execute(
+            "SELECT id, owner_id FROM portal_tokens WHERE token_hash = ?",
+            (hash_token(raw),)).fetchone()
+        log_access(conn, token_id=row[0] if row else None,
+                   owner_id=row[1] if row else None, action=action, scope=scope,
+                   result="denied", reason=reason,
+                   actor=ref_of(conn, "owners", row[1]) if row else "portal:unknown", at=at)
