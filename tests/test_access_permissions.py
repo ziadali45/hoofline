@@ -68,4 +68,3 @@ def test_bootstrap_and_inactive(yard_store: Store) -> None:
     _seeded(yard_store)
     set_user_active(yard_store, actor="joh", name="sam", active=False)
     assert not check_permission(yard_store, actor="sam", code="horse.read")["allowed"]
-

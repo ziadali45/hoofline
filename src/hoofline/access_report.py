@@ -62,4 +62,3 @@ def access_health(store: Store) -> dict[str, object]:
     return {"status": "ok",
             "detail": f"{metrics['users_active']} active users, audit chain ok, "
                       f"{metrics['report_snapshots_total']} snapshots"}  # fmt: skip
-

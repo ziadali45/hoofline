@@ -72,4 +72,3 @@ def permission_for(command: str, subcommands: tuple[str, ...]) -> str | None:
     if command == "perm" and subcommands[:1] in (("list",), ("check",)):
         return None
     return _DOMAIN.get(command)
-
