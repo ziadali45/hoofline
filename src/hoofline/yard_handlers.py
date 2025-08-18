@@ -30,7 +30,6 @@ from hoofline.yard_report import occupancy, yard_health, yard_metrics
 Handler = Callable[[Store, argparse.Namespace], dict[str, object]]
 
 
-
 BOX_HANDLERS: dict[str, Handler] = {
     "add": lambda store, args: add_box(
         store,

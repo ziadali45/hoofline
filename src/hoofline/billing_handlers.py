@@ -39,7 +39,6 @@ Result = tuple[dict[str, object], str, int]
 Handler = Callable[[Store, argparse.Namespace], dict[str, object]]
 
 
-
 def parse_line_spec(spec: str) -> billing.LineInput:
     """Parse one ``--line`` spec; every field is explicit."""
     parts = spec.split(":", 5)

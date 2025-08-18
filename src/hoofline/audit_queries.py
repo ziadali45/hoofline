@@ -128,4 +128,3 @@ def verify_export(lines: list[str]) -> dict[str, object]:
             return {"ok": False, "entries": len(lines), "first_broken_id": row["id"]}
         previous = row
     return {"ok": True, "entries": len(lines), "first_broken_id": None}
-

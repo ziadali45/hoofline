@@ -58,4 +58,3 @@ def test_export_round_trip(yard_store: Store) -> None:
         verify_export(["not json"])
     recorded = yard_store.query_one("SELECT row_count FROM audit_exports")
     assert recorded is not None and recorded["row_count"] == 2
-

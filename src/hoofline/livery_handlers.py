@@ -23,7 +23,6 @@ def _result(payload: dict[str, object]) -> Result:
     return payload, render_payload(payload), 0
 
 
-
 def run_contract_command(store: Store, args: argparse.Namespace) -> Result:
     """Dispatch one parsed ``contract`` command to its handler."""
     command = args.contract_command
