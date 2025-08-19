@@ -253,3 +253,13 @@ def filtered_page(store: Store, *, table: str, clauses: list[str],
                  params=tuple(params), order="id", page=page, sort=sort, sorts=sorts)
     return page_of([view(row) for row in rows],
                    total(store, f"{table}{where}", tuple(params)), page)
+
+
+def unique_ref(conn: sqlite3.Connection, table: str, prefix: str) -> str:
+    """Allocate a reference unused in ``table`` (static caller code)."""
+    for _ in range(5):
+        ref = new_reference(prefix)
+        clash = conn.execute(f"SELECT 1 FROM {table} WHERE ref = ?", (ref,)).fetchone()
+        if clash is None:
+            return ref
+    raise ConflictError(f"could not allocate a unique {prefix} reference")
