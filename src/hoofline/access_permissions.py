@@ -45,7 +45,7 @@ def seed_permissions(store: Store, *, actor: str) -> dict[str, object]:
                     (role_name, code, who, stamp),
                 )
                 added_grants += cursor.rowcount
-        detail = {"permissions_added": added_codes, "grants_added": added_grants}
+        detail: dict[str, object] = {"permissions_added": added_codes, "grants_added": added_grants}
         audit(conn, who, "perm.seed", "permission", "catalog", detail, stamp)
     return detail
 
@@ -144,7 +144,7 @@ def require_permission(store: Store, *, actor: str, code: str) -> dict[str, obje
         return verdict
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        detail = {"permission": code, "reason": str(verdict["reason"])}
+        detail: dict[str, object] = {"permission": code, "reason": str(verdict["reason"])}
         audit(
             conn, str(verdict["actor"]), "auth.denied", "user", str(verdict["actor"]), detail, stamp
         )

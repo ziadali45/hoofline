@@ -114,7 +114,7 @@ def set_user_role(store: Store, *, actor: str, name: str, user_role: str) -> dic
             "UPDATE users SET role = ?, updated_at = ?, updated_by = ? WHERE id = ?",
             (clean_role, stamp, who, row["id"]),
         )
-        detail = {"from": str(row["role"]), "to": clean_role}
+        detail: dict[str, object] = {"from": str(row["role"]), "to": clean_role}
         audit(conn, who, "user.role", "user", str(row["username"]), detail, stamp)
         return user_view(fetch_user(conn, name))
 
