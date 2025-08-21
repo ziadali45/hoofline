@@ -82,7 +82,7 @@ def run_dq(store: Store, *, actor: str, today: str) -> dict[str, object]:
                 )
                 reopened += 1 if was_closed else 0
                 updated += 0 if was_closed else 1
-        summary = {"created": created, "updated": updated, "reopened": reopened}
+        summary: dict[str, object] = {"created": created, "updated": updated, "reopened": reopened}
         audit(conn, who, "dq.run", "data_quality", "run", summary, stamp)
     counts = {code: len(items) for code, items in findings.items()}
     return {"today": today, "findings": counts, "total": sum(counts.values()), **summary}

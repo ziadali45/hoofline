@@ -123,7 +123,7 @@ def verify_export(lines: list[str]) -> dict[str, object]:
             raise ValidationError("export line is malformed", detail=f"line {number}") from exc
         if row["entry_hash"] != expected:
             return {"ok": False, "entries": len(lines), "first_broken_id": row.get("id")}
-        consecutive = previous is not None and int(row["id"]) == int(previous["id"]) + 1
+        consecutive = previous is not None and int(str(row["id"])) == int(str(previous["id"])) + 1
         if consecutive and previous is not None and row["prev_hash"] != previous["entry_hash"]:
             return {"ok": False, "entries": len(lines), "first_broken_id": row["id"]}
         previous = row
