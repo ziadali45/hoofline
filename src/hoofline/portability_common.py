@@ -53,3 +53,54 @@ def sha256_text(text: str) -> str:
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def file_checksum(path: Path) -> tuple[str, int]:
+    """SHA-256 and byte count of one file, read in chunks."""
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with path.open("rb") as handle:
+            while chunk := handle.read(1024 * 1024):
+                digest.update(chunk)
+                size += len(chunk)
+    except FileNotFoundError:
+        raise NotFoundError("file not found", detail=str(path)) from None
+    except OSError as exc:
+        raise StorageError("cannot read file", detail=f"{path}: {exc}") from None
+    return digest.hexdigest(), size
+
+
+def read_limited(path: Path, label: str) -> bytes:
+    """Read one import file whole, refusing oversize input loudly."""
+    if not path.is_file():
+        raise NotFoundError(f"{label} file not found", detail=str(path))
+    size = path.stat().st_size
+    if size > MAX_FILE_BYTES:
+        raise ValidationError(
+            f"{label} file is too large", detail=f"{size} bytes, max {MAX_FILE_BYTES}")
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise StorageError(f"cannot read {label} file", detail=str(exc)) from None
+
+
+def write_atomic(path: Path, data: bytes, *, overwrite: bool = False) -> None:
+    """Write ``data`` via a same-directory temp file, ``0600``.
+
+    An existing target conflicts unless ``overwrite`` is explicit;
+    a failed write leaves no partial file behind.
+    """
+    if path.exists() and not overwrite:
+        raise ConflictError("output file already exists", detail=str(path))
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+        os.chmod(path, 0o600)
+    except OSError as exc:
+        tmp.unlink(missing_ok=True)
+        raise StorageError("cannot write output file", detail=f"{path}: {exc}") from None
