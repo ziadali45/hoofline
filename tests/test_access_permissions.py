@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import pytest
 
-from hoofline.access_permissions import (
+from hoofline.access import (
+    add_user,
     check_permission,
     grant_permission,
     list_permissions,
     require_permission,
     revoke_permission,
     seed_permissions,
+    set_user_active,
 )
-from hoofline.access_users import add_user, set_user_active
 from hoofline.errors import ConflictError, PermissionDeniedError
 from hoofline.store import Store
 
