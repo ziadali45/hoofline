@@ -152,3 +152,52 @@ def search_view(row: dict[str, object]) -> dict[str, object]:
             "title": str(row["title"]), "body": str(row["body"]),
             "indexed_at": str(row["updated_at"]),
             "indexed_by": str(row["updated_by"])}
+
+
+_TABLES = {"bundle": "export_bundles", "import": "import_runs",
+           "backup": "backup_records"}
+
+
+def fetch(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    """One recorded bundle/import/backup row by ref, or NotFound."""
+    cleaned = require_text(ref, f"{entity} ref", max_length=20).upper()
+    row = conn.execute(
+        f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
+def record_import(conn: sqlite3.Connection, *, actor: str, at: str, source: str,
+                  status: str, file_name: str, checksum: str,
+                  counts: tuple[int, int, int, int],
+                  detail: dict[str, object]) -> dict[str, object]:
+    """Insert one import run; counts are total/created/skipped/failed."""
+    require_choice(source, "source", IMPORT_SOURCES)
+    require_choice(status, "status", IMPORT_STATUSES)
+    if counts[0] != sum(counts[1:]):
+        raise ValidationError("import counts must sum to rows_total",
+                              detail=str(counts))
+    ref = unique_ref(conn, "import_runs", "IMP")
+    conn.execute(
+        "INSERT INTO import_runs (ref, source, status, file_name, checksum,"
+        " rows_total, rows_created, rows_skipped, rows_failed, detail_json,"
+        " created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (ref, source, status, file_name, checksum, *counts,
+         canonical_json(detail), at, actor, at, actor))
+    audit(conn, actor, f"data.import.{status}", ref,
+          {"source": source, "rows_total": counts[0],
+           "rows_created": counts[1]}, at)
+    return fetch(conn, "import", ref)
+
+
+def normalize_tokens(*parts: object) -> str:
+    """Lowercase alphanumeric tokens from text parts, space-joined."""
+    tokens: list[str] = []
+    for part in parts:
+        if part is None:
+            continue
+        cleaned = "".join(ch if ch.isalnum() else " " for ch in str(part).lower())
+        tokens.extend(cleaned.split())
+    return " ".join(tokens)
