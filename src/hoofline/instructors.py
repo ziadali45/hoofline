@@ -16,7 +16,7 @@ from hoofline.lesson_common import (
     paged,
     total,
 )
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.records import Page, page_of, unique_ref, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -42,7 +42,7 @@ def add_instructor(
     hourly = require_money_cents(hourly_cents, "hourly_cents")
     stamp = utc_now_iso()
     with store.transaction() as conn:
-        ref = new_reference("INS")
+        ref = unique_ref(conn, "instructors", "INS")
         conn.execute(
             "INSERT INTO instructors (ref, name, qualifications, hourly_cents, status,"
             " created_at, created_by, updated_at, updated_by)"
