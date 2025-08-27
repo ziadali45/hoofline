@@ -16,10 +16,10 @@ import sqlite3
 from pathlib import Path
 
 from hoofline.errors import ConflictError, NotFoundError, StorageError, ValidationError
+from hoofline.records import fetch_by, stamp, unique_ref
 from hoofline.records import meta_view as meta
-from hoofline.records import stamp, unique_ref
-from hoofline.store import Store, domain_audit
-from hoofline.validation import require_actor, require_choice, require_text
+from hoofline.store import domain_audit
+from hoofline.validation import require_choice, require_text
 
 __all__ = ["meta", "stamp"]
 
@@ -161,11 +161,7 @@ _TABLES = {"bundle": "export_bundles", "import": "import_runs",
 def fetch(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
     """One recorded bundle/import/backup row by ref, or NotFound."""
     cleaned = require_text(ref, f"{entity} ref", max_length=20).upper()
-    row = conn.execute(
-        f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, _TABLES[entity], "ref", entity, cleaned)
 
 
 def record_import(conn: sqlite3.Connection, *, actor: str, at: str, source: str,

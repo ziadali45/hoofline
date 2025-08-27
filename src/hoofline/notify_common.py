@@ -15,8 +15,8 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import check_transition, format_stamp, parse_stamp, stamp
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import check_transition, fetch_by, format_stamp, parse_stamp, stamp
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
 from hoofline.validation import require_bool, require_text
@@ -75,12 +75,7 @@ _KEYS = {"rule": "code", "notification": "ref", "schedule": "code", "digest": "p
 
 def fetch(conn: sqlite3.Connection, entity: str, key: str) -> dict[str, object]:
     cleaned = require_text(key, f"{entity} key", max_length=80)
-    row = conn.execute(
-        f"SELECT * FROM {_TABLES[entity]} WHERE {_KEYS[entity]} = ?", (cleaned,)
-    ).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, _TABLES[entity], _KEYS[entity], entity, cleaned)
 
 
 def rule_view(row: dict[str, object]) -> dict[str, object]:
