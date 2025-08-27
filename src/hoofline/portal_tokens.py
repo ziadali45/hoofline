@@ -52,3 +52,46 @@ def issue_token(store: Store, *, actor: str, owner_ref: str, label: str,
                  {"owner_ref": owner["ref"], "scopes": list(clean_scopes),
                   "expires_at": row["expires_at"]}, when)
         return {**pc.token_view(conn, row), "token": raw}
+
+
+def authenticate(store: Store, raw_token: str, *, scope: str | None = None,
+                 at: str | None = None) -> dict[str, object]:
+    """Authenticate a raw token; allowed and denied attempts are logged."""
+    when = pc.stamp(at)
+    if scope is not None:
+        scope = pc.validate_scopes((scope,))[0]
+    try:
+        with store.transaction() as conn:
+            principal = pc.check_principal(conn, raw_token, scope=scope, at=when)
+            pc.record_use(conn, principal, action="authenticate", scope=scope, at=when)
+    except PermissionDeniedError as err:
+        pc.log_denial(store, raw_token, action="authenticate", scope=scope,
+                      reason=err.detail or "denied", at=when)
+        raise
+    return pc.principal_view(principal)
+
+
+def get_token(store: Store, ref: str) -> dict[str, object]:
+    """One token by ref; the view never carries hash or raw token."""
+    return pc.token_view(store.conn, pc.fetch(store.conn, "portal_tokens", ref))
+
+
+def list_tokens(store: Store, *, page: Page = Page(), sort: str = "expires_at",
+                owner_ref: str | None = None, status: str | None = None,
+                scope: str | None = None) -> dict[str, object]:
+    """Paged tokens, filterable by owner, status, and granted scope."""
+    clauses, params = choice_filters((("t.status", status, pc.TOKEN_STATUSES),))
+    if owner_ref is not None:
+        clauses.append("o.ref = ?")
+        params.append(require_text(owner_ref, "owner ref", max_length=20).upper())
+    if scope is not None:
+        clauses.append("EXISTS (SELECT 1 FROM portal_token_scopes s"
+                       " WHERE s.token_id = t.id AND s.scope = ?)")
+        params.append(pc.validate_scopes((scope,))[0])
+    return pc.filtered_page(
+        store, table="portal_tokens t JOIN owners o ON o.id = t.owner_id",
+        select="SELECT t.*, o.ref AS owner_ref", clauses=clauses, params=params,
+        page=page, sort=sort, order="t.id",
+        sorts={"expires_at": "t.expires_at", "created_at": "t.created_at",
+               "ref": "t.ref", "label": "t.label", "status": "t.status"},
+        view=lambda row: pc.token_view(store.conn, row))
