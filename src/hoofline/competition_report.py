@@ -6,18 +6,10 @@ surface as a health error instead of silently drifting."""
 
 from __future__ import annotations
 
-from hoofline.competition_common import total
+from hoofline.records import counts_by_status as _by_status
+from hoofline.records import scalar_int as _sum
+from hoofline.records import table_present, total
 from hoofline.store import Store
-
-
-def _sum(store: Store, sql: str) -> int:
-    row = store.query_one(sql)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
-
-
-def _by_status(store: Store, table: str) -> dict[str, int]:
-    rows = store.query(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
-    return {str(row["status"]): int(str(row["n"])) for row in rows}
 
 
 def competition_metrics(store: Store) -> dict[str, object]:
@@ -59,10 +51,7 @@ def competition_metrics(store: Store) -> dict[str, object]:
 
 def competition_tables_present(store: Store) -> bool:
     """True once migration 65 has created the competitions table."""
-    row = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'competitions'"
-    )
-    return row is not None
+    return table_present(store, "competitions")
 
 
 def competition_health(store: Store) -> dict[str, object]:
