@@ -4,8 +4,9 @@ Money is integer USD cents; dates are yard-local ``YYYY-MM-DD``
 and timestamps UTC ISO with ``Z``. Every mutation runs in a
 ``BEGIN IMMEDIATE`` transaction (``Store.transaction``) with its
 audit entry in the same commit, and names its actor. Enum tuples
-come from the migration module so the DDL CHECKs and the service
-validation can never drift. See ``docs/facilities.md``.
+live in the migration module; services import them from there so
+the DDL CHECKs and validation can never drift. See
+``docs/facilities.md``.
 """
 
 from __future__ import annotations
@@ -16,20 +17,10 @@ from datetime import date, timedelta
 from hoofline.errors import ConflictError
 from hoofline.records import check_transition, fetch_by_ref, ref_name
 from hoofline.records import meta_view as meta
-from hoofline.schema.facility_migrations import (
-    ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES, CONTRACTOR_STATUSES,
-    COST_KINDS, COST_STATUSES, INSPECTION_KINDS, INSPECTION_RESULTS,
-    INSPECTION_STATUSES, PRIORITIES, TRADES, WORK_STATUSES,
-)
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date
 
-__all__ = [
-    "ASSET_CONDITIONS", "ASSET_KINDS", "ASSET_STATUSES", "CONTRACTOR_STATUSES",
-    "COST_KINDS", "COST_STATUSES", "INSPECTION_KINDS", "INSPECTION_RESULTS",
-    "INSPECTION_STATUSES", "PRIORITIES", "TRADES", "WORK_STATUSES",
-    "check_transition", "meta",
-]
+__all__ = ["check_transition", "meta"]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 ASSET_TRANSITIONS: dict[str, tuple[str, ...]] = {
