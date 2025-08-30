@@ -11,8 +11,17 @@ from __future__ import annotations
 
 from hoofline.errors import ConflictError
 from hoofline.facility_common import audit, fetch_ref, meta
-from hoofline.records import new_reference, utc_now_iso
-from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS
+from hoofline.records import (
+    Page,
+    choice_filters,
+    new_reference,
+    page_of,
+    paged,
+    total,
+    utc_now_iso,
+    where_of,
+)
+from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -72,3 +81,31 @@ def add_asset(store: Store, *, actor: str, kind: str, name: str, location: str,
               {"kind": clean_kind, "condition": clean_condition, "status": status,
                "purchase_cents": purchase, "replacement_cents": replacement}, stamp)
         return asset_view(fetch_ref(conn, "facility asset", ref))
+
+
+def get_asset(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return asset_view(fetch_ref(conn, "facility asset", ref))
+
+
+_SORTS = {"ref": "a.ref", "name": "a.name", "kind": "a.kind", "status": "a.status",
+          "condition": "a.condition", "location": "a.location",
+          "installed_on": "a.installed_on", "replacement_cents": "a.replacement_cents"}
+
+
+def list_assets(store: Store, *, page: Page, sort: str = "name",
+                status: str | None = None, kind: str | None = None,
+                condition: str | None = None,
+                location: str | None = None) -> dict[str, object]:
+    """Paged assets; exact filters, allow-list sort, bound params."""
+    clauses, params = choice_filters(
+        (("a.status", status, ASSET_STATUSES), ("a.kind", kind, ASSET_KINDS),
+         ("a.condition", condition, ASSET_CONDITIONS)))
+    if location is not None:
+        clauses.append("a.location = ?")
+        params.append(require_text(location, "location", max_length=120))
+    from_where = f"facility_assets a{where_of(clauses)}"
+    rows = paged(store, select="SELECT a.*", from_where=from_where, params=tuple(params),
+                 order="a.id", page=page, sort=sort, sorts=_SORTS)
+    count = total(store, from_where, tuple(params))
+    return page_of([asset_view(row) for row in rows], count, page)
