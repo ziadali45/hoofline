@@ -52,3 +52,47 @@ def index_row(conn: sqlite3.Connection, entity_type: str,
         " title = excluded.title, body = excluded.body,"
         " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
         (entity_type, ref, title, body, at, actor, at, actor))
+
+
+def rebuild_search_index(store: Store, *, actor: str,
+                         at: str | None = None) -> dict[str, object]:
+    """Replace the whole index from owners/horses, audited."""
+    who, when = require_actor(actor), stamp(at)
+    counts: dict[str, int] = {}
+    with store.transaction() as conn:
+        conn.execute("DELETE FROM search_index_entries")
+        for entity_type, table in _SOURCES.items():
+            rows = conn.execute(f"SELECT * FROM {table} ORDER BY ref").fetchall()
+            for row in rows:
+                index_row(conn, entity_type, dict(row), who, when)
+            counts[entity_type] = len(rows)
+        audit(conn, who, "data.search.rebuild", "search_index",
+              {"owners": counts["owner"], "horses": counts["horse"]}, when)
+    return {"owners": counts["owner"], "horses": counts["horse"],
+            "entries": sum(counts.values()), "rebuilt_at": when,
+            "rebuilt_by": who}
+
+
+def search_index(store: Store, query: str, *, entity_type: str | None = None,
+                 page: Page | None = None, sort: str = "title") -> dict[str, object]:
+    """Token-AND search; exact ref matches rank first."""
+    tokens = normalize_tokens(require_text(query, "query", max_length=200)).split()
+    if not tokens:
+        raise ValidationError("query must contain a searchable token", detail=query)
+    if sort not in _SORTS:
+        raise ValidationError(f"sort must be one of {', '.join(_SORTS)}", detail=sort)
+    clauses = ["body LIKE ? ESCAPE '\\'" for _ in tokens]
+    params: list[object] = [f"%{token}%" for token in tokens]
+    if entity_type is not None:
+        clauses.append("entity_type = ?")
+        params.append(require_choice(entity_type, "entity_type", ENTITY_TYPES))
+    where = f"search_index_entries WHERE {' AND '.join(clauses)}"
+    chosen = page or Page()
+    rows = store.query(
+        f"SELECT * FROM {where}"
+        " ORDER BY CASE WHEN lower(entity_ref) = ? THEN 0 ELSE 1 END,"
+        f" {_SORTS[sort]}, entity_ref LIMIT ? OFFSET ?",
+        (*params, query.strip().lower(), chosen.limit, chosen.offset))
+    return {"query": query, "tokens": tokens,
+            **page_of([search_view(row) for row in rows],
+                      total(store, where, tuple(params)), chosen)}
