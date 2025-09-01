@@ -15,7 +15,7 @@ import sqlite3
 
 from hoofline.errors import ValidationError
 from hoofline.portability_common import ENTITY_TYPES, audit, normalize_tokens, search_view
-from hoofline.records import Page, page_of, stamp, total
+from hoofline.records import Page, page_of, require_sort, stamp, total
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_text
 
@@ -79,8 +79,7 @@ def search_index(store: Store, query: str, *, entity_type: str | None = None,
     tokens = normalize_tokens(require_text(query, "query", max_length=200)).split()
     if not tokens:
         raise ValidationError("query must contain a searchable token", detail=query)
-    if sort not in _SORTS:
-        raise ValidationError(f"sort must be one of {', '.join(_SORTS)}", detail=sort)
+    field, descending = require_sort(sort, tuple(_SORTS))
     clauses = ["body LIKE ? ESCAPE '\\'" for _ in tokens]
     params: list[object] = [f"%{token}%" for token in tokens]
     if entity_type is not None:
@@ -91,7 +90,8 @@ def search_index(store: Store, query: str, *, entity_type: str | None = None,
     rows = store.query(
         f"SELECT * FROM {where}"
         " ORDER BY CASE WHEN lower(entity_ref) = ? THEN 0 ELSE 1 END,"
-        f" {_SORTS[sort]}, entity_ref LIMIT ? OFFSET ?",
+        f" {_SORTS[field]} {'DESC' if descending else 'ASC'},"
+        " entity_ref LIMIT ? OFFSET ?",
         (*params, query.strip().lower(), chosen.limit, chosen.offset))
     return {"query": query, "tokens": tokens,
             **page_of([search_view(row) for row in rows],
