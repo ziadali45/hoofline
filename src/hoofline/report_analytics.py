@@ -52,3 +52,36 @@ def occupancy(store: Store, *, period_start: str, period_end: str,
     return {"kind": "occupancy", "period_start": period_start, "period_end": period_end,
             "rows": rows, "total_cents": 0,
             "kpis": [kpi("occupancy_bp", total_occupied, total_available)]}
+
+
+_REVENUE_GROUPS = {"none": "'all'", "code": "l.code",
+                   "month": "substr(i.issued_on, 1, 7)",
+                   "package": "COALESCE(c.package, 'none')"}
+
+
+def revenue(store: Store, *, period_start: str, period_end: str,
+            params: dict[str, object] | None = None) -> dict[str, object]:
+    """Issued invoice-line revenue (amount + tax) by code/month/package."""
+    period(period_start, period_end)
+    grouping = group_by(params, tuple(_REVENUE_GROUPS))
+    rows = store.query(
+        f"SELECT {_REVENUE_GROUPS[grouping]} AS k, COUNT(*) AS lines,"
+        " COUNT(DISTINCT i.id) AS invoices, SUM(l.amount_cents) AS subtotal,"
+        " SUM(l.tax_cents) AS tax FROM invoice_lines l"
+        " JOIN invoices i ON i.id = l.invoice_id"
+        " LEFT JOIN contracts c ON c.id = COALESCE(l.contract_id, i.contract_id)"
+        " WHERE i.status IN ('issued', 'part_paid', 'paid', 'overdue')"
+        " AND i.issued_on >= ? AND i.issued_on < ? GROUP BY k ORDER BY k",
+        (period_start, period_end))
+    breakdown = [row(str(r["k"]), str(r["k"]), count=int(str(r["lines"])),
+                     amount_cents=int(str(r["subtotal"])) + int(str(r["tax"])),
+                     detail={"subtotal_cents": int(str(r["subtotal"])),
+                             "tax_cents": int(str(r["tax"])),
+                             "invoices": int(str(r["invoices"]))}) for r in rows]
+    subtotal = sum(int(str(r["subtotal"])) for r in rows)
+    tax = sum(int(str(r["tax"])) for r in rows)
+    total = subtotal + tax
+    return {"kind": "revenue", "period_start": period_start, "period_end": period_end,
+            "rows": breakdown, "total_cents": total,
+            "kpis": [kpi("revenue_cents", total, 1, unit="cents", value_cents=total),
+                     kpi("tax_share_bp", tax, total)]}
