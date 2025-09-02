@@ -195,3 +195,22 @@ def principal_view(principal: Principal) -> dict[str, object]:
     """The authenticated identity as JSON-ready data (no secrets)."""
     return {"owner_ref": principal.owner_ref, "token_ref": principal.token_ref,
             "scopes": list(principal.scopes)}
+
+
+def authenticated(store: Store, raw: str, *, action: str,
+                  scope: str | None, at: str) -> Principal:
+    """Authenticate for one action, logging allowed and denied alike.
+
+    The allowed path records use in its own transaction; callers
+    then read (views) or write (requests) knowing the principal.
+    A denial is persisted before the PermissionDenied propagates.
+    """
+    try:
+        with store.transaction() as conn:
+            principal = check_principal(conn, raw, scope=scope, at=at)
+            record_use(conn, principal, action=action, scope=scope, at=at)
+    except PermissionDeniedError as err:
+        log_denial(store, raw, action=action, scope=scope,
+                   reason=err.detail or "denied", at=at)
+        raise
+    return principal
