@@ -33,6 +33,18 @@ def _insert_token(conn: sqlite3.Connection, *, actor: str, owner: dict[str, obje
     return pc.fetch(conn, "portal_tokens", ref), raw
 
 
+def _live_owner(conn: sqlite3.Connection, owner_ref: str) -> dict[str, object]:
+    """Owner row, refusing portal tokens for non-active owners."""
+    owner = fetch_owner(conn, owner_ref)
+    if owner["status"] != "active":
+        raise ConflictError("portal tokens need an active owner", detail=str(owner["status"]))
+    return owner
+
+
+def _ttl(ttl_days: int) -> int:
+    return require_int(ttl_days, "ttl_days", minimum=1, maximum=pc.MAX_TTL_DAYS)
+
+
 def issue_token(store: Store, *, actor: str, owner_ref: str, label: str,
                 scopes: tuple[str, ...] | list[str], ttl_days: int = 30,
                 at: str | None = None) -> dict[str, object]:
@@ -40,12 +52,9 @@ def issue_token(store: Store, *, actor: str, owner_ref: str, label: str,
     who, when = require_actor(actor), pc.stamp(at)
     clean_label = require_text(label, "label", max_length=80)
     clean_scopes = pc.validate_scopes(scopes)
-    ttl = require_int(ttl_days, "ttl_days", minimum=1, maximum=pc.MAX_TTL_DAYS)
+    ttl = _ttl(ttl_days)
     with store.transaction() as conn:
-        owner = fetch_owner(conn, owner_ref)
-        if owner["status"] != "active":
-            raise ConflictError("portal tokens need an active owner",
-                                detail=str(owner["status"]))
+        owner = _live_owner(conn, owner_ref)
         row, raw = _insert_token(conn, actor=who, owner=owner, label=clean_label,
                                  scopes=clean_scopes, ttl_days=ttl, at=when)
         pc.audit(conn, who, "portal.token.issue", str(row["ref"]),
@@ -127,15 +136,12 @@ def rotate_token(store: Store, *, actor: str, ref: str, ttl_days: int = 30,
     Rotating an expired or revoked token conflicts: issue fresh.
     """
     who, when = require_actor(actor), pc.stamp(at)
-    ttl = require_int(ttl_days, "ttl_days", minimum=1, maximum=pc.MAX_TTL_DAYS)
+    ttl = _ttl(ttl_days)
     with store.transaction() as conn:
         row = pc.fetch(conn, "portal_tokens", ref)
         if str(row["expires_at"]) <= when:
             raise ConflictError("token has expired; issue a fresh one", detail=ref)
-        owner = fetch_owner(conn, str(pc.ref_of(conn, "owners", row["owner_id"])))
-        if owner["status"] != "active":
-            raise ConflictError("portal tokens need an active owner",
-                                detail=str(owner["status"]))
+        owner = _live_owner(conn, str(pc.ref_of(conn, "owners", row["owner_id"])))
         scopes = pc.scopes_of(conn, row["id"])
         _revoke_row(conn, row, actor=who, reason="rotated", at=when)
         new_row, raw = _insert_token(conn, actor=who, owner=owner, label=str(row["label"]),
