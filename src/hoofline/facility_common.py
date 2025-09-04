@@ -18,7 +18,7 @@ from hoofline.errors import ConflictError
 from hoofline.records import check_transition, fetch_by_ref, ref_name
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
-from hoofline.validation import parse_iso_date
+from hoofline.validation import optional_text, parse_iso_date
 
 __all__ = ["check_transition", "meta"]
 
@@ -88,3 +88,20 @@ def check_contractor_assignable(contractor: dict[str, object], scheduled_on: str
     if expires is None or str(expires) < scheduled_on:
         raise ConflictError("contractor insurance does not cover scheduled_on",
                             detail=str(contractor["ref"]))
+
+
+
+def note_rule(note: str | None, *, required: bool, label: str) -> str | None:
+    """A note that is mandatory exactly when ``required`` is true.
+
+    The one spelling of the rule behind unsafe/out_of_service
+    assets, cancellations, completions, and cost voids: missing
+    when required and present when not are both conflicts, never
+    silently dropped or defaulted.
+    """
+    clean = optional_text(note, "note", max_length=500)
+    if required and clean is None:
+        raise ConflictError(f"{label} requires a note")
+    if not required and clean is not None:
+        raise ConflictError(f"note is only for {label}")
+    return clean
