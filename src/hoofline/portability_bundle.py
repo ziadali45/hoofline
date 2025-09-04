@@ -53,3 +53,49 @@ def _manifest(sections: dict[str, list[Row]]) -> dict[str, Row]:
 
 def _overall(kind: str, sections: dict[str, list[Row]]) -> str:
     return sha256_text(canonical_json({"kind": kind, "sections": sections}))
+
+
+def export_bundle(store: Store, *, actor: str, kind: str, out_path: Path,
+                  at: str | None = None) -> Row:
+    """Write one bundle file and record it with its manifest."""
+    who, when = require_actor(actor), stamp(at)
+    clean_kind = require_choice(kind, "kind", KINDS)
+    sections = {name: _section_rows(store, name) for name in SECTIONS[clean_kind]}
+    manifest = _manifest(sections)
+    payload: Row = {
+        "format": BUNDLE_FORMAT, "version": BUNDLE_VERSION, "kind": clean_kind,
+        "schema_version": SCHEMA_VERSION, "exported_at": when,
+        "exported_by": who, "sections": sections, "manifest": manifest,
+        "checksum": _overall(clean_kind, sections),
+    }
+    data = (canonical_json(payload) + "\n").encode("utf-8")
+    write_atomic(out_path, data)
+    row_count = sum(len(rows) for rows in sections.values())
+    try:
+        with store.transaction() as conn:
+            ref = unique_ref(conn, "export_bundles", "EXP")
+            cursor = conn.execute(
+                "INSERT INTO export_bundles (ref, kind, status, file_name,"
+                " checksum, byte_count, row_count, schema_version,"
+                " exported_at, exported_by, created_at, created_by,"
+                " updated_at, updated_by) VALUES (?, ?, 'written', ?, ?,"
+                " ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (ref, clean_kind, out_path.name, payload["checksum"],
+                 len(data), row_count, SCHEMA_VERSION, when, who,
+                 when, who, when, who))
+            for name, entry in manifest.items():
+                conn.execute(
+                    "INSERT INTO export_bundle_sections (bundle_id, section,"
+                    " row_count, checksum, created_at, created_by,"
+                    " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (cursor.lastrowid, name, entry["row_count"],
+                     entry["checksum"], when, who, when, who))
+            audit(conn, who, "data.export", ref,
+                  {"kind": clean_kind, "rows": row_count}, when)
+            row = fetch(conn, "bundle", ref)
+    except Exception:
+        out_path.unlink(missing_ok=True)
+        raise
+    return {**bundle_view(row), "path": str(out_path),
+            "sections": [section_view({"section": name, **entry})
+                         for name, entry in manifest.items()]}
