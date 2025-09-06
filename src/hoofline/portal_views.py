@@ -11,6 +11,16 @@ from hoofline import portal_common as pc
 from hoofline.store import Store
 
 
+def _bools(rows: list[dict[str, object]], key: str) -> list[dict[str, object]]:
+    for row in rows:
+        row[key] = bool(int(str(row[key])))
+    return rows
+
+
+def _sum_cents(rows: list[dict[str, object]], key: str) -> int:
+    return sum(int(str(row[key])) for row in rows)
+
+
 def _profile(store: Store, principal: pc.Principal) -> dict[str, object]:
     owner = store.query_one(
         "SELECT ref, kind, display_name, legal_name, email, phone, status"
@@ -23,9 +33,8 @@ def _profile(store: Store, principal: pc.Principal) -> dict[str, object]:
         "SELECT label, line1, line2, city, region, postcode, country"
         " FROM owner_addresses WHERE owner_id = ? ORDER BY label, id",
         (principal.owner_id,))
-    for contact in contacts:
-        contact["is_primary"] = bool(int(str(contact["is_primary"])))
-    return {"owner": owner, "contacts": contacts, "addresses": addresses}
+    return {"owner": owner, "contacts": _bools(contacts, "is_primary"),
+            "addresses": addresses}
 
 
 def _horses(store: Store, principal: pc.Principal) -> dict[str, object]:
@@ -34,8 +43,7 @@ def _horses(store: Store, principal: pc.Principal) -> dict[str, object]:
         " h.height_cm, h.status, ho.share_bp, ho.is_primary FROM horse_owners ho"
         " JOIN horses h ON h.id = ho.horse_id WHERE ho.owner_id = ?"
         " ORDER BY h.name, h.id", (principal.owner_id,))
-    for horse in horses:
-        horse["is_primary"] = bool(int(str(horse["is_primary"])))
+    horses = _bools(horses, "is_primary")
     return {"horses": horses, "horse_count": len(horses),
             "resident_count": sum(1 for h in horses if h["status"] == "resident")}
 
@@ -49,7 +57,7 @@ def _invoices(store: Store, principal: pc.Principal) -> dict[str, object]:
         " ORDER BY due_on IS NULL, due_on, id", (principal.owner_id,))
     open_rows = [r for r in rows if r["status"] in ("issued", "part_paid", "overdue")]
     return {"invoices": rows, "invoice_count": len(rows),
-            "outstanding_cents": sum(int(str(r["outstanding_cents"])) for r in open_rows),
+            "outstanding_cents": _sum_cents(open_rows, "outstanding_cents"),
             "overdue_count": sum(1 for r in rows if r["status"] == "overdue")}
 
 
@@ -61,7 +69,7 @@ def _contracts(store: Store, principal: pc.Principal) -> dict[str, object]:
         " WHERE c.owner_id = ? ORDER BY c.starts_on, c.id", (principal.owner_id,))
     live = [r for r in rows if r["status"] in ("active", "suspended", "notice")]
     return {"contracts": rows, "contract_count": len(rows),
-            "monthly_live_cents": sum(int(str(r["monthly_cents"])) for r in live)}
+            "monthly_live_cents": _sum_cents(live, "monthly_cents")}
 
 
 def _requests(store: Store, principal: pc.Principal) -> dict[str, object]:
