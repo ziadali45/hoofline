@@ -85,3 +85,39 @@ def revenue(store: Store, *, period_start: str, period_end: str,
             "rows": breakdown, "total_cents": total,
             "kpis": [kpi("revenue_cents", total, 1, unit="cents", value_cents=total),
                      kpi("tax_share_bp", tax, total)]}
+
+
+_LESSON_GROUPS = {"none": "'all'", "instructor": "i.ref", "type": "t.code"}
+
+
+def lessons(store: Store, *, period_start: str, period_end: str,
+            params: dict[str, object] | None = None) -> dict[str, object]:
+    """Lesson utilization: completed over settled (done/cancelled/no-show)."""
+    period(period_start, period_end)
+    grouping = group_by(params, tuple(_LESSON_GROUPS))
+    rows = store.query(
+        f"SELECT {_LESSON_GROUPS[grouping]} AS k, COUNT(*) AS total,"
+        " SUM(l.status = 'completed') AS completed,"
+        " SUM(l.status = 'cancelled') AS cancelled,"
+        " SUM(l.status = 'no_show') AS no_show, SUM(l.status = 'booked') AS booked,"
+        " SUM(CASE WHEN l.status = 'completed' THEN l.price_cents ELSE 0 END) AS cents"
+        " FROM lessons l JOIN instructors i ON i.id = l.instructor_id"
+        " JOIN lesson_types t ON t.id = l.type_id"
+        " WHERE substr(l.starts_at, 1, 10) >= ? AND substr(l.starts_at, 1, 10) < ?"
+        " GROUP BY k ORDER BY k", (period_start, period_end))
+    breakdown = []
+    for r in rows:
+        settled = sum(int(str(r[s])) for s in ("completed", "cancelled", "no_show"))
+        breakdown.append(row(str(r["k"]), str(r["k"]), count=int(str(r["total"])),
+                             amount_cents=int(str(r["cents"])),
+                             numerator=int(str(r["completed"])), denominator=settled,
+                             detail={s: int(str(r[s])) for s in
+                                     ("completed", "cancelled", "no_show", "booked")}))
+    completed = sum(int(str(r["completed"])) for r in rows)
+    settled = sum(int(str(r[s])) for r in rows for s in ("completed", "cancelled", "no_show"))
+    total_cents = sum(int(str(r["cents"])) for r in rows)
+    return {"kind": "lessons", "period_start": period_start, "period_end": period_end,
+            "rows": breakdown, "total_cents": total_cents,
+            "kpis": [kpi("lesson_utilization_bp", completed, settled),
+                     kpi("lesson_revenue_cents", total_cents, 1, unit="cents",
+                         value_cents=total_cents)]}
