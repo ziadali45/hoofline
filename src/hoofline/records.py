@@ -263,3 +263,19 @@ def unique_ref(conn: sqlite3.Connection, table: str, prefix: str) -> str:
         if clash is None:
             return ref
     raise ConflictError(f"could not allocate a unique {prefix} reference")
+
+
+def insert_meta_row(conn: sqlite3.Connection, table: str,
+                    values: dict[str, object], actor: str,
+                    at: str | None = None) -> int:
+    """Insert one row plus meta columns; returns the new id.
+
+    Table/column names are static caller code; values are bound.
+    """
+    when, who = at or utc_now_iso(), require_actor(actor)
+    columns = [*values, "created_at", "created_by", "updated_at", "updated_by"]
+    marks = ", ".join("?" for _ in columns)
+    cursor = conn.execute(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
+        (*values.values(), when, who, when, who))
+    return int(cursor.lastrowid or 0)

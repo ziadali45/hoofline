@@ -13,7 +13,14 @@ import sqlite3
 from datetime import datetime, timezone
 
 from hoofline.errors import ConflictError, NotFoundError
-from hoofline.records import Page, check_transition, page_of, require_sort, utc_now_iso
+from hoofline.records import (
+    Page,
+    check_transition,
+    insert_meta_row,
+    page_of,
+    require_sort,
+    utc_now_iso,
+)
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_int
 
@@ -36,13 +43,6 @@ def require_id(value: int, field: str) -> int:
 def require_horse_id(value: int) -> int:
     """Plain-integer horse reference (see module docstring)."""
     return require_int(value, "horse_id", minimum=1)
-
-
-def meta_values(actor: str) -> tuple[str, str, str, str]:
-    """``created_at/by, updated_at/by`` values for one insert."""
-    who = require_actor(actor)
-    stamp = utc_now_iso()
-    return stamp, who, stamp, who
 
 
 def fetch_one(
@@ -154,13 +154,7 @@ def insert_row(conn: sqlite3.Connection, table: str, values: dict[str, object], 
     """
     if table not in TABLE_SORTS:
         raise ConflictError("unknown yard table", detail=table)
-    columns = [*values, "created_at", "created_by", "updated_at", "updated_by"]
-    marks = ", ".join("?" for _ in columns)
-    cursor = conn.execute(
-        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
-        (*values.values(), *meta_values(actor)),
-    )
-    return int(cursor.lastrowid or 0)
+    return insert_meta_row(conn, table, values, actor)
 
 
 def yard_today() -> str:
