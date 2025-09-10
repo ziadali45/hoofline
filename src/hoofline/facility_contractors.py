@@ -12,8 +12,17 @@ from __future__ import annotations
 
 from hoofline.errors import ConflictError
 from hoofline.facility_common import audit, fetch_ref, meta
-from hoofline.records import new_reference, utc_now_iso
-from hoofline.schema.facility_migrations import TRADES
+from hoofline.records import (
+    Page,
+    choice_filters,
+    new_reference,
+    page_of,
+    paged,
+    total,
+    utc_now_iso,
+    where_of,
+)
+from hoofline.schema.facility_migrations import CONTRACTOR_STATUSES, TRADES
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -67,3 +76,29 @@ def add_contractor(store: Store, *, actor: str, name: str, trade: str,
               {"trade": clean_trade, "hourly_cents": hourly,
                "insurance_expires_on": insurance}, stamp)
         return contractor_view(fetch_ref(conn, "contractor", ref))
+
+
+def get_contractor(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return contractor_view(fetch_ref(conn, "contractor", ref))
+
+
+_SORTS = {"ref": "c.ref", "name": "c.name", "trade": "c.trade", "status": "c.status",
+          "hourly_cents": "c.hourly_cents",
+          "insurance_expires_on": "c.insurance_expires_on"}
+
+
+def list_contractors(store: Store, *, page: Page, sort: str = "name",
+                     status: str | None = None, trade: str | None = None,
+                     insured_on: str | None = None) -> dict[str, object]:
+    """Paged contractors; ``insured_on`` keeps cover valid that day."""
+    clauses, params = choice_filters(
+        (("c.status", status, CONTRACTOR_STATUSES), ("c.trade", trade, TRADES)))
+    if insured_on is not None:
+        clauses.append("c.insurance_expires_on >= ?")
+        params.append(parse_iso_date(insured_on, "insured_on"))
+    from_where = f"facility_contractors c{where_of(clauses)}"
+    rows = paged(store, select="SELECT c.*", from_where=from_where, params=tuple(params),
+                 order="c.id", page=page, sort=sort, sorts=_SORTS)
+    count = total(store, from_where, tuple(params))
+    return page_of([contractor_view(row) for row in rows], count, page)
