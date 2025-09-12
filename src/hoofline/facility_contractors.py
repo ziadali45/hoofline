@@ -11,7 +11,13 @@ See ``docs/facilities.md``.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError
-from hoofline.facility_common import audit, fetch_ref, meta
+from hoofline.facility_common import (
+    CONTRACTOR_TRANSITIONS,
+    audit,
+    check_transition,
+    fetch_ref,
+    meta,
+)
 from hoofline.records import (
     Page,
     choice_filters,
@@ -102,3 +108,49 @@ def list_contractors(store: Store, *, page: Page, sort: str = "name",
                  order="c.id", page=page, sort=sort, sorts=_SORTS)
     count = total(store, from_where, tuple(params))
     return page_of([contractor_view(row) for row in rows], count, page)
+
+
+def set_contractor_status(store: Store, *, actor: str, ref: str,
+                          status: str) -> dict[str, object]:
+    """Suspend/reactivate/archive; archiving needs no live work."""
+    who = require_actor(actor)
+    target = require_choice(status, "status", CONTRACTOR_STATUSES)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "contractor", ref)
+        check_transition(CONTRACTOR_TRANSITIONS, "contractor", str(row["status"]), target)
+        if target == "archived":
+            live = conn.execute(
+                "SELECT COUNT(*) FROM facility_work_orders WHERE contractor_id = ?"
+                " AND status IN ('scheduled', 'in_progress', 'on_hold')",
+                (row["id"],)).fetchone()[0]
+            if live:
+                raise ConflictError("contractor has live assigned work", detail=ref)
+        conn.execute(
+            "UPDATE facility_contractors SET status = ?, updated_at = ?, updated_by = ?"
+            " WHERE id = ?", (target, stamp, who, row["id"]))
+        audit(conn, who, "facility.contractor.status", str(row["ref"]),
+              {"from": row["status"], "to": target}, stamp)
+        return contractor_view(fetch_ref(conn, "contractor", ref))
+
+
+def set_contractor_insurance(store: Store, *, actor: str, ref: str,
+                             insurance_expires_on: str | None,
+                             license_no: str | None) -> dict[str, object]:
+    """Record renewed insurance/licence; archived is frozen."""
+    who = require_actor(actor)
+    insurance = None if insurance_expires_on is None else parse_iso_date(
+        insurance_expires_on, "insurance_expires_on")
+    license_clean = optional_text(license_no, "license_no", max_length=60)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "contractor", ref)
+        if row["status"] == "archived":
+            raise ConflictError("archived contractor is frozen", detail=ref)
+        conn.execute(
+            "UPDATE facility_contractors SET insurance_expires_on = ?, license_no = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (insurance, license_clean, stamp, who, row["id"]))
+        audit(conn, who, "facility.contractor.insurance", str(row["ref"]),
+              {"from": row["insurance_expires_on"], "to": insurance}, stamp)
+        return contractor_view(fetch_ref(conn, "contractor", ref))
