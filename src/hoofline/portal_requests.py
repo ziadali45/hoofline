@@ -9,7 +9,7 @@ import sqlite3
 
 from hoofline import portal_common as pc
 from hoofline.errors import NotFoundError
-from hoofline.records import new_reference
+from hoofline.records import Page, choice_filters, new_reference
 from hoofline.store import Store
 from hoofline.validation import require_choice, require_money_cents, require_text
 
@@ -53,3 +53,45 @@ def create_request(store: Store, raw_token: str, *, kind: str, subject: str,
         pc.audit(conn, principal.owner_ref, "portal.request.create", ref,
                  {"kind": clean_kind, "amount_cents": amount}, when)
         return pc.request_view(conn, pc.fetch(conn, "portal_requests", ref))
+
+
+_SORTS = {"created_at": "r.created_at", "ref": "r.ref", "status": "r.status",
+          "kind": "r.kind", "amount_cents": "r.amount_cents"}
+
+
+def _page(store: Store, *, page: Page, sort: str, clauses: list[str],
+          params: list[object]) -> dict[str, object]:
+    return pc.filtered_page(
+        store, table="portal_requests r JOIN owners o ON o.id = r.owner_id",
+        select="SELECT r.*, o.ref AS owner_ref", clauses=clauses, params=params,
+        page=page, sort=sort, order="r.id", sorts=_SORTS,
+        view=lambda row: pc.request_view(store.conn, row))
+
+
+def list_requests(store: Store, *, page: Page, sort: str = "created_at",
+                  status: str | None = None, kind: str | None = None,
+                  owner_ref: str | None = None) -> dict[str, object]:
+    """Staff queue: every owner's requests, filterable."""
+    clauses, params = choice_filters((("r.status", status, pc.REQUEST_STATUSES),
+                                      ("r.kind", kind, pc.REQUEST_KINDS)))
+    if owner_ref is not None:
+        clauses.append("o.ref = ?")
+        params.append(require_text(owner_ref, "owner ref", max_length=20).upper())
+    return _page(store, page=page, sort=sort, clauses=clauses, params=params)
+
+
+def list_own_requests(store: Store, raw_token: str, *, page: Page,
+                      sort: str = "created_at", status: str | None = None,
+                      at: str | None = None) -> dict[str, object]:
+    """The token owner's requests only (``requests`` scope)."""
+    principal = pc.authenticated(store, raw_token, action="request_list",
+                                 scope="requests", at=pc.stamp(at))
+    clauses, params = choice_filters((("r.status", status, pc.REQUEST_STATUSES),))
+    clauses.append("r.owner_id = ?")
+    params.append(principal.owner_id)
+    return _page(store, page=page, sort=sort, clauses=clauses, params=params)
+
+
+def get_request(store: Store, ref: str) -> dict[str, object]:
+    """One request by ref (staff view)."""
+    return pc.request_view(store.conn, pc.fetch(store.conn, "portal_requests", ref))
