@@ -5,7 +5,7 @@ from __future__ import annotations
 from hoofline.records import total
 from hoofline.report_common import group_by, kpi, period, row
 from hoofline.store import Store
-from hoofline.validation import round_half_up_div
+from hoofline.validation import parse_iso_date, round_half_up_div
 
 
 def feed_cost(store: Store, *, period_start: str, period_end: str,
@@ -44,3 +44,32 @@ def feed_cost(store: Store, *, period_start: str, period_end: str,
                          unit="cents_per_day", value_cents=per_day),
                      kpi("feed_issue_cents", total_cents, 1, unit="cents",
                          value_cents=total_cents)]}
+
+
+def _current_horses(store: Store, table: str, as_of: str) -> set[int]:
+    rows = store.query(
+        f"SELECT DISTINCT horse_id FROM {table}"
+        " WHERE status = 'active' AND next_due_on >= ?", (as_of,))
+    return {int(str(r["horse_id"])) for r in rows}
+
+
+def health_compliance(store: Store, *, period_start: str, period_end: str, as_of: str,
+                      params: dict[str, object] | None = None) -> dict[str, object]:
+    """Resident horses current on both vaccination and worming at as-of."""
+    period(period_start, period_end)
+    group_by(params, ("none",))
+    parse_iso_date(as_of, "as_of")
+    residents = {int(str(r["id"])) for r in store.query(
+        "SELECT id FROM horses WHERE status = 'resident'")}
+    vacc = _current_horses(store, "vaccination_programmes", as_of) & residents
+    worm = _current_horses(store, "worming_programmes", as_of) & residents
+    both = vacc & worm
+    rows = [row("vaccination", "vaccination current", count=len(vacc),
+                numerator=len(vacc), denominator=len(residents)),
+            row("worming", "worming current", count=len(worm),
+                numerator=len(worm), denominator=len(residents)),
+            row("both", "both current", count=len(both),
+                numerator=len(both), denominator=len(residents))]
+    return {"kind": "health", "period_start": period_start, "period_end": period_end,
+            "as_of": as_of, "rows": rows, "total_cents": 0,
+            "kpis": [kpi("health_compliance_bp", len(both), len(residents))]}
