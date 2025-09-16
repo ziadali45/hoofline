@@ -15,19 +15,12 @@ from hoofline.facility_common import (
     audit,
     check_transition,
     fetch_ref,
+    get_view,
     meta,
     note_rule,
+    paged_view,
 )
-from hoofline.records import (
-    Page,
-    choice_filters,
-    new_reference,
-    page_of,
-    paged,
-    total,
-    utc_now_iso,
-    where_of,
-)
+from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -87,8 +80,7 @@ def add_asset(store: Store, *, actor: str, kind: str, name: str, location: str,
 
 
 def get_asset(store: Store, ref: str) -> dict[str, object]:
-    with store.transaction() as conn:
-        return asset_view(fetch_ref(conn, "facility asset", ref))
+    return get_view(store, "facility asset", ref, asset_view)
 
 
 _SORTS = {"ref": "a.ref", "name": "a.name", "kind": "a.kind", "status": "a.status",
@@ -107,11 +99,8 @@ def list_assets(store: Store, *, page: Page, sort: str = "name",
     if location is not None:
         clauses.append("a.location = ?")
         params.append(require_text(location, "location", max_length=120))
-    from_where = f"facility_assets a{where_of(clauses)}"
-    rows = paged(store, select="SELECT a.*", from_where=from_where, params=tuple(params),
-                 order="a.id", page=page, sort=sort, sorts=_SORTS)
-    count = total(store, from_where, tuple(params))
-    return page_of([asset_view(row) for row in rows], count, page)
+    return paged_view(store, alias="a", from_where=f"facility_assets a{where_of(clauses)}",
+                      params=params, page=page, sort=sort, sorts=_SORTS, view=asset_view)
 
 
 def set_asset_status(store: Store, *, actor: str, ref: str, status: str,

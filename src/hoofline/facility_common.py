@@ -12,12 +12,14 @@ the DDL CHECKs and validation can never drift. See
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError
-from hoofline.records import check_transition, fetch_by_ref, ref_name
+from hoofline.records import Page, check_transition, fetch_by_ref, page_of, paged, ref_name
 from hoofline.records import meta_view as meta
-from hoofline.store import domain_audit
+from hoofline.records import total as row_total
+from hoofline.store import Store, domain_audit
 from hoofline.validation import optional_text, parse_iso_date
 
 __all__ = ["check_transition", "meta"]
@@ -105,3 +107,24 @@ def note_rule(note: str | None, *, required: bool, label: str) -> str | None:
     if not required and clean is not None:
         raise ConflictError(f"note is only for {label}")
     return clean
+
+
+
+View = Callable[[dict[str, object]], dict[str, object]]
+
+
+def get_view(store: Store, entity: str, ref: str, view: View) -> dict[str, object]:
+    """One record by ref, rendered by its domain view."""
+    with store.transaction() as conn:
+        return view(fetch_ref(conn, entity, ref))
+
+
+def paged_view(store: Store, *, alias: str, from_where: str, params: list[object],
+               page: Page, sort: str, sorts: dict[str, str],
+               view: View) -> dict[str, object]:
+    """One allow-list-sorted page of views with its total."""
+    rows = paged(store, select=f"SELECT {alias}.*", from_where=from_where,
+                 params=tuple(params), order=f"{alias}.id", page=page, sort=sort,
+                 sorts=sorts)
+    return page_of([view(row) for row in rows],
+                   row_total(store, from_where, tuple(params)), page)
