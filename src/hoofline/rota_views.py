@@ -11,7 +11,7 @@ from datetime import date
 
 from hoofline.records import meta_view as meta
 from hoofline.rota_common import parse_clock
-from hoofline.validation import round_half_up_div
+from hoofline.validation import hourly_pay_cents
 
 
 def assignment_view(row: dict[str, object]) -> dict[str, object]:
@@ -83,7 +83,7 @@ def entry_view(row: dict[str, object]) -> dict[str, object]:
         "approved_at": row["approved_at"],
         "hourly_cents": int(str(row["hourly_cents"])),
         "pay_cents": (
-            round_half_up_div(int(str(row["approved_minutes"])) * int(str(row["hourly_cents"])), 60)
+            hourly_pay_cents(int(str(row["approved_minutes"])), int(str(row["hourly_cents"])))
             if row["approved_minutes"] is not None
             else None
         ),
