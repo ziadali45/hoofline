@@ -39,7 +39,7 @@ _COLUMNS = (
 )
 
 
-def _validate_kind_legal(kind: str, legal_name: str | None) -> tuple[str, str | None]:
+def validate_kind_legal(kind: str, legal_name: str | None) -> tuple[str, str | None]:
     """Business requires legal_name; person must not set it. No ignoring."""
     cleaned_kind = require_choice(kind, "kind", KINDS)
     cleaned_legal = optional_text(legal_name, "legal name", max_length=MAX_NAME)
@@ -101,7 +101,7 @@ def add_owner(
 ) -> dict[str, object]:
     """Create an owner as prospect or active; audited as ``owner.add``."""
     who = require_actor(actor)
-    clean_kind, clean_legal = _validate_kind_legal(kind, legal_name)
+    clean_kind, clean_legal = validate_kind_legal(kind, legal_name)
     name = require_text(display_name, "display name", max_length=MAX_NAME)
     clean_email = require_email(email) if email is not None else None
     clean_phone = require_phone(phone) if phone is not None else None
@@ -222,7 +222,7 @@ def update_owner(
         owner = fetch_owner(conn, ref)
         ensure_mutable(owner)
         merged_legal = changes.get("legal_name", owner["legal_name"])
-        _validate_kind_legal(
+        validate_kind_legal(
             str(owner["kind"]), str(merged_legal) if merged_legal is not None else None
         )
         new_email = changes.get("email")
