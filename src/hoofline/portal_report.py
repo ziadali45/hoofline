@@ -10,7 +10,16 @@ from __future__ import annotations
 from datetime import timedelta
 
 from hoofline.records import counts_by_status as group
-from hoofline.records import format_stamp, parse_stamp, scalar_int, stamp, total
+from hoofline.records import (
+    format_stamp,
+    invariant_health,
+    missing_health,
+    parse_stamp,
+    scalar_int,
+    stamp,
+    table_present,
+    total,
+)
 from hoofline.store import Store
 
 _BROKEN = (
@@ -53,3 +62,22 @@ def portal_metrics(store: Store, *, at: str | None = None) -> dict[str, object]:
         "access_denied": total(store, "portal_access_log WHERE result = 'denied'"),
         "broken_invariants": scalar_int(store, _BROKEN),
     }
+
+
+def portal_tables_present(store: Store) -> bool:
+    return table_present(store, "portal_tokens")
+
+
+def portal_health(store: Store, *, at: str | None = None) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not portal_tables_present(store):
+        return missing_health("portal", status="error")
+    metrics = portal_metrics(store, at=at)
+    broken = invariant_health("portal", metrics, ("broken_invariants",))
+    if broken is not None:
+        return broken
+    past = int(str(metrics["tokens_past_expiry"]))
+    detail = (f"{metrics['tokens_active']} active tokens, "
+              f"{metrics['requests_pending']} pending requests, "
+              f"{metrics['access_denied']} denied attempts, {past} past expiry")
+    return {"status": "warn" if past else "ok", "detail": detail}
