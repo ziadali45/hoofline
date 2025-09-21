@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.facility_common import fetch_ref, meta
+from hoofline.errors import ConflictError
+from hoofline.facility_common import audit, fetch_ref, meta
+from hoofline.records import new_reference
 
 _SELECT = (
     "SELECT w.*, a.ref AS asset_ref, a.name AS asset_name,"
@@ -53,3 +55,27 @@ def fetch_work(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     fetch_ref(conn, "work order", ref)
     row = conn.execute(_SELECT + " WHERE w.ref = ?", (ref.strip(),)).fetchone()
     return dict(row)
+
+
+def insert_work(conn: sqlite3.Connection, *, actor: str, asset: dict[str, object],
+                title: str, description: str | None, priority: str, due_on: str,
+                estimated_cents: int, stamp: str) -> str:
+    """Insert one open work order inside ``conn``'s transaction.
+
+    Shared by the public raise path and by a failed inspection
+    raising follow-up work, so both spell the row and its audit
+    entry exactly once. Inputs arrive already validated.
+    """
+    if asset["status"] == "retired":
+        raise ConflictError("retired asset takes no new work", detail=str(asset["ref"]))
+    ref = new_reference("WOR")
+    conn.execute(
+        "INSERT INTO facility_work_orders (ref, asset_id, title, description, priority,"
+        " status, due_on, estimated_cents, created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)",
+        (ref, asset["id"], title, description, priority, due_on, estimated_cents,
+         stamp, actor, stamp, actor))
+    audit(conn, actor, "facility.work.add", ref,
+          {"asset_ref": asset["ref"], "priority": priority, "due_on": due_on,
+           "estimated_cents": estimated_cents}, stamp)
+    return ref
