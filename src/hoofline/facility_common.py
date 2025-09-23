@@ -128,3 +128,17 @@ def paged_view(store: Store, *, alias: str, from_where: str, params: list[object
                  sorts=sorts)
     return page_of([view(row) for row in rows],
                    row_total(store, from_where, tuple(params)), page)
+
+
+
+def update_row(conn: sqlite3.Connection, table: str, row_id: object,
+               fields: dict[str, object], *, stamp: str, actor: str) -> None:
+    """Update static ``fields`` plus the updated stamp, bound params.
+
+    Column names come only from static caller dicts, never from
+    user text; values are always bound parameters.
+    """
+    assignments = ", ".join(f"{column} = ?" for column in fields)
+    conn.execute(
+        f"UPDATE {table} SET {assignments}, updated_at = ?, updated_by = ? WHERE id = ?",
+        (*fields.values(), stamp, actor, row_id))
