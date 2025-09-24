@@ -36,6 +36,7 @@ IMPORT_STATUSES = ("preview", "applied", "failed")
 BACKUP_KINDS = ("backup", "restore")
 BACKUP_STATUSES = ("verified", "restored", "failed")
 ENTITY_TYPES = ("owner", "horse")
+ENTITY_TABLES = {"owner": "owners", "horse": "horses"}
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_CSV_ROWS = 10_000
 
