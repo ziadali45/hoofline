@@ -14,7 +14,17 @@ import sqlite3
 
 from hoofline.errors import ConflictError
 from hoofline.facility_common import audit, fetch_ref, meta
-from hoofline.records import new_reference
+from hoofline.records import new_reference, utc_now_iso
+from hoofline.schema.facility_migrations import PRIORITIES
+from hoofline.store import Store
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_money_cents,
+    require_text,
+)
 
 _SELECT = (
     "SELECT w.*, a.ref AS asset_ref, a.name AS asset_name,"
@@ -79,3 +89,28 @@ def insert_work(conn: sqlite3.Connection, *, actor: str, asset: dict[str, object
           {"asset_ref": asset["ref"], "priority": priority, "due_on": due_on,
            "estimated_cents": estimated_cents}, stamp)
     return ref
+
+
+def add_work_order(store: Store, *, actor: str, asset_ref: str, title: str,
+                   description: str | None, priority: str, due_on: str,
+                   estimated_cents: int) -> dict[str, object]:
+    """Raise an open work order against a non-retired asset."""
+    who = require_actor(actor)
+    clean_title = require_text(title, "title", max_length=160)
+    clean_description = optional_text(description, "description", max_length=1000)
+    clean_priority = require_choice(priority, "priority", PRIORITIES)
+    due = parse_iso_date(due_on, "due_on")
+    estimated = require_money_cents(estimated_cents, "estimated_cents")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        asset = fetch_ref(conn, "facility asset", asset_ref)
+        ref = insert_work(conn, actor=who, asset=asset, title=clean_title,
+                          description=clean_description, priority=clean_priority,
+                          due_on=due, estimated_cents=estimated, stamp=stamp)
+        return work_view(fetch_work(conn, ref))
+
+
+def get_work_order(store: Store, ref: str, *, today: str | None = None) -> dict[str, object]:
+    day = parse_iso_date(today, "today") if today is not None else None
+    with store.transaction() as conn:
+        return work_view(fetch_work(conn, ref), today=day)
