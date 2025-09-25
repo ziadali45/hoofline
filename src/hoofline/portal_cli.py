@@ -53,3 +53,47 @@ def _token_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
     auth = sub.add_parser("auth", help="check a raw token (logs the attempt)")
     _token_arg(auth)
     auth.add_argument("--scope", choices=portal.SCOPES)
+
+
+def _request_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    sub = commands.add_parser("request", help="owner requests").add_subparsers(
+        dest="request_command", required=True)
+    create = sub.add_parser("create", help="submit a request as the token owner")
+    _token_arg(create)
+    create.add_argument("--kind", required=True, choices=portal.REQUEST_KINDS)
+    create.add_argument("--subject", required=True)
+    create.add_argument("--body", required=True)
+    create.add_argument("--horse", help="horse ref (must be the owner's)")
+    create.add_argument("--amount-cents", type=int, help="integer USD cents")
+    listing = sub.add_parser("list", help="staff queue: all requests")
+    listing.add_argument("--status", choices=portal.REQUEST_STATUSES)
+    listing.add_argument("--kind", choices=portal.REQUEST_KINDS)
+    listing.add_argument("--owner", help="owner ref filter")
+    _page_args(listing, "created_at")
+    mine = sub.add_parser("mine", help="the token owner's requests")
+    _token_arg(mine)
+    mine.add_argument("--status", choices=portal.REQUEST_STATUSES)
+    _page_args(mine, "created_at")
+    sub.add_parser("show", help="show one request").add_argument("ref")
+    decide = sub.add_parser("decide", help="approve or reject a pending request")
+    _actor(decide)
+    decide.add_argument("ref")
+    decide.add_argument("--decision", required=True, choices=("approved", "rejected"))
+    decide.add_argument("--note", required=True)
+    decide.add_argument("--at", help="ISO datetime with timezone")
+    for name, help_text in (("cancel", "staff-cancel a pending request"),
+                            ("comment", "staff comment on a request")):
+        parser = sub.add_parser(name, help=help_text)
+        _actor(parser)
+        parser.add_argument("ref")
+        parser.add_argument("--reason" if name == "cancel" else "--note", required=True)
+        parser.add_argument("--at", help="ISO datetime with timezone")
+    for name, help_text in (("cancel-own", "cancel your own pending request"),
+                            ("comment-own", "comment on your own request")):
+        parser = sub.add_parser(name, help=help_text)
+        _token_arg(parser)
+        parser.add_argument("ref")
+        parser.add_argument("--reason" if name == "cancel-own" else "--note", required=True)
+    events = sub.add_parser("events", help="request event trail")
+    events.add_argument("ref")
+    _page_args(events, "at")
