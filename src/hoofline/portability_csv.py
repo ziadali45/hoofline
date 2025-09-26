@@ -44,3 +44,31 @@ OWNER_COLUMNS = ("ref", "kind", "display_name", "legal_name", "email",
 HORSE_COLUMNS = ("ref", "name", "breed", "sex", "birth_date", "colour",
                  "height_cm", "status")
 
+
+
+def _read_csv(path: Path, columns: tuple[str, ...]) -> tuple[list[tuple[int, Row]], str]:
+    """``(line, row)`` pairs plus the file checksum; header is exact."""
+    data = read_limited(path, "csv")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValidationError("csv file must be UTF-8", detail=str(exc)) from None
+    reader = csv.DictReader(io.StringIO(text))
+    if tuple(reader.fieldnames or ()) != columns:
+        raise ValidationError(
+            "csv header must be exactly " + ",".join(columns),
+            detail=",".join(reader.fieldnames or ()))
+    rows: list[tuple[int, Row]] = []
+    for line, raw in enumerate(reader, start=2):
+        if None in raw or any(value is None for value in raw.values()):
+            raise ValidationError("csv row has wrong column count",
+                                  detail=f"line {line}")
+        cleaned: Row = {key: (value.strip() or None)
+                        for key, value in raw.items() if key is not None}
+        if all(value is None for value in cleaned.values()):
+            continue
+        rows.append((line, cleaned))
+    if len(rows) > MAX_CSV_ROWS:
+        raise ValidationError("csv file has too many rows",
+                              detail=f"{len(rows)} rows, max {MAX_CSV_ROWS}")
+    return rows, sha256_bytes(data)
