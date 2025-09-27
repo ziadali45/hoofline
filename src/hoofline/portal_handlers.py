@@ -1,0 +1,40 @@
+"""Dispatch for ``portal`` CLI commands."""
+from __future__ import annotations
+
+import argparse
+
+from hoofline import portal
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
+from hoofline.config import from_env
+from hoofline.errors import ValidationError
+from hoofline.observability import configure_runtime
+from hoofline.schema import apply_migrations
+from hoofline.store import Store
+
+
+def _handle_token(store: Store, args: argparse.Namespace) -> Result:
+    command = args.token_command
+    if command == "issue":
+        return _result(portal.issue_token(
+            store, actor=args.actor, owner_ref=args.owner, label=args.label,
+            scopes=args.scopes, ttl_days=args.ttl_days, at=args.at))
+    if command == "list":
+        return _result(portal.list_tokens(
+            store, page=_page(args), sort=args.sort, owner_ref=args.owner,
+            status=args.status, scope=args.scope))
+    if command == "show":
+        return _result(portal.get_token(store, args.ref))
+    if command == "revoke":
+        return _result(portal.revoke_token(
+            store, actor=args.actor, ref=args.ref, reason=args.reason, at=args.at))
+    if command == "rotate":
+        return _result(portal.rotate_token(
+            store, actor=args.actor, ref=args.ref, ttl_days=args.ttl_days, at=args.at))
+    if command == "expire":
+        return _result(portal.expire_tokens(store, actor=args.actor, at=args.at))
+    if command == "auth":
+        return _result(portal.authenticate(
+            store, args.token, scope=args.scope, at=args.at))
+    raise ValidationError(f"unknown token command: {command}")
