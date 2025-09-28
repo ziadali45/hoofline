@@ -197,3 +197,14 @@ def normalize_tokens(*parts: object) -> str:
         cleaned = "".join(ch if ch.isalnum() else " " for ch in str(part).lower())
         tokens.extend(cleaned.split())
     return " ".join(tokens)
+
+
+def record_failed_import(conn: sqlite3.Connection, *, actor: str, at: str,
+                         source: str, file_name: str, checksum: str,
+                         total: int, failed: int,
+                         detail: dict[str, object]) -> dict[str, object]:
+    """Record a failed run; unattempted rows count as skipped."""
+    return record_import(
+        conn, actor=actor, at=at, source=source, status="failed",
+        file_name=file_name, checksum=checksum,
+        counts=(total, 0, total - failed, failed), detail=detail)

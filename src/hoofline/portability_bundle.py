@@ -23,6 +23,7 @@ from hoofline.portability_common import (
     fetch,
     import_view,
     read_limited,
+    record_failed_import,
     record_import,
     section_view,
     sha256_bytes,
@@ -243,10 +244,10 @@ def import_bundle(store: Store, *, actor: str, path: Path,
                 detail=detail)
     except ConflictError as exc:
         with store.transaction() as conn:
-            record_import(
-                conn, actor=who, at=when, source="bundle", status="failed",
+            record_failed_import(
+                conn, actor=who, at=when, source="bundle",
                 file_name=path.name, checksum=str(payload["_file_checksum"]),
-                counts=(total, 0, max(total - 1, 0), 1 if total else 0),
+                total=total, failed=1 if total else 0,
                 detail={"kind": payload["kind"], "conflict": exc.detail})
         raise
     return {**import_view(run), "kind": payload["kind"],
