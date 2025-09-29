@@ -72,3 +72,40 @@ def _read_csv(path: Path, columns: tuple[str, ...]) -> tuple[list[tuple[int, Row
         raise ValidationError("csv file has too many rows",
                               detail=f"{len(rows)} rows, max {MAX_CSV_ROWS}")
     return rows, sha256_bytes(data)
+
+
+def _validate_rows(rows: list[tuple[int, Row]], entity: str,
+                   today: date | None) -> tuple[list[tuple[int, Row]], list[Row]]:
+    """Validate every row; returns clean rows and line errors."""
+    clean: list[tuple[int, Row]] = []
+    errors: list[Row] = []
+    seen_refs: set[str] = set()
+    seen_emails: set[str] = set()
+    for line, row in rows:
+        try:
+            if entity == "horse" and row.get("height_cm") is not None:
+                try:
+                    row = {**row, "height_cm": int(str(row["height_cm"]))}
+                except ValueError:
+                    raise ValidationError(
+                        "height_cm must be an integer",
+                        detail=str(row["height_cm"])) from None
+            fields = (
+                validate_owner_row(row, statuses=OWNER_INITIAL, ref_required=False)
+                if entity == "owner" else
+                validate_horse_row(row, statuses=HORSE_INITIAL,
+                                   ref_required=False, today=today))
+            ref, email = fields.get("ref"), fields.get("email")
+            if ref and str(ref) in seen_refs:
+                raise ValidationError("duplicate ref in file", detail=str(ref))
+            if email and str(email) in seen_emails:
+                raise ValidationError("duplicate email in file", detail=str(email))
+            if ref:
+                seen_refs.add(str(ref))
+            if email:
+                seen_emails.add(str(email))
+            clean.append((line, fields))
+        except HooflineError as exc:
+            errors.append({"line": line, "error": exc.message,
+                            "detail": exc.detail})
+    return clean, errors
