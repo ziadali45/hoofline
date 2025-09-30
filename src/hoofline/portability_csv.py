@@ -24,6 +24,7 @@ from hoofline.portability_common import (
     MAX_CSV_ROWS,
     import_view,
     read_limited,
+    record_failed_import,
     record_import,
     sha256_bytes,
     stamp,
@@ -109,3 +110,52 @@ def _validate_rows(rows: list[tuple[int, Row]], entity: str,
             errors.append({"line": line, "error": exc.message,
                             "detail": exc.detail})
     return clean, errors
+
+
+def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
+                dry_run: bool, at: str | None, today: date | None) -> Row:
+    who, when = require_actor(actor), stamp(at)
+    columns = OWNER_COLUMNS if entity == "owner" else HORSE_COLUMNS
+    table = "owners" if entity == "owner" else "horses"
+    source = "csv_owners" if entity == "owner" else "csv_horses"
+    rows, checksum = _read_csv(path, columns)
+    clean, errors = _validate_rows(rows, entity, today)
+    if errors:
+        with store.transaction() as conn:
+            record_failed_import(
+                conn, actor=who, at=when, source=source, file_name=path.name,
+                checksum=checksum, total=len(rows), failed=len(errors),
+                detail={"errors": errors})
+        first = errors[0]
+        raise ValidationError(
+            f"csv import failed: {len(errors)} bad row(s), nothing inserted",
+            detail=f"line {first['line']}: {first['error']}")
+    created: list[str] = []
+    skipped: list[str] = []
+    with store.transaction() as conn:
+        for _line, fields in clean:
+            existing = existing_by_ref(conn, table, fields.get("ref"))
+            if existing is None and entity == "owner" and fields.get("email"):
+                clash = conn.execute(
+                    "SELECT ref FROM owners WHERE email = ?",
+                    (fields["email"],)).fetchone()
+                existing = {"ref": clash[0]} if clash else None
+            if existing is not None:
+                skipped.append(str(existing["ref"]))
+                continue
+            if dry_run:
+                created.append(str(fields.get("ref") or "(new)"))
+                continue
+            inserted = insert_imported(conn, table, fields, who, when)
+            index_row(conn, entity, inserted, who, when)
+            created.append(str(inserted["ref"]))
+        detail: Row = {"created_refs": created, "skipped_refs": skipped,
+                       "errors": []}
+        run = record_import(
+            conn, actor=who, at=when, source=source,
+            status="preview" if dry_run else "applied",
+            file_name=path.name, checksum=checksum,
+            counts=(len(rows), len(created), len(skipped), 0), detail=detail)
+    return {**import_view(run), "created_refs": created,
+            "skipped_refs": skipped, "errors": []}
+
