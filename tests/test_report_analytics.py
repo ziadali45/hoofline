@@ -5,9 +5,7 @@ import pytest
 from hoofline.errors import ValidationError
 from hoofline.report_analytics import occupancy, revenue
 from hoofline.store import Store
-from report_fixtures import seed_boxes, seed_invoice, seed_owner_horse
-
-JAN = {"period_start": "2027-01-01", "period_end": "2027-02-01"}
+from report_fixtures import JAN, seed_boxes, seed_invoice, seed_owner_horse
 
 
 def test_occupancy_box_days_and_barn_grouping(yard_store: Store) -> None:

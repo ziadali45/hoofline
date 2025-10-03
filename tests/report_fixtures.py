@@ -9,6 +9,7 @@ from hoofline.store import Store
 
 STAMP = "2027-01-01T00:00:00Z"
 META = (STAMP, "seed", STAMP, "seed")
+JAN = {"period_start": "2027-01-01", "period_end": "2027-02-01"}
 
 
 def seed_boxes(store: Store) -> None:
