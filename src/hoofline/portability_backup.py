@@ -53,3 +53,48 @@ def verify_backup(path: Path) -> Row:
     return {"ok": True, "path": str(path), "checksum": checksum, "byte_count": size,
             "schema_version": int(version[0]) if version and version[0] else 0,
             "counts": counts}
+
+
+def _record(store: Store, *, actor: str, at: str, kind: str, status: str,
+            path: Path, report: Row, detail: str) -> Row:
+    with store.transaction() as conn:
+        ref = unique_ref(conn, "backup_records", "BAK")
+        insert_meta_row(conn, "backup_records", {
+            "ref": ref, "kind": kind, "status": status,
+            "file_name": path.name, "checksum": report["checksum"],
+            "byte_count": report["byte_count"],
+            "schema_version": report["schema_version"],
+            "verified_at": at, "detail": detail}, actor, at=at)
+        audit(conn, actor, f"data.{kind}", ref,
+              {"file_name": path.name, "schema_version": report["schema_version"]}, at)
+        row = fetch(conn, "backup", ref)
+    return {**backup_view(row), "path": str(path), "counts": report["counts"]}
+
+
+def create_backup(store: Store, *, actor: str, out_path: Path,
+                  at: str | None = None) -> Row:
+    """Online-backup the open database, verify it, record it."""
+    who, when = require_actor(actor), stamp(at)
+    if out_path.exists():
+        raise ConflictError("backup file already exists", detail=str(out_path))
+    if out_path.resolve() == store.path.resolve():
+        raise ConflictError("backup target is the open database", detail=str(out_path))
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        dest = sqlite3.connect(str(out_path))
+        try:
+            store.conn.backup(dest)
+        finally:
+            dest.close()
+        os.chmod(out_path, 0o600)
+        report = verify_backup(out_path)
+        if int(str(report["schema_version"])) != current_version(store):
+            raise StorageError("backup schema version does not match source")
+    except (OSError, sqlite3.Error) as exc:
+        out_path.unlink(missing_ok=True)
+        raise StorageError("backup failed", detail=str(exc)) from None
+    except Exception:
+        out_path.unlink(missing_ok=True)
+        raise
+    return _record(store, actor=who, at=when, kind="backup", status="verified",
+                   path=out_path, report=report, detail="online backup verified")
