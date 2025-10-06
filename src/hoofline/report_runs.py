@@ -6,7 +6,8 @@ import json
 import sqlite3
 
 from hoofline.errors import NotFoundError
-from hoofline.records import meta_view
+from hoofline.records import Page, choice_filters, filtered_page, meta_view
+from hoofline.report_common import KINDS, RUN_STATUSES
 from hoofline.store import Store
 from hoofline.validation import require_text
 
@@ -49,3 +50,40 @@ def get_run(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
         return run_view(fetch_run(conn, ref))
 
+
+
+_SORTS = {"started_at": "r.started_at", "kind": "r.kind", "as_of": "r.as_of",
+          "total_cents": "r.total_cents"}
+_KPI_SORTS = {"as_of": "k.as_of", "metric": "k.metric", "created_at": "k.created_at"}
+
+
+def list_runs(store: Store, *, page: Page, sort: str = "-started_at",
+              kind: str | None = None, status: str | None = None,
+              definition: str | None = None) -> dict[str, object]:
+    """Paged runs; exact kind/status/definition filters, allow-list sort."""
+    clauses, params = choice_filters((("r.kind", kind, KINDS),
+                                      ("r.status", status, RUN_STATUSES)))
+    if definition is not None:
+        clauses.append("d.code = ?")
+        params.append(require_text(definition, "definition", max_length=41).upper())
+    table = "report_runs r JOIN report_definitions d ON d.id = r.definition_id"
+    return filtered_page(store, table=table, clauses=clauses, params=params, page=page,
+                         sort=sort, sorts=_SORTS, view=run_view,
+                         select="SELECT r.*, d.code AS definition_code", order="r.id")
+
+
+def list_kpis(store: Store, *, page: Page, sort: str = "-as_of",
+              metric: str | None = None, run_ref: str | None = None) -> dict[str, object]:
+    """Paged KPI snapshots; exact metric/run filters, allow-list sort."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if metric is not None:
+        clauses.append("k.metric = ?")
+        params.append(require_text(metric, "metric", max_length=80))
+    if run_ref is not None:
+        clauses.append("r.ref = ?")
+        params.append(require_text(run_ref, "run ref", max_length=20))
+    table = "kpi_snapshots k LEFT JOIN report_runs r ON r.id = k.run_id"
+    return filtered_page(store, table=table, clauses=clauses, params=params, page=page,
+                         sort=sort, sorts=_KPI_SORTS, view=kpi_view,
+                         select="SELECT k.*, r.ref AS run_ref", order="k.id")
