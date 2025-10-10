@@ -51,3 +51,48 @@ def portability_metrics(store: Store) -> dict[str, object]:
         "search_missing": scalar_int(store, _MISSING_SQL),
         "broken_invariants": scalar_int(store, _BROKEN_SQL),
     }
+
+
+_MISSING_SQL = (
+    "SELECT (SELECT COUNT(*) FROM owners o WHERE NOT EXISTS"
+    " (SELECT 1 FROM search_index_entries s"
+    "  WHERE s.entity_type = 'owner' AND s.entity_ref = o.ref))"
+    " + (SELECT COUNT(*) FROM horses h WHERE NOT EXISTS"
+    " (SELECT 1 FROM search_index_entries s"
+    "  WHERE s.entity_type = 'horse' AND s.entity_ref = h.ref)) AS n"
+)
+_BROKEN_SQL = (
+    "SELECT"
+    " (SELECT COUNT(*) FROM export_bundles b WHERE b.row_count !="
+    "  (SELECT COALESCE(SUM(s.row_count), 0) FROM export_bundle_sections s"
+    "   WHERE s.bundle_id = b.id))"
+    " + (SELECT COUNT(*) FROM export_bundles WHERE length(checksum) != 64)"
+    " + (SELECT COUNT(*) FROM import_runs"
+    "    WHERE rows_total != rows_created + rows_skipped + rows_failed)"
+    " + (SELECT COUNT(*) FROM backup_records WHERE length(checksum) != 64"
+    "    OR byte_count <= 0)"
+    " + (SELECT COUNT(*) FROM search_index_entries s WHERE"
+    "    (s.entity_type = 'owner' AND s.entity_ref NOT IN"
+    "     (SELECT ref FROM owners))"
+    "    OR (s.entity_type = 'horse' AND s.entity_ref NOT IN"
+    "        (SELECT ref FROM horses))) AS n"
+)
+
+
+def portability_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not portability_tables_present(store):
+        return missing_health("portability", status="error")
+    metrics = portability_metrics(store)
+    broken = invariant_health("portability", metrics, ("broken_invariants",))
+    if broken is not None:
+        return broken
+    missing = int(str(metrics["search_missing"]))
+    detail = (f"{metrics['bundles_total']} bundles,"
+              f" {metrics['imports_total']} imports,"
+              f" {metrics['backups_total']} backups,"
+              f" {metrics['search_entries']} search entries")
+    if missing:
+        return {"status": "warn",
+                "detail": f"{detail}; {missing} rows not indexed, rebuild search"}
+    return {"status": "ok", "detail": detail}
