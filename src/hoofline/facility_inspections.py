@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.facility_common import audit, days_between, fetch_ref, meta
+from hoofline.facility_common import audit, days_between, fetch_joined, fetch_ref, meta
 from hoofline.records import new_reference, utc_now_iso
 from hoofline.schema.facility_migrations import INSPECTION_KINDS
 from hoofline.store import Store
@@ -46,9 +46,7 @@ def inspection_view(row: dict[str, object],
 
 def fetch_inspection(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined inspection row by ref; NotFoundError when absent."""
-    fetch_ref(conn, "inspection", ref)
-    row = conn.execute(_SELECT + " WHERE i.ref = ?", (ref.strip(),)).fetchone()
-    return dict(row)
+    return fetch_joined(conn, "inspection", ref, _SELECT, "i")
 
 
 def schedule_inspection(store: Store, *, actor: str, asset_ref: str, kind: str,

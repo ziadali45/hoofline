@@ -17,6 +17,7 @@ from hoofline.facility_common import (
     audit,
     check_contractor_assignable,
     check_transition,
+    fetch_joined,
     fetch_ref,
     meta,
     note_rule,
@@ -80,9 +81,7 @@ def work_view(row: dict[str, object], *, today: str | None = None) -> dict[str, 
 
 def fetch_work(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined work-order row by ref; NotFoundError when absent."""
-    fetch_ref(conn, "work order", ref)
-    row = conn.execute(_SELECT + " WHERE w.ref = ?", (ref.strip(),)).fetchone()
-    return dict(row)
+    return fetch_joined(conn, "work order", ref, _SELECT, "w")
 
 
 def insert_work(conn: sqlite3.Connection, *, actor: str, asset: dict[str, object],
