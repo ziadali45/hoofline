@@ -6,10 +6,11 @@ import json
 import sqlite3
 
 from hoofline.errors import NotFoundError
-from hoofline.records import Page, choice_filters, filtered_page, meta_view
-from hoofline.report_common import KINDS, RUN_STATUSES
+from hoofline.records import Page, choice_filters, filtered_page, meta_view, new_reference, stamp
+from hoofline.report_common import KINDS, RUN_STATUSES, audit, period
+from hoofline.report_compute import compute
 from hoofline.store import Store
-from hoofline.validation import require_text
+from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
 def run_view(row: dict[str, object]) -> dict[str, object]:
@@ -87,3 +88,43 @@ def list_kpis(store: Store, *, page: Page, sort: str = "-as_of",
     return filtered_page(store, table=table, clauses=clauses, params=params, page=page,
                          sort=sort, sorts=_KPI_SORTS, view=kpi_view,
                          select="SELECT k.*, r.ref AS run_ref", order="k.id")
+
+
+def get_kpi(store: Store, ref: str) -> dict[str, object]:
+    cleaned = require_text(ref, "kpi ref", max_length=20)
+    row = store.query_one(
+        "SELECT k.*, r.ref AS run_ref FROM kpi_snapshots k"
+        " LEFT JOIN report_runs r ON r.id = k.run_id WHERE k.ref = ?", (cleaned,))
+    if row is None:
+        raise NotFoundError("kpi snapshot not found", detail=cleaned)
+    return kpi_view(row)
+
+
+def snapshot_kpis(store: Store, *, actor: str, period_start: str, period_end: str,
+                  as_of: str, at: str | None = None) -> dict[str, object]:
+    """Snapshot every headline KPI for a period, outside any definition run."""
+    who, moment = require_actor(actor), stamp(at)
+    period(period_start, period_end)
+    parse_iso_date(as_of, "as_of")
+    with store.transaction() as conn:
+        result = compute(store, kind="summary", period_start=period_start,
+                         period_end=period_end, as_of=as_of)
+        kpis = result["kpis"]
+        assert isinstance(kpis, list)
+        refs = []
+        for item in kpis:
+            ref = new_reference("KPI")
+            refs.append(ref)
+            conn.execute(
+                "INSERT INTO kpi_snapshots (ref, run_id, metric, period_start,"
+                " period_end, as_of, numerator, denominator, value_bp, value_cents,"
+                " unit, created_at, created_by, updated_at, updated_by)"
+                " VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (ref, item["metric"], period_start, period_end, as_of,
+                 item["numerator"], item["denominator"], item["value_bp"],
+                 item["value_cents"], item["unit"], moment, who, moment, who))
+        audit(conn, who, "report.kpi.snapshot", as_of,
+              {"period_start": period_start, "period_end": period_end,
+               "kpis": len(refs)}, moment)
+    return {"as_of": as_of, "period_start": period_start, "period_end": period_end,
+            "kpi_refs": refs, "kpis": kpis}
