@@ -6,7 +6,7 @@ expiry boundaries are exact.
 from __future__ import annotations
 
 from tests.conftest import make_owner
-from tests.notify_fixtures import owned_horse, seed_contract, seed_invoice
+from tests.notify_fixtures import owned_horse, page_values, seed_contract, seed_invoice
 
 from hoofline import portal
 from hoofline.records import Page
@@ -41,9 +41,7 @@ def portal_setup(store: Store) -> dict[str, object]:
 
 
 def page_refs(page: dict[str, object]) -> list[object]:
-    items = page["items"]
-    assert isinstance(items, list)
-    return [item["ref"] for item in items]
+    return page_values(page, "ref")
 
 
 def first_page() -> Page:
