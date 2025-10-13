@@ -3,12 +3,14 @@
 Every domain CLI module used to define its own copies of these
 helpers; they live here once so flag spelling, help text, and the
 text rendering of a payload can never drift between commands.
-Text output mirrors the JSON payload field for field.
+Text output mirrors the JSON payload field for field; quantities
+stay x100 integers and money stays USD cents in both renderings.
 """
 
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 
 from hoofline.config import from_env
 from hoofline.observability import configure_runtime
@@ -49,6 +51,15 @@ def page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
 def page_of(args: argparse.Namespace) -> Page:
     """The validated :class:`Page` a list handler was invoked with."""
     return Page(limit=args.limit, offset=args.offset)
+
+
+# Access handlers spell the same helper ``page_from_args``.
+page_from_args = page_of
+
+
+def today_from_args(args: argparse.Namespace) -> str:
+    """The ``--today`` override, or today's UTC date."""
+    return str(args.today or datetime.now(timezone.utc).date().isoformat())
 
 
 def render(payload: dict[str, object], indent: int = 0) -> str:

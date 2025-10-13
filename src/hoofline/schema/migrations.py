@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hoofline.errors import StorageError
 from hoofline.records import utc_now_iso
+from hoofline.schema.access_migrations import ACCESS_MIGRATIONS
 from hoofline.schema.arena_migrations import ARENA_MIGRATIONS
 from hoofline.schema.base import (
     _META,
@@ -388,14 +389,15 @@ MIGRATIONS: tuple[Migration, ...] = (
     *(Migration(version, name, statements) for version, name, statements in HEALTH_MIGRATION_SPECS),
     *LESSON_MIGRATIONS,
     # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69,
-    # tack 70-74, notifications 75-79 in ascending order; integrity
-    # 85-89 stays last.
+    # tack 70-74, notifications 75-79, access/reports/DQ/audit 80-84
+    # in ascending order; integrity 85-89 stays last (highest: 89).
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
     *COMPETITION_MIGRATIONS,
     *TACK_MIGRATIONS,
     *NOTIFICATION_MIGRATIONS,
+    *ACCESS_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
 )
 

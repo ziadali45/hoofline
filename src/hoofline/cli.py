@@ -13,6 +13,10 @@ import sys
 from collections.abc import Callable
 
 from hoofline import __version__
+from hoofline.access_cli import add_access_commands
+from hoofline.access_guard import permission_for
+from hoofline.access_handlers import handle_access_command
+from hoofline.access_permissions import require_permission, seed_permissions
 from hoofline.arena_cli import add_arena_commands
 from hoofline.arena_handlers import handle_arena_command
 from hoofline.billing_cli import BILLING_COMMANDS, register_billing_commands
@@ -79,6 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_transport_commands(sub)
     add_competition_commands(sub)
     add_notify_commands(sub)
+    add_access_commands(sub)
     return parser
 
 
@@ -200,6 +205,32 @@ def _cmd_contract(args: argparse.Namespace) -> Result:
         return run_contract_command(store, args)
 
 
+def _enforce_permission(args: argparse.Namespace) -> None:
+    """Guard mutating commands once access tables exist (see guard docs)."""
+    actor = getattr(args, "actor", None)
+    if not actor or args.command == "init":
+        return
+    subcommands = tuple(
+        str(value)
+        for key, value in vars(args).items()
+        if key.endswith("_command") or key == "horse_action"
+    )
+    code = permission_for(args.command, subcommands)
+    if args.command == "report" and getattr(args, "save", False):
+        code = "report.snapshot"
+    if code is None:
+        return
+    config = from_env(db_override=args.db)
+    if not config.db_path.exists():
+        return  # handler reports the missing/uninitialized database
+    with Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms) as store:
+        if current_version(store) >= 84:
+            seeded = store.query_one("SELECT COUNT(*) AS n FROM permissions")
+            if seeded is not None and int(str(seeded["n"])) == 0:
+                seed_permissions(store, actor=actor)
+            require_permission(store, actor=actor, code=code)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point; returns the process exit code (never raises)."""
     args = build_parser().parse_args(argv)
@@ -236,8 +267,13 @@ def main(argv: list[str] | None = None) -> int:
         "transport": lambda: handle_transport_command(args),
         "notify": lambda: handle_notify_command(args),
         "digest": lambda: handle_notify_command(args),
+        **{
+            name: (lambda: handle_access_command(args))
+            for name in ("user", "perm", "report", "dq", "audit")
+        },
     }
     try:
+        _enforce_permission(args)
         handler = handlers.get(args.command)
         if handler is None:  # argparse restricts choices; guards future edits
             raise HooflineError(f"unknown command: {args.command}")

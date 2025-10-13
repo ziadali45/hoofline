@@ -30,9 +30,7 @@ from hoofline.records import (
 from hoofline.records import meta_view as meta
 from hoofline.stock import round_half_up_div
 from hoofline.store import domain_audit
-from hoofline.validation import (
-    require_text,
-)
+from hoofline.validation import require_text
 
 __all__ = ["check_transition", "format_stamp", "meta", "paged", "parse_stamp", "stamp", "total"]
 INSTRUCTOR_STATUSES = ("active", "inactive")

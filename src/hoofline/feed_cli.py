@@ -24,6 +24,8 @@ from hoofline.observability import configure_runtime
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
+# Rendering/paging/actor helpers live in cli_common; aliases keep
+# existing imports from this module working.
 __all__ = ["Result", "_actor", "_page", "_page_args", "_render", "_result",
            "add_feed_commands", "handle_feed_command"]
 
