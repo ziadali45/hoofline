@@ -136,7 +136,11 @@ GENESIS_HASH = "0" * 64
 _AUDIT_FIELDS = ("at", "actor", "action", "entity_type", "entity_id", "detail_json")
 
 
-def _entry_hash(prev_hash: str, fields: tuple[str, ...]) -> str:
+AUDIT_FIELDS = _AUDIT_FIELDS
+
+
+def entry_hash_for(prev_hash: str, fields: tuple[str, ...]) -> str:
+    """Hash one audit entry from its predecessor and field tuple."""
     material = "|".join((prev_hash, *fields))
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
@@ -162,7 +166,7 @@ def append_audit(
     )
     row = conn.execute("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
     prev_hash = str(row[0]) if row else GENESIS_HASH
-    entry_hash = _entry_hash(prev_hash, fields)
+    entry_hash = entry_hash_for(prev_hash, fields)
     columns = ", ".join(_AUDIT_FIELDS)
     conn.execute(
         f"INSERT INTO audit_log ({columns}, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -171,15 +175,24 @@ def append_audit(
     return entry_hash
 
 
-def verify_chain(rows: list[dict[str, object]]) -> bool:
-    """True when every row links to and hashes from its predecessor."""
+def first_broken_id(rows: list[dict[str, object]]) -> int | None:
+    """Id of the first row that does not link/hash from its predecessor.
+
+    Rows must be in chain order starting from the genesis entry;
+    ``None`` means the whole chain verifies.
+    """
     prev_hash = GENESIS_HASH
     for row in rows:
-        expected = _entry_hash(prev_hash, tuple(str(row[field]) for field in _AUDIT_FIELDS))
+        expected = entry_hash_for(prev_hash, tuple(str(row[field]) for field in _AUDIT_FIELDS))
         if row["prev_hash"] != prev_hash or row["entry_hash"] != expected:
-            return False
+            return int(str(row["id"]))
         prev_hash = expected
-    return True
+    return None
+
+
+def verify_chain(rows: list[dict[str, object]]) -> bool:
+    """True when every row links to and hashes from its predecessor."""
+    return first_broken_id(rows) is None
 
 
 def domain_audit(entity_type: str) -> Callable[..., None]:

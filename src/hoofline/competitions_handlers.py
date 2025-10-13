@@ -3,21 +3,19 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 
 from hoofline import competition
+from hoofline.cli_common import Result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
+from hoofline.cli_common import today_from_args as _today
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import Result, _page, _result
 from hoofline.observability import configure_runtime
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 _TARGETS = {"open": "open", "close": "closed", "start": "running", "finish": "finished"}
-
-
-def _today(args: argparse.Namespace) -> str:
-    return args.today or datetime.now(timezone.utc).date().isoformat()
 
 
 def _handle_competition(store: Store, args: argparse.Namespace) -> Result:

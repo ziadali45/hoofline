@@ -13,7 +13,6 @@ from hoofline.stock import (
     ITEM_TRANSITIONS,
     MAX_QTY_X100,
     MOVEMENT_KINDS,
-    _audit,
     _horse_id,
     _item_row_conn,
     _item_view,
@@ -25,6 +24,7 @@ from hoofline.stock import (
     round_half_up_div,
 )
 from hoofline.store import Store
+from hoofline.store import audit_entry as _audit
 from hoofline.validation import (
     optional_text,
     require_actor,

@@ -25,7 +25,7 @@ from hoofline.lesson_common import (
     stamp,
     total,
 )
-from hoofline.store import audit_entry
+from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, parse_iso_datetime, round_half_up_div
 from hoofline.validation import require_actor as require_actor
 from hoofline.validation import require_choice as require_choice
@@ -74,15 +74,7 @@ HOLD_HOURS = 48
 MAX_SERIES_OCCURRENCES = 260
 
 
-def audit(
-    conn: sqlite3.Connection,
-    actor: str,
-    action: str,
-    entity_id: str,
-    detail: dict[str, object],
-    at_stamp: str,
-) -> None:
-    audit_entry(conn, actor, action, "arena", entity_id, detail, at_stamp)
+audit = domain_audit("arena")
 
 
 def add_minutes(starts_at: str, minutes: int) -> str:

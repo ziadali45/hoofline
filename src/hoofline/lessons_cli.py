@@ -14,6 +14,8 @@ from hoofline import lesson
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page_args
 
+__all__ = ["_actor", "_page_args", "add_lesson_commands"]
+
 
 def _add_instructor_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     instructor = sub.add_parser("instructor", help="lesson instructors")

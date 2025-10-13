@@ -18,6 +18,7 @@ from typing import Any, TextIO, cast
 import structlog
 
 from hoofline import __version__
+from hoofline.access_report import access_health, access_metrics
 from hoofline.arena_report import arena_health, arena_metrics
 from hoofline.billing_report import billing_health
 from hoofline.competition_report import competition_health, competition_metrics
@@ -237,6 +238,11 @@ def check_notifications(store: Store) -> Check:
     return _check_from("notifications", notification_health(store))
 
 
+def check_access(store: Store) -> Check:
+    """Access: broken audit chain/no owner errors, open DQ warns."""
+    return _check_from("access", access_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -273,6 +279,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("transport", check_transport),
         ("competitions", check_competitions),
         ("notifications", check_notifications),
+        ("access", check_access),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -288,6 +295,7 @@ def health_report(store: Store) -> dict[str, object]:
     transport = _safe_metrics(transport_metrics, store)
     competitions = _safe_metrics(competition_metrics, store)
     notify = _safe_metrics(notification_metrics, store)
+    access = _safe_metrics(access_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -313,6 +321,7 @@ def health_report(store: Store) -> dict[str, object]:
             "transport": transport,
             "competitions": competitions,
             "notifications": notify,
+            "access": access,
         },
     }
 
@@ -321,7 +330,7 @@ def metric_counters(store: Store) -> dict[str, int]:
     """Health counters flattened for ``hoofline metrics`` export.
 
     Horse/yard counters as-is; stock, lesson, arena, rota,
-    transport, competition, and notification counters
+    transport, competition, notification, and access counters
     group-prefixed. Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]
@@ -339,6 +348,7 @@ def metric_counters(store: Store) -> dict[str, int]:
             "transport",
             "competitions",
             "notifications",
+            "access",
         )
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
