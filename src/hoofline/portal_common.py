@@ -29,6 +29,8 @@ REQUEST_STATUSES = ("pending", "approved", "rejected", "cancelled")
 REQUEST_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "pending": ("approved", "rejected", "cancelled"), "approved": (), "rejected": (),
     "cancelled": ()}
+ACCESS_ACTIONS = ("authenticate", "view", "request_create", "request_cancel",
+                  "request_list", "request_comment")
 TOKEN_PREFIX = "hpt_"
 MAX_TTL_DAYS = 365
 audit = domain_audit("portal")

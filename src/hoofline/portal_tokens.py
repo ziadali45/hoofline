@@ -143,3 +143,43 @@ def rotate_token(store: Store, *, actor: str, ref: str, ttl_days: int = 30,
         pc.audit(conn, who, "portal.token.rotate", str(new_row["ref"]),
                  {"rotated_from": row["ref"]}, when)
         return {**pc.token_view(conn, new_row), "token": raw, "rotated_from": row["ref"]}
+
+
+def expire_tokens(store: Store, *, actor: str,
+                  at: str | None = None) -> dict[str, object]:
+    """Sweep active-but-past-expiry tokens to ``expired``; idempotent.
+
+    Authentication already denies past-expiry tokens, so the sweep
+    is bookkeeping: it makes status counts honest. One audit entry
+    summarizes the sweep; refs are returned for the operator.
+    """
+    who, when = require_actor(actor), pc.stamp(at)
+    with store.transaction() as conn:
+        rows = conn.execute(
+            "SELECT ref FROM portal_tokens WHERE status = 'active' AND expires_at <= ?"
+            " ORDER BY expires_at, id", (when,)).fetchall()
+        refs = [str(row[0]) for row in rows]
+        conn.execute(
+            "UPDATE portal_tokens SET status = 'expired', updated_at = ?, updated_by = ?"
+            " WHERE status = 'active' AND expires_at <= ?", (when, who, when))
+        pc.audit(conn, who, "portal.token.expire_sweep", "portal_tokens",
+                 {"expired": len(refs), "refs": refs}, when)
+    return {"expired": len(refs), "refs": refs, "at": when}
+
+
+def list_access(store: Store, *, page: Page, sort: str = "at",
+                result: str | None = None, owner_ref: str | None = None,
+                action: str | None = None) -> dict[str, object]:
+    """Paged access log for staff review (allowed and denied)."""
+    clauses, params = choice_filters((("a.result", result, ("allowed", "denied")),
+                                      ("a.action", action, pc.ACCESS_ACTIONS)))
+    if owner_ref is not None:
+        clauses.append("o.ref = ?")
+        params.append(require_text(owner_ref, "owner ref", max_length=20).upper())
+    return pc.filtered_page(
+        store, table="portal_access_log a LEFT JOIN portal_tokens t ON t.id = a.token_id"
+                     " LEFT JOIN owners o ON o.id = a.owner_id",
+        select="SELECT a.*, t.ref AS token_ref, o.ref AS owner_ref",
+        clauses=clauses, params=params, page=page, sort=sort, order="a.id",
+        sorts={"at": "a.at", "result": "a.result", "action": "a.action"},
+        view=pc.access_view)
