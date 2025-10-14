@@ -146,3 +146,49 @@ def cancel_own_request(store: Store, raw_token: str, *, ref: str, reason: str,
             raise NotFoundError("portal request not found", detail=ref)
         return _decide_row(conn, row, target="cancelled",
                            actor=principal.owner_ref, note=clean_reason, at=when)
+
+
+def _comment_row(conn: sqlite3.Connection, row: dict[str, object], *,
+                 actor: str, note: str, at: str) -> dict[str, object]:
+    _event(conn, row["id"], "comment", actor, note, at)
+    pc.audit(conn, actor, "portal.request.comment", str(row["ref"]),
+             {"note": note}, at)
+    return pc.request_view(conn, row)
+
+
+def comment_request(store: Store, *, actor: str, ref: str, note: str,
+                    at: str | None = None) -> dict[str, object]:
+    """Staff comment on a request; status is unchanged."""
+    who, when = require_actor(actor), pc.stamp(at)
+    clean_note = require_text(note, "note", max_length=1000)
+    with store.transaction() as conn:
+        row = pc.fetch(conn, "portal_requests", ref)
+        return _comment_row(conn, row, actor=who, note=clean_note, at=when)
+
+
+def comment_own_request(store: Store, raw_token: str, *, ref: str, note: str,
+                        at: str | None = None) -> dict[str, object]:
+    """Owner comment on their own request via token."""
+    when = pc.stamp(at)
+    clean_note = require_text(note, "note", max_length=1000)
+    with pc.owner_transaction(store, raw_token, action="request_comment",
+                              scope="requests", at=when) as (conn, principal):
+        row = pc.fetch(conn, "portal_requests", ref)
+        if int(str(row["owner_id"])) != principal.owner_id:
+            raise NotFoundError("portal request not found", detail=ref)
+        return _comment_row(conn, row, actor=principal.owner_ref,
+                            note=clean_note, at=when)
+
+
+def list_request_events(store: Store, ref: str, *, page: Page,
+                        sort: str = "at") -> dict[str, object]:
+    """Append-only event trail for one request (staff view)."""
+    request = pc.fetch(store.conn, "portal_requests", ref)
+    return pc.filtered_page(
+        store, table="portal_request_events e JOIN portal_requests r"
+                     " ON r.id = e.request_id",
+        select="SELECT e.*, r.ref AS request_ref",
+        clauses=["e.request_id = ?"], params=[request["id"]],
+        page=page, sort=sort, order="e.id",
+        sorts={"at": "e.at", "event": "e.event", "actor": "e.actor"},
+        view=pc.event_view)
