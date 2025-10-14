@@ -12,6 +12,8 @@ from __future__ import annotations
 import hashlib
 import secrets
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from hoofline.errors import PermissionDeniedError, ValidationError
@@ -214,3 +216,24 @@ def authenticated(store: Store, raw: str, *, action: str,
                    reason=err.detail or "denied", at=at)
         raise
     return principal
+
+
+
+@contextmanager
+def owner_transaction(store: Store, raw: str, *, action: str,
+                      scope: str, at: str) -> Iterator[tuple[sqlite3.Connection, Principal]]:
+    """One BEGIN IMMEDIATE unit: authenticate, then mutate as the owner.
+
+    Checking the token inside the write transaction closes the race
+    where a token is revoked between authentication and the write.
+    Denials are access-logged after rollback, then re-raised.
+    """
+    try:
+        with store.transaction() as conn:
+            principal = check_principal(conn, raw, scope=scope, at=at)
+            record_use(conn, principal, action=action, scope=scope, at=at)
+            yield conn, principal
+    except PermissionDeniedError as err:
+        log_denial(store, raw, action=action, scope=scope,
+                   reason=err.detail or "denied", at=at)
+        raise
