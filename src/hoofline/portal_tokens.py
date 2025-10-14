@@ -9,7 +9,7 @@ import sqlite3
 from datetime import timedelta
 
 from hoofline import portal_common as pc
-from hoofline.errors import ConflictError, PermissionDeniedError
+from hoofline.errors import ConflictError
 from hoofline.owners import fetch_owner
 from hoofline.records import Page, choice_filters, format_stamp, new_reference, parse_stamp
 from hoofline.store import Store
@@ -67,16 +67,9 @@ def authenticate(store: Store, raw_token: str, *, scope: str | None = None,
                  at: str | None = None) -> dict[str, object]:
     """Authenticate a raw token; allowed and denied attempts are logged."""
     when = pc.stamp(at)
-    if scope is not None:
-        scope = pc.validate_scopes((scope,))[0]
-    try:
-        with store.transaction() as conn:
-            principal = pc.check_principal(conn, raw_token, scope=scope, at=when)
-            pc.record_use(conn, principal, action="authenticate", scope=scope, at=when)
-    except PermissionDeniedError as err:
-        pc.log_denial(store, raw_token, action="authenticate", scope=scope,
-                      reason=err.detail or "denied", at=when)
-        raise
+    clean_scope = pc.validate_scopes((scope,))[0] if scope is not None else None
+    principal = pc.authenticated(store, raw_token, action="authenticate",
+                                 scope=clean_scope, at=when)
     return pc.principal_view(principal)
 
 
