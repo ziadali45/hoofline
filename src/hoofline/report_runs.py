@@ -90,6 +90,20 @@ def list_kpis(store: Store, *, page: Page, sort: str = "-as_of",
                          select="SELECT k.*, r.ref AS run_ref", order="k.id")
 
 
+def insert_kpi(conn: sqlite3.Connection, run_id: int | None, item: dict[str, object],
+               start: str, end: str, as_of: str, who: str, moment: str) -> str:
+    """Persist one KPI snapshot row; returns its ``KPI-`` ref."""
+    ref = new_reference("KPI")
+    conn.execute(
+        "INSERT INTO kpi_snapshots (ref, run_id, metric, period_start, period_end, as_of,"
+        " numerator, denominator, value_bp, value_cents, unit, created_at, created_by,"
+        " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (ref, run_id, item["metric"], start, end, as_of, item["numerator"],
+         item["denominator"], item["value_bp"], item["value_cents"], item["unit"],
+         moment, who, moment, who))
+    return ref
+
+
 def get_kpi(store: Store, ref: str) -> dict[str, object]:
     cleaned = require_text(ref, "kpi ref", max_length=20)
     row = store.query_one(
@@ -111,18 +125,8 @@ def snapshot_kpis(store: Store, *, actor: str, period_start: str, period_end: st
                          period_end=period_end, as_of=as_of)
         kpis = result["kpis"]
         assert isinstance(kpis, list)
-        refs = []
-        for item in kpis:
-            ref = new_reference("KPI")
-            refs.append(ref)
-            conn.execute(
-                "INSERT INTO kpi_snapshots (ref, run_id, metric, period_start,"
-                " period_end, as_of, numerator, denominator, value_bp, value_cents,"
-                " unit, created_at, created_by, updated_at, updated_by)"
-                " VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (ref, item["metric"], period_start, period_end, as_of,
-                 item["numerator"], item["denominator"], item["value_bp"],
-                 item["value_cents"], item["unit"], moment, who, moment, who))
+        refs = [insert_kpi(conn, None, item, period_start, period_end, as_of, who, moment)
+                for item in kpis]
         audit(conn, who, "report.kpi.snapshot", as_of,
               {"period_start": period_start, "period_end": period_end,
                "kpis": len(refs)}, moment)
