@@ -140,3 +140,47 @@ def log_denial(store: Store, raw: str, *, action: str, scope: str | None,
                    owner_id=row[1] if row else None, action=action, scope=scope,
                    result="denied", reason=reason,
                    actor=ref_of(conn, "owners", row[1]) if row else "portal:unknown", at=at)
+
+
+def check_principal(conn: sqlite3.Connection, raw: str, *,
+                    scope: str | None, at: str) -> Principal:
+    """Resolve a raw token to its owner, or raise PermissionDenied.
+
+    Unknown, revoked, expired, and out-of-scope tokens all deny with
+    a stable reason in ``detail``; the caller access-logs the denial.
+    Owner status is re-checked: a suspended/archived owner loses
+    portal access even while a token is unexpired.
+    """
+    if not isinstance(raw, str) or not raw.startswith(TOKEN_PREFIX) or len(raw) < 20:
+        raise PermissionDeniedError("portal token not recognized", detail="unknown_token")
+    row = conn.execute(
+        "SELECT t.*, o.ref AS owner_ref, o.status AS owner_status FROM portal_tokens t"
+        " JOIN owners o ON o.id = t.owner_id WHERE t.token_hash = ?",
+        (hash_token(raw),)).fetchone()
+    if row is None:
+        raise PermissionDeniedError("portal token not recognized", detail="unknown_token")
+    token = dict(row)
+    if token["status"] == "revoked":
+        raise PermissionDeniedError("portal token is revoked", detail="revoked")
+    if token["status"] == "expired" or str(token["expires_at"]) <= at:
+        raise PermissionDeniedError("portal token has expired", detail="expired")
+    if token["owner_status"] != "active":
+        raise PermissionDeniedError("owner is not active", detail="owner_not_active")
+    scopes = scopes_of(conn, token["id"])
+    if scope is not None and scope not in scopes:
+        raise PermissionDeniedError(f"token lacks the {scope} scope", detail="missing_scope")
+    return Principal(owner_id=int(str(token["owner_id"])), owner_ref=str(token["owner_ref"]),
+                     token_id=int(str(token["id"])), token_ref=str(token["ref"]),
+                     scopes=scopes)
+
+
+def record_use(conn: sqlite3.Connection, principal: Principal, *,
+               action: str, scope: str | None, at: str) -> None:
+    """Bump use counters and access-log an allowed authentication."""
+    conn.execute(
+        "UPDATE portal_tokens SET last_used_at = ?, use_count = use_count + 1,"
+        " updated_at = ?, updated_by = ? WHERE id = ?",
+        (at, at, principal.owner_ref, principal.token_id))
+    log_access(conn, token_id=principal.token_id, owner_id=principal.owner_id,
+               action=action, scope=scope, result="allowed", reason=None,
+               actor=principal.owner_ref, at=at)
