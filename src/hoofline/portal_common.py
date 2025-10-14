@@ -62,7 +62,11 @@ def validate_scopes(scopes: tuple[str, ...] | list[str]) -> tuple[str, ...]:
     cleaned = [require_choice(scope, "scope", SCOPES) for scope in scopes]
     if len(set(cleaned)) != len(cleaned):
         raise ValidationError("scopes must not repeat", detail=", ".join(cleaned))
-    return tuple(scope for scope in SCOPES if scope in cleaned)
+    return _canonical(set(cleaned))
+
+
+def _canonical(found: set[str]) -> tuple[str, ...]:
+    return tuple(scope for scope in SCOPES if scope in found)
 
 
 def fetch(conn: sqlite3.Connection, table: str, ref: str) -> dict[str, object]:
@@ -74,8 +78,7 @@ def fetch(conn: sqlite3.Connection, table: str, ref: str) -> dict[str, object]:
 def scopes_of(conn: sqlite3.Connection, token_id: object) -> tuple[str, ...]:
     rows = conn.execute(
         "SELECT scope FROM portal_token_scopes WHERE token_id = ?", (token_id,)).fetchall()
-    found = {str(row[0]) for row in rows}
-    return tuple(scope for scope in SCOPES if scope in found)
+    return _canonical({str(row[0]) for row in rows})
 
 
 def token_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
@@ -184,3 +187,9 @@ def record_use(conn: sqlite3.Connection, principal: Principal, *,
     log_access(conn, token_id=principal.token_id, owner_id=principal.owner_id,
                action=action, scope=scope, result="allowed", reason=None,
                actor=principal.owner_ref, at=at)
+
+
+def principal_view(principal: Principal) -> dict[str, object]:
+    """The authenticated identity as JSON-ready data (no secrets)."""
+    return {"owner_ref": principal.owner_ref, "token_ref": principal.token_ref,
+            "scopes": list(principal.scopes)}
