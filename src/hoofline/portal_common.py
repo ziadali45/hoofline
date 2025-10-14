@@ -14,8 +14,8 @@ import secrets
 import sqlite3
 from dataclasses import dataclass
 
-from hoofline.errors import NotFoundError, PermissionDeniedError, ValidationError
-from hoofline.records import check_transition, filtered_page, stamp
+from hoofline.errors import PermissionDeniedError, ValidationError
+from hoofline.records import check_transition, fetch_by, filtered_page, ref_of, stamp
 from hoofline.records import meta_view as meta
 from hoofline.store import Store, domain_audit
 from hoofline.validation import require_choice, require_text
@@ -68,10 +68,7 @@ def validate_scopes(scopes: tuple[str, ...] | list[str]) -> tuple[str, ...]:
 def fetch(conn: sqlite3.Connection, table: str, ref: str) -> dict[str, object]:
     """One portal row by ref (table is static caller code) or NotFound."""
     cleaned = require_text(ref, "ref", max_length=20).upper()
-    row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{table[:-1].replace('_', ' ')} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, table, "ref", table[:-1].replace("_", " "), cleaned)
 
 
 def scopes_of(conn: sqlite3.Connection, token_id: object) -> tuple[str, ...]:
@@ -81,15 +78,10 @@ def scopes_of(conn: sqlite3.Connection, token_id: object) -> tuple[str, ...]:
     return tuple(scope for scope in SCOPES if scope in found)
 
 
-def owner_ref_of(conn: sqlite3.Connection, owner_id: object) -> str:
-    row = conn.execute("SELECT ref FROM owners WHERE id = ?", (owner_id,)).fetchone()
-    return str(row[0]) if row else "OWN-UNKNOWN"
-
-
 def token_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     """Token view: scopes and lifecycle, never the hash or raw token."""
     return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "owner_ref": row.get("owner_ref") or owner_ref_of(conn, row["owner_id"]),
+            "owner_ref": row.get("owner_ref") or ref_of(conn, "owners", row["owner_id"]),
             "label": str(row["label"]), "scopes": list(scopes_of(conn, row["id"])),
             "status": str(row["status"]), "expires_at": str(row["expires_at"]),
             "last_used_at": row["last_used_at"], "use_count": int(str(row["use_count"])),
