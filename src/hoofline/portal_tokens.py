@@ -76,7 +76,7 @@ def get_token(store: Store, ref: str) -> dict[str, object]:
     return pc.token_view(store.conn, pc.fetch(store.conn, "portal_tokens", ref))
 
 
-def list_tokens(store: Store, *, page: Page = Page(), sort: str = "expires_at",
+def list_tokens(store: Store, *, page: Page, sort: str = "expires_at",
                 owner_ref: str | None = None, status: str | None = None,
                 scope: str | None = None) -> dict[str, object]:
     """Paged tokens, filterable by owner, status, and granted scope."""
@@ -95,3 +95,51 @@ def list_tokens(store: Store, *, page: Page = Page(), sort: str = "expires_at",
         sorts={"expires_at": "t.expires_at", "created_at": "t.created_at",
                "ref": "t.ref", "label": "t.label", "status": "t.status"},
         view=lambda row: pc.token_view(store.conn, row))
+
+
+def _revoke_row(conn: sqlite3.Connection, row: dict[str, object], *,
+                actor: str, reason: str, at: str) -> None:
+    if row["status"] != "active":
+        raise ConflictError(f"token is already {row['status']}", detail=str(row["ref"]))
+    conn.execute(
+        "UPDATE portal_tokens SET status = 'revoked', revoked_at = ?, revoked_by = ?,"
+        " revoke_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        (at, actor, reason, at, actor, row["id"]))
+    pc.audit(conn, actor, "portal.token.revoke", str(row["ref"]), {"reason": reason}, at)
+
+
+def revoke_token(store: Store, *, actor: str, ref: str, reason: str,
+                 at: str | None = None) -> dict[str, object]:
+    """Revoke an active token immediately and permanently."""
+    who, when = require_actor(actor), pc.stamp(at)
+    clean_reason = require_text(reason, "reason", max_length=200)
+    with store.transaction() as conn:
+        row = pc.fetch(conn, "portal_tokens", ref)
+        _revoke_row(conn, row, actor=who, reason=clean_reason, at=when)
+        return pc.token_view(conn, pc.fetch(conn, "portal_tokens", ref))
+
+
+def rotate_token(store: Store, *, actor: str, ref: str, ttl_days: int = 30,
+                 at: str | None = None) -> dict[str, object]:
+    """Revoke a live token and issue its replacement in one transaction.
+
+    Label and scopes carry over; the new raw token is shown once.
+    Rotating an expired or revoked token conflicts: issue fresh.
+    """
+    who, when = require_actor(actor), pc.stamp(at)
+    ttl = require_int(ttl_days, "ttl_days", minimum=1, maximum=pc.MAX_TTL_DAYS)
+    with store.transaction() as conn:
+        row = pc.fetch(conn, "portal_tokens", ref)
+        if str(row["expires_at"]) <= when:
+            raise ConflictError("token has expired; issue a fresh one", detail=ref)
+        owner = fetch_owner(conn, str(pc.ref_of(conn, "owners", row["owner_id"])))
+        if owner["status"] != "active":
+            raise ConflictError("portal tokens need an active owner",
+                                detail=str(owner["status"]))
+        scopes = pc.scopes_of(conn, row["id"])
+        _revoke_row(conn, row, actor=who, reason="rotated", at=when)
+        new_row, raw = _insert_token(conn, actor=who, owner=owner, label=str(row["label"]),
+                                     scopes=scopes, ttl_days=ttl, at=when)
+        pc.audit(conn, who, "portal.token.rotate", str(new_row["ref"]),
+                 {"rotated_from": row["ref"]}, when)
+        return {**pc.token_view(conn, new_row), "token": raw, "rotated_from": row["ref"]}
