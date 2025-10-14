@@ -11,7 +11,7 @@ from hoofline import portal_common as pc
 from hoofline.errors import NotFoundError
 from hoofline.records import Page, choice_filters, new_reference
 from hoofline.store import Store
-from hoofline.validation import require_choice, require_money_cents, require_text
+from hoofline.validation import require_actor, require_choice, require_money_cents, require_text
 
 
 def _event(conn: sqlite3.Connection, request_id: object, event: str,
@@ -95,3 +95,54 @@ def list_own_requests(store: Store, raw_token: str, *, page: Page,
 def get_request(store: Store, ref: str) -> dict[str, object]:
     """One request by ref (staff view)."""
     return pc.request_view(store.conn, pc.fetch(store.conn, "portal_requests", ref))
+
+
+def _decide_row(conn: sqlite3.Connection, row: dict[str, object], *, target: str,
+                actor: str, note: str, at: str) -> dict[str, object]:
+    pc.check_transition(pc.REQUEST_TRANSITIONS, "portal request",
+                        str(row["status"]), target)
+    conn.execute(
+        "UPDATE portal_requests SET status = ?, decided_at = ?, decided_by = ?,"
+        " decision_note = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        (target, at, actor, note, at, actor, row["id"]))
+    _event(conn, row["id"], target, actor, note, at)
+    pc.audit(conn, actor, f"portal.request.{target}", str(row["ref"]),
+             {"note": note}, at)
+    return pc.request_view(conn, pc.fetch(conn, "portal_requests", str(row["ref"])))
+
+
+def decide_request(store: Store, *, actor: str, ref: str, decision: str,
+                   note: str, at: str | None = None) -> dict[str, object]:
+    """Staff approval/rejection of a pending request, note required."""
+    who, when = require_actor(actor), pc.stamp(at)
+    target = require_choice(decision, "decision", ("approved", "rejected"))
+    clean_note = require_text(note, "note", max_length=500)
+    with store.transaction() as conn:
+        row = pc.fetch(conn, "portal_requests", ref)
+        return _decide_row(conn, row, target=target, actor=who,
+                           note=clean_note, at=when)
+
+
+def cancel_request(store: Store, *, actor: str, ref: str, reason: str,
+                   at: str | None = None) -> dict[str, object]:
+    """Staff cancellation of a pending request, reason required."""
+    who, when = require_actor(actor), pc.stamp(at)
+    clean_reason = require_text(reason, "reason", max_length=500)
+    with store.transaction() as conn:
+        row = pc.fetch(conn, "portal_requests", ref)
+        return _decide_row(conn, row, target="cancelled", actor=who,
+                           note=clean_reason, at=when)
+
+
+def cancel_own_request(store: Store, raw_token: str, *, ref: str, reason: str,
+                       at: str | None = None) -> dict[str, object]:
+    """Owner cancels their own pending request via token."""
+    when = pc.stamp(at)
+    clean_reason = require_text(reason, "reason", max_length=500)
+    with pc.owner_transaction(store, raw_token, action="request_cancel",
+                              scope="requests", at=when) as (conn, principal):
+        row = pc.fetch(conn, "portal_requests", ref)
+        if int(str(row["owner_id"])) != principal.owner_id:
+            raise NotFoundError("portal request not found", detail=ref)
+        return _decide_row(conn, row, target="cancelled",
+                           actor=principal.owner_ref, note=clean_reason, at=when)
