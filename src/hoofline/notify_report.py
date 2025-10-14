@@ -9,13 +9,10 @@ notification's rule must exist. Dead notifications are a warning
 from __future__ import annotations
 
 from hoofline.notify_common import MAX_ATTEMPTS
+from hoofline.records import counts_by_status as _group
 from hoofline.records import scalar_int as scalar_sum
-from hoofline.records import total
+from hoofline.records import table_present, total
 from hoofline.store import Store
-
-
-def _group(store: Store, sql: str) -> dict[str, int]:
-    return {str(row["name"]): int(str(row["n"])) for row in store.query(sql)}
 
 
 def notification_metrics(store: Store) -> dict[str, object]:
@@ -23,23 +20,17 @@ def notification_metrics(store: Store) -> dict[str, object]:
     return {
         "rules_total": total(store, "notification_rules"),
         "rules_enabled": total(store, "notification_rules WHERE enabled = 1"),
-        "rules_by_event": _group(store, "SELECT event AS name, COUNT(*) AS n"
-                                 " FROM notification_rules GROUP BY event"),
+        "rules_by_event": _group(store, "notification_rules", "event"),
         "notifications_total": total(store, "notifications"),
-        "by_status": _group(store, "SELECT status AS name, COUNT(*) AS n"
-                            " FROM notifications GROUP BY status"),
-        "by_channel": _group(store, "SELECT channel AS name, COUNT(*) AS n"
-                             " FROM notifications GROUP BY channel"),
-        "by_event": _group(store, "SELECT event AS name, COUNT(*) AS n"
-                           " FROM notifications GROUP BY event"),
+        "by_status": _group(store, "notifications"),
+        "by_channel": _group(store, "notifications", "channel"),
+        "by_event": _group(store, "notifications", "event"),
         "queued": total(store, "notifications WHERE status = 'queued'"),
         "dead": total(store, "notifications WHERE status = 'dead'"),
         "attempts_total": scalar_sum(
             store, "SELECT SUM(attempt_count) AS n FROM notifications"),
         "deliveries_total": total(store, "notification_deliveries"),
-        "deliveries_by_result": _group(
-            store, "SELECT result AS name, COUNT(*) AS n"
-                   " FROM notification_deliveries GROUP BY result"),
+        "deliveries_by_result": _group(store, "notification_deliveries", "result"),
         "schedules_total": total(store, "reminder_schedules"),
         "schedules_enabled": total(store, "reminder_schedules WHERE enabled = 1"),
         "digests_total": total(store, "digests"),
@@ -55,10 +46,7 @@ def notification_metrics(store: Store) -> dict[str, object]:
 
 
 def notification_tables_present(store: Store) -> bool:
-    row = store.query_one(
-        "SELECT COUNT(*) AS n FROM sqlite_master"
-        " WHERE type = 'table' AND name = 'notifications'")
-    return bool(row and int(str(row["n"])))
+    return table_present(store, "notifications")
 
 
 def notification_health(store: Store) -> dict[str, object]:
