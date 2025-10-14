@@ -29,6 +29,7 @@ from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
+from hoofline.portal_report import portal_health, portal_metrics
 from hoofline.records import counts_by_status
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
@@ -237,6 +238,11 @@ def check_notifications(store: Store) -> Check:
     return _check_from("notifications", notification_health(store))
 
 
+def check_portal(store: Store) -> Check:
+    """Portal: broken invariants error, past-expiry tokens warn."""
+    return _check_from("portal", portal_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -273,6 +279,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("transport", check_transport),
         ("competitions", check_competitions),
         ("notifications", check_notifications),
+        ("portal", check_portal),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -280,14 +287,11 @@ def health_report(store: Store) -> dict[str, object]:
     horse = horse_metrics(store)
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
-    stock = _safe_metrics(stock_metrics, store)
-    records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
-    lessons = _safe_metrics(lesson_metrics, store)
-    arena = _safe_metrics(arena_metrics, store)
-    rotas = _safe_metrics(rota_metrics, store)
-    transport = _safe_metrics(transport_metrics, store)
-    competitions = _safe_metrics(competition_metrics, store)
-    notify = _safe_metrics(notification_metrics, store)
+    safe = {name: _safe_metrics(fn, store) for name, fn in (
+        ("stock", stock_metrics), ("health_records", partial(health_metrics, today=utc_today())),
+        ("lessons", lesson_metrics), ("arena", arena_metrics), ("rotas", rota_metrics),
+        ("transport", transport_metrics), ("competitions", competition_metrics),
+        ("notifications", notification_metrics), ("portal", portal_metrics))}
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -303,16 +307,9 @@ def health_report(store: Store) -> dict[str, object]:
         "metrics": {
             "counters": counters,
             "durations": horse["durations"],
-            "stock": stock,
             "livery": livery,
             "billing": billing,
-            "health_records": records,
-            "lessons": lessons,
-            "arena": arena,
-            "rotas": rotas,
-            "transport": transport,
-            "competitions": competitions,
-            "notifications": notify,
+            **safe,
         },
     }
 
@@ -321,7 +318,7 @@ def metric_counters(store: Store) -> dict[str, int]:
     """Health counters flattened for ``hoofline metrics`` export.
 
     Horse/yard counters as-is; stock, lesson, arena, rota,
-    transport, competition, and notification counters
+    transport, competition, notification, and portal counters
     group-prefixed. Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]
@@ -339,6 +336,7 @@ def metric_counters(store: Store) -> dict[str, int]:
             "transport",
             "competitions",
             "notifications",
+            "portal",
         )
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
