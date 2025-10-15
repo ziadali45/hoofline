@@ -62,3 +62,48 @@ def test_authenticate_scopes_and_use_counting(yard_store: Store) -> None:
     assert [item["result"] for item in access["items"]] == [  # type: ignore[union-attr]
         "allowed", "denied", "denied"]
     assert all("hpt_" not in str(item) for item in access["items"])  # type: ignore[union-attr]
+
+
+def test_expiry_boundary_and_sweep(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    issued = make_token(yard_store, owner, ttl_days=1)
+    raw = str(issued["token"])
+    portal.authenticate(yard_store, raw, at="2027-01-02T08:59:59Z")
+    with pytest.raises(PermissionDeniedError) as expired:
+        portal.authenticate(yard_store, raw, at="2027-01-02T09:00:00Z")
+    assert expired.value.detail == "expired"
+    assert portal.portal_health(yard_store, at="2027-01-02T09:00:00Z")["status"] == "warn"
+    swept = portal.expire_tokens(yard_store, actor="jo", at="2027-01-02T09:00:00Z")
+    assert swept == {"expired": 1, "refs": [issued["ref"]], "at": "2027-01-02T09:00:00Z"}
+    assert portal.expire_tokens(yard_store, actor="jo",
+                                at="2027-01-03T09:00:00Z")["expired"] == 0
+    assert portal.get_token(yard_store, str(issued["ref"]))["status"] == "expired"
+    with pytest.raises(ConflictError, match="already expired"):
+        portal.revoke_token(yard_store, actor="jo", ref=str(issued["ref"]),
+                            reason="late", at="2027-01-03T09:00:00Z")
+
+
+def test_revoke_and_rotate(yard_store: Store) -> None:
+    owner = make_owner(yard_store)
+    issued = make_token(yard_store, owner, scopes=("profile", "requests"))
+    rotated = portal.rotate_token(yard_store, actor="jo", ref=str(issued["ref"]),
+                                  ttl_days=7, at="2027-01-05T09:00:00Z")
+    assert rotated["rotated_from"] == issued["ref"]
+    assert rotated["scopes"] == ["profile", "requests"]
+    assert rotated["token"] != issued["token"]
+    assert portal.get_token(yard_store, str(issued["ref"]))["status"] == "revoked"
+    with pytest.raises(PermissionDeniedError) as denied:
+        portal.authenticate(yard_store, str(issued["token"]), at="2027-01-05T10:00:00Z")
+    assert denied.value.detail == "revoked"
+    portal.authenticate(yard_store, str(rotated["token"]), at="2027-01-05T10:00:00Z")
+    revoked = portal.revoke_token(yard_store, actor="jo", ref=str(rotated["ref"]),
+                                  reason="lost phone", at="2027-01-06T09:00:00Z")
+    assert (revoked["status"], revoked["revoked_by"], revoked["revoke_reason"]) == (
+        "revoked", "jo", "lost phone")
+    with pytest.raises(ConflictError, match="already revoked"):
+        portal.rotate_token(yard_store, actor="jo", ref=str(rotated["ref"]),
+                            at="2027-01-06T10:00:00Z")
+    actions = [row["action"] for row in yard_store.query(
+        "SELECT action FROM audit_log WHERE entity_type = 'portal' ORDER BY id")]
+    assert actions == ["portal.token.issue", "portal.token.revoke",
+                       "portal.token.rotate", "portal.token.revoke"]
