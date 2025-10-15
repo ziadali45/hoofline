@@ -76,3 +76,33 @@ def _handle_request(store: Store, args: argparse.Namespace) -> Result:
         return _result(portal.list_request_events(
             store, args.ref, page=_page(args), sort=args.sort))
     raise ValidationError(f"unknown request command: {command}")
+
+
+def _handle_portal(store: Store, args: argparse.Namespace) -> Result:
+    command = args.portal_command
+    if command == "token":
+        return _handle_token(store, args)
+    if command == "request":
+        return _handle_request(store, args)
+    if command == "view":
+        return _result(portal.portal_view(store, args.token, scope=args.scope, at=args.at))
+    if command == "access":
+        return _result(portal.list_access(
+            store, page=_page(args), sort=args.sort, result=args.result,
+            owner_ref=args.owner, action=args.action))
+    if command == "metrics":
+        return _result(portal.portal_metrics(store, at=args.at))
+    raise ValidationError(f"unknown portal command: {command}")
+
+
+def handle_portal_command(args: argparse.Namespace) -> Result:
+    """Dispatch a ``portal`` invocation; migrations apply first."""
+    config = from_env(db_override=args.db)
+    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn,
+                      command="portal")
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        return _handle_portal(store, args)
+    finally:
+        store.close()
