@@ -48,9 +48,9 @@ def test_upgrade_preserves_rows_and_adds_foreign_keys(
             " VALUES (?, 7, '2027-01-01', 'active', ?, 'sam', ?, 'sam')",
             (box["id"], STAMP, STAMP),
         )
-    expected = [85, 86, 87, 88, 89]
+    expected = [85, 86, 87, 88, 89, 95, 96, 97, 98, 99]
     assert apply_migrations(store) == expected
-    assert current_version(store) == 89
+    assert current_version(store) == 99
     owners = store.query("SELECT horse_id, owner_id, share_bp FROM horse_owners")
     assert owners == [{"horse_id": 7, "owner_id": 11, "share_bp": 10000}]
     assigned = store.query("SELECT horse_id, from_date FROM box_assignments")
@@ -86,7 +86,7 @@ def test_orphan_rows_refuse_loudly_until_fixed(
     assert current_version(store) == 79
     assert _fk_parents(store, "horse_owners") == {"horses"}
     seed_refs(store, owners=(999,))
-    assert apply_migrations(store) == [85, 86, 87, 88, 89]
+    assert apply_migrations(store) == [85, 86, 87, 88, 89, 95, 96, 97, 98, 99]
     store.close()
 
 
