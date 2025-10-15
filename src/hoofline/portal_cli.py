@@ -97,3 +97,23 @@ def _request_parser(commands: argparse._SubParsersAction) -> None:  # type: igno
     events = sub.add_parser("events", help="request event trail")
     events.add_argument("ref")
     _page_args(events, "at")
+
+
+def add_portal_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register the ``portal`` parser."""
+    commands = sub.add_parser("portal", help="owner portal tokens and self-service")
+    commands = commands.add_subparsers(dest="portal_command", required=True)
+    _token_parser(commands)
+    _request_parser(commands)
+    view = commands.add_parser("view", help="one scoped owner view")
+    _token_arg(view)
+    view.add_argument("--scope", required=True, choices=portal.SCOPES)
+    access = commands.add_parser("access", help="access log").add_subparsers(
+        dest="access_command", required=True)
+    listing = access.add_parser("list", help="allowed and denied attempts")
+    listing.add_argument("--result", choices=("allowed", "denied"))
+    listing.add_argument("--owner", help="owner ref filter")
+    listing.add_argument("--action", choices=portal.ACCESS_ACTIONS)
+    _page_args(listing, "at")
+    metrics = commands.add_parser("metrics", help="aggregate portal metrics")
+    metrics.add_argument("--at", help="ISO datetime with timezone")
