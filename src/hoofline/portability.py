@@ -51,3 +51,43 @@ def _list(store: Store, table: str, view: _View, filters: _Filters,
     clauses, params = choice_filters(filters)
     return filtered_page(store, table=table, clauses=clauses, params=params,
                          page=page, sort=sort, sorts=_SORTS, view=view)
+
+
+def list_bundles(store: Store, *, page: Page, sort: str = "created_at",
+                 kind: str | None = None) -> dict[str, object]:
+    return _list(store, "export_bundles", bundle_view,
+                 (("kind", kind, KINDS),), page, sort)
+
+
+def get_bundle(store: Store, ref: str) -> dict[str, object]:
+    """One bundle with its section manifest rows."""
+    row = fetch(store.conn, "bundle", ref)
+    sections = store.query(
+        "SELECT * FROM export_bundle_sections WHERE bundle_id = ?"
+        " ORDER BY section", (row["id"],))
+    return {**bundle_view(row),
+            "sections": [section_view(section) for section in sections]}
+
+
+def list_imports(store: Store, *, page: Page, sort: str = "created_at",
+                 source: str | None = None,
+                 status: str | None = None) -> dict[str, object]:
+    return _list(store, "import_runs", import_view,
+                 (("source", source, IMPORT_SOURCES),
+                  ("status", status, IMPORT_STATUSES)), page, sort)
+
+
+def get_import(store: Store, ref: str) -> dict[str, object]:
+    return import_view(fetch(store.conn, "import", ref))
+
+
+def list_backups(store: Store, *, page: Page, sort: str = "created_at",
+                 kind: str | None = None,
+                 status: str | None = None) -> dict[str, object]:
+    return _list(store, "backup_records", backup_view,
+                 (("kind", kind, BACKUP_KINDS),
+                  ("status", status, BACKUP_STATUSES)), page, sort)
+
+
+def get_backup(store: Store, ref: str) -> dict[str, object]:
+    return backup_view(fetch(store.conn, "backup", ref))
