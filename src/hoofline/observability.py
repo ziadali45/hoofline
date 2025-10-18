@@ -29,6 +29,7 @@ from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
+from hoofline.portability_report import portability_health, portability_metrics
 from hoofline.records import counts_by_status
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
@@ -237,6 +238,11 @@ def check_notifications(store: Store) -> Check:
     return _check_from("notifications", notification_health(store))
 
 
+def check_portability(store: Store) -> Check:
+    """Portability: broken invariants error, stale search warns."""
+    return _check_from("portability", portability_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -273,6 +279,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("transport", check_transport),
         ("competitions", check_competitions),
         ("notifications", check_notifications),
+        ("portability", check_portability),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -288,6 +295,7 @@ def health_report(store: Store) -> dict[str, object]:
     transport = _safe_metrics(transport_metrics, store)
     competitions = _safe_metrics(competition_metrics, store)
     notify = _safe_metrics(notification_metrics, store)
+    portability = _safe_metrics(portability_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -313,6 +321,7 @@ def health_report(store: Store) -> dict[str, object]:
             "transport": transport,
             "competitions": competitions,
             "notifications": notify,
+            "portability": portability,
         },
     }
 
@@ -339,6 +348,7 @@ def metric_counters(store: Store) -> dict[str, int]:
             "transport",
             "competitions",
             "notifications",
+            "portability",
         )
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
