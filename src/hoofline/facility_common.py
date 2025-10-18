@@ -16,7 +16,15 @@ from collections.abc import Callable
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError
-from hoofline.records import Page, check_transition, fetch_by_ref, page_of, paged, ref_name
+from hoofline.records import (
+    Page,
+    check_transition,
+    fetch_by_ref,
+    page_of,
+    paged,
+    ref_name,
+    require_sort,
+)
 from hoofline.records import meta_view as meta
 from hoofline.records import total as row_total
 from hoofline.store import Store, domain_audit
@@ -120,12 +128,24 @@ def get_view(store: Store, entity: str, ref: str, view: View) -> dict[str, objec
 
 
 def paged_view(store: Store, *, alias: str, from_where: str, params: list[object],
-               page: Page, sort: str, sorts: dict[str, str],
-               view: View) -> dict[str, object]:
-    """One allow-list-sorted page of views with its total."""
-    rows = paged(store, select=f"SELECT {alias}.*", from_where=from_where,
-                 params=tuple(params), order=f"{alias}.id", page=page, sort=sort,
-                 sorts=sorts)
+               page: Page, sort: str, sorts: dict[str, str], view: View,
+               select: str | None = None, where: str = "") -> dict[str, object]:
+    """One allow-list-sorted page of views with its total.
+
+    Without ``select`` the page is ``SELECT alias.*`` over
+    ``from_where``; with it, ``select`` is a full joined SELECT,
+    ``where`` its filter, and ``from_where`` only counts.
+    """
+    if select is None:
+        rows = paged(store, select=f"SELECT {alias}.*", from_where=from_where,
+                     params=tuple(params), order=f"{alias}.id", page=page, sort=sort,
+                     sorts=sorts)
+    else:
+        field, descending = require_sort(sort, tuple(sorts))
+        direction = "DESC" if descending else "ASC"
+        rows = store.query(
+            select + where + f" ORDER BY {sorts[field]} {direction}, {alias}.id"
+            " LIMIT ? OFFSET ?", (*params, page.limit, page.offset))
     return page_of([view(row) for row in rows],
                    row_total(store, from_where, tuple(params)), page)
 
