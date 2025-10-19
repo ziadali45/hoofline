@@ -20,6 +20,7 @@ from hoofline.facility_common import (
     fetch_joined,
     fetch_ref,
     meta,
+    note_rule,
     update_row,
 )
 from hoofline.facility_work import insert_work
@@ -169,3 +170,44 @@ def complete_inspection(store: Store, *, actor: str, ref: str, result: str,
               {"result": clean_result, "next_due_on": next_due, "work_order_ref": work_ref},
               stamp)
         return inspection_view(fetch_inspection(conn, ref))
+
+
+def cancel_inspection(store: Store, *, actor: str, ref: str,
+                      reason: str) -> dict[str, object]:
+    """Cancel a scheduled inspection with a reason."""
+    who = require_actor(actor)
+    clean_reason = note_rule(reason, required=True, label="cancelled inspection")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_inspection(conn, ref)
+        if row["status"] != "scheduled":
+            raise ConflictError(f"inspection is {row['status']}", detail=ref)
+        update_row(conn, "facility_inspections", row["id"],
+                   {"status": "cancelled", "cancel_reason": clean_reason},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "facility.inspection.cancel", str(row["ref"]),
+              {"reason": clean_reason}, stamp)
+        return inspection_view(fetch_inspection(conn, ref))
+
+
+def next_inspection_due(conn: sqlite3.Connection,
+                        asset: dict[str, object]) -> str | None:
+    """When the asset's next periodic inspection falls due.
+
+    Null without an interval. Never inspected: installed plus
+    interval. Last completed pass/advisory: its ``next_due_on``.
+    Last completed fail: that day itself, reinspection is due now.
+    """
+    interval = asset["inspection_interval_days"]
+    if interval is None:
+        return None
+    row = conn.execute(
+        "SELECT result, completed_on, next_due_on FROM facility_inspections"
+        " WHERE asset_id = ? AND status = 'completed'"
+        " ORDER BY completed_on DESC, id DESC LIMIT 1", (asset["id"],)).fetchone()
+    if row is None:
+        return add_days(str(asset["installed_on"]), int(str(interval)))
+    if row[0] == "fail":
+        return str(row[1])
+    return str(row[2]) if row[2] is not None else add_days(
+        str(row[1]), int(str(interval)))
