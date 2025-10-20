@@ -14,6 +14,7 @@ import argparse
 from hoofline import rota
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page_args
+from hoofline.cli_common import period_args as _period
 
 
 def _staff_fields(parser: argparse.ArgumentParser) -> None:
@@ -45,8 +46,7 @@ def _add_staff_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[
         change.add_argument("ref")
     pay = commands.add_parser("pay", help="approved-entry pay for a period")
     pay.add_argument("ref")
-    pay.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
-    pay.add_argument("--to", dest="to_date", required=True, help="YYYY-MM-DD")
+    _period(pay, "from_date", "to_date")
 
 
 def _add_shift_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
