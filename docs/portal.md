@@ -52,3 +52,55 @@ owner's id, so another owner's data can never appear.
 - `contracts`: livery contracts with horse, package, monthly cents,
   and the live monthly total.
 - `requests`: the owner's latest 50 requests with pending count.
+
+## Requests and approvals
+
+```bash
+hoofline --db yard.db portal request create --token hpt_... \
+  --kind horse_care --subject "Extra hay" --body "Hay net at night" \
+  --horse HRS-XXXXXX --amount-cents 1500
+hoofline --db yard.db portal request list --status pending
+hoofline --db yard.db portal request decide --actor jo PRQ-XXXXXX \
+  --decision approved --note "Hay net added"
+```
+
+- Kinds: `contact_update`, `horse_care`, `visit`, `lesson`,
+  `contract_change`, `other`. `--amount-cents` is optional integer
+  USD cents (never negative, never a float).
+- A named horse must be one the owner holds a share in; another
+  owner's horse reads as not found, so refs cannot be probed.
+- Lifecycle is explicit: `pending -> approved | rejected |
+  cancelled`, and terminal states never move again (conflict).
+  Decisions and cancellations require a note/reason and stamp
+  `decided_by`/`decided_at`. Owners cancel/comment on their own
+  requests with `cancel-own`/`comment-own`; another owner's request
+  reads as not found. Staff use `decide`/`cancel`/`comment` with
+  `--actor`.
+- Every transition and comment appends an event
+  (`portal request events PRQ-XXXXXX`) and an audit entry in the
+  same `BEGIN IMMEDIATE` transaction. Owner writes audit under the
+  owner's ref as actor. Authentication is checked inside the write
+  transaction, so revoking a token cannot race a submission.
+- `portal request mine --token ...` lists the owner's requests;
+  `portal request list` is the staff queue (filter by status, kind,
+  owner).
+
+## Health and metrics
+
+`hoofline health` gains a `portal` check and `metrics.portal`
+counters (also flattened into `hoofline metrics` as `portal_*`):
+tokens by status/scope, past-expiry and expiring-within-7-days
+counts, token uses, requests by status/kind, pending amount in USD
+cents, and access allowed/denied. Broken invariants (a token with
+no scopes, a bad hash length, a decided request without a decider,
+a request whose token belongs to another owner) are health errors;
+active-but-past-expiry tokens warn until the expiry sweep runs.
+
+## Security notes
+
+Treat a raw token like a password: it appears in shell history when
+passed with `--token`, so prefer short TTLs, narrow scopes, one
+token per device/label, and rotation on suspicion. The access log
+records who was denied and why, which is the first place to look
+when an owner reports trouble -- and the raw token itself is never
+in the database, the log, or the audit chain.
