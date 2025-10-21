@@ -31,8 +31,9 @@ lessons and instructors (migrations 45-49), arena bookings
 (migrations 50-54), staff rotas (migrations 55-59), transport
 and box hire (migrations 60-64), competitions and entries
 (migrations 65-69), tack and equipment (migrations 70-74),
-notifications and reminders (migrations 75-79), and the integrity
-block (85-89) adding foreign keys for cross-block references.
+notifications and reminders (migrations 75-79), the integrity
+block (85-89) adding foreign keys for cross-block references, and
+the owner portal (migrations 95-99).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -134,8 +135,16 @@ unique dedupe key; delivery attempts recorded honestly (email/sms/
 webhook stay queued with an explicit no-transport reason, never
 fake-sent; failures retry +1h/+6h/+24h then go dead); reminder
 schedules; and period digests. See
-[docs/notifications.md](docs/notifications.md). Remaining domain
-modules land in later slices on this base.
+[docs/notifications.md](docs/notifications.md).
+
+Portal: owner self-service tokens (`PTK-` refs) stored only as
+SHA-256 hashes -- the raw token prints once at issue/rotation --
+scoped to profile/horses/invoices/contracts/requests, expiring and
+revocable, with every authentication attempt access-logged; scoped
+views of exactly one owner's data; and requests (`PRQ-` refs) with
+staff approve/reject/cancel, comments, and an event trail, under
+`hoofline portal ...`. See [docs/portal.md](docs/portal.md).
+Remaining domain modules land in later slices on this base.
 
 ## Quick start
 
@@ -189,7 +198,8 @@ src/hoofline/
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, arena 50-54, rotas 55-59,
                     transport 60-64, competitions 65-69, tack 70-74,
-                    notifications 75-79, integrity FKs 85-89)
+                    notifications 75-79, integrity FKs 85-89,
+                    portal 95-99)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -323,6 +333,14 @@ src/hoofline/
   notifications.py   facade re-exporting the notify surface
   notify_cli.py      notify/digest CLI parsers
   notify_handlers.py notify/digest dispatch
+  portal_common.py   hashed tokens, principal, access log (95-99)
+  portal_tokens.py   issue/list/revoke/rotate/expire, authenticate
+  portal_views.py    scoped profile/horses/invoices/contracts views
+  portal_requests.py requests, approvals, comments, events
+  portal_report.py   metrics, health invariants
+  portal.py          facade re-exporting the portal surface
+  portal_cli.py      portal CLI parsers
+  portal_handlers.py portal dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
