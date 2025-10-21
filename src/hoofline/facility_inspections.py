@@ -21,11 +21,16 @@ from hoofline.facility_common import (
     fetch_ref,
     meta,
     note_rule,
+    paged_view,
     update_row,
 )
 from hoofline.facility_work import insert_work
-from hoofline.records import new_reference, utc_now_iso
-from hoofline.schema.facility_migrations import INSPECTION_KINDS, INSPECTION_RESULTS
+from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
+from hoofline.schema.facility_migrations import (
+    INSPECTION_KINDS,
+    INSPECTION_RESULTS,
+    INSPECTION_STATUSES,
+)
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -211,3 +216,30 @@ def next_inspection_due(conn: sqlite3.Connection,
         return str(row[1])
     return str(row[2]) if row[2] is not None else add_days(
         str(row[1]), int(str(interval)))
+
+
+_SORTS = {"ref": "i.ref", "scheduled_on": "i.scheduled_on",
+          "completed_on": "i.completed_on", "next_due_on": "i.next_due_on",
+          "kind": "i.kind", "status": "i.status"}
+
+
+def list_inspections(store: Store, *, page: Page, sort: str = "scheduled_on",
+                     status: str | None = None, kind: str | None = None,
+                     result: str | None = None, asset_ref: str | None = None,
+                     overdue_on: str | None = None) -> dict[str, object]:
+    """Paged inspections; ``overdue_on`` keeps scheduled past due."""
+    clauses, params = choice_filters(
+        (("i.status", status, INSPECTION_STATUSES), ("i.kind", kind, INSPECTION_KINDS),
+         ("i.result", result, INSPECTION_RESULTS)))
+    if asset_ref is not None:
+        clauses.append("a.ref = ?")
+        params.append(require_text(asset_ref, "asset ref", max_length=20))
+    if overdue_on is not None:
+        clauses.append("i.status = 'scheduled' AND i.scheduled_on < ?")
+        params.append(parse_iso_date(overdue_on, "overdue_on"))
+    where = where_of(clauses)
+    from_where = ("facility_inspections i JOIN facility_assets a ON a.id = i.asset_id"
+                  " LEFT JOIN facility_work_orders w ON w.id = i.work_order_id" + where)
+    return paged_view(store, alias="i", from_where=from_where, params=params, page=page,
+                      sort=sort, sorts=_SORTS, select=_SELECT, where=where,
+                      view=lambda row: inspection_view(row, today=overdue_on))
