@@ -9,8 +9,14 @@ Text output mirrors the JSON payload field for field.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 
+from hoofline.config import from_env
+from hoofline.observability import configure_runtime
 from hoofline.records import Page
+from hoofline.schema import apply_migrations
+from hoofline.store import Store
 
 Result = tuple[dict[str, object], str, int]
 
@@ -82,3 +88,18 @@ def render_compact(payload: dict[str, object]) -> str:
         )
         return "\n".join(lines)
     return "\n".join(f"{key}: {_compact_value(value)}" for key, value in payload.items())
+
+
+@contextmanager
+def migrated_store(args: argparse.Namespace) -> Iterator[Store]:
+    """Configured, migrated store for one domain CLI invocation."""
+    config = from_env(db_override=args.db)
+    configure_runtime(
+        log_level=config.log_level, sentry_dsn=config.sentry_dsn,
+        command=args.command)
+    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    try:
+        apply_migrations(store)
+        yield store
+    finally:
+        store.close()
