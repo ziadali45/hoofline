@@ -22,6 +22,8 @@ from hoofline.facility_common import (
     meta,
     note_rule,
     paged_view,
+    parse_today,
+    ref_filter,
     update_row,
 )
 from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
@@ -116,9 +118,8 @@ def add_work_order(store: Store, *, actor: str, asset_ref: str, title: str,
 
 
 def get_work_order(store: Store, ref: str, *, today: str | None = None) -> dict[str, object]:
-    day = parse_iso_date(today, "today") if today is not None else None
     with store.transaction() as conn:
-        return work_view(fetch_work(conn, ref), today=day)
+        return work_view(fetch_work(conn, ref), today=parse_today(today))
 
 
 def _move(conn: sqlite3.Connection, row: dict[str, object], fields: dict[str, object],
@@ -270,11 +271,8 @@ def list_work_orders(store: Store, *, page: Page, sort: str = "due_on",
     """Paged work orders; ``overdue_on`` keeps live jobs past due."""
     clauses, params = choice_filters(
         (("w.status", status, WORK_STATUSES), ("w.priority", priority, PRIORITIES)))
-    for column, value, field in (("a.ref", asset_ref, "asset ref"),
-                                 ("c.ref", contractor_ref, "contractor ref")):
-        if value is not None:
-            clauses.append(f"{column} = ?")
-            params.append(require_text(value, field, max_length=20))
+    ref_filter(clauses, params, "a.ref", asset_ref, "asset ref")
+    ref_filter(clauses, params, "c.ref", contractor_ref, "contractor ref")
     if overdue_on is not None:
         clauses.append("w.due_on < ? AND w.status IN"
                        " ('open', 'scheduled', 'in_progress', 'on_hold')")

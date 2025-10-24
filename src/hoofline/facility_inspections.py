@@ -22,6 +22,8 @@ from hoofline.facility_common import (
     meta,
     note_rule,
     paged_view,
+    parse_today,
+    ref_filter,
     update_row,
 )
 from hoofline.facility_work import insert_work
@@ -106,9 +108,8 @@ def schedule_inspection(store: Store, *, actor: str, asset_ref: str, kind: str,
 
 def get_inspection(store: Store, ref: str,
                    *, today: str | None = None) -> dict[str, object]:
-    day = parse_iso_date(today, "today") if today is not None else None
     with store.transaction() as conn:
-        return inspection_view(fetch_inspection(conn, ref), today=day)
+        return inspection_view(fetch_inspection(conn, ref), today=parse_today(today))
 
 
 def _apply_result(conn: sqlite3.Connection, asset: dict[str, object], result: str,
@@ -231,9 +232,7 @@ def list_inspections(store: Store, *, page: Page, sort: str = "scheduled_on",
     clauses, params = choice_filters(
         (("i.status", status, INSPECTION_STATUSES), ("i.kind", kind, INSPECTION_KINDS),
          ("i.result", result, INSPECTION_RESULTS)))
-    if asset_ref is not None:
-        clauses.append("a.ref = ?")
-        params.append(require_text(asset_ref, "asset ref", max_length=20))
+    ref_filter(clauses, params, "a.ref", asset_ref, "asset ref")
     if overdue_on is not None:
         clauses.append("i.status = 'scheduled' AND i.scheduled_on < ?")
         params.append(parse_iso_date(overdue_on, "overdue_on"))
