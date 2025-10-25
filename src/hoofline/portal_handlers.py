@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import argparse
 
-from hoofline import portal
-from hoofline.cli_common import Result
-from hoofline.cli_common import page_of as _page
-from hoofline.cli_common import result as _result
+from hoofline import cli_common, portal
 from hoofline.config import from_env
 from hoofline.errors import ValidationError
 from hoofline.observability import configure_runtime
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
+
+Result = cli_common.Result
+_page, _result = cli_common.page_of, cli_common.result
 
 
 def _handle_token(store: Store, args: argparse.Namespace) -> Result:
