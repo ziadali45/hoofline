@@ -10,12 +10,10 @@ cancelled with an append-only event trail. See docs/portal.md.
 """
 from __future__ import annotations
 
-from hoofline.schema.base import META as _META
-from hoofline.schema.base import Migration
-from hoofline.schema.base import enum_check as _in
-from hoofline.schema.base import fk as _fk
-from hoofline.schema.base import index as _index
-from hoofline.schema.base import table as _table
+from hoofline.schema import base
+
+_META, Migration = base.META, base.Migration
+_in, _fk, _index, _table = base.enum_check, base.fk, base.index, base.table
 
 SCOPES = ("profile", "horses", "invoices", "contracts", "requests")
 _KINDS = ("contact_update", "horse_care", "visit", "lesson", "contract_change", "other")
