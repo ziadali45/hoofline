@@ -43,6 +43,8 @@ from hoofline.observability import (
     log_event,
     metric_counters,
 )
+from hoofline.portability_cli import add_portability_commands
+from hoofline.portability_handlers import handle_portability_command
 from hoofline.records import utc_now_iso
 from hoofline.rotas_cli import add_rota_commands
 from hoofline.rotas_handlers import handle_rota_command
@@ -79,6 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_transport_commands(sub)
     add_competition_commands(sub)
     add_notify_commands(sub)
+    add_portability_commands(sub)
     return parser
 
 
@@ -236,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
         "transport": lambda: handle_transport_command(args),
         "notify": lambda: handle_notify_command(args),
         "digest": lambda: handle_notify_command(args),
+        "data": lambda: handle_portability_command(args),
     }
     try:
         handler = handlers.get(args.command)
