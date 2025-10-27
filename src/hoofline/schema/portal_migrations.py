@@ -18,7 +18,7 @@ _in, _fk, _index, _table = base.enum_check, base.fk, base.index, base.table
 SCOPES = ("profile", "horses", "invoices", "contracts", "requests")
 _KINDS = ("contact_update", "horse_care", "visit", "lesson", "contract_change", "other")
 
-PORTAL_MIGRATIONS: tuple[Migration, ...] = (
+PORTAL_MIGRATIONS: tuple[base.Migration, ...] = (
     Migration(
         95,
         "portal_tokens",
