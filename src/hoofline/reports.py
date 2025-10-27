@@ -30,6 +30,7 @@ from hoofline.report_definitions import (
     set_definition_status,
 )
 from hoofline.report_execute import run_definition
+from hoofline.report_metrics import report_health, report_metrics, report_tables_present
 from hoofline.report_ops import feed_cost, health_compliance, staff_hours
 from hoofline.report_runs import (
     get_kpi,
@@ -43,6 +44,7 @@ __all__ = [
     "BUCKETS", "GROUPINGS", "KINDS", "RUN_STATUSES", "STATUSES", "ageing", "bp",
     "bucket_for", "clean_params", "compute", "feed_cost", "get_definition",
     "get_kpi", "get_run", "health_compliance", "lessons", "list_definitions",
-    "list_kpis", "list_runs", "occupancy", "period", "revenue", "run_definition",
-    "set_definition", "set_definition_status", "snapshot_kpis", "staff_hours",
+    "list_kpis", "list_runs", "occupancy", "period", "report_health", "report_metrics",
+    "report_tables_present", "revenue", "run_definition", "set_definition",
+    "set_definition_status", "snapshot_kpis", "staff_hours",
 ]
