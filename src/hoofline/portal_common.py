@@ -22,7 +22,7 @@ from hoofline.records import meta_view as meta
 from hoofline.store import Store, domain_audit
 from hoofline.validation import require_choice, require_text
 
-__all__ = ["check_transition", "filtered_page", "meta", "stamp"]
+__all__ = ["check_transition", "filtered_page", "meta", "ref_of", "stamp"]
 
 SCOPES = ("profile", "horses", "invoices", "contracts", "requests")
 TOKEN_STATUSES = ("active", "revoked", "expired")
@@ -146,7 +146,8 @@ def log_denial(store: Store, raw: str, *, action: str, scope: str | None,
         log_access(conn, token_id=row[0] if row else None,
                    owner_id=row[1] if row else None, action=action, scope=scope,
                    result="denied", reason=reason,
-                   actor=ref_of(conn, "owners", row[1]) if row else "portal:unknown", at=at)
+                   actor=(ref_of(conn, "owners", row[1]) or "portal:unknown")
+                   if row else "portal:unknown", at=at)
 
 
 def check_principal(conn: sqlite3.Connection, raw: str, *,
