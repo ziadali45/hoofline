@@ -22,8 +22,12 @@ from hoofline.portability_common import (
     import_view,
     section_view,
 )
-from hoofline.portability_csv import HORSE_COLUMNS, OWNER_COLUMNS
-from hoofline.portability_csv import import_horses_csv, import_owners_csv
+from hoofline.portability_csv import (
+    HORSE_COLUMNS,
+    OWNER_COLUMNS,
+    import_horses_csv,
+    import_owners_csv,
+)
 from hoofline.portability_report import portability_health, portability_metrics
 from hoofline.portability_search import rebuild_search_index, search_index
 from hoofline.records import Page, choice_filters, filtered_page
