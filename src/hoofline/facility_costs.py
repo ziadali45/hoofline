@@ -11,7 +11,15 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.facility_common import audit, fetch_joined, fetch_ref, label_fields, meta
+from hoofline.facility_common import (
+    audit,
+    fetch_joined,
+    fetch_ref,
+    label_fields,
+    meta,
+    note_rule,
+    update_row,
+)
 from hoofline.records import new_reference, utc_now_iso
 from hoofline.schema.facility_migrations import COST_KINDS
 from hoofline.store import Store
@@ -114,4 +122,27 @@ def add_cost(store: Store, *, actor: str, asset_ref: str, work_ref: str | None,
               {"asset_ref": asset["ref"], "work_order_ref": work_ref,
                "contractor_ref": contractor["ref"] if contractor else None,
                "kind": clean_kind, "amount_cents": amount}, stamp)
+        return cost_view(fetch_cost(conn, ref))
+
+
+def get_cost(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return cost_view(fetch_cost(conn, ref))
+
+
+def void_cost(store: Store, *, actor: str, ref: str,
+              reason: str) -> dict[str, object]:
+    """Void a recorded cost with a reason; totals exclude it."""
+    who = require_actor(actor)
+    clean_reason = note_rule(reason, required=True, label="voided cost")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_cost(conn, ref)
+        if row["status"] != "recorded":
+            raise ConflictError(f"cost is {row['status']}", detail=ref)
+        update_row(conn, "facility_costs", row["id"],
+                   {"status": "voided", "void_reason": clean_reason},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "facility.cost.void", str(row["ref"]),
+              {"reason": clean_reason, "amount_cents": row["amount_cents"]}, stamp)
         return cost_view(fetch_cost(conn, ref))
