@@ -19,6 +19,7 @@ from hoofline.facility_common import (
     days_between,
     fetch_joined,
     fetch_ref,
+    label_fields,
     meta,
     note_rule,
     paged_view,
@@ -58,7 +59,7 @@ def inspection_view(row: dict[str, object],
                    and str(row["scheduled_on"]) < today)
     return {
         "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "asset_ref": row.get("asset_ref"), "asset_name": row.get("asset_name"),
+        **label_fields(row, "asset"),
         "work_order_ref": row.get("work_order_ref"), "kind": str(row["kind"]),
         "status": str(row["status"]), "scheduled_on": str(row["scheduled_on"]),
         "inspector": str(row["inspector"]), "result": row["result"],

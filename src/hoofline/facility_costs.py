@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.facility_common import audit, fetch_joined, fetch_ref, meta
+from hoofline.facility_common import audit, fetch_joined, fetch_ref, label_fields, meta
 from hoofline.records import new_reference, utc_now_iso
 from hoofline.schema.facility_migrations import COST_KINDS
 from hoofline.store import Store
@@ -37,10 +37,8 @@ _SELECT = (
 def cost_view(row: dict[str, object]) -> dict[str, object]:
     return {
         "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "asset_ref": row.get("asset_ref"), "asset_name": row.get("asset_name"),
-        "work_order_ref": row.get("work_order_ref"),
-        "contractor_ref": row.get("contractor_ref"),
-        "contractor_name": row.get("contractor_name"),
+        **label_fields(row, "asset"), "work_order_ref": row.get("work_order_ref"),
+        **label_fields(row, "contractor"),
         "kind": str(row["kind"]), "status": str(row["status"]),
         "amount_cents": int(str(row["amount_cents"])),
         "incurred_on": str(row["incurred_on"]),
