@@ -18,10 +18,12 @@ from hoofline.facility_common import (
     label_fields,
     meta,
     note_rule,
+    paged_view,
+    ref_filter,
     update_row,
 )
-from hoofline.records import new_reference, utc_now_iso
-from hoofline.schema.facility_migrations import COST_KINDS
+from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
+from hoofline.schema.facility_migrations import COST_KINDS, COST_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -146,3 +148,36 @@ def void_cost(store: Store, *, actor: str, ref: str,
         audit(conn, who, "facility.cost.void", str(row["ref"]),
               {"reason": clean_reason, "amount_cents": row["amount_cents"]}, stamp)
         return cost_view(fetch_cost(conn, ref))
+
+
+_SORTS = {"ref": "f.ref", "incurred_on": "f.incurred_on",
+          "amount_cents": "f.amount_cents", "kind": "f.kind", "status": "f.status"}
+
+
+def list_costs(store: Store, *, page: Page, sort: str = "incurred_on",
+               status: str | None = None, kind: str | None = None,
+               asset_ref: str | None = None, work_ref: str | None = None,
+               contractor_ref: str | None = None, from_on: str | None = None,
+               to_on: str | None = None) -> dict[str, object]:
+    """Paged costs; incurred window is inclusive both ends."""
+    clauses, params = choice_filters(
+        (("f.status", status, COST_STATUSES), ("f.kind", kind, COST_KINDS)))
+    ref_filter(clauses, params, "a.ref", asset_ref, "asset ref")
+    ref_filter(clauses, params, "w.ref", work_ref, "work order ref")
+    ref_filter(clauses, params, "c.ref", contractor_ref, "contractor ref")
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    if start is not None:
+        clauses.append("f.incurred_on >= ?")
+        params.append(start)
+    if end is not None:
+        clauses.append("f.incurred_on <= ?")
+        params.append(end)
+    where = where_of(clauses)
+    from_where = ("facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
+                  " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
+                  " LEFT JOIN facility_contractors c ON c.id = f.contractor_id" + where)
+    return paged_view(store, alias="f", from_where=from_where, params=params, page=page,
+                      sort=sort, sorts=_SORTS, select=_SELECT, where=where, view=cost_view)
