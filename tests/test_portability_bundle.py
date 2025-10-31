@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from conftest import make_owner
 from portability_fixtures import export_yard, fresh_store, seeded, tamper
 
 from hoofline import portability
@@ -98,5 +99,41 @@ def test_import_bundle_round_trip_and_idempotent(
         assert owner is not None and owner["email"] == "sam@example.com"
         hits = portability.search_index(target, "amber")
         assert [hit["entity_ref"] for hit in hits["items"]] == [refs["amber"]]
+    finally:
+        target.close()
+
+
+def test_import_conflict_skip_and_fail(yard_store: Store, tmp_path: Path) -> None:
+    refs = seeded(yard_store)
+    out = tmp_path / "yard.json"
+    export_yard(yard_store, out)
+    with yard_store.transaction() as conn:
+        conn.execute("UPDATE owners SET display_name = 'Samuel' WHERE ref = ?",
+                     (refs["sam"],))
+    skipped = portability.import_bundle(yard_store, actor="ana", path=out)
+    assert skipped["rows_created"] == 0 and skipped["rows_skipped"] == 3
+    assert skipped["rows_failed"] == 1
+    assert skipped["failed"][0]["ref"] == refs["sam"]
+    with pytest.raises(ConflictError, match="import conflict"):
+        portability.import_bundle(yard_store, actor="ana", path=out,
+                                  on_conflict="fail")
+    runs = portability.list_imports(yard_store, page=Page(), status="failed")
+    assert runs["total"] == 1
+    owner = yard_store.query_one("SELECT display_name FROM owners WHERE ref = ?",
+                                 (refs["sam"],))
+    assert owner == {"display_name": "Samuel"}
+
+
+def test_import_email_clash_reported(yard_store: Store, tmp_path: Path) -> None:
+    refs = seeded(yard_store)
+    out = tmp_path / "owners.json"
+    portability.export_bundle(yard_store, actor="jo", kind="owners", out_path=out)
+    target = fresh_store(tmp_path / "other.db")
+    try:
+        make_owner(target, "Other Sam", email="sam@example.com")
+        result = portability.import_bundle(target, actor="ana", path=out)
+        assert result["rows_created"] == 1 and result["rows_failed"] == 1
+        assert "email belongs to" in result["failed"][0]["reason"]
+        assert result["failed"][0]["ref"] == refs["sam"]
     finally:
         target.close()
