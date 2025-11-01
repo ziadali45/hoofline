@@ -42,3 +42,46 @@ def test_import_horses_csv(yard_store: Store, tmp_path: Path) -> None:
     assert duke["status"] == "expected"
     again = portability.import_horses_csv(yard_store, actor="jo", path=path)
     assert again["rows_skipped"] == 2 and again["rows_created"] == 0
+
+
+def test_csv_bad_header_rejected(yard_store: Store, tmp_path: Path) -> None:
+    path = write_csv(tmp_path / "owners.csv", "name,email\nPat,pat@example.com\n")
+    with pytest.raises(ValidationError, match="csv header must be exactly"):
+        portability.import_owners_csv(yard_store, actor="jo", path=path)
+
+
+def test_csv_bad_row_fails_whole_file(yard_store: Store, tmp_path: Path) -> None:
+    text = OWNERS_CSV + ",person,Bad Email,,not-an-email,,active\n"
+    path = write_csv(tmp_path / "owners.csv", text)
+    with pytest.raises(ValidationError, match="nothing inserted"):
+        portability.import_owners_csv(yard_store, actor="jo", path=path)
+    assert yard_store.query_one("SELECT COUNT(*) AS n FROM owners") == {"n": 0}
+    failed = portability.list_imports(yard_store, page=Page(), status="failed")
+    assert failed["total"] == 1
+    run = portability.get_import(yard_store, failed["items"][0]["ref"])
+    assert run["rows_total"] == 3 and run["rows_failed"] == 1
+    assert run["detail"]["errors"][0]["line"] == 4
+
+
+def test_csv_duplicate_and_lifecycle_rules(yard_store: Store, tmp_path: Path) -> None:
+    dup = OWNERS_CSV + ",person,Pat Again,,pat@example.com,,active\n"
+    with pytest.raises(ValidationError, match="nothing inserted"):
+        portability.import_owners_csv(
+            yard_store, actor="jo", path=write_csv(tmp_path / "dup.csv", dup))
+    archived = OWNERS_CSV.replace(",active\n", ",archived\n")
+    with pytest.raises(ValidationError, match="nothing inserted"):
+        portability.import_owners_csv(
+            yard_store, actor="jo", path=write_csv(tmp_path / "old.csv", archived))
+    bad_height = HORSES_CSV.replace(",138,", ",tall,")
+    with pytest.raises(ValidationError, match="nothing inserted"):
+        portability.import_horses_csv(
+            yard_store, actor="jo", path=write_csv(tmp_path / "h.csv", bad_height))
+
+
+def test_csv_existing_email_skipped(yard_store: Store, tmp_path: Path) -> None:
+    seeded(yard_store)
+    text = ("ref,kind,display_name,legal_name,email,phone,status\n"
+            ",person,Sam Clone,,sam@example.com,,active\n")
+    result = portability.import_owners_csv(
+        yard_store, actor="jo", path=write_csv(tmp_path / "owners.csv", text))
+    assert result["rows_created"] == 0 and result["rows_skipped"] == 1
