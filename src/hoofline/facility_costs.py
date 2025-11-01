@@ -34,14 +34,12 @@ from hoofline.validation import (
     require_text,
 )
 
-_SELECT = (
-    "SELECT f.*, a.ref AS asset_ref, a.name AS asset_name,"
-    " w.ref AS work_order_ref, c.ref AS contractor_ref,"
-    " c.name AS contractor_name FROM facility_costs f"
-    " JOIN facility_assets a ON a.id = f.asset_id"
-    " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
-    " LEFT JOIN facility_contractors c ON c.id = f.contractor_id"
-)
+_FROM = ("facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
+         " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
+         " LEFT JOIN facility_contractors c ON c.id = f.contractor_id")
+_SELECT = ("SELECT f.*, a.ref AS asset_ref, a.name AS asset_name,"
+           " w.ref AS work_order_ref, c.ref AS contractor_ref,"
+           " c.name AS contractor_name FROM " + _FROM)
 
 
 def cost_view(row: dict[str, object]) -> dict[str, object]:
@@ -176,8 +174,5 @@ def list_costs(store: Store, *, page: Page, sort: str = "incurred_on",
         clauses.append("f.incurred_on <= ?")
         params.append(end)
     where = where_of(clauses)
-    from_where = ("facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
-                  " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
-                  " LEFT JOIN facility_contractors c ON c.id = f.contractor_id" + where)
-    return paged_view(store, alias="f", from_where=from_where, params=params, page=page,
+    return paged_view(store, alias="f", from_where=_FROM + where, params=params, page=page,
                       sort=sort, sorts=_SORTS, select=_SELECT, where=where, view=cost_view)

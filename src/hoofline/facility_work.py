@@ -40,14 +40,15 @@ from hoofline.validation import (
     require_text,
 )
 
+_FROM = ("facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
+         " LEFT JOIN facility_contractors c ON c.id = w.contractor_id")
 _SELECT = (
     "SELECT w.*, a.ref AS asset_ref, a.name AS asset_name,"
     " c.ref AS contractor_ref, c.name AS contractor_name,"
     " c.insurance_expires_on AS contractor_insurance_expires_on,"
     " COALESCE((SELECT SUM(amount_cents) FROM facility_costs"
     " WHERE work_order_id = w.id AND status = 'recorded'), 0) AS actual_cents"
-    " FROM facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
-    " LEFT JOIN facility_contractors c ON c.id = w.contractor_id")
+    " FROM " + _FROM)
 
 
 def work_view(row: dict[str, object], *, today: str | None = None) -> dict[str, object]:
@@ -277,8 +278,6 @@ def list_work_orders(store: Store, *, page: Page, sort: str = "due_on",
                        " ('open', 'scheduled', 'in_progress', 'on_hold')")
         params.append(parse_iso_date(overdue_on, "overdue_on"))
     where = where_of(clauses)
-    from_where = ("facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
-                  " LEFT JOIN facility_contractors c ON c.id = w.contractor_id" + where)
-    return paged_view(store, alias="w", from_where=from_where, params=params, page=page,
+    return paged_view(store, alias="w", from_where=_FROM + where, params=params, page=page,
                       sort=sort, sorts=_SORTS, select=_SELECT, where=where,
                       view=lambda row: work_view(row, today=overdue_on))
