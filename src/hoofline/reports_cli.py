@@ -9,8 +9,7 @@ from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page_args
 from hoofline.cli_common import period_args as _period
 
-ANALYTICS = ("occupancy", "revenue", "ageing", "lessons", "feed-cost",
-             "health", "staff", "summary")
+ANALYTICS = tuple(kind.replace("_", "-") for kind in reports.KINDS)
 
 
 def _period_args(parser: argparse.ArgumentParser) -> None:
