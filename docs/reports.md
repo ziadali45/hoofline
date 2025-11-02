@@ -47,3 +47,46 @@ consistent snapshot: later data changes never rewrite it, and
 editing the definition never rewrites history. If computation
 fails validation, a `failed` run with the error detail is recorded
 and the typed error still propagates to the caller.
+
+## Live analytics
+
+The same computations run without a saved definition:
+
+```bash
+hoofline --db yard.db --json report occupancy --from 2027-01-01 --to 2027-02-01 --group-by barn
+hoofline --db yard.db --json report revenue --from 2027-01-01 --to 2027-02-01 --group-by package
+hoofline --db yard.db --json report ageing --from 2027-01-01 --to 2027-02-01 --as-of 2027-03-01
+hoofline --db yard.db --json report summary --from 2027-01-01 --to 2027-02-01
+```
+
+- **Occupancy**: occupied box-days / available box-days. Available
+  counts non-retired boxes times period days; occupied sums each
+  assignment's overlap with the period (open assignments run to the
+  period end). Group by `barn` or `kind`.
+- **Revenue**: issued invoice lines (amount + tax, USD cents) whose
+  invoice was issued inside the period; drafts and voids excluded.
+  Group by line `code`, `month`, or contract `package`.
+- **Ageing**: open balances (`total - paid - credited > 0` on
+  issued/part-paid/overdue invoices) bucketed by days past
+  `due_on` at the as-of date: `not_due`, `days_0_30`, `days_31_60`,
+  `days_61_90`, `days_90_plus` (boundaries inclusive). Group by
+  `bucket` (default) or `owner`. KPIs: total arrears cents and the
+  overdue share in bp.
+- **Lessons**: completed / settled (completed + cancelled +
+  no-show) utilization bp, plus completed-lesson revenue cents.
+  Group by `instructor` or `type`.
+- **Feed cost**: stock-issue value (each issue line
+  `round_half_up(-qty_x100 * unit_cost_cents / 100)`) per resident
+  horse-day. Resident horse-days are the current resident count
+  times period days — a stated snapshot approximation. Group by
+  `item` or `kind`.
+- **Health**: resident horses current on both an active vaccination
+  programme and an active worming programme (`next_due_on >= as-of`)
+  over all resident horses, in bp, with per-programme rows.
+- **Staff**: worked/overtime minutes from rota assignments in the
+  period and approved-entry pay (`round_half_up(approved_minutes *
+  hourly_cents / 60)` per entry). Group by `staff`.
+- **Summary**: one headline row per domain above plus every KPI.
+
+An unsupported `group_by` for a kind is a validation error, never
+silently ignored.
