@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from conftest import make_owner
-from portability_fixtures import export_yard, fresh_store, seeded, tamper
+from portability_fixtures import count_rows, export_yard, fresh_store, seeded, tamper
 
 from hoofline import portability
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
@@ -87,7 +87,7 @@ def test_import_bundle_round_trip_and_idempotent(
         preview = portability.import_bundle(target, actor="ana", path=out,
                                             dry_run=True)
         assert preview["status"] == "preview" and preview["rows_created"] == 4
-        assert target.query_one("SELECT COUNT(*) AS n FROM owners") == {"n": 0}
+        assert count_rows(target, "owners") == 0
         applied = portability.import_bundle(target, actor="ana", path=out)
         assert applied["status"] == "applied" and applied["rows_created"] == 4
         assert set(applied["created_refs"]) == set(refs.values())

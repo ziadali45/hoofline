@@ -52,3 +52,8 @@ HORSES_CSV = ("ref,name,breed,sex,birth_date,colour,height_cm,status\n"
 def write_csv(path: Path, text: str) -> Path:
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def count_rows(store: Store, table: str) -> int:
+    row = store.query_one(f"SELECT COUNT(*) AS n FROM {table}")
+    return int(str(row["n"])) if row else 0
