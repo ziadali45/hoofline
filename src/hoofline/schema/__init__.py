@@ -5,10 +5,12 @@ Migrations are grouped in blocks of five per domain area
 25-29, billing 30-34, feed 35-39, health 40-44, lessons 45-49,
 arena 50-54, rotas 55-59, transport 60-64, competitions 65-69,
 tack 70-74, notifications 75-79, access/reports/DQ/audit 80-84
-in ``access_migrations``), stepping
-by five so a new area never renumbers an old one. The integrity
-block 85-89 adds foreign keys for references that shipped as plain
-integers while blocks were built in parallel.
+in ``access_migrations``), stepping by five so a new area never
+renumbers an old one. The integrity block 85-89 (in
+``integrity_migrations``) adds foreign keys for references that
+shipped as plain integers while blocks were built in parallel, and
+the owner portal is 95-99 (in ``portal_migrations``; 90-94 is
+left unused).
 ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.

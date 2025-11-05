@@ -7,6 +7,15 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Owner portal (migrations 95-99): scoped, expiring access tokens
+  (`PTK-` refs) stored only as SHA-256 hashes, raw token shown once
+  at issue/rotation, immediate revocation, expiry sweep, and an
+  access log of allowed/denied attempts; scoped self-service views
+  (profile/horses/invoices/contracts/requests) of exactly one
+  owner's data; requests (`PRQ-` refs) with staff approve/reject/
+  cancel, owner cancel/comment, and an append-only event trail;
+  `portal` CLI commands, a `portal` health check, and
+  `metrics.portal`. Schema version is now 99. See `docs/portal.md`.
 - Notifications and reminders (migrations 75-79): rules binding
   events (invoice due/overdue, vaccination/worming due, visit and
   lesson tomorrow, passport expiry, stock reorder, tack fit due and
