@@ -42,3 +42,34 @@ def test_search_validation_and_paging(yard_store: Store) -> None:
     page = portability.search_index(yard_store, "example", page=Page(limit=1))
     assert page["total"] == 2 and len(page["items"]) == 1
     assert page["has_more"] is True
+
+
+def test_health_warns_until_index_rebuilt(yard_store: Store, tmp_path: Path) -> None:
+    seeded(yard_store)
+    health = portability.portability_health(yard_store)
+    assert health["status"] == "warn" and "4 rows not indexed" in health["detail"]
+    portability.rebuild_search_index(yard_store, actor="jo")
+    assert portability.portability_health(yard_store)["status"] == "ok"
+    make_owner(yard_store, "New Person")
+    assert portability.portability_health(yard_store)["status"] == "warn"
+    export_yard(yard_store, tmp_path / "yard.json")
+    metrics = portability.portability_metrics(yard_store)
+    assert metrics["bundles_total"] == 1 and metrics["bundle_rows_total"] == 5
+    assert metrics["search_entries"] == 4 and metrics["search_missing"] == 1
+    assert metrics["broken_invariants"] == 0
+
+
+def test_health_errors_on_stale_entry(yard_store: Store) -> None:
+    seeded(yard_store)
+    portability.rebuild_search_index(yard_store, actor="jo")
+    with yard_store.transaction() as conn:
+        conn.execute(
+            "INSERT INTO search_index_entries (entity_type, entity_ref, title,"
+            " body, created_at, created_by, updated_at, updated_by) VALUES"
+            " ('owner', 'OWN-GHOST1', 'Ghost', 'ghost',"
+            " '2027-01-01T00:00:00Z', 'jo', '2027-01-01T00:00:00Z', 'jo')")
+    health = portability.portability_health(yard_store)
+    assert health["status"] == "error"
+    assert "invariant" in health["detail"]
+    portability.rebuild_search_index(yard_store, actor="jo")
+    assert portability.portability_health(yard_store)["status"] == "ok"
