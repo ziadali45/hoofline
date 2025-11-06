@@ -14,7 +14,7 @@ def test_access_migrations_registered_in_order() -> None:
     versions = [migration.version for migration in MIGRATIONS]
     assert versions == sorted(set(versions))
     assert [v for v in versions if 80 <= v <= 84] == [80, 81, 82, 83, 84]
-    assert versions[-1] == 89  # integrity block stays last
+    assert versions[-1] == 99  # portal block (95-99) stays last
 
 
 def test_access_tables_exist(yard_store: Store) -> None:
