@@ -42,6 +42,11 @@ def period(start: str, end: str) -> tuple[date, date]:
     return first, last
 
 
+def as_of_date(value: str) -> date:
+    """Validated as-of yard date."""
+    return date.fromisoformat(parse_iso_date(value, "as_of"))
+
+
 def bp(numerator: int, denominator: int) -> int | None:
     """Basis points half-up; ``None`` when the denominator is zero."""
     require_int(numerator, "numerator")

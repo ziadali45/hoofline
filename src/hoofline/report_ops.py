@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from hoofline.records import total
-from hoofline.report_common import group_by, kpi, period, row
+from hoofline.report_common import as_of_date, group_by, kpi, period, row
 from hoofline.store import Store
-from hoofline.validation import hourly_pay_cents, parse_iso_date, round_half_up_div
+from hoofline.validation import hourly_pay_cents, round_half_up_div
 
 
 def feed_cost(store: Store, *, period_start: str, period_end: str,
@@ -58,7 +58,7 @@ def health_compliance(store: Store, *, period_start: str, period_end: str, as_of
     """Resident horses current on both vaccination and worming at as-of."""
     period(period_start, period_end)
     group_by(params, ("none",))
-    parse_iso_date(as_of, "as_of")
+    as_of_date(as_of)
     residents = {int(str(r["id"])) for r in store.query(
         "SELECT id FROM horses WHERE status = 'resident'")}
     vacc = _current_horses(store, "vaccination_programmes", as_of) & residents

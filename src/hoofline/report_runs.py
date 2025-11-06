@@ -7,10 +7,10 @@ import sqlite3
 
 from hoofline.errors import NotFoundError
 from hoofline.records import Page, choice_filters, filtered_page, meta_view, new_reference, stamp
-from hoofline.report_common import KINDS, RUN_STATUSES, audit, period
+from hoofline.report_common import KINDS, RUN_STATUSES, as_of_date, audit, period
 from hoofline.report_compute import compute
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, require_actor, require_text
+from hoofline.validation import require_actor, require_text
 
 
 def run_view(row: dict[str, object]) -> dict[str, object]:
@@ -119,7 +119,7 @@ def snapshot_kpis(store: Store, *, actor: str, period_start: str, period_end: st
     """Snapshot every headline KPI for a period, outside any definition run."""
     who, moment = require_actor(actor), stamp(at)
     period(period_start, period_end)
-    parse_iso_date(as_of, "as_of")
+    as_of_date(as_of)
     with store.transaction() as conn:
         result = compute(store, kind="summary", period_start=period_start,
                          period_end=period_end, as_of=as_of)
