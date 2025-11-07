@@ -294,12 +294,21 @@ def health_report(store: Store) -> dict[str, object]:
     horse = horse_metrics(store)
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
-    safe = {name: _safe_metrics(fn, store) for name, fn in (
-        ("stock", stock_metrics), ("health_records", partial(health_metrics, today=utc_today())),
-        ("lessons", lesson_metrics), ("arena", arena_metrics), ("rotas", rota_metrics),
-        ("transport", transport_metrics), ("competitions", competition_metrics),
-        ("notifications", notification_metrics), ("access", access_metrics),
-        ("portal", portal_metrics))}
+    safe = {
+        name: _safe_metrics(fn, store)
+        for name, fn in (
+            ("stock", stock_metrics),
+            ("health_records", partial(health_metrics, today=utc_today())),
+            ("lessons", lesson_metrics),
+            ("arena", arena_metrics),
+            ("rotas", rota_metrics),
+            ("transport", transport_metrics),
+            ("competitions", competition_metrics),
+            ("notifications", notification_metrics),
+            ("access", access_metrics),
+            ("portal", portal_metrics),
+        )
+    }
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
