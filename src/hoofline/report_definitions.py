@@ -62,7 +62,7 @@ def get_definition(store: Store, code: str) -> dict[str, object]:
         return definition_view(fetch_definition(conn, code))
 
 
-_TRANSITIONS = {"active": ("archived",), "archived": ("active",)}
+_TRANSITIONS: dict[str, tuple[str, ...]] = {"active": ("archived",), "archived": ("active",)}
 _SORTS = {"code": "code", "kind": "kind", "name": "name", "created_at": "created_at"}
 
 

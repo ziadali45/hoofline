@@ -15,10 +15,10 @@ from hoofline.records import (
     counts_by_status,
     invariant_health,
     missing_health,
+    scalar_int,
     table_present,
     total,
 )
-from hoofline.records import scalar_int as _sum
 from hoofline.report_ageing import bucket_for
 from hoofline.store import Store
 
@@ -47,14 +47,14 @@ def report_metrics(store: Store) -> dict[str, object]:
         "kpi_snapshots_total": total(store, "kpi_snapshots"),
         "kpi_by_unit": counts_by_status(store, "kpi_snapshots", "unit"),
         "ageing_entries_total": total(store, "report_ageing_entries"),
-        "ageing_balance_cents": _sum(
+        "ageing_balance_cents": scalar_int(
             store, "SELECT SUM(balance_cents) AS n FROM report_ageing_entries"),
-        "broken_invariants": _sum(
+        "broken_invariants": scalar_int(
             store,
             "SELECT COUNT(*) AS n FROM report_runs r WHERE r.status = 'completed'"
             " AND r.row_count != (SELECT COUNT(*) FROM report_run_rows"
             "                     WHERE run_id = r.id)")
-        + _sum(store, "SELECT COUNT(*) AS n FROM kpi_snapshots"
+        + scalar_int(store, "SELECT COUNT(*) AS n FROM kpi_snapshots"
                       " WHERE denominator = 0 AND value_bp IS NOT NULL")
         + _bucket_mismatches(store),
     }

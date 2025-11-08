@@ -23,13 +23,13 @@ from hoofline.billing_report import billing_health
 from hoofline.competition_report import competition_health, competition_metrics
 from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
-from hoofline.health_metrics import health_check, health_metrics, utc_today
+from hoofline.health_metrics import health_check, health_metrics
 from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
-from hoofline.records import counts_by_status
+from hoofline.records import counts_by_status, utc_today
 from hoofline.report_metrics import report_health, report_metrics
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
