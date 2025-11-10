@@ -20,6 +20,7 @@ from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.schema.notification_migrations import NOTIFICATION_MIGRATIONS
+from hoofline.schema.portability_migrations import PORTABILITY_MIGRATIONS
 from hoofline.schema.rota_migrations import ROTA_MIGRATIONS
 from hoofline.schema.tack_migrations import TACK_MIGRATIONS
 from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
@@ -397,6 +398,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     *TACK_MIGRATIONS,
     *NOTIFICATION_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
+    # Portability 100-104 last; 80-99 stay reserved for parallel
+    # blocks, which insert ahead of this block when they land.
+    *PORTABILITY_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
