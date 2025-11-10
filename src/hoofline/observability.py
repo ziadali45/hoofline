@@ -345,17 +345,8 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 flatten_counters(str(name), counters[name], out)
-        groups = (
-            "stock",
-            "lessons",
-            "arena",
-            "rotas",
-            "transport",
-            "competitions",
-            "notifications",
-            "access",
-            "portal",
-        )
+        excluded = {"counters", "durations", "livery", "billing", "health_records"}
+        groups = tuple(name for name in metrics if name not in excluded)
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
     return out
