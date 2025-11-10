@@ -22,6 +22,7 @@ from hoofline.arena_report import arena_health, arena_metrics
 from hoofline.billing_report import billing_health
 from hoofline.competition_report import competition_health, competition_metrics
 from hoofline.error_tracking import init_error_tracking
+from hoofline.facility_report import facility_health, facility_metrics
 from hoofline.feed import stock_metrics
 from hoofline.health_metrics import health_check, health_metrics, utc_today
 from hoofline.horse_queries import horse_health
@@ -184,9 +185,13 @@ def horse_metrics(store: Store) -> dict[str, object]:
     return metrics.snapshot()
 
 
-def check_yard(store: Store) -> Check:
-    """Yard invariants (boxes/paddocks/turnout) as a health check."""
-    return _check_from("yard", yard_health(store))
+def _make_check(name: str,
+                fn: Callable[[Store], dict[str, object]]) -> Callable[[Store], Check]:
+    """One domain health check from its report function, spelled once."""
+    return lambda store: _check_from(name, fn(store))
+
+
+check_yard = _make_check("yard", yard_health)
 
 
 def check_stock(store: Store) -> Check:
@@ -217,24 +222,12 @@ def check_lessons(store: Store) -> Check:
     return _check_from("lessons", lesson_health(store))
 
 
-def check_arena(store: Store) -> Check:
-    """Arena: overlapping live use or over-capacity is an error."""
-    return _check_from("arena", arena_health(store))
-
-
-def check_transport(store: Store) -> Check:
-    """Transport: overlapping live bookings or over-capacity is an error."""
-    return _check_from("transport", transport_health(store))
-
-
-def check_competitions(store: Store) -> Check:
-    """Competitions: capacity/placing/fee invariant breaks are errors."""
-    return _check_from("competitions", competition_health(store))
-
-
-def check_notifications(store: Store) -> Check:
-    """Notifications: broken invariants error, dead messages warn."""
-    return _check_from("notifications", notification_health(store))
+check_arena = _make_check("arena", arena_health)
+check_transport = _make_check("transport", transport_health)
+check_competitions = _make_check("competitions", competition_health)
+check_notifications = _make_check("notifications", notification_health)
+check_facilities = _make_check(
+    "facilities", lambda store: facility_health(store, today=utc_today()))
 
 
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
@@ -244,14 +237,8 @@ def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dic
         return {"error": str(exc)}
 
 
-def check_rotas(store: Store) -> Check:
-    """Rotas: overlapping live assignments or leave clashes error."""
-    return _check_from("rotas", rota_health(store))
-
-
-def check_livery(store: Store) -> Check:
-    """Livery invariants (contracts/deposits) as a health check."""
-    return _check_from("livery", livery_health(store))
+check_rotas = _make_check("rotas", rota_health)
+check_livery = _make_check("livery", livery_health)
 
 
 def health_report(store: Store) -> dict[str, object]:
@@ -273,6 +260,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("transport", check_transport),
         ("competitions", check_competitions),
         ("notifications", check_notifications),
+        ("facilities", check_facilities),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -280,14 +268,12 @@ def health_report(store: Store) -> dict[str, object]:
     horse = horse_metrics(store)
     horse_counters = horse["counters"] if isinstance(horse["counters"], dict) else {}
     counters = {**horse_counters, **(yard_counters if isinstance(yard_counters, dict) else {})}
-    stock = _safe_metrics(stock_metrics, store)
     records = _safe_metrics(partial(health_metrics, today=utc_today()), store)
-    lessons = _safe_metrics(lesson_metrics, store)
-    arena = _safe_metrics(arena_metrics, store)
-    rotas = _safe_metrics(rota_metrics, store)
-    transport = _safe_metrics(transport_metrics, store)
-    competitions = _safe_metrics(competition_metrics, store)
-    notify = _safe_metrics(notification_metrics, store)
+    grouped = {name: _safe_metrics(fn, store) for name, fn in (
+        ("stock", stock_metrics), ("lessons", lesson_metrics),
+        ("arena", arena_metrics), ("rotas", rota_metrics),
+        ("transport", transport_metrics), ("competitions", competition_metrics),
+        ("notifications", notification_metrics), ("facilities", facility_metrics))}
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -303,16 +289,10 @@ def health_report(store: Store) -> dict[str, object]:
         "metrics": {
             "counters": counters,
             "durations": horse["durations"],
-            "stock": stock,
             "livery": livery,
             "billing": billing,
             "health_records": records,
-            "lessons": lessons,
-            "arena": arena,
-            "rotas": rotas,
-            "transport": transport,
-            "competitions": competitions,
-            "notifications": notify,
+            **grouped,
         },
     }
 
@@ -331,15 +311,8 @@ def metric_counters(store: Store) -> dict[str, int]:
         if isinstance(counters, dict):
             for name in sorted(counters):
                 flatten_counters(str(name), counters[name], out)
-        groups = (
-            "stock",
-            "lessons",
-            "arena",
-            "rotas",
-            "transport",
-            "competitions",
-            "notifications",
-        )
+        groups = ("stock", "lessons", "arena", "rotas", "transport",
+                  "competitions", "notifications", "facilities")
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
     return out
