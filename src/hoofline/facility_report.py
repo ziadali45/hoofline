@@ -16,7 +16,14 @@ from hoofline.facility_common import INSURANCE_WARN_DAYS, add_days
 from hoofline.facility_contractors import contractor_view
 from hoofline.facility_inspections import list_inspections, next_inspection_due
 from hoofline.facility_work import list_work_orders
-from hoofline.records import Page, counts_by_status, table_present, total
+from hoofline.records import (
+    Page,
+    counts_by_status,
+    invariant_health,
+    missing_health,
+    table_present,
+    total,
+)
 from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
@@ -132,5 +139,52 @@ def facility_metrics(store: Store) -> dict[str, object]:
         "unsafe_not_out_of_service": total(
             store, "facility_assets WHERE condition = 'unsafe'"
             " AND status NOT IN ('out_of_service', 'retired')"),
+        **{name: _sum(store, sql) for name, sql in _INVARIANT_SQL.items()},
     }
 
+
+
+_COUNT = "SELECT COUNT(*) AS n FROM "
+_INVARIANT_SQL = {
+    "cost_asset_mismatch": _COUNT + "facility_costs f JOIN facility_work_orders w"
+    " ON w.id = f.work_order_id WHERE f.asset_id != w.asset_id",
+    "cost_contractor_mismatch": _COUNT + "facility_costs f JOIN facility_work_orders w"
+    " ON w.id = f.work_order_id WHERE f.contractor_id IS NOT NULL"
+    " AND w.contractor_id IS NOT NULL AND f.contractor_id != w.contractor_id",
+    "double_live_inspections": _COUNT + "(SELECT asset_id, kind FROM facility_inspections"
+    " WHERE status = 'scheduled' GROUP BY asset_id, kind HAVING COUNT(*) > 1)",
+    "live_work_on_retired": _COUNT + "facility_work_orders w"
+    " JOIN facility_assets a ON a.id = w.asset_id WHERE a.status = 'retired'"
+    " AND w.status IN ('open', 'scheduled', 'in_progress', 'on_hold')",
+    "assigned_suspended": _COUNT + "facility_work_orders w JOIN facility_contractors c"
+    " ON c.id = w.contractor_id WHERE c.status != 'active'"
+    " AND w.status IN ('scheduled', 'in_progress', 'on_hold')",
+    "insurance_gap_assigned": _COUNT + "facility_work_orders w"
+    " JOIN facility_contractors c ON c.id = w.contractor_id"
+    " WHERE w.status IN ('scheduled', 'in_progress', 'on_hold')"
+    " AND (c.insurance_expires_on IS NULL OR c.insurance_expires_on < w.scheduled_on)",
+}
+_INVARIANTS = (*_INVARIANT_SQL, "unsafe_not_out_of_service")
+
+
+def facility_health(store: Store, *, today: str) -> dict[str, object]:
+    """Broken invariants are errors; overdue/unsafe/insurance
+    attention are warnings. See docs/facilities.md."""
+    if not facility_tables_present(store):
+        return missing_health("facilities", status="error")
+    metrics = facility_metrics(store)
+    broken = invariant_health("facility", metrics, _INVARIANTS)
+    if broken is not None:
+        return {**broken, "metrics": metrics}
+    overdue = overdue_report(store, today=today)
+    counts = {key: int(str(overdue[key])) for key in (
+        "work_overdue_count", "inspections_overdue_count", "inspection_due_count",
+        "unsafe_count", "insurance_attention_count")}
+    detail = (f"{metrics['assets_total']} assets, {metrics['work_open_urgent']} urgent"
+              f" open, {counts['work_overdue_count']} work overdue,"
+              f" {counts['inspections_overdue_count']} inspections overdue,"
+              f" {counts['inspection_due_count']} cycles lapsed,"
+              f" {counts['unsafe_count']} unsafe,"
+              f" {counts['insurance_attention_count']} insurance attention")
+    warn = any(counts.values())
+    return {"status": "warn" if warn else "ok", "detail": detail, "metrics": metrics}
