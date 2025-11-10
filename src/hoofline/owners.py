@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, page_of, require_sort, unique_ref, utc_now_iso
 from hoofline.store import Store, domain_audit
 from hoofline.validation import (
     MAX_NAME,
@@ -109,14 +109,7 @@ def add_owner(
     stamp = utc_now_iso()
     with store.transaction() as conn:
         _check_email_free(conn, clean_email)
-        ref = new_reference("OWN")
-        for _ in range(5):
-            clash = conn.execute("SELECT 1 FROM owners WHERE ref = ?", (ref,)).fetchone()
-            if clash is None:
-                break
-            ref = new_reference("OWN")
-        else:
-            raise ConflictError("could not allocate a unique owner ref")
+        ref = unique_ref(conn, "owners", "OWN")
         conn.execute(
             "INSERT INTO owners (ref, kind, display_name, legal_name, email, phone,"
             " status, created_at, created_by, updated_at, updated_by)"
