@@ -19,7 +19,7 @@ from hoofline.horses import STATUSES as HORSE_STATUSES
 from hoofline.horses import date_not_future, resolve_today, validate_identity
 from hoofline.owners import STATUSES as OWNER_STATUSES
 from hoofline.owners import normalize_ref, validate_kind_legal
-from hoofline.records import insert_meta_row, unique_ref
+from hoofline.records import unique_ref
 from hoofline.validation import (
     MAX_NAME,
     require_choice,
@@ -96,3 +96,42 @@ def validate_horse_row(row: Row, *, statuses: tuple[str, ...] = HORSE_STATUSES,
         died, note = None, None
     return {"ref": _ref(row, "HRS", required=ref_required), **fields,
             "status": status, "deceased_on": died, "deceased_note": note}
+
+
+def same_fields(existing: Row, fields: Row, names: tuple[str, ...]) -> bool:
+    """True when every named field already matches the import row."""
+    return all(existing.get(name) == fields.get(name) for name in names)
+
+
+def insert_imported(conn: sqlite3.Connection, table: str, fields: Row,
+                    actor: str, at: str, source: Row | None = None) -> Row:
+    """Insert one validated row, allocating a ref when absent.
+
+    Bundle rows keep their original attribution when present and
+    well-formed; CSV rows are attributed to the importing actor.
+    """
+    values = dict(fields)
+    if not values.get("ref"):
+        prefix = "OWN" if table == "owners" else "HRS"
+        values["ref"] = unique_ref(conn, table, prefix)
+    meta = source or {}
+    created_at = str(meta.get("created_at") or at)
+    created_by = str(meta.get("created_by") or actor)
+    updated_at = str(meta.get("updated_at") or created_at)
+    updated_by = str(meta.get("updated_by") or created_by)
+    columns = [*values, "created_at", "created_by", "updated_at", "updated_by"]
+    marks = ", ".join("?" for _ in columns)
+    conn.execute(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
+        (*values.values(), created_at, created_by, updated_at, updated_by))
+    row = conn.execute(
+        f"SELECT * FROM {table} WHERE ref = ?", (values["ref"],)).fetchone()
+    return dict(row)
+
+
+def existing_by_ref(conn: sqlite3.Connection, table: str,
+                    ref: object) -> Row | None:
+    if not ref:
+        return None
+    row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (ref,)).fetchone()
+    return dict(row) if row else None
