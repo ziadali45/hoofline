@@ -31,7 +31,7 @@ from hoofline.portability_common import (
     write_atomic,
 )
 from hoofline.portability_search import index_row
-from hoofline.records import unique_ref
+from hoofline.records import insert_meta_row, unique_ref
 from hoofline.schema import SCHEMA_VERSION
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice
@@ -74,22 +74,17 @@ def export_bundle(store: Store, *, actor: str, kind: str, out_path: Path,
     try:
         with store.transaction() as conn:
             ref = unique_ref(conn, "export_bundles", "EXP")
-            cursor = conn.execute(
-                "INSERT INTO export_bundles (ref, kind, status, file_name,"
-                " checksum, byte_count, row_count, schema_version,"
-                " exported_at, exported_by, created_at, created_by,"
-                " updated_at, updated_by) VALUES (?, ?, 'written', ?, ?,"
-                " ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (ref, clean_kind, out_path.name, payload["checksum"],
-                 len(data), row_count, SCHEMA_VERSION, when, who,
-                 when, who, when, who))
+            bundle_id = insert_meta_row(conn, "export_bundles", {
+                "ref": ref, "kind": clean_kind, "status": "written",
+                "file_name": out_path.name, "checksum": payload["checksum"],
+                "byte_count": len(data), "row_count": row_count,
+                "schema_version": SCHEMA_VERSION, "exported_at": when,
+                "exported_by": who}, who, at=when)
             for name, entry in manifest.items():
-                conn.execute(
-                    "INSERT INTO export_bundle_sections (bundle_id, section,"
-                    " row_count, checksum, created_at, created_by,"
-                    " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (cursor.lastrowid, name, entry["row_count"],
-                     entry["checksum"], when, who, when, who))
+                insert_meta_row(conn, "export_bundle_sections", {
+                    "bundle_id": bundle_id, "section": name,
+                    "row_count": entry["row_count"],
+                    "checksum": entry["checksum"]}, who, at=when)
             audit(conn, who, "data.export", ref,
                   {"kind": clean_kind, "rows": row_count}, when)
             row = fetch(conn, "bundle", ref)

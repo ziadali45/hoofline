@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 
 from hoofline.errors import ConflictError, NotFoundError, StorageError, ValidationError
-from hoofline.records import fetch_by, stamp, unique_ref
+from hoofline.records import fetch_by, insert_meta_row, stamp, unique_ref
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
 from hoofline.validation import require_choice, require_text
@@ -175,13 +175,12 @@ def record_import(conn: sqlite3.Connection, *, actor: str, at: str, source: str,
         raise ValidationError("import counts must sum to rows_total",
                               detail=str(counts))
     ref = unique_ref(conn, "import_runs", "IMP")
-    conn.execute(
-        "INSERT INTO import_runs (ref, source, status, file_name, checksum,"
-        " rows_total, rows_created, rows_skipped, rows_failed, detail_json,"
-        " created_at, created_by, updated_at, updated_by)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (ref, source, status, file_name, checksum, *counts,
-         canonical_json(detail), at, actor, at, actor))
+    insert_meta_row(conn, "import_runs", {
+        "ref": ref, "source": source, "status": status,
+        "file_name": file_name, "checksum": checksum,
+        "rows_total": counts[0], "rows_created": counts[1],
+        "rows_skipped": counts[2], "rows_failed": counts[3],
+        "detail_json": canonical_json(detail)}, actor, at=at)
     audit(conn, actor, f"data.import.{status}", ref,
           {"source": source, "rows_total": counts[0],
            "rows_created": counts[1]}, at)
