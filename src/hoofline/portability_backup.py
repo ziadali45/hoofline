@@ -80,13 +80,7 @@ def create_backup(store: Store, *, actor: str, out_path: Path,
     if out_path.resolve() == store.path.resolve():
         raise ConflictError("backup target is the open database", detail=str(out_path))
     try:
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        dest = sqlite3.connect(str(out_path))
-        try:
-            store.conn.backup(dest)
-        finally:
-            dest.close()
-        os.chmod(out_path, 0o600)
+        _copy_db(store.conn, out_path)
         report = verify_backup(out_path)
         if int(str(report["schema_version"])) != current_version(store):
             raise StorageError("backup schema version does not match source")
@@ -98,3 +92,14 @@ def create_backup(store: Store, *, actor: str, out_path: Path,
         raise
     return _record(store, actor=who, at=when, kind="backup", status="verified",
                    path=out_path, report=report, detail="online backup verified")
+
+
+def _copy_db(source: sqlite3.Connection, target: Path) -> None:
+    """Online-backup ``source`` into a fresh ``0600`` file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    dest = sqlite3.connect(str(target))
+    try:
+        source.backup(dest)
+    finally:
+        dest.close()
+    os.chmod(target, 0o600)
