@@ -103,3 +103,41 @@ def _copy_db(source: sqlite3.Connection, target: Path) -> None:
     finally:
         dest.close()
     os.chmod(target, 0o600)
+
+
+def restore_backup(store: Store, *, actor: str, backup_path: Path,
+                   target_path: Path, force: bool = False,
+                   at: str | None = None) -> Row:
+    """Restore a verified backup to a new target, then record it.
+
+    The open database is never the target: restoring over it would
+    need the process stopped, so that is a conflict, not a flag.
+    """
+    who, when = require_actor(actor), stamp(at)
+    report = verify_backup(backup_path)
+    if target_path.resolve() == store.path.resolve():
+        raise ConflictError("restore target is the open database",
+                            detail=str(target_path))
+    if target_path.resolve() == backup_path.resolve():
+        raise ConflictError("restore target is the backup itself",
+                            detail=str(target_path))
+    if target_path.exists() and not force:
+        raise ConflictError("restore target already exists; pass force",
+                            detail=str(target_path))
+    if target_path.exists():
+        for suffix in ("", "-wal", "-shm"):
+            Path(f"{target_path}{suffix}").unlink(missing_ok=True)
+    source = sqlite3.connect(f"file:{backup_path.resolve()}?mode=ro", uri=True)
+    try:
+        _copy_db(source, target_path)
+    except (OSError, sqlite3.Error) as exc:
+        target_path.unlink(missing_ok=True)
+        raise StorageError("restore failed", detail=str(exc)) from None
+    finally:
+        source.close()
+    restored = verify_backup(target_path)
+    if restored["counts"] != report["counts"]:
+        raise StorageError("restored counts do not match backup")
+    return _record(store, actor=who, at=when, kind="restore",
+                   status="restored", path=target_path, report=restored,
+                   detail=f"restored from {backup_path.name}")
