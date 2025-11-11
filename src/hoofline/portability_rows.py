@@ -15,14 +15,13 @@ import sqlite3
 from datetime import date
 
 from hoofline.errors import ValidationError
-from hoofline.horses import SEXES, STATUSES as HORSE_STATUSES
+from hoofline.horses import STATUSES as HORSE_STATUSES
 from hoofline.horses import date_not_future, resolve_today, validate_identity
-from hoofline.owners import KINDS, STATUSES as OWNER_STATUSES
-from hoofline.owners import normalize_ref
+from hoofline.owners import STATUSES as OWNER_STATUSES
+from hoofline.owners import normalize_ref, validate_kind_legal
 from hoofline.records import insert_meta_row, unique_ref
 from hoofline.validation import (
     MAX_NAME,
-    optional_text,
     require_choice,
     require_email,
     require_phone,
@@ -55,14 +54,9 @@ def _ref(row: Row, prefix: str, *, required: bool) -> str | None:
 def validate_owner_row(row: Row, *, statuses: tuple[str, ...] = OWNER_STATUSES,
                        ref_required: bool = True) -> Row:
     """Clean owner fields from one bundle/CSV row, or raise."""
-    kind = require_choice(str(row.get("kind") or ""), "kind", KINDS)
-    legal = optional_text(
-        str(row["legal_name"]) if row.get("legal_name") else None,
-        "legal name", max_length=MAX_NAME)
-    if kind == "business" and legal is None:
-        raise ValidationError("business owner requires legal name")
-    if kind == "person" and legal is not None:
-        raise ValidationError("person owner must not set legal name", detail=legal)
+    kind, legal = validate_kind_legal(
+        str(row.get("kind") or ""),
+        str(row["legal_name"]) if row.get("legal_name") else None)
     email, phone = row.get("email"), row.get("phone")
     return {
         "ref": _ref(row, "OWN", required=ref_required), "kind": kind,
