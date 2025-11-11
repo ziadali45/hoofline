@@ -14,12 +14,17 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ValidationError
-from hoofline.portability_common import ENTITY_TYPES, audit, normalize_tokens, search_view
+from hoofline.portability_common import (
+    ENTITY_TABLES,
+    ENTITY_TYPES,
+    audit,
+    normalize_tokens,
+    search_view,
+)
 from hoofline.records import Page, page_of, require_sort, stamp, total
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_text
 
-_SOURCES = {"owner": "owners", "horse": "horses"}
 _SORTS = {"title": "title", "entity_ref": "entity_ref",
           "entity_type": "entity_type", "indexed_at": "updated_at"}
 
@@ -61,7 +66,7 @@ def rebuild_search_index(store: Store, *, actor: str,
     counts: dict[str, int] = {}
     with store.transaction() as conn:
         conn.execute("DELETE FROM search_index_entries")
-        for entity_type, table in _SOURCES.items():
+        for entity_type, table in ENTITY_TABLES.items():
             rows = conn.execute(f"SELECT * FROM {table} ORDER BY ref").fetchall()
             for row in rows:
                 index_row(conn, entity_type, dict(row), who, when)

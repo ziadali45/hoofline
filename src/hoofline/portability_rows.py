@@ -82,13 +82,14 @@ def validate_horse_row(row: Row, *, statuses: tuple[str, ...] = HORSE_STATUSES,
         today=resolve_today(today))
     status = require_choice(str(row.get("status") or ""), "status", statuses)
     deceased_on, deceased_note = row.get("deceased_on"), row.get("deceased_note")
+    died: str | None
+    note: str | None
     if status == "deceased":
         if not deceased_on or not deceased_note:
             raise ValidationError("deceased requires deceased_on and deceased_note")
-        died: str | None = date_not_future(
-            str(deceased_on), "deceased_on", resolve_today(today))
-        note: str | None = require_text(str(deceased_note), "deceased_note")
-        if died < str(fields["birth_date"]):
+        died = date_not_future(str(deceased_on), "deceased_on", resolve_today(today))
+        note = require_text(str(deceased_note), "deceased_note")
+        if str(died) < str(fields["birth_date"]):
             raise ValidationError("deceased_on is before birth_date", detail=died)
     elif deceased_on or deceased_note:
         raise ValidationError("deceased fields only apply to deceased horses")
