@@ -94,3 +94,58 @@ def export_bundle(store: Store, *, actor: str, kind: str, out_path: Path,
     return {**bundle_view(row), "path": str(out_path),
             "sections": [section_view({"section": name, **entry})
                          for name, entry in manifest.items()]}
+
+
+def _bad(detail: str) -> ValidationError:
+    return ValidationError("invalid bundle", detail=detail)
+
+
+def load_bundle(path: Path) -> Row:
+    """Parse and checksum-verify one bundle file; typed errors only."""
+    data = read_limited(path, "bundle")
+    try:
+        payload = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise _bad(f"not UTF-8 JSON: {exc}") from None
+    if not isinstance(payload, dict):
+        raise _bad("top level must be an object")
+    if payload.get("format") != BUNDLE_FORMAT:
+        raise _bad(f"format must be {BUNDLE_FORMAT}")
+    if payload.get("version") != BUNDLE_VERSION:
+        raise _bad(f"unsupported bundle version {payload.get('version')!r}")
+    kind = payload.get("kind")
+    if kind not in KINDS:
+        raise _bad(f"kind must be one of {', '.join(KINDS)}")
+    sections, manifest = payload.get("sections"), payload.get("manifest")
+    if not isinstance(sections, dict) or set(sections) != set(SECTIONS[str(kind)]):
+        raise _bad("sections do not match bundle kind")
+    if not isinstance(manifest, dict) or set(manifest) != set(sections):
+        raise _bad("manifest does not match sections")
+    for name, rows in sections.items():
+        if not isinstance(rows, list) or not all(
+                isinstance(row, dict) and isinstance(row.get("ref"), str)
+                for row in rows):
+            raise _bad(f"section {name} must be rows with refs")
+        entry = manifest[name]
+        if not isinstance(entry, dict) or entry.get("row_count") != len(rows):
+            raise _bad(f"manifest row_count mismatch in {name}")
+        if entry.get("checksum") != sha256_text(canonical_json(rows)):
+            raise ValidationError("bundle section checksum mismatch", detail=name)
+    if payload.get("checksum") != _overall(str(kind), sections):
+        raise ValidationError("bundle checksum mismatch", detail=str(path))
+    payload["_file_checksum"] = sha256_bytes(data)
+    payload["_byte_count"] = len(data)
+    return payload
+
+
+def verify_bundle(path: Path) -> Row:
+    """Checksum report for one bundle file; reads only, no actor."""
+    payload = load_bundle(path)
+    return {"ok": True, "path": str(path), "kind": payload["kind"],
+            "version": payload["version"],
+            "schema_version": payload.get("schema_version"),
+            "exported_at": payload.get("exported_at"),
+            "exported_by": payload.get("exported_by"),
+            "checksum": payload["checksum"], "sections": payload["manifest"],
+            "file_checksum": payload["_file_checksum"],
+            "byte_count": payload["_byte_count"]}
