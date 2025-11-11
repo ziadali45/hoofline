@@ -30,6 +30,15 @@ from hoofline.portability_common import (
     stamp,
     write_atomic,
 )
+from hoofline.portability_rows import (
+    HORSE_FIELDS,
+    OWNER_FIELDS,
+    existing_by_ref,
+    insert_imported,
+    same_fields,
+    validate_horse_row,
+    validate_owner_row,
+)
 from hoofline.portability_search import index_row
 from hoofline.records import insert_meta_row, unique_ref
 from hoofline.schema import SCHEMA_VERSION
@@ -149,3 +158,49 @@ def verify_bundle(path: Path) -> Row:
             "checksum": payload["checksum"], "sections": payload["manifest"],
             "file_checksum": payload["_file_checksum"],
             "byte_count": payload["_byte_count"]}
+
+
+def _import_section(conn: sqlite3.Connection, section: str, rows: list[Row],
+                    *, actor: str, at: str, dry_run: bool,
+                    on_conflict: str) -> tuple[list[str], list[str], list[Row]]:
+    """Import one section; returns created/skipped refs and failures."""
+    validate = validate_owner_row if section == "owners" else validate_horse_row
+    names, entity = (OWNER_FIELDS, "owner") if section == "owners" else (HORSE_FIELDS, "horse")
+    created: list[str] = []
+    skipped: list[str] = []
+    failed: list[Row] = []
+    seen: dict[str, Row] = {}
+    for row in rows:
+        ref = str(row["ref"])
+        try:
+            fields = validate(row)
+        except ValidationError as exc:
+            failed.append({"section": section, "ref": ref, "reason": exc.message})
+            continue
+        prior = seen.get(ref) or existing_by_ref(conn, section, ref)
+        if section == "owners" and fields.get("email") and prior is None:
+            clash = conn.execute(
+                "SELECT * FROM owners WHERE email = ?", (fields["email"],)).fetchone()
+            prior = dict(clash) if clash else None
+            if prior is not None and prior["ref"] != ref:
+                reason = f"email belongs to {prior['ref']}"
+                if on_conflict == "fail":
+                    raise ConflictError("import conflict", detail=f"{ref}: {reason}")
+                failed.append({"section": section, "ref": ref, "reason": reason})
+                continue
+        if prior is not None:
+            if same_fields(prior, fields, names):
+                skipped.append(ref)
+            elif on_conflict == "fail":
+                raise ConflictError("import conflict",
+                                    detail=f"{ref} exists with different fields")
+            else:
+                failed.append({"section": section, "ref": ref,
+                               "reason": "exists with different fields"})
+            continue
+        seen[ref] = fields
+        created.append(ref)
+        if not dry_run:
+            inserted = insert_imported(conn, section, fields, actor, at, source=row)
+            index_row(conn, entity, inserted, actor, at)
+    return created, skipped, failed
