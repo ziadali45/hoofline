@@ -21,6 +21,7 @@ from hoofline.errors import HooflineError, ValidationError
 from hoofline.horses import INITIAL_STATUSES as HORSE_INITIAL
 from hoofline.owners import ADD_STATUSES as OWNER_INITIAL
 from hoofline.portability_common import (
+    ENTITY_TABLES,
     MAX_CSV_ROWS,
     import_view,
     read_limited,
@@ -116,8 +117,8 @@ def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
                 dry_run: bool, at: str | None, today: date | None) -> Row:
     who, when = require_actor(actor), stamp(at)
     columns = OWNER_COLUMNS if entity == "owner" else HORSE_COLUMNS
-    table = "owners" if entity == "owner" else "horses"
-    source = "csv_owners" if entity == "owner" else "csv_horses"
+    table = ENTITY_TABLES[entity]
+    source = f"csv_{table}"
     rows, checksum = _read_csv(path, columns)
     clean, errors = _validate_rows(rows, entity, today)
     if errors:
@@ -159,3 +160,18 @@ def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
     return {**import_view(run), "created_refs": created,
             "skipped_refs": skipped, "errors": []}
 
+
+
+def import_owners_csv(store: Store, *, actor: str, path: Path,
+                      dry_run: bool = False, at: str | None = None) -> Row:
+    """Import owners from CSV; see module docstring for the rules."""
+    return _import_csv(store, actor=actor, path=path, entity="owner",
+                       dry_run=dry_run, at=at, today=None)
+
+
+def import_horses_csv(store: Store, *, actor: str, path: Path,
+                      dry_run: bool = False, at: str | None = None,
+                      today: date | None = None) -> Row:
+    """Import horses from CSV; see module docstring for the rules."""
+    return _import_csv(store, actor=actor, path=path, entity="horse",
+                       dry_run=dry_run, at=at, today=today)
