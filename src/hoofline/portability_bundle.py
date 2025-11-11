@@ -204,3 +204,50 @@ def _import_section(conn: sqlite3.Connection, section: str, rows: list[Row],
             inserted = insert_imported(conn, section, fields, actor, at, source=row)
             index_row(conn, entity, inserted, actor, at)
     return created, skipped, failed
+
+
+def import_bundle(store: Store, *, actor: str, path: Path,
+                  dry_run: bool = False, on_conflict: str = "skip",
+                  at: str | None = None) -> Row:
+    """Import one verified bundle; preview records without inserting.
+
+    ``on_conflict='fail'`` rolls the whole import back on the first
+    differing existing row and still records a failed run.
+    """
+    who, when = require_actor(actor), stamp(at)
+    require_choice(on_conflict, "on_conflict", ("skip", "fail"))
+    payload = load_bundle(path)
+    sections = payload["sections"]
+    assert isinstance(sections, dict)
+    total = sum(len(rows) for rows in sections.values())
+    created: list[str] = []
+    skipped: list[str] = []
+    failed: list[Row] = []
+    try:
+        with store.transaction() as conn:
+            for section in SECTIONS[str(payload["kind"])]:
+                got = _import_section(
+                    conn, section, sections[section], actor=who, at=when,
+                    dry_run=dry_run, on_conflict=on_conflict)
+                created += got[0]
+                skipped += got[1]
+                failed += got[2]
+            status = "preview" if dry_run else (
+                "failed" if failed and not created and not skipped else "applied")
+            detail: Row = {"kind": payload["kind"], "created_refs": created,
+                           "skipped_refs": skipped, "failed": failed}
+            run = record_import(
+                conn, actor=who, at=when, source="bundle", status=status,
+                file_name=path.name, checksum=str(payload["_file_checksum"]),
+                counts=(total, len(created), len(skipped), len(failed)),
+                detail=detail)
+    except ConflictError as exc:
+        with store.transaction() as conn:
+            record_import(
+                conn, actor=who, at=when, source="bundle", status="failed",
+                file_name=path.name, checksum=str(payload["_file_checksum"]),
+                counts=(total, 0, max(total - 1, 0), 1 if total else 0),
+                detail={"kind": payload["kind"], "conflict": exc.detail})
+        raise
+    return {**import_view(run), "kind": payload["kind"],
+            "created_refs": created, "skipped_refs": skipped, "failed": failed}
