@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from portability_fixtures import HORSES_CSV, OWNERS_CSV, seeded, write_csv
+from portability_fixtures import HORSES_CSV, OWNERS_CSV, count_rows, seeded, write_csv
 
 from hoofline import portability
 from hoofline.errors import ValidationError
@@ -18,7 +18,7 @@ def test_import_owners_csv(yard_store: Store, tmp_path: Path) -> None:
     preview = portability.import_owners_csv(yard_store, actor="jo", path=path,
                                             dry_run=True)
     assert preview["status"] == "preview" and preview["rows_created"] == 2
-    assert yard_store.query_one("SELECT COUNT(*) AS n FROM owners") == {"n": 0}
+    assert count_rows(yard_store, "owners") == 0
     applied = portability.import_owners_csv(yard_store, actor="jo", path=path)
     assert applied["status"] == "applied" and applied["rows_created"] == 2
     assert "OWN-ABC123" in applied["created_refs"]
@@ -55,7 +55,7 @@ def test_csv_bad_row_fails_whole_file(yard_store: Store, tmp_path: Path) -> None
     path = write_csv(tmp_path / "owners.csv", text)
     with pytest.raises(ValidationError, match="nothing inserted"):
         portability.import_owners_csv(yard_store, actor="jo", path=path)
-    assert yard_store.query_one("SELECT COUNT(*) AS n FROM owners") == {"n": 0}
+    assert count_rows(yard_store, "owners") == 0
     failed = portability.list_imports(yard_store, page=Page(), status="failed")
     assert failed["total"] == 1
     run = portability.get_import(yard_store, failed["items"][0]["ref"])
