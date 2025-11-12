@@ -50,3 +50,34 @@ def test_restore_to_new_target(yard_store: Store, tmp_path: Path) -> None:
         restored.close()
     listed = portability.list_backups(yard_store, page=Page(), kind="restore")
     assert listed["total"] == 1
+
+
+def test_restore_guards(yard_store: Store, tmp_path: Path) -> None:
+    seeded(yard_store)
+    backup = tmp_path / "backup.db"
+    portability.create_backup(yard_store, actor="jo", out_path=backup)
+    existing = tmp_path / "existing.db"
+    existing.write_text("keep me", encoding="utf-8")
+    with pytest.raises(ConflictError, match="already exists"):
+        portability.restore_backup(yard_store, actor="ana",
+                                   backup_path=backup, target_path=existing)
+    assert existing.read_text(encoding="utf-8") == "keep me"
+    forced = portability.restore_backup(
+        yard_store, actor="ana", backup_path=backup, target_path=existing,
+        force=True)
+    assert forced["status"] == "restored"
+    with pytest.raises(ConflictError, match="open database"):
+        portability.restore_backup(yard_store, actor="ana", backup_path=backup,
+                                   target_path=yard_store.path, force=True)
+    with pytest.raises(ConflictError, match="backup itself"):
+        portability.restore_backup(yard_store, actor="ana", backup_path=backup,
+                                   target_path=backup, force=True)
+
+
+def test_verify_backup_rejects_garbage(tmp_path: Path) -> None:
+    garbage = tmp_path / "garbage.db"
+    garbage.write_bytes(b"this is not sqlite at all" * 10)
+    with pytest.raises(ValidationError, match="backup"):
+        portability.verify_backup(garbage)
+    with pytest.raises(NotFoundError, match="not found"):
+        portability.verify_backup(tmp_path / "missing.db")
