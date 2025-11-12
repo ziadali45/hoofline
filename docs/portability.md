@@ -78,3 +78,28 @@ explicit, never targets the open database or the backup
 itself, verifies the restored file, and records the restore.
 `data backups` and `data backup-record REF` list and show
 records.
+
+## Search index
+
+`data search-rebuild --actor jo` replaces the index from
+current owners and horses in one transaction. Entries hold
+normalized lowercase tokens from ref, name, breed, colour,
+email, phone, and status, so `data search "sam reed"` is a
+token-AND match and an exact ref ranks first. `--type
+owner|horse` filters, and paging/sorting follow the usual
+allow-list rules. Imports upsert the rows they create; rows
+changed outside portability make the index stale, which
+health reports as a warning with the missing count until the
+next rebuild. Entries pointing at deleted rows are an error.
+
+## Health and metrics
+
+The `portability` health check errors on broken invariants
+(bundle sections not summing to their bundle, import counts
+not summing, malformed checksums, stale search entries) and
+warns while current owners/horses are unindexed.
+`metrics.portability` in the health report and
+`hoofline metrics` (`hoofline_portability_*`) carry bundle,
+import, backup, and search counters. `data metrics` prints
+the same counters directly, and `data imports` / `data import
+REF` show recorded runs with their detail.
