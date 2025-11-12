@@ -8,10 +8,10 @@ import stat
 from pathlib import Path
 
 import pytest
-from portability_fixtures import export_yard, seeded
+from portability_fixtures import export_yard, fresh_store, seeded, tamper
 
 from hoofline import portability
-from hoofline.errors import ConflictError, ValidationError
+from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store, verify_chain
 
@@ -52,3 +52,51 @@ def test_export_refuses_overwrite_and_bad_kind(yard_store: Store, tmp_path: Path
     listed = portability.list_bundles(yard_store, page=Page())
     assert listed["total"] == 1
 
+
+
+def test_verify_bundle_ok_and_tamper_detected(yard_store: Store, tmp_path: Path) -> None:
+    seeded(yard_store)
+    out = tmp_path / "yard.json"
+    export_yard(yard_store, out)
+    report = portability.verify_bundle(out)
+    assert report["ok"] is True and report["kind"] == "yard"
+    assert report["sections"]["owners"]["row_count"] == 2
+    tamper(out, lambda p: p["sections"]["owners"][0].update(
+        {"display_name": "Mallory"}))
+    with pytest.raises(ValidationError, match="section checksum mismatch"):
+        portability.verify_bundle(out)
+
+
+def test_verify_rejects_garbage_and_missing(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_text("not json", encoding="utf-8")
+    with pytest.raises(ValidationError, match="invalid bundle"):
+        portability.verify_bundle(bad)
+    with pytest.raises(NotFoundError, match="not found"):
+        portability.verify_bundle(tmp_path / "missing.json")
+
+
+def test_import_bundle_round_trip_and_idempotent(
+        yard_store: Store, tmp_path: Path) -> None:
+    refs = seeded(yard_store)
+    out = tmp_path / "yard.json"
+    export_yard(yard_store, out)
+    target = fresh_store(tmp_path / "other.db")
+    try:
+        preview = portability.import_bundle(target, actor="ana", path=out,
+                                            dry_run=True)
+        assert preview["status"] == "preview" and preview["rows_created"] == 4
+        assert target.query_one("SELECT COUNT(*) AS n FROM owners") == {"n": 0}
+        applied = portability.import_bundle(target, actor="ana", path=out)
+        assert applied["status"] == "applied" and applied["rows_created"] == 4
+        assert set(applied["created_refs"]) == set(refs.values())
+        again = portability.import_bundle(target, actor="ana", path=out)
+        assert again["rows_created"] == 0 and again["rows_skipped"] == 4
+        assert again["rows_failed"] == 0
+        owner = target.query_one("SELECT * FROM owners WHERE ref = ?",
+                                 (refs["sam"],))
+        assert owner is not None and owner["email"] == "sam@example.com"
+        hits = portability.search_index(target, "amber")
+        assert [hit["entity_ref"] for hit in hits["items"]] == [refs["amber"]]
+    finally:
+        target.close()
