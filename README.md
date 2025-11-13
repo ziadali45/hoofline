@@ -31,8 +31,9 @@ lessons and instructors (migrations 45-49), arena bookings
 (migrations 50-54), staff rotas (migrations 55-59), transport
 and box hire (migrations 60-64), competitions and entries
 (migrations 65-69), tack and equipment (migrations 70-74),
-notifications and reminders (migrations 75-79), and the integrity
-block (85-89) adding foreign keys for cross-block references.
+notifications and reminders (migrations 75-79), the integrity
+block (85-89) adding foreign keys for cross-block references, and
+data portability (migrations 100-104).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -134,8 +135,17 @@ unique dedupe key; delivery attempts recorded honestly (email/sms/
 webhook stay queued with an explicit no-transport reason, never
 fake-sent; failures retry +1h/+6h/+24h then go dead); reminder
 schedules; and period digests. See
-[docs/notifications.md](docs/notifications.md). Remaining domain
-modules land in later slices on this base.
+[docs/notifications.md](docs/notifications.md).
+
+Portability: canonical-JSON export bundles (`EXP-`) with
+per-section SHA-256 manifest checksums, verified import that
+preserves refs and skips unchanged rows (conflicts reported or
+rolled back with `--on-conflict fail`), exact-header CSV
+importers for owners and horses (all-or-nothing, idempotent
+skips), online backup/restore with read-only verification, and
+a rebuildable token search index over owners and horses, under
+`hoofline data ...`. See [docs/portability.md](docs/portability.md).
+Remaining domain modules land in later slices on this base.
 
 ## Quick start
 
