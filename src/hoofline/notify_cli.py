@@ -11,6 +11,7 @@ import argparse
 from hoofline import notifications
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page_args
+from hoofline.cli_common import ref_command as _ref_command
 
 
 def _toggle_parsers(sub: argparse._SubParsersAction, noun: str) -> None:  # type: ignore[type-arg]
@@ -88,18 +89,14 @@ def _notify_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[typ
     listing.add_argument("--rule", help="rule code filter")
     listing.add_argument("--entity-type")
     _page_args(listing, "due_at")
-    commands.add_parser("show", help="show one notification").add_argument("ref")
+    _ref_command(commands, "show", "show one notification")
     send = commands.add_parser("send-pending", help="attempt queued notifications")
     _actor(send)
     send.add_argument("--at", help="ISO datetime with timezone")
     send.add_argument("--limit", type=int, default=50)
-    suppress = commands.add_parser("suppress", help="suppress one notification")
-    _actor(suppress)
-    suppress.add_argument("ref")
+    suppress = _ref_command(commands, "suppress", "suppress one notification", actor=True)
     suppress.add_argument("--reason", required=True)
-    retry = commands.add_parser("retry", help="requeue a failed/dead notification")
-    _actor(retry)
-    retry.add_argument("ref")
+    _ref_command(commands, "retry", "requeue a failed/dead notification", actor=True)
     deliveries = commands.add_parser("deliveries", help="list delivery attempts")
     deliveries.add_argument("--ref", help="notification ref filter")
     deliveries.add_argument("--result", choices=notifications.DELIVERY_RESULTS)
