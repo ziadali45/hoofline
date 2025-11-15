@@ -107,3 +107,32 @@ def _work_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[
     complete.add_argument("--at", help="ISO datetime with timezone")
     cancel = _ref(sub, "cancel", "cancel work with a reason", actor=True)
     cancel.add_argument("--reason", required=True)
+
+
+def _inspection_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    sub = _sub(commands, "inspection", "facility inspections")
+    schedule = sub.add_parser("schedule", help="schedule an inspection")
+    _actor(schedule)
+    schedule.add_argument("--asset", required=True, help="asset ref")
+    schedule.add_argument("--kind", required=True, choices=facilities.INSPECTION_KINDS)
+    schedule.add_argument("--scheduled-on", required=True, help="YYYY-MM-DD")
+    schedule.add_argument("--inspector", required=True)
+    show = _ref(sub, "show", "show one inspection")
+    show.add_argument("--today", help="YYYY-MM-DD for the overdue flag")
+    listing = sub.add_parser("list", help="list inspections")
+    listing.add_argument("--status", choices=facilities.INSPECTION_STATUSES)
+    listing.add_argument("--kind", choices=facilities.INSPECTION_KINDS)
+    listing.add_argument("--result", choices=facilities.INSPECTION_RESULTS)
+    listing.add_argument("--asset", help="asset ref filter")
+    listing.add_argument("--overdue-on", help="YYYY-MM-DD")
+    _page_args(listing, "scheduled_on")
+    complete = _ref(sub, "complete", "complete an inspection", actor=True)
+    complete.add_argument("--result", required=True,
+                          choices=facilities.INSPECTION_RESULTS)
+    complete.add_argument("--completed-on", required=True, help="YYYY-MM-DD")
+    complete.add_argument("--findings", help="required for fail/advisory")
+    complete.add_argument("--raise-work", action="store_true",
+                          help="failed inspection raises follow-up work")
+    complete.add_argument("--estimated-cents", type=int, default=0)
+    cancel = _ref(sub, "cancel", "cancel an inspection", actor=True)
+    cancel.add_argument("--reason", required=True)
