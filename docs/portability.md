@@ -38,3 +38,43 @@ back. Either way an `IMP-` import run records
 created/skipped/failed counts (always summing to the rows
 seen) plus the ref lists. `--dry-run` records a `preview` run
 and inserts nothing.
+
+## CSV importers
+
+`data import-owners owners.csv --actor jo` and
+`data import-horses horses.csv --actor jo` require exact
+headers; a renamed column is an error, never a guess:
+
+```csv
+ref,kind,display_name,legal_name,email,phone,status
+,person,Pat Lane,,pat@example.com,+441111111111,active
+ref,name,breed,sex,birth_date,colour,height_cm,status
+,Clover,Welsh,mare,2019-03-02,grey,138,resident
+```
+
+Blank `ref` allocates a fresh reference; blank optional
+fields stay empty. Owners import only as `prospect`/`active`
+and horses only as `expected`/`resident` -- later lifecycle
+moves stay explicit commands. Every row is validated before
+anything is inserted: one bad row fails the whole file,
+inserts nothing, records a `failed` import run with line
+numbers, and exits 2. Rows whose ref or email already exists
+are skipped (horses without a ref match on name + birth
+date), so re-running a file is idempotent. `--dry-run`
+previews without inserting. Files are capped at 64 MiB and
+10,000 rows.
+
+## Backup and restore
+
+`data backup --actor jo --out yard-backup.db` uses the SQLite
+online-backup API (never a raw copy of a live WAL database),
+verifies the result, and records a `BAK-` row with its
+SHA-256 checksum, byte count, and schema version.
+`data verify-backup FILE` opens a file read-only and checks
+integrity, foreign keys, and the Hoofline schema registry.
+`data restore FILE --actor jo --to restored.db` verifies the
+backup, refuses an existing target unless `--force` is
+explicit, never targets the open database or the backup
+itself, verifies the restored file, and records the restore.
+`data backups` and `data backup-record REF` list and show
+records.
