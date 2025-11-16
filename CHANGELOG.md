@@ -7,6 +7,17 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Data portability (migrations 100-104): canonical-JSON export
+  bundles (`EXP-`) with per-section SHA-256 manifest checksums;
+  verified import preserving refs, skipping unchanged rows, and
+  reporting or rolling back conflicts; exact-header CSV
+  importers for owners and horses (all-or-nothing, idempotent
+  skips, failed runs recorded with line numbers); online
+  backup/restore with read-only integrity/FK/schema
+  verification and overwrite guards; a rebuildable token
+  search index over owners and horses; `data` CLI commands, a
+  `portability` health check, and `metrics.portability`. See
+  `docs/portability.md`.
 - Notifications and reminders (migrations 75-79): rules binding
   events (invoice due/overdue, vaccination/worming due, visit and
   lesson tomorrow, passport expiry, stock reorder, tack fit due and
