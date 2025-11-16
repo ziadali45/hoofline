@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.records import Page, new_reference
+from hoofline.records import Page, unique_ref
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
@@ -61,8 +61,8 @@ def add_box(
     clean_name = require_text(name, "name", max_length=120)
     size = require_int(size_m2_x10, "size_m2_x10", minimum=MIN_SIZE_X10, maximum=MAX_SIZE_X10)
     clean_kind = require_choice(kind, "kind", BOX_KINDS)
-    ref = new_reference("BOX")
     with store.transaction() as conn:
+        ref = unique_ref(conn, "boxes", "BOX")
         clash = conn.execute(
             "SELECT id FROM boxes WHERE barn = ? AND name = ?", (clean_barn, clean_name)
         ).fetchone()

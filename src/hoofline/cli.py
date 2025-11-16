@@ -49,6 +49,8 @@ from hoofline.observability import (
 )
 from hoofline.portal_cli import add_portal_commands
 from hoofline.portal_handlers import handle_portal_command
+from hoofline.portability_cli import add_portability_commands
+from hoofline.portability_handlers import handle_portability_command
 from hoofline.records import utc_now_iso
 from hoofline.rotas_cli import add_rota_commands
 from hoofline.rotas_handlers import handle_rota_command
@@ -87,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_notify_commands(sub)
     add_access_commands(sub)
     add_portal_commands(sub)
+    add_portability_commands(sub)
     return parser
 
 
@@ -275,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             for name in ("user", "perm", "report", "dq", "audit")
         },
         "portal": lambda: handle_portal_command(args),
+        "data": lambda: handle_portability_command(args),
     }
     try:
         _enforce_permission(args)

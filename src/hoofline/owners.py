@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso
+from hoofline.records import Page, page_of, require_sort, unique_ref, utc_now_iso
 from hoofline.store import Store, domain_audit
 from hoofline.validation import (
     MAX_NAME,
@@ -39,7 +39,7 @@ _COLUMNS = (
 )
 
 
-def _validate_kind_legal(kind: str, legal_name: str | None) -> tuple[str, str | None]:
+def validate_kind_legal(kind: str, legal_name: str | None) -> tuple[str, str | None]:
     """Business requires legal_name; person must not set it. No ignoring."""
     cleaned_kind = require_choice(kind, "kind", KINDS)
     cleaned_legal = optional_text(legal_name, "legal name", max_length=MAX_NAME)
@@ -101,7 +101,7 @@ def add_owner(
 ) -> dict[str, object]:
     """Create an owner as prospect or active; audited as ``owner.add``."""
     who = require_actor(actor)
-    clean_kind, clean_legal = _validate_kind_legal(kind, legal_name)
+    clean_kind, clean_legal = validate_kind_legal(kind, legal_name)
     name = require_text(display_name, "display name", max_length=MAX_NAME)
     clean_email = require_email(email) if email is not None else None
     clean_phone = require_phone(phone) if phone is not None else None
@@ -109,14 +109,7 @@ def add_owner(
     stamp = utc_now_iso()
     with store.transaction() as conn:
         _check_email_free(conn, clean_email)
-        ref = new_reference("OWN")
-        for _ in range(5):
-            clash = conn.execute("SELECT 1 FROM owners WHERE ref = ?", (ref,)).fetchone()
-            if clash is None:
-                break
-            ref = new_reference("OWN")
-        else:
-            raise ConflictError("could not allocate a unique owner ref")
+        ref = unique_ref(conn, "owners", "OWN")
         conn.execute(
             "INSERT INTO owners (ref, kind, display_name, legal_name, email, phone,"
             " status, created_at, created_by, updated_at, updated_by)"
@@ -229,7 +222,7 @@ def update_owner(
         owner = fetch_owner(conn, ref)
         ensure_mutable(owner)
         merged_legal = changes.get("legal_name", owner["legal_name"])
-        _validate_kind_legal(
+        validate_kind_legal(
             str(owner["kind"]), str(merged_legal) if merged_legal is not None else None
         )
         new_email = changes.get("email")

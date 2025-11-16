@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import notifications
-from hoofline.cli_common import Result, open_store
+from hoofline.cli_common import Result, migrated_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
@@ -103,10 +103,7 @@ def _handle_digest(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_notify_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``notify``/``digest`` invocation."""
-    store = open_store(args)
-    try:
+    with migrated_store(args) as store:
         if args.command == "digest":
             return _handle_digest(store, args)
         return _handle_notify(store, args)
-    finally:
-        store.close()

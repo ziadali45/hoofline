@@ -22,6 +22,7 @@ from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.schema.notification_migrations import NOTIFICATION_MIGRATIONS
 from hoofline.schema.portal_migrations import PORTAL_MIGRATIONS
+from hoofline.schema.portability_migrations import PORTABILITY_MIGRATIONS
 from hoofline.schema.rota_migrations import ROTA_MIGRATIONS
 from hoofline.schema.tack_migrations import TACK_MIGRATIONS
 from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
@@ -402,6 +403,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     *ACCESS_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
     *PORTAL_MIGRATIONS,
+    *PORTABILITY_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version

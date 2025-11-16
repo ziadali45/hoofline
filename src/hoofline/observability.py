@@ -31,6 +31,7 @@ from hoofline.livery_report import livery_health, livery_metrics, livery_tables_
 from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
 from hoofline.portal_report import portal_health, portal_metrics
+from hoofline.portability_report import portability_health, portability_metrics
 from hoofline.records import counts_by_status
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
@@ -249,6 +250,11 @@ def check_portal(store: Store) -> Check:
     return _check_from("portal", portal_health(store))
 
 
+def check_portability(store: Store) -> Check:
+    """Portability: broken invariants error, stale search warns."""
+    return _check_from("portability", portability_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -287,6 +293,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("notifications", check_notifications),
         ("access", check_access),
         ("portal", check_portal),
+        ("portability", check_portability),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -307,6 +314,7 @@ def health_report(store: Store) -> dict[str, object]:
             ("notifications", notification_metrics),
             ("access", access_metrics),
             ("portal", portal_metrics),
+            ("portability", portability_metrics),
         )
     }
     billing = billing_health(store)["metrics"]
