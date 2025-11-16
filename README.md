@@ -199,7 +199,8 @@ src/hoofline/
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, arena 50-54, rotas 55-59,
                     transport 60-64, competitions 65-69, tack 70-74,
-                    notifications 75-79, integrity FKs 85-89)
+                    notifications 75-79, integrity FKs 85-89,
+                    portability 100-104)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -333,6 +334,16 @@ src/hoofline/
   notifications.py   facade re-exporting the notify surface
   notify_cli.py      notify/digest CLI parsers
   notify_handlers.py notify/digest dispatch
+  portability_common.py shared portability helpers (100-104)
+  portability_rows.py owner/horse import row validation
+  portability_bundle.py export/import bundles, checksums
+  portability_csv.py owner/horse CSV importers
+  portability_backup.py backup, verify, restore
+  portability_search.py search index rebuild and query
+  portability_report.py metrics, health invariants
+  portability.py    facade re-exporting the portability surface
+  portability_cli.py data CLI parsers
+  portability_handlers.py data dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
