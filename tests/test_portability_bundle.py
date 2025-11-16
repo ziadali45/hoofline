@@ -8,8 +8,8 @@ import stat
 from pathlib import Path
 
 import pytest
-from conftest import make_owner
-from portability_fixtures import count_rows, export_yard, fresh_store, seeded, tamper
+from tests.conftest import make_owner
+from tests.portability_fixtures import count_rows, export_yard, fresh_store, seeded, tamper
 
 from hoofline import portability
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

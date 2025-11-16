@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import io
+import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -113,6 +114,23 @@ def _validate_rows(rows: list[tuple[int, Row]], entity: str,
     return clean, errors
 
 
+def _existing(conn: sqlite3.Connection, entity: str, fields: Row) -> Row | None:
+    """Existing row by ref, else natural key (email / name+birth)."""
+    found = existing_by_ref(conn, ENTITY_TABLES[entity], fields.get("ref"))
+    if found is not None:
+        return found
+    if entity == "owner" and fields.get("email"):
+        row = conn.execute("SELECT ref FROM owners WHERE email = ?",
+                           (fields["email"],)).fetchone()
+    elif entity == "horse" and not fields.get("ref"):
+        row = conn.execute(
+            "SELECT ref FROM horses WHERE name = ? AND birth_date = ?",
+            (fields["name"], fields["birth_date"])).fetchone()
+    else:
+        row = None
+    return {"ref": row[0]} if row else None
+
+
 def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
                 dry_run: bool, at: str | None, today: date | None) -> Row:
     who, when = require_actor(actor), stamp(at)
@@ -135,12 +153,7 @@ def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
     skipped: list[str] = []
     with store.transaction() as conn:
         for _line, fields in clean:
-            existing = existing_by_ref(conn, table, fields.get("ref"))
-            if existing is None and entity == "owner" and fields.get("email"):
-                clash = conn.execute(
-                    "SELECT ref FROM owners WHERE email = ?",
-                    (fields["email"],)).fetchone()
-                existing = {"ref": clash[0]} if clash else None
+            existing = _existing(conn, entity, fields)
             if existing is not None:
                 skipped.append(str(existing["ref"]))
                 continue
