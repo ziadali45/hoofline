@@ -16,8 +16,8 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.notify_common import STATUSES, audit, digest_view, fetch, filtered_page, stamp
-from hoofline.records import Page
+from hoofline.notify_common import STATUSES, audit, digest_view, fetch, stamp
+from hoofline.records import Page, filtered_page
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_bool, require_text
 

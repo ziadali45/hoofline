@@ -30,7 +30,7 @@ from hoofline.arena_common import (
     total,
 )
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.records import Page, new_reference, page_of, utc_now_iso
+from hoofline.records import Page, page_of, unique_ref, utc_now_iso
 from hoofline.store import Store
 
 
@@ -55,7 +55,7 @@ def add_arena(
         clash = conn.execute("SELECT ref FROM arenas WHERE name = ?", (clean_name,)).fetchone()
         if clash is not None:
             raise ConflictError("arena name already exists", detail=str(clash[0]))
-        ref = new_reference("ARE")
+        ref = unique_ref(conn, "arenas", "ARE")
         conn.execute(
             "INSERT INTO arenas (ref, name, surface, indoor, capacity_horses, status,"
             " created_at, created_by, updated_at, updated_by)"
