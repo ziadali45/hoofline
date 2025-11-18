@@ -33,8 +33,9 @@ and box hire (migrations 60-64), competitions and entries
 (migrations 65-69), tack and equipment (migrations 70-74),
 notifications and reminders (migrations 75-79), access, reports,
 data quality, and audit (migrations 80-84), the integrity
-block (85-89) adding foreign keys for cross-block references, and
-the owner portal (migrations 95-99).
+block (85-89) adding foreign keys for cross-block references, the
+owner portal (migrations 95-99), and data portability
+(migrations 100-104).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -156,6 +157,16 @@ revocable, with every authentication attempt access-logged; scoped
 views of exactly one owner's data; and requests (`PRQ-` refs) with
 staff approve/reject/cancel, comments, and an event trail, under
 `hoofline portal ...`. See [docs/portal.md](docs/portal.md).
+
+Portability: canonical-JSON export bundles (`EXP-`) with
+per-section SHA-256 manifest checksums, verified import that
+preserves refs and skips unchanged rows (conflicts reported or
+rolled back with `--on-conflict fail`), exact-header CSV
+importers for owners and horses (all-or-nothing, idempotent
+skips), online backup/restore with read-only verification, and
+a rebuildable token search index over owners and horses, under
+`hoofline data ...`. See [docs/portability.md](docs/portability.md).
+
 Remaining domain modules land in later slices on this base.
 
 ## Quick start
@@ -211,7 +222,8 @@ src/hoofline/
                     lessons 45-49, arena 50-54, rotas 55-59,
                     transport 60-64, competitions 65-69, tack 70-74,
                     notifications 75-79, access/reports/DQ/audit
-                    80-84, integrity FKs 85-89, portal 95-99)
+                    80-84, integrity FKs 85-89, portal 95-99,
+                    portability 100-104)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -368,6 +380,16 @@ src/hoofline/
   portal_cli.py      portal CLI parsers
   portal_handlers.py portal dispatch
   cli_common.py     shared rendering/paging/actor CLI helpers
+  portability_common.py shared portability helpers (100-104)
+  portability_rows.py owner/horse import row validation
+  portability_bundle.py export/import bundles, checksums
+  portability_csv.py owner/horse CSV importers
+  portability_backup.py backup, verify, restore
+  portability_search.py search index rebuild and query
+  portability_report.py metrics, health invariants
+  portability.py    facade re-exporting the portability surface
+  portability_cli.py data CLI parsers
+  portability_handlers.py data dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree

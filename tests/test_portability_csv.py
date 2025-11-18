@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from portability_fixtures import HORSES_CSV, OWNERS_CSV, count_rows, seeded, write_csv
+from tests.portability_fixtures import HORSES_CSV, OWNERS_CSV, count_rows, seeded, write_csv
 
 from hoofline import portability
 from hoofline.errors import ValidationError

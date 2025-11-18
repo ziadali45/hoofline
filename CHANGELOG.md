@@ -7,6 +7,17 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Data portability (migrations 100-104): canonical-JSON export
+  bundles (`EXP-`) with per-section SHA-256 manifest checksums;
+  verified import preserving refs, skipping unchanged rows, and
+  reporting or rolling back conflicts; exact-header CSV
+  importers for owners and horses (all-or-nothing, idempotent
+  skips, failed runs recorded with line numbers); online
+  backup/restore with read-only integrity/FK/schema
+  verification and overwrite guards; a rebuildable token
+  search index over owners and horses; `data` CLI commands, a
+  `portability` health check, and `metrics.portability`. Schema
+  version is now 104. See `docs/portability.md`.
 - Owner portal (migrations 95-99): scoped, expiring access tokens
   (`PTK-` refs) stored only as SHA-256 hashes, raw token shown once
   at issue/rotation, immediate revocation, expiry sweep, and an
@@ -15,7 +26,7 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   owner's data; requests (`PRQ-` refs) with staff approve/reject/
   cancel, owner cancel/comment, and an append-only event trail;
   `portal` CLI commands, a `portal` health check, and
-  `metrics.portal`. Schema version is now 99. See `docs/portal.md`.
+  `metrics.portal`. See `docs/portal.md`.
 - Notifications and reminders (migrations 75-79): rules binding
   events (invoice due/overdue, vaccination/worming due, visit and
   lesson tomorrow, passport expiry, stock reorder, tack fit due and
