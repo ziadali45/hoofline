@@ -8,9 +8,10 @@ tack 70-74, notifications 75-79, access/reports/DQ/audit 80-84
 in ``access_migrations``), stepping by five so a new area never
 renumbers an old one. The integrity block 85-89 (in
 ``integrity_migrations``) adds foreign keys for references that
-shipped as plain integers while blocks were built in parallel, and
-the owner portal is 95-99 (in ``portal_migrations``; 90-94 is
-left unused).
+shipped as plain integers while blocks were built in parallel, the
+owner portal is 95-99 (in ``portal_migrations``; 90-94 is left
+unused), and portability is 100-104 (in
+``portability_migrations``).
 ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.

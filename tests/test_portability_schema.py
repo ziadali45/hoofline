@@ -22,14 +22,14 @@ def test_block_versions_and_tables(yard_store: Store) -> None:
 
 
 def test_import_counts_check(yard_store: Store) -> None:
-    with pytest.raises(StorageError, match="integrity constraint failed"):
-        with yard_store.transaction() as conn:
-            conn.execute(
-                "INSERT INTO import_runs (ref, source, status, file_name, checksum,"
-                " rows_total, rows_created, rows_skipped, rows_failed,"
-                " created_at, created_by, updated_at, updated_by) VALUES"
-                " ('IMP-AAAAAA', 'bundle', 'applied', 'x.json', ?, 5, 1, 1, 1,"
-                " ?, ?, ?, ?)", ("a" * 64, *META))
+    with (pytest.raises(StorageError, match="integrity constraint failed"),
+          yard_store.transaction() as conn):
+        conn.execute(
+            "INSERT INTO import_runs (ref, source, status, file_name, checksum,"
+            " rows_total, rows_created, rows_skipped, rows_failed,"
+            " created_at, created_by, updated_at, updated_by) VALUES"
+            " ('IMP-AAAAAA', 'bundle', 'applied', 'x.json', ?, 5, 1, 1, 1,"
+            " ?, ?, ?, ?)", ("a" * 64, *META))
 
 
 def test_search_entry_unique_per_entity(yard_store: Store) -> None:
@@ -38,9 +38,9 @@ def test_search_entry_unique_per_entity(yard_store: Store) -> None:
               " VALUES ('owner', 'OWN-AAAAAA', 'A', 'a', ?, ?, ?, ?)")
     with yard_store.transaction() as conn:
         conn.execute(insert, META)
-    with pytest.raises(StorageError, match="integrity constraint failed"):
-        with yard_store.transaction() as conn:
-            conn.execute(insert, META)
+    with (pytest.raises(StorageError, match="integrity constraint failed"),
+          yard_store.transaction() as conn):
+        conn.execute(insert, META)
 
 
 def test_upgrade_from_99(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

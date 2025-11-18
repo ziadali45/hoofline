@@ -7,7 +7,7 @@ import stat
 from pathlib import Path
 
 import pytest
-from portability_fixtures import count_rows, fresh_store, seeded
+from tests.portability_fixtures import count_rows, fresh_store, seeded
 
 from hoofline import portability
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

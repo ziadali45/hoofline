@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import cli_horse, cli_owner, run_cli
-from portability_fixtures import OWNERS_CSV, write_csv
+from tests.conftest import cli_horse, cli_owner, run_cli
+from tests.portability_fixtures import OWNERS_CSV, write_csv
 
 from hoofline.cli import main
 
