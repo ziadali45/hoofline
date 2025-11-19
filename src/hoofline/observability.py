@@ -30,8 +30,8 @@ from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
-from hoofline.portal_report import portal_health, portal_metrics
 from hoofline.portability_report import portability_health, portability_metrics
+from hoofline.portal_report import portal_health, portal_metrics
 from hoofline.records import counts_by_status
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version

@@ -47,10 +47,10 @@ from hoofline.observability import (
     log_event,
     metric_counters,
 )
-from hoofline.portal_cli import add_portal_commands
-from hoofline.portal_handlers import handle_portal_command
 from hoofline.portability_cli import add_portability_commands
 from hoofline.portability_handlers import handle_portability_command
+from hoofline.portal_cli import add_portal_commands
+from hoofline.portal_handlers import handle_portal_command
 from hoofline.records import utc_now_iso
 from hoofline.rotas_cli import add_rota_commands
 from hoofline.rotas_handlers import handle_rota_command
