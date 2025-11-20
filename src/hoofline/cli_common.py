@@ -119,13 +119,8 @@ def render_compact(payload: dict[str, object]) -> str:
 @contextmanager
 def migrated_store(args: argparse.Namespace) -> Iterator[Store]:
     """Configured, migrated store for one domain CLI invocation."""
-    config = from_env(db_override=args.db)
-    configure_runtime(
-        log_level=config.log_level, sentry_dsn=config.sentry_dsn,
-        command=args.command)
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
+    store = open_store(args)
     try:
-        apply_migrations(store)
         yield store
     finally:
         store.close()
