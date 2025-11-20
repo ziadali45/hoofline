@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
 from datetime import date
 
-from hoofline.errors import ValidationError
+from hoofline.errors import NotFoundError, ValidationError
+from hoofline.records import meta_view
 from hoofline.store import domain_audit
 from hoofline.validation import (
     parse_iso_date,
@@ -52,3 +55,48 @@ def bp(numerator: int, denominator: int) -> int | None:
     require_int(numerator, "numerator")
     require_int(denominator, "denominator", minimum=0)
     return None if denominator == 0 else round_half_up_div(numerator * 10000, denominator)
+
+
+GROUPINGS = ("none", "barn", "kind", "code", "month", "package", "bucket",
+             "instructor", "type", "item", "staff", "owner")
+
+
+def clean_params(params: dict[str, object] | None) -> dict[str, object]:
+    """Validate saved params loudly; unknown keys are never ignored."""
+    if params is None:
+        return {}
+    if not isinstance(params, dict):
+        raise ValidationError("params must be an object", detail=type(params).__name__)
+    unknown = sorted(set(params) - {"group_by", "limit_rows"})
+    if unknown:
+        raise ValidationError("unknown report params", detail=", ".join(unknown))
+    cleaned: dict[str, object] = {}
+    if "group_by" in params:
+        cleaned["group_by"] = require_choice(str(params["group_by"]), "group_by", GROUPINGS)
+    if "limit_rows" in params:
+        limit = params["limit_rows"]
+        if isinstance(limit, bool) or not isinstance(limit, int):
+            raise ValidationError("limit_rows must be an integer", detail=repr(limit))
+        cleaned["limit_rows"] = require_int(limit, "limit_rows", minimum=1, maximum=500)
+    return cleaned
+
+
+def params_json(params: dict[str, object] | None) -> str:
+    return json.dumps(clean_params(params), sort_keys=True)
+
+
+def fetch_definition(conn: sqlite3.Connection, code: str) -> dict[str, object]:
+    cleaned = report_code(code)
+    row = conn.execute("SELECT * FROM report_definitions WHERE code = ?",
+                       (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError("report definition not found", detail=cleaned)
+    return dict(row)
+
+
+def definition_view(row: dict[str, object]) -> dict[str, object]:
+    return {"id": int(str(row["id"])), "ref": str(row["ref"]), "code": str(row["code"]),
+            "name": str(row["name"]), "kind": str(row["kind"]),
+            "description": row["description"],
+            "params": json.loads(str(row["params_json"])),
+            "status": str(row["status"]), **meta_view(row)}
