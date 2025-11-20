@@ -96,4 +96,29 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX idx_kpi_run ON kpi_snapshots (run_id, metric)",
         ),
     ),
+    Migration(
+        93,
+        "report_run_rows",
+        _table(
+            "report_run_rows",
+            "id INTEGER PRIMARY KEY, "
+            "run_id INTEGER NOT NULL REFERENCES report_runs (id), "
+            "seq INTEGER NOT NULL CHECK (seq >= 1), "
+            "group_key TEXT NOT NULL, label TEXT NOT NULL, "
+            "count_value INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (count_value >= 0), "
+            "amount_cents INTEGER NOT NULL DEFAULT 0, "
+            "numerator INTEGER, "
+            "denominator INTEGER CHECK (denominator IS NULL "
+            "OR denominator >= 0), "
+            "value_bp INTEGER, "
+            "detail_json TEXT NOT NULL DEFAULT '{}' "
+            "CHECK (json_valid(detail_json)), " + _META
+            + ", UNIQUE (run_id, seq), UNIQUE (run_id, group_key)",
+            "CREATE INDEX idx_report_rows_run ON report_run_rows "
+            "(run_id, seq)",
+            "CREATE INDEX idx_report_rows_group ON report_run_rows "
+            "(group_key, run_id)",
+        ),
+    ),
 )
