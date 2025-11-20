@@ -25,6 +25,8 @@ from hoofline.competitions_handlers import handle_competition_command
 from hoofline.config import Config, from_env
 from hoofline.error_tracking import capture_exception
 from hoofline.errors import HooflineError, StorageError
+from hoofline.facility_cli import add_facility_commands
+from hoofline.facility_handlers import handle_facility_command
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
 from hoofline.health_cli import add_health_commands, add_health_subcommands
 from hoofline.health_handlers import handle_health_command
@@ -79,6 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_transport_commands(sub)
     add_competition_commands(sub)
     add_notify_commands(sub)
+    add_facility_commands(sub)
     return parser
 
 
@@ -236,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
         "transport": lambda: handle_transport_command(args),
         "notify": lambda: handle_notify_command(args),
         "digest": lambda: handle_notify_command(args),
+        "facility": lambda: handle_facility_command(args),
     }
     try:
         handler = handlers.get(args.command)
