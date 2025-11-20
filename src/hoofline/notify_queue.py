@@ -20,12 +20,11 @@ from hoofline.notify_common import (
     audit,
     dedupe_key,
     fetch,
-    filtered_page,
     notification_view,
     rule_code,
     stamp,
 )
-from hoofline.records import Page, new_reference
+from hoofline.records import Page, filtered_page, new_reference
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,

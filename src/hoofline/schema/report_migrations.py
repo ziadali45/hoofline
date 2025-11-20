@@ -70,4 +70,30 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "(status, started_at)",
         ),
     ),
+    Migration(
+        92,
+        "kpi_snapshots",
+        _table(
+            "kpi_snapshots",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "run_id INTEGER REFERENCES report_runs (id), "
+            "metric TEXT NOT NULL, "
+            "period_start TEXT NOT NULL, period_end TEXT NOT NULL, "
+            "as_of TEXT NOT NULL, "
+            "numerator INTEGER NOT NULL, "
+            "denominator INTEGER NOT NULL CHECK (denominator >= 0), "
+            "value_bp INTEGER, value_cents INTEGER, "
+            "unit TEXT NOT NULL CHECK (unit IN "
+            "('bp', 'cents', 'count', 'minutes', 'cents_per_day')), "
+            + _META
+            + ", CHECK (period_end > period_start), "
+            "CHECK (unit != 'bp' OR value_bp IS NOT NULL "
+            "OR denominator = 0)",
+            "CREATE UNIQUE INDEX idx_kpi_run_metric ON kpi_snapshots "
+            "(run_id, metric) WHERE run_id IS NOT NULL",
+            "CREATE INDEX idx_kpi_metric_asof ON kpi_snapshots "
+            "(metric, as_of, id)",
+            "CREATE INDEX idx_kpi_run ON kpi_snapshots (run_id, metric)",
+        ),
+    ),
 )

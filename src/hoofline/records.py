@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import secrets
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
@@ -227,6 +228,19 @@ def tables_present(store: Store, names: tuple[str, ...]) -> bool:
     rows = store.query("SELECT name FROM sqlite_master WHERE type = 'table'")
     present = {str(row["name"]) for row in rows}
     return all(name in present for name in names)
+
+
+def filtered_page(store: Store, *, table: str, clauses: list[str],
+                  params: list[object], page: Page, sort: str,
+                  sorts: dict[str, str],
+                  view: Callable[[dict[str, object]], dict[str, object]],
+                  ) -> dict[str, object]:
+    """One filtered, allow-list-sorted page; shared by every list."""
+    where = where_of(clauses)
+    rows = paged(store, select="SELECT *", from_where=f"{table}{where}",
+                 params=tuple(params), order="id", page=page, sort=sort, sorts=sorts)
+    return page_of([view(row) for row in rows],
+                   total(store, f"{table}{where}", tuple(params)), page)
 
 
 def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, object]:

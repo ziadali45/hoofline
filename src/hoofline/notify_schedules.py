@@ -13,13 +13,12 @@ from hoofline.notify_common import (
     audit,
     cron_like,
     fetch,
-    filtered_page,
     rule_code,
     schedule_view,
     stamp,
     toggle_enabled,
 )
-from hoofline.records import Page
+from hoofline.records import Page, filtered_page
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_bool
 
