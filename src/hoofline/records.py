@@ -239,11 +239,12 @@ def filtered_page(store: Store, *, table: str, clauses: list[str],
                   params: list[object], page: Page, sort: str,
                   sorts: dict[str, str],
                   view: Callable[[dict[str, object]], dict[str, object]],
+                  select: str = "SELECT *", order: str = "id",
                   ) -> dict[str, object]:
     """One filtered, allow-list-sorted page; shared by every list."""
     where = where_of(clauses)
-    rows = paged(store, select="SELECT *", from_where=f"{table}{where}",
-                 params=tuple(params), order="id", page=page, sort=sort, sorts=sorts)
+    rows = paged(store, select=select, from_where=f"{table}{where}",
+                 params=tuple(params), order=order, page=page, sort=sort, sorts=sorts)
     return page_of([view(row) for row in rows],
                    total(store, f"{table}{where}", tuple(params)), page)
 
