@@ -4,9 +4,7 @@ from hoofline import lesson
 from hoofline.report_ageing import ageing, bucket_for
 from hoofline.report_analytics import lessons
 from hoofline.store import Store
-from report_fixtures import seed_invoice, seed_owner_horse
-
-JAN = {"period_start": "2027-01-01", "period_end": "2027-02-01"}
+from report_fixtures import JAN, seed_invoice, seed_owner_horse
 
 
 def test_bucket_boundaries() -> None:
