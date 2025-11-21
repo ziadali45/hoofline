@@ -9,7 +9,7 @@ notification's rule must exist. Dead notifications are a warning
 from __future__ import annotations
 
 from hoofline.notify_common import MAX_ATTEMPTS
-from hoofline.records import counts_by_status, table_present, total
+from hoofline.records import counts_by_status, invariant_health, table_present, total
 from hoofline.records import scalar_int as scalar_sum
 from hoofline.store import Store
 
@@ -54,10 +54,9 @@ def notification_health(store: Store) -> dict[str, object]:
     if not notification_tables_present(store):
         return {"status": "error", "detail": "notification tables not migrated; run init"}
     metrics = notification_metrics(store)
-    broken = int(str(metrics["broken_invariants"]))
-    if broken:
-        return {"status": "error",
-                "detail": f"{broken} notification invariant violations"}
+    broken = invariant_health("notification", metrics, ("broken_invariants",))
+    if broken is not None:
+        return broken
     dead = int(str(metrics["dead"]))
     detail = (f"{metrics['rules_enabled']} rules enabled, {metrics['queued']} queued,"
               f" {metrics['notifications_total']} notifications, {dead} dead")
