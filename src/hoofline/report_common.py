@@ -100,3 +100,34 @@ def definition_view(row: dict[str, object]) -> dict[str, object]:
             "description": row["description"],
             "params": json.loads(str(row["params_json"])),
             "status": str(row["status"]), **meta_view(row)}
+
+
+def group_by(params: dict[str, object] | None, allowed: tuple[str, ...]) -> str:
+    """The validated grouping for one kind; ``none`` when unspecified."""
+    cleaned = clean_params(params)
+    grouping = str(cleaned.get("group_by", "none"))
+    if grouping not in allowed:
+        raise ValidationError("group_by not supported for this report kind",
+                              detail=f"{grouping}; allowed: {', '.join(allowed)}")
+    return grouping
+
+
+def row(group_key: str, label: str, *, count: int = 0, amount_cents: int = 0,
+        numerator: int | None = None, denominator: int | None = None,
+        detail: dict[str, object] | None = None) -> dict[str, object]:
+    """One grouped breakdown row, persisted verbatim into run rows."""
+    value_bp = bp(numerator, denominator) if numerator is not None \
+        and denominator is not None else None
+    return {"group_key": group_key, "label": label, "count": count,
+            "amount_cents": amount_cents, "numerator": numerator,
+            "denominator": denominator, "value_bp": value_bp,
+            "detail": detail or {}}
+
+
+def kpi(metric: str, numerator: int, denominator: int, *, unit: str = "bp",
+        value_cents: int | None = None) -> dict[str, object]:
+    """One KPI: numerator and denominator always beside the value."""
+    return {"metric": require_text(metric, "metric", max_length=80),
+            "numerator": numerator, "denominator": denominator,
+            "value_bp": bp(numerator, denominator) if unit == "bp" else None,
+            "value_cents": value_cents, "unit": unit}
