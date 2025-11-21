@@ -45,3 +45,42 @@ def _analytics_parsers(commands: argparse._SubParsersAction) -> None:  # type: i
         parser = commands.add_parser(name, help=f"{name} analytics for a period")
         _period_args(parser)
         parser.add_argument("--group-by", choices=reports.GROUPINGS)
+
+
+def _run_parsers(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    run = commands.add_parser("run", help="execute a saved definition")
+    _actor(run)
+    run.add_argument("code")
+    _period_args(run)
+    runs = commands.add_parser("runs", help="stored report runs").add_subparsers(
+        dest="runs_command", required=True)
+    listing = runs.add_parser("list", help="list runs")
+    listing.add_argument("--kind", choices=reports.KINDS)
+    listing.add_argument("--status", choices=reports.RUN_STATUSES)
+    listing.add_argument("--definition", help="definition code filter")
+    _page_args(listing, "-started_at")
+    runs.add_parser("show", help="show one run").add_argument("ref")
+
+
+def _kpi_parsers(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    kpi = commands.add_parser("kpi", help="KPI snapshots").add_subparsers(
+        dest="kpi_command", required=True)
+    listing = kpi.add_parser("list", help="list KPI snapshots")
+    listing.add_argument("--metric")
+    listing.add_argument("--run", help="run ref filter")
+    _page_args(listing, "-as_of")
+    kpi.add_parser("show", help="show one KPI snapshot").add_argument("ref")
+    snapshot = kpi.add_parser("snapshot", help="snapshot headline KPIs now")
+    _actor(snapshot)
+    _period_args(snapshot)
+
+
+def add_report_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register the ``report`` parser tree."""
+    parser = sub.add_parser("report", help="reports, KPIs, and analytics")
+    commands = parser.add_subparsers(dest="report_command", required=True)
+    _definition_parser(commands)
+    _analytics_parsers(commands)
+    _run_parsers(commands)
+    _kpi_parsers(commands)
+    commands.add_parser("metrics", help="aggregate report metrics")
