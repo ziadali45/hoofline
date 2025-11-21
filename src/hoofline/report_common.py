@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from datetime import date
 
@@ -13,6 +12,7 @@ from hoofline.store import domain_audit
 from hoofline.validation import (
     parse_iso_date,
     require_choice,
+    require_code,
     require_int,
     require_text,
     round_half_up_div,
@@ -21,17 +21,9 @@ from hoofline.validation import (
 KINDS = ("occupancy", "revenue", "ageing", "lessons", "feed_cost", "health", "staff", "summary")
 STATUSES, RUN_STATUSES = ("active", "archived"), ("completed", "failed")
 BUCKETS = ("not_due", "days_0_30", "days_31_60", "days_61_90", "days_90_plus")
-MAX_PERIOD_DAYS, _CODE = 366 * 5, re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,40}$")
+MAX_PERIOD_DAYS = 366 * 5
 audit = domain_audit("report")
-
-
-def report_code(value: str) -> str:
-    """Normalize a definition code: upper case, letters/digits/-/_. """
-    cleaned = require_text(value, "code", max_length=41).upper()
-    if not _CODE.match(cleaned):
-        raise ValidationError("code must be letters, digits, dashes, underscores",
-                              detail=cleaned)
-    return cleaned
+report_code = require_code
 
 
 def kind_of(value: str) -> str:

@@ -6,6 +6,7 @@ exactly acceptable or the operation stops.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 
 from hoofline.errors import ValidationError
@@ -60,6 +61,18 @@ def require_int(
 def require_actor(value: str) -> str:
     """Every mutation names its actor; blank actors are rejected."""
     return require_text(value, "actor", max_length=MAX_NAME)
+
+
+_CODE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,40}$")
+
+
+def require_code(value: str) -> str:
+    """Normalize a domain code: upper case, letters/digits/dashes/underscores."""
+    cleaned = require_text(value, "code", max_length=41).upper()
+    if not _CODE.match(cleaned):
+        raise ValidationError("code must be letters, digits, dashes, underscores",
+                              detail=cleaned)
+    return cleaned
 
 
 def require_bool(value: bool, field: str) -> bool:

@@ -12,14 +12,13 @@ message body is integer USD cents. See ``docs/notifications.md``.
 
 from __future__ import annotations
 
-import re
 import sqlite3
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import check_transition, format_stamp, parse_stamp, stamp
 from hoofline.records import meta_view as meta
 from hoofline.store import domain_audit
-from hoofline.validation import require_bool, require_text
+from hoofline.validation import require_bool, require_code, require_text
 
 __all__ = ["check_transition", "format_stamp", "meta", "parse_stamp", "stamp"]
 
@@ -43,19 +42,9 @@ MAX_LEAD_DAYS = 365
 # Hours to wait before retry 1, 2, 3; a fourth failure goes dead.
 RETRY_HOURS = (1, 6, 24)
 MAX_ATTEMPTS = len(RETRY_HOURS) + 1
-_CODE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,40}$")
-
 
 audit = domain_audit("notification")
-
-
-def rule_code(value: str) -> str:
-    """Normalize a rule/schedule code: upper case, letters/digits/-/_."""
-    cleaned = require_text(value, "code", max_length=41).upper()
-    if not _CODE.match(cleaned):
-        raise ValidationError("code must be letters, digits, dashes, underscores",
-                              detail=cleaned)
-    return cleaned
+rule_code = require_code
 
 
 def dedupe_key(rule: str, entity_type: str, entity_id: str, due_date: str) -> str:
