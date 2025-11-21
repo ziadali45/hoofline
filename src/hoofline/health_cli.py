@@ -11,13 +11,13 @@ exactly. Mutations require a non-blank ``--actor``; lists take
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from hoofline import health_records as health
 from hoofline.cli_common import Result, page_of, result
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page
+from hoofline.records import utc_today
 
 if TYPE_CHECKING:
     SubParsers = argparse._SubParsersAction[argparse.ArgumentParser]
@@ -38,7 +38,7 @@ def today_of(args: argparse.Namespace) -> str:
     """Explicit --today, else current UTC date (echoed in payloads)."""
     if args.today is not None:
         return str(args.today)
-    return datetime.now(timezone.utc).date().isoformat()
+    return utc_today()
 
 
 def _due_args(parser: argparse.ArgumentParser) -> None:
