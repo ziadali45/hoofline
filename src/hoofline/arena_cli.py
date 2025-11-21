@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import arena
+from hoofline.cli_common import period_args as _period
 from hoofline.feed_cli import _actor, _page_args
 
 
@@ -120,8 +121,7 @@ def _add_series_parser(commands: argparse._SubParsersAction) -> None:  # type: i
     create.add_argument("--weekday", type=int, required=True, help="Monday is 0")
     create.add_argument("--start-time", required=True, help="HH:MM in UTC")
     create.add_argument("--duration-min", type=int, required=True)
-    create.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
-    create.add_argument("--to", dest="to_date", required=True, help="YYYY-MM-DD")
+    _period(create, "from_date", "to_date")
     create.add_argument("--riders", type=int, required=True)
     create.add_argument("--skip-conflicts", action="store_true")
     create.add_argument("--notes")

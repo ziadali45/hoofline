@@ -13,6 +13,7 @@ import argparse
 from hoofline import lesson
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page_args
+from hoofline.cli_common import period_args as _period
 
 
 def _add_instructor_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
@@ -34,8 +35,7 @@ def _add_instructor_parser(sub: argparse._SubParsersAction) -> None:  # type: ig
         change.add_argument("ref")
     pay = commands.add_parser("pay", help="pay accrual for completed lessons")
     pay.add_argument("ref")
-    pay.add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
-    pay.add_argument("--to", dest="to_date", required=True, help="YYYY-MM-DD")
+    _period(pay, "from_date", "to_date")
 
 
 def _add_type_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
