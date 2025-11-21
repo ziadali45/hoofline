@@ -11,7 +11,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from hoofline.records import counts_by_status, total
+from hoofline.records import (
+    counts_by_status,
+    invariant_health,
+    missing_health,
+    table_present,
+    total,
+)
 from hoofline.records import scalar_int as _sum
 from hoofline.report_ageing import bucket_for
 from hoofline.store import Store
@@ -53,3 +59,21 @@ def report_metrics(store: Store) -> dict[str, object]:
         + _bucket_mismatches(store),
     }
 
+
+
+def report_tables_present(store: Store) -> bool:
+    return table_present(store, "report_definitions")
+
+
+def report_health(store: Store) -> dict[str, object]:
+    """Invariant status/detail for the top-level health report."""
+    if not report_tables_present(store):
+        return missing_health("report", status="error")
+    metrics = report_metrics(store)
+    broken = invariant_health("report", metrics, ("broken_invariants",))
+    if broken is not None:
+        return broken
+    failed = int(str(metrics["runs_failed"]))
+    detail = (f"{metrics['definitions_total']} definitions, {metrics['runs_total']} runs,"
+              f" {metrics['kpi_snapshots_total']} KPI snapshots, {failed} failed")
+    return {"status": "warn" if failed else "ok", "detail": detail}

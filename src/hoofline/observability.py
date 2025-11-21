@@ -30,6 +30,7 @@ from hoofline.livery_report import livery_health, livery_metrics, livery_tables_
 from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
 from hoofline.records import counts_by_status
+from hoofline.report_metrics import report_health, report_metrics
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -237,6 +238,11 @@ def check_notifications(store: Store) -> Check:
     return _check_from("notifications", notification_health(store))
 
 
+def check_reports(store: Store) -> Check:
+    """Reports: broken snapshot invariants error, failed runs warn."""
+    return _check_from("reports", report_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -273,6 +279,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("transport", check_transport),
         ("competitions", check_competitions),
         ("notifications", check_notifications),
+        ("reports", check_reports),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -288,6 +295,7 @@ def health_report(store: Store) -> dict[str, object]:
     transport = _safe_metrics(transport_metrics, store)
     competitions = _safe_metrics(competition_metrics, store)
     notify = _safe_metrics(notification_metrics, store)
+    report = _safe_metrics(report_metrics, store)
     billing = billing_health(store)["metrics"]
     assert isinstance(billing, dict)
     livery: dict[str, object] = (
@@ -313,6 +321,7 @@ def health_report(store: Store) -> dict[str, object]:
             "transport": transport,
             "competitions": competitions,
             "notifications": notify,
+            "reports": report,
         },
     }
 
@@ -339,6 +348,7 @@ def metric_counters(store: Store) -> dict[str, int]:
             "transport",
             "competitions",
             "notifications",
+            "reports",
         )
         for group in groups:
             flatten_counters(group, metrics.get(group), out)
