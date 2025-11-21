@@ -174,3 +174,11 @@ def round_half_up_div(numerator: int, denominator: int) -> int:
     if numerator >= 0:
         return (2 * numerator + denominator) // (2 * denominator)
     return -round_half_up_div(-numerator, denominator)
+
+
+
+def hourly_pay_cents(minutes: int, hourly_cents: int) -> int:
+    """Pay for ``minutes`` at an hourly USD-cent rate, half-up per entry."""
+    require_int(minutes, "minutes", minimum=0)
+    require_money_cents(hourly_cents, "hourly_cents")
+    return round_half_up_div(minutes * hourly_cents, 60)

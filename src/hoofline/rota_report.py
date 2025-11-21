@@ -18,7 +18,7 @@ from hoofline.records import (
 from hoofline.records import scalar_int as _sum
 from hoofline.rota_common import check_period, fetch_ref
 from hoofline.store import Store
-from hoofline.validation import round_half_up_div
+from hoofline.validation import hourly_pay_cents
 
 
 def staff_pay(store: Store, *, staff_ref: str, from_date: str, to_date: str) -> dict[str, object]:
@@ -51,7 +51,7 @@ def staff_pay(store: Store, *, staff_ref: str, from_date: str, to_date: str) -> 
             "shift_code": str(row[5]),
             "approved_minutes": int(row[3]),
             "hourly_cents": int(row[4]),
-            "pay_cents": round_half_up_div(int(row[3]) * int(row[4]), 60),
+            "pay_cents": hourly_pay_cents(int(row[3]), int(row[4])),
         }
         for row in rows
     ]
