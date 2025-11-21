@@ -8,7 +8,7 @@ from hoofline.errors import ConflictError, HooflineError
 from hoofline.records import new_reference, stamp, utc_now_iso
 from hoofline.report_common import audit, fetch_definition, period
 from hoofline.report_compute import compute
-from hoofline.report_runs import fetch_run, run_view
+from hoofline.report_runs import fetch_run, insert_kpi, run_view
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor
 
@@ -43,13 +43,8 @@ def _persist(conn: sqlite3.Connection, run_id: int, who: str, moment: str,
           i["numerator"], i["denominator"], i["value_bp"],
           json.dumps(i["detail"], sort_keys=True), moment, who, moment, who)
          for seq, i in enumerate(rows, start=1)])
-    conn.executemany(
-        "INSERT INTO kpi_snapshots (ref, run_id, metric, period_start, period_end, as_of,"
-        " numerator, denominator, value_bp, value_cents, unit, created_at, created_by,"
-        " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(new_reference("KPI"), run_id, i["metric"], start, end, as_of, i["numerator"],
-          i["denominator"], i["value_bp"], i["value_cents"], i["unit"], moment, who,
-          moment, who) for i in kpis])
+    for item in kpis:
+        insert_kpi(conn, run_id, item, start, end, as_of, who, moment)
     entries = result.get("entries", [])
     assert isinstance(entries, list)
     conn.executemany(
