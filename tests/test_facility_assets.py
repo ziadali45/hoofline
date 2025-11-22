@@ -30,17 +30,17 @@ def test_add_unsafe_asset_out_of_service_with_note(yard_store: Store) -> None:
         make_asset(yard_store, name="Gate", status_note="spare note")
 
 
-def test_add_asset_validation(yard_store: Store) -> None:
-    with pytest.raises(ValidationError, match="kind must be one of"):
-        make_asset(yard_store, kind="castle")
-    with pytest.raises(ValidationError, match="purchase_cents must not be negative"):
-        make_asset(yard_store, purchase_cents=-1)
-    with pytest.raises(ValidationError, match="inspection_interval_days is below"):
-        make_asset(yard_store, inspection_interval_days=0)
-    with pytest.raises(ValidationError, match="installed_on must be an ISO date"):
-        make_asset(yard_store, installed_on="15/01/2024")
-    with pytest.raises(ValidationError, match="actor must not be blank"):
-        make_asset(yard_store, actor="")
+@pytest.mark.parametrize(("over", "match"), [
+    ({"kind": "castle"}, "kind must be one of"),
+    ({"purchase_cents": -1}, "purchase_cents must not be negative"),
+    ({"inspection_interval_days": 0}, "inspection_interval_days is below"),
+    ({"installed_on": "15/01/2024"}, "installed_on must be an ISO date"),
+    ({"actor": ""}, "actor must not be blank"),
+])
+def test_add_asset_validation(yard_store: Store, over: dict[str, object],
+                              match: str) -> None:
+    with pytest.raises(ValidationError, match=match):
+        make_asset(yard_store, **over)
     with pytest.raises(NotFoundError, match="facility asset not found"):
         facilities.get_asset(yard_store, "AST-NOPE00")
 
