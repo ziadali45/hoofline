@@ -37,9 +37,10 @@ def occupancy(store: Store, *, period_start: str, period_end: str,
         " WHERE from_date < ? AND (to_date IS NULL OR to_date > ?)",
         (period_end, period_start))
     for item in assignments:
-        key = box_group.get(int(str(item["box_id"])))
-        if key is None:  # retired box: excluded from both sides
+        group_key = box_group.get(int(str(item["box_id"])))
+        if group_key is None:  # retired box: excluded from both sides
             continue
+        key = group_key
         start = date.fromisoformat(str(item["from_date"]))
         end = date.fromisoformat(str(item["to_date"])) if item["to_date"] else last
         occupied[key] += _days(start, end, first, last)
