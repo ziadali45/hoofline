@@ -90,3 +90,30 @@ hoofline --db yard.db --json report summary --from 2027-01-01 --to 2027-02-01
 
 An unsupported `group_by` for a kind is a validation error, never
 silently ignored.
+
+## KPI snapshots (92)
+
+Every run snapshots its KPIs (`KPI-` refs) with metric, period,
+as-of date, numerator, denominator, `value_bp` and/or
+`value_cents`, and unit (`bp`, `cents`, `count`, `minutes`,
+`cents_per_day`). Headline KPIs can also be snapshotted outside a
+run, which is how a trend series is built:
+
+```bash
+hoofline --db yard.db --json report kpi snapshot --actor jo \
+  --from 2027-01-01 --to 2027-02-01
+hoofline --db yard.db report kpi list --metric occupancy_bp
+hoofline --db yard.db report kpi show KPI-XXXXXX
+```
+
+## Health and metrics
+
+`hoofline health` gains a `reports` check and
+`metrics.reports` counters (also exported by `hoofline metrics` as
+`hoofline_reports_*` gauges): definitions/runs by kind and status,
+run rows, KPI snapshots by unit, ageing entries and balance cents.
+Broken snapshot invariants are a health error — a completed run
+whose `row_count` disagrees with its stored rows, a KPI with zero
+denominator carrying a bp value, or an ageing entry in the wrong
+bucket for its run's as-of date. Failed runs are a warning.
+`hoofline report metrics` prints the same counters directly.

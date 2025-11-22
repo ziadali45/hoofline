@@ -31,8 +31,9 @@ lessons and instructors (migrations 45-49), arena bookings
 (migrations 50-54), staff rotas (migrations 55-59), transport
 and box hire (migrations 60-64), competitions and entries
 (migrations 65-69), tack and equipment (migrations 70-74),
-notifications and reminders (migrations 75-79), and the integrity
-block (85-89) adding foreign keys for cross-block references.
+notifications and reminders (migrations 75-79), the integrity
+block (85-89) adding foreign keys for cross-block references, and
+reports and analytics (migrations 90-94).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -134,8 +135,15 @@ unique dedupe key; delivery attempts recorded honestly (email/sms/
 webhook stay queued with an explicit no-transport reason, never
 fake-sent; failures retry +1h/+6h/+24h then go dead); reminder
 schedules; and period digests. See
-[docs/notifications.md](docs/notifications.md). Remaining domain
-modules land in later slices on this base.
+[docs/notifications.md](docs/notifications.md).
+
+Reports: saved definitions (`RPT-` refs) over occupancy, revenue,
+arrears ageing, lessons, feed cost, health compliance, staff
+hours, and a summary bundle; persisted runs (`RUN-`) snapshot
+grouped rows, KPI snapshots (`KPI-`, numerator/denominator beside
+every basis-point value), and per-invoice ageing entries so results
+never drift; live analytics under `hoofline report ...`. See
+[docs/reports.md](docs/reports.md).
 
 ## Quick start
 
@@ -189,7 +197,8 @@ src/hoofline/
                     billing 30-34, feed 35-39, health 40-44,
                     lessons 45-49, arena 50-54, rotas 55-59,
                     transport 60-64, competitions 65-69, tack 70-74,
-                    notifications 75-79, integrity FKs 85-89)
+                    notifications 75-79, integrity FKs 85-89,
+                    reports 90-94)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -323,6 +332,18 @@ src/hoofline/
   notifications.py   facade re-exporting the notify surface
   notify_cli.py      notify/digest CLI parsers
   notify_handlers.py notify/digest dispatch
+  report_common.py   shared report helpers (90-94)
+  report_definitions.py saved definitions, archive lifecycle
+  report_analytics.py occupancy, revenue, lesson analytics
+  report_ageing.py   arrears ageing buckets and entries
+  report_ops.py      feed cost, health compliance, staff hours
+  report_compute.py  kind dispatch and summary bundle
+  report_runs.py     runs, KPI snapshots, lists
+  report_execute.py  execute definitions, persist snapshots
+  report_metrics.py  metrics, health invariants
+  reports.py         facade re-exporting the report surface
+  reports_cli.py     report CLI parsers
+  reports_handlers.py report CLI dispatch
   cli.py            argparse commands and exit-code mapping
   cli_owners.py     the `owner` command group
   cli_horses.py     the `horse` command tree
@@ -331,8 +352,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules (reports) land as services above
-this foundation, each with its own migration block.
+Remaining domain modules land as services above this
+foundation, each with its own migration block.
 
 ## Development
 
