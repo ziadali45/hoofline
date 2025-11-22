@@ -7,6 +7,18 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Reports and analytics (migrations 90-94): saved definitions
+  (`RPT-` refs) over occupancy, revenue, arrears ageing, lessons,
+  feed cost, health compliance, staff hours, and a summary bundle,
+  with validated params and an archive lifecycle; persisted runs
+  (`RUN-`) snapshotting grouped rows, KPI snapshots (`KPI-`,
+  numerator/denominator beside every basis-point value, zero
+  denominator yields null), and per-invoice ageing entries in one
+  `BEGIN IMMEDIATE` transaction, with failed runs recorded and the
+  typed error still raised; live analytics and standalone KPI
+  snapshots under `hoofline report ...`; a `reports` health check
+  and `metrics.reports` counters. Money stays integer USD cents.
+  See `docs/reports.md`.
 - Notifications and reminders (migrations 75-79): rules binding
   events (invoice due/overdue, vaccination/worming due, visit and
   lesson tomorrow, passport expiry, stock reorder, tack fit due and

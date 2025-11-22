@@ -6,11 +6,11 @@ import sqlite3
 
 from hoofline.errors import ConflictError, HooflineError
 from hoofline.records import new_reference, stamp, utc_now_iso
-from hoofline.report_common import audit, fetch_definition, period
+from hoofline.report_common import as_of_date, audit, fetch_definition, period
 from hoofline.report_compute import compute
 from hoofline.report_runs import fetch_run, insert_kpi, run_view
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, require_actor
+from hoofline.validation import require_actor
 
 
 def _insert_run(conn: sqlite3.Connection, *, definition: dict[str, object], who: str,
@@ -60,7 +60,7 @@ def run_definition(store: Store, *, actor: str, code: str, period_start: str,
     """Execute one active definition; failures persist a failed run, then raise."""
     who, started = require_actor(actor), stamp(at)
     period(period_start, period_end)
-    parse_iso_date(as_of, "as_of")
+    as_of_date(as_of)
     failure: HooflineError | None = None
     with store.transaction() as conn:
         definition = fetch_definition(conn, code)

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from hoofline.report_common import BUCKETS, group_by, kpi, period, row
+from hoofline.report_common import BUCKETS, as_of_date, group_by, kpi, period, row
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date
 
 
 def bucket_for(days_overdue: int) -> str:
@@ -30,7 +29,7 @@ def ageing(store: Store, *, period_start: str, period_end: str, as_of: str,
            params: dict[str, object] | None = None) -> dict[str, object]:
     period(period_start, period_end)
     grouping = group_by(params, ("none", "bucket", "owner"))
-    as_of_day = date.fromisoformat(parse_iso_date(as_of, "as_of"))
+    as_of_day = as_of_date(as_of)
     invoices = store.query(
         "SELECT i.id, i.ref, i.owner_id, o.ref AS owner_ref, i.due_on,"
         " i.total_cents - i.paid_cents - i.credited_cents AS balance"
