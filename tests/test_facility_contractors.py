@@ -6,6 +6,7 @@ from tests.facility_fixtures import facility_setup, make_contractor
 
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import Page
 from hoofline.store import Store
 
 
@@ -53,3 +54,14 @@ def test_contractor_status_insurance_and_archive_guard(yard_store: Store) -> Non
             yard_store, actor="jo", ref=refs["contractor"],
             insurance_expires_on="2029-01-01", license_no=None)
 
+
+
+def test_list_contractors_insured_on(yard_store: Store) -> None:
+    make_contractor(yard_store)
+    make_contractor(yard_store, name="Lapsed Co", email="lapsed@example.com",
+                    insurance_expires_on="2025-01-01")
+    insured = facilities.list_contractors(yard_store, page=Page(),
+                                          insured_on="2026-01-01")
+    assert insured["total"] == 1
+    all_rows = facilities.list_contractors(yard_store, page=Page(), trade="fencing")
+    assert all_rows["total"] == 2
