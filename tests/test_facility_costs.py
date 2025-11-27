@@ -3,22 +3,12 @@ from __future__ import annotations
 
 import pytest
 from tests.facility_fixtures import assign_work, facility_setup, make_asset
+from tests.facility_fixtures import record_cost as _cost
 
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
-
-
-def _cost(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
-    args: dict[str, object] = {
-        "actor": "jo", "asset_ref": refs["asset"], "work_ref": refs["work"],
-        "contractor_ref": None, "kind": "materials", "amount_cents": 12_500,
-        "incurred_on": "2026-01-21", "description": "rails and posts",
-        "invoice_ref": "INV-9",
-    }
-    args.update(over)
-    return facilities.add_cost(store, **args)  # type: ignore[arg-type]
 
 
 def test_record_cost_inherits_work_contractor(yard_store: Store) -> None:

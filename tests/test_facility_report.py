@@ -2,7 +2,12 @@
 from __future__ import annotations
 
 import pytest
-from tests.facility_fixtures import assign_work, facility_setup, make_contractor
+from tests.facility_fixtures import (
+    assign_work,
+    facility_setup,
+    make_contractor,
+    record_cost,
+)
 
 from hoofline import facilities
 from hoofline.errors import ValidationError
@@ -26,16 +31,10 @@ def test_overdue_report_counts(yard_store: Store) -> None:
 def test_spend_report_groups_and_voided(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
     assign_work(yard_store, refs)
-    facilities.add_cost(yard_store, actor="jo", asset_ref=refs["asset"],
-                        work_ref=refs["work"], contractor_ref=None,
-                        kind="materials", amount_cents=12_500,
-                        incurred_on="2026-01-21", description="rails",
-                        invoice_ref="INV-9")
-    voided = facilities.add_cost(yard_store, actor="jo", asset_ref=refs["asset"],
-                                 work_ref=None, contractor_ref=None,
-                                 kind="permit", amount_cents=2_000,
-                                 incurred_on="2026-01-22", description="permit",
-                                 invoice_ref=None)
+    record_cost(yard_store, refs)
+    voided = record_cost(yard_store, refs, work_ref=None, kind="permit",
+                         amount_cents=2_000, incurred_on="2026-01-22",
+                         description="permit", invoice_ref=None)
     facilities.void_cost(yard_store, actor="jo", ref=str(voided["ref"]),
                          reason="wrong asset")
     report = facilities.spend_report(yard_store, from_on="2026-01-01",
