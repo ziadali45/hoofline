@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from hoofline.report_common import kpi, period
+from hoofline.report_common import inclusive_period as period
+from hoofline.report_common import kpi_payload as kpi
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, round_half_up_div
 

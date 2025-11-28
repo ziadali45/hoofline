@@ -24,7 +24,7 @@ from hoofline.billing_report import billing_health
 from hoofline.competition_report import competition_health, competition_metrics
 from hoofline.error_tracking import init_error_tracking
 from hoofline.feed import stock_metrics
-from hoofline.health_metrics import health_check, health_metrics, utc_today
+from hoofline.health_metrics import health_check, health_metrics
 from hoofline.horse_queries import horse_health
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
@@ -32,7 +32,8 @@ from hoofline.metrics import Metrics, flatten_counters
 from hoofline.notify_report import notification_health, notification_metrics
 from hoofline.portability_report import portability_health, portability_metrics
 from hoofline.portal_report import portal_health, portal_metrics
-from hoofline.records import counts_by_status
+from hoofline.records import counts_by_status, utc_today
+from hoofline.report_metrics import report_health, report_metrics
 from hoofline.rota_report import rota_health, rota_metrics
 from hoofline.schema import SCHEMA_VERSION, current_version
 from hoofline.store import Store
@@ -255,6 +256,11 @@ def check_portability(store: Store) -> Check:
     return _check_from("portability", portability_health(store))
 
 
+def check_reports(store: Store) -> Check:
+    """Reports: broken snapshot invariants error, failed runs warn."""
+    return _check_from("reports", report_health(store))
+
+
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
@@ -292,6 +298,7 @@ def health_report(store: Store) -> dict[str, object]:
         ("competitions", check_competitions),
         ("notifications", check_notifications),
         ("access", check_access),
+        ("reports", check_reports),
         ("portal", check_portal),
         ("portability", check_portability),
     )
@@ -313,6 +320,7 @@ def health_report(store: Store) -> dict[str, object]:
             ("competitions", competition_metrics),
             ("notifications", notification_metrics),
             ("access", access_metrics),
+            ("reports", report_metrics),
             ("portal", portal_metrics),
             ("portability", portability_metrics),
         )
@@ -343,7 +351,8 @@ def metric_counters(store: Store) -> dict[str, int]:
     """Health counters flattened for ``hoofline metrics`` export.
 
     Horse/yard counters as-is; stock, lesson, arena, rota,
-    transport, competition, notification, access, and portal counters
+    transport, competition, notification, access, report, portal, and
+    portability counters
     group-prefixed. Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]

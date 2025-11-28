@@ -33,9 +33,9 @@ and box hire (migrations 60-64), competitions and entries
 (migrations 65-69), tack and equipment (migrations 70-74),
 notifications and reminders (migrations 75-79), access, reports,
 data quality, and audit (migrations 80-84), the integrity
-block (85-89) adding foreign keys for cross-block references, the
-owner portal (migrations 95-99), and data portability
-(migrations 100-104).
+block (85-89) adding foreign keys for cross-block references,
+reports and analytics (migrations 90-94), the owner portal
+(migrations 95-99), and data portability (migrations 100-104).
 
 Owners: person/business owners with a prospect/active/suspended/
 archived lifecycle, exactly-one-primary contacts per channel,
@@ -167,6 +167,14 @@ skips), online backup/restore with read-only verification, and
 a rebuildable token search index over owners and horses, under
 `hoofline data ...`. See [docs/portability.md](docs/portability.md).
 
+Reports: saved definitions (`RPT-` refs) over occupancy, revenue,
+arrears ageing, lessons, feed cost, health compliance, staff
+hours, and a summary bundle; persisted runs (`RUN-`) snapshot
+grouped rows, KPI snapshots (`KPI-`, numerator/denominator beside
+every basis-point value), and per-invoice ageing entries so results
+never drift; live analytics under `hoofline report ...`. See
+[docs/reports.md](docs/reports.md).
+
 Remaining domain modules land in later slices on this base.
 
 ## Quick start
@@ -222,8 +230,8 @@ src/hoofline/
                     lessons 45-49, arena 50-54, rotas 55-59,
                     transport 60-64, competitions 65-69, tack 70-74,
                     notifications 75-79, access/reports/DQ/audit
-                    80-84, integrity FKs 85-89, portal 95-99,
-                    portability 100-104)
+                    80-84, integrity FKs 85-89, reports 90-94,
+                    portal 95-99, portability 100-104)
   owners.py         owner lifecycle, listing, obligation guard
   owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
@@ -361,15 +369,26 @@ src/hoofline/
   access_users.py   user accounts, roles, last-owner guard
   access_permissions.py seeding, grants, audited denial checks
   access_guard.py   static command-to-permission table
-  reports.py        occupancy, revenue, arrears KPIs
+  reports.py        report facade; occupancy/revenue/arrears KPIs
   reports_ops.py    lessons, feed-cost, health, staff KPIs
   report_snapshots.py immutable KPI snapshots (RPT- refs)
+  report_common.py  shared report helpers (90-94)
+  report_definitions.py saved definitions, archive lifecycle
+  report_analytics.py occupancy, revenue, lesson analytics
+  report_ageing.py  arrears ageing buckets and entries
+  report_ops.py     feed cost, health compliance, staff hours
+  report_compute.py kind dispatch and summary bundle
+  report_runs.py    runs, KPI snapshots, lists
+  report_execute.py execute definitions, persist snapshots
+  report_metrics.py metrics, health invariants
+  reports_cli.py    report CLI parsers
+  reports_handlers.py report CLI dispatch
   dq_checks.py      data-quality checks (detect, never fix)
   dq.py             issue lifecycle (DQI- refs)
   audit_queries.py  audit list/verify/export (EXP- refs)
   access_report.py  access health invariants and metrics
   access.py         facade re-exporting the access surface
-  access_cli.py     user/perm/report/dq/audit parsers
+  access_cli.py     user/perm/dq/audit parsers
   access_handlers.py access CLI dispatch
   portal_common.py   hashed tokens, principal, access log (95-99)
   portal_tokens.py   issue/list/revoke/rotate/expire, authenticate

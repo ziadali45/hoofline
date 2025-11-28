@@ -32,6 +32,11 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def utc_today() -> str:
+    """Current UTC date as ``YYYY-MM-DD``; callers echo it in payloads."""
+    return datetime.now(timezone.utc).date().isoformat()
+
+
 def stamp(at: str | None) -> str:
     """Explicit ISO timestamp normalized to UTC, else now (UTC ``Z``)."""
     return parse_iso_datetime(at, "at") if at is not None else utc_now_iso()

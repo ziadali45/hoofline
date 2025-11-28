@@ -52,6 +52,8 @@ from hoofline.portability_handlers import handle_portability_command
 from hoofline.portal_cli import add_portal_commands
 from hoofline.portal_handlers import handle_portal_command
 from hoofline.records import utc_now_iso
+from hoofline.reports_cli import add_report_commands
+from hoofline.reports_handlers import handle_report_command
 from hoofline.rotas_cli import add_rota_commands
 from hoofline.rotas_handlers import handle_rota_command
 from hoofline.schema import SCHEMA_VERSION, apply_migrations, current_version
@@ -88,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_competition_commands(sub)
     add_notify_commands(sub)
     add_access_commands(sub)
+    add_report_commands(sub)
     add_portal_commands(sub)
     add_portability_commands(sub)
     return parser
@@ -275,8 +278,9 @@ def main(argv: list[str] | None = None) -> int:
         "digest": lambda: handle_notify_command(args),
         **{
             name: (lambda: handle_access_command(args))
-            for name in ("user", "perm", "report", "dq", "audit")
+            for name in ("user", "perm", "dq", "audit")
         },
+        "report": lambda: handle_report_command(args),
         "portal": lambda: handle_portal_command(args),
         "data": lambda: handle_portability_command(args),
     }

@@ -23,6 +23,7 @@ from hoofline.schema.livery_block import LIVERY_MIGRATIONS
 from hoofline.schema.notification_migrations import NOTIFICATION_MIGRATIONS
 from hoofline.schema.portability_migrations import PORTABILITY_MIGRATIONS
 from hoofline.schema.portal_migrations import PORTAL_MIGRATIONS
+from hoofline.schema.report_migrations import REPORT_MIGRATIONS
 from hoofline.schema.rota_migrations import ROTA_MIGRATIONS
 from hoofline.schema.tack_migrations import TACK_MIGRATIONS
 from hoofline.schema.transport_migrations import TRANSPORT_MIGRATIONS
@@ -392,8 +393,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     *LESSON_MIGRATIONS,
     # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69,
     # tack 70-74, notifications 75-79, access/reports/DQ/audit 80-84,
-    # integrity 85-89, then the owner portal 95-99 last (highest: 99;
-    # 90-94 left unused).
+    # integrity 85-89, reports/analytics 90-94, owner portal 95-99,
+    # then portability 100-104 last, all in ascending order.
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
@@ -402,6 +403,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     *NOTIFICATION_MIGRATIONS,
     *ACCESS_MIGRATIONS,
     *INTEGRITY_MIGRATIONS,
+    *REPORT_MIGRATIONS,
     *PORTAL_MIGRATIONS,
     *PORTABILITY_MIGRATIONS,
 )

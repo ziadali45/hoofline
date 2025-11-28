@@ -9,7 +9,7 @@ import json
 from hoofline.access_common import audit, meta_view, paged
 from hoofline.errors import NotFoundError
 from hoofline.records import Page, new_reference, utc_now_iso
-from hoofline.report_common import period
+from hoofline.report_common import inclusive_period as period
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_text
 

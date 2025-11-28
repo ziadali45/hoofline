@@ -9,9 +9,8 @@ notification's rule must exist. Dead notifications are a warning
 from __future__ import annotations
 
 from hoofline.notify_common import MAX_ATTEMPTS
-from hoofline.records import counts_by_status as _group
+from hoofline.records import counts_by_status, invariant_health, table_present, total
 from hoofline.records import scalar_int as scalar_sum
-from hoofline.records import table_present, total
 from hoofline.store import Store
 
 
@@ -20,17 +19,18 @@ def notification_metrics(store: Store) -> dict[str, object]:
     return {
         "rules_total": total(store, "notification_rules"),
         "rules_enabled": total(store, "notification_rules WHERE enabled = 1"),
-        "rules_by_event": _group(store, "notification_rules", "event"),
+        "rules_by_event": counts_by_status(store, "notification_rules", "event"),
         "notifications_total": total(store, "notifications"),
-        "by_status": _group(store, "notifications"),
-        "by_channel": _group(store, "notifications", "channel"),
-        "by_event": _group(store, "notifications", "event"),
+        "by_status": counts_by_status(store, "notifications"),
+        "by_channel": counts_by_status(store, "notifications", "channel"),
+        "by_event": counts_by_status(store, "notifications", "event"),
         "queued": total(store, "notifications WHERE status = 'queued'"),
         "dead": total(store, "notifications WHERE status = 'dead'"),
         "attempts_total": scalar_sum(
             store, "SELECT SUM(attempt_count) AS n FROM notifications"),
         "deliveries_total": total(store, "notification_deliveries"),
-        "deliveries_by_result": _group(store, "notification_deliveries", "result"),
+        "deliveries_by_result": counts_by_status(
+            store, "notification_deliveries", "result"),
         "schedules_total": total(store, "reminder_schedules"),
         "schedules_enabled": total(store, "reminder_schedules WHERE enabled = 1"),
         "digests_total": total(store, "digests"),
@@ -54,10 +54,9 @@ def notification_health(store: Store) -> dict[str, object]:
     if not notification_tables_present(store):
         return {"status": "error", "detail": "notification tables not migrated; run init"}
     metrics = notification_metrics(store)
-    broken = int(str(metrics["broken_invariants"]))
-    if broken:
-        return {"status": "error",
-                "detail": f"{broken} notification invariant violations"}
+    broken = invariant_health("notification", metrics, ("broken_invariants",))
+    if broken is not None:
+        return broken
     dead = int(str(metrics["dead"]))
     detail = (f"{metrics['rules_enabled']} rules enabled, {metrics['queued']} queued,"
               f" {metrics['notifications_total']} notifications, {dead} dead")

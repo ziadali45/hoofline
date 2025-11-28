@@ -50,6 +50,13 @@ def page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
     parser.add_argument("--sort", default=default_sort)
 
 
+def period_args(parser: argparse.ArgumentParser, start: str = "period_start",
+                end: str = "period_end") -> None:
+    """Required ``--from``/``--to`` yard dates (end exclusive where noted)."""
+    parser.add_argument("--from", dest=start, required=True, help="YYYY-MM-DD")
+    parser.add_argument("--to", dest=end, required=True, help="YYYY-MM-DD")
+
+
 def page_of(args: argparse.Namespace) -> Page:
     """The validated :class:`Page` a list handler was invoked with."""
     return Page(limit=args.limit, offset=args.offset)

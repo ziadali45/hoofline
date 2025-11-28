@@ -50,6 +50,12 @@ _OVERRIDES: dict[tuple[str, str], str] = {
     ("dq", "resolve"): "dq.resolve",
     ("dq", "wontfix"): "dq.resolve",
     ("audit", "export"): "audit.export",
+    # Report mutations (definitions, runs) need the snapshot grant;
+    # ``report kpi snapshot`` is matched exactly in permission_for.
+    ("report", "run"): "report.snapshot",
+    ("report", "set"): "report.snapshot",
+    ("report", "archive"): "report.snapshot",
+    ("report", "reactivate"): "report.snapshot",
 }
 
 _READ_VERBS = frozenset(
@@ -61,6 +67,8 @@ _READ_VERBS = frozenset(
 
 def permission_for(command: str, subcommands: tuple[str, ...]) -> str | None:
     """Permission a mutating command needs, or None for reads."""
+    if command == "report" and subcommands[:2] == ("kpi", "snapshot"):
+        return "report.snapshot"
     for sub in subcommands:
         override = _OVERRIDES.get((command, sub))
         if override is not None:

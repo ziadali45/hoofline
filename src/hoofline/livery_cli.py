@@ -14,6 +14,7 @@ import argparse
 from hoofline import livery
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import page_args as _page
+from hoofline.cli_common import period_args as _period
 from hoofline.contract_changes import FIELDS
 from hoofline.contract_documents import KINDS as DOCUMENT_KINDS
 
@@ -83,8 +84,7 @@ def _add_lifecycle(commands: argparse._SubParsersAction) -> None:  # type: ignor
     end.add_argument("--ended-on", required=True, help="YYYY-MM-DD")
     charge = commands.add_parser("charge", help="prorated charge for a period")
     _ref(charge)
-    charge.add_argument("--from", dest="period_start", required=True, help="YYYY-MM-DD")
-    charge.add_argument("--to", dest="period_end", required=True, help="YYYY-MM-DD")
+    _period(charge)
     changes = commands.add_parser("changes", help="change history / apply due")
     change_commands = changes.add_subparsers(dest="changes_command", required=True)
     listing = change_commands.add_parser("list", help="list changes")
