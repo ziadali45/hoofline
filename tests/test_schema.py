@@ -17,6 +17,7 @@ def test_apply_creates_foundation_tables(tmp_path: Path) -> None:
         assert apply_migrations(store) == VERSIONS
         assert current_version(store) == VERSIONS[-1] == SCHEMA_VERSION == 104
         assert {75, 76, 77, 78, 79} <= set(VERSIONS)
+        assert [v for v in VERSIONS if 90 <= v <= 94] == [90, 91, 92, 93, 94]
         assert [v for v in VERSIONS if 95 <= v <= 99] == [95, 96, 97, 98, 99]
         assert {100, 101, 102, 103, 104} <= set(VERSIONS)
         tables = {

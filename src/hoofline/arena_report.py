@@ -21,6 +21,7 @@ from hoofline.arena_common import (
     total,
 )
 from hoofline.records import Page, page_of, require_sort
+from hoofline.records import scalar_int as _sum
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_choice, require_text
 
@@ -117,11 +118,6 @@ def timetable(
     result = page_of(page_rows, len(entries), page)
     result.update({"arena_ref": str(arena["ref"]), "date": day})
     return result
-
-
-def _sum(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(sql, params)
-    return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
 def _by(store: Store, sql: str) -> dict[str, int]:

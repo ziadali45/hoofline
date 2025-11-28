@@ -1,4 +1,8 @@
-"""Dispatch for user/perm/report/dq/audit CLI commands."""
+"""Dispatch for user/perm/dq/audit CLI commands.
+
+``handle_legacy_report`` serves the access-block KPI commands
+inside the unified ``report`` tree (see ``reports_handlers``).
+"""
 
 from __future__ import annotations
 
@@ -71,7 +75,7 @@ _PERIOD_REPORTS = {
 }
 
 
-def _handle_report(store: Store, args: argparse.Namespace) -> Result:
+def handle_legacy_report(store: Store, args: argparse.Namespace) -> Result:
     command = args.report_command
     if command == "snapshots":
         return result(list_snapshots(store, page=page_from_args(args), sort=args.sort,
@@ -130,7 +134,7 @@ def _handle_audit(store: Store, args: argparse.Namespace) -> Result:
     raise ValidationError(f"unknown audit command: {command}")
 
 
-_HANDLERS = {"user": _handle_user, "perm": _handle_perm, "report": _handle_report,
+_HANDLERS = {"user": _handle_user, "perm": _handle_perm,
              "dq": _handle_dq, "audit": _handle_audit}  # fmt: skip
 
 

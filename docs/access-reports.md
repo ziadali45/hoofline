@@ -82,7 +82,11 @@ the counts still shown. Periods are inclusive yard-local dates.
 
 `--save --actor NAME` freezes the payload as an immutable
 snapshot (`RPT-` ref, permission `report.snapshot`) that can be
-reprinted exactly after the underlying records move on.
+reprinted exactly after the underlying records move on. The
+analytics block (90-94, `docs/reports.md`) shares this `report`
+tree: its grouped rows/KPIs ride beside these KPI fields, and
+`report health --from ... --to ...` is the analytics form while
+`--today` alone is the as-of KPI above.
 
 ## Data quality
 

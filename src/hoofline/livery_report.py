@@ -5,13 +5,12 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from hoofline.contract_common import resolve_today
-from hoofline.records import missing_health, table_present
+from hoofline.records import counts_by_status, missing_health, table_present
 from hoofline.store import Store
 
 
 def _counts(store: Store, column: str) -> dict[str, int]:
-    rows = store.query(f"SELECT {column} AS key, COUNT(*) AS n FROM contracts GROUP BY {column}")
-    return {str(row["key"]): int(str(row["n"])) for row in rows}
+    return counts_by_status(store, "contracts", column)
 
 
 def livery_metrics(store: Store, *, today: date | None = None) -> dict[str, object]:

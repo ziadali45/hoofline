@@ -9,12 +9,12 @@ and health report pass the current UTC date and say so.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from hoofline.health_common import horse_id as _horse_id
 from hoofline.health_common import total, yard_date
 from hoofline.health_common import window_days as _window_days
-from hoofline.records import counts_by_status
+from hoofline.records import counts_by_status, utc_today
 from hoofline.store import Store
 from hoofline.vaccinations import vacc_due, worm_due
 
@@ -90,11 +90,6 @@ def health_metrics(store: Store, *, today: str) -> dict[str, object]:
         "vacc_records_total": total(store, "vaccination_records"),
         "worm_records_total": total(store, "worming_records"),
     }
-
-
-def utc_today() -> str:
-    """Current UTC date; callers echo it in payloads."""
-    return datetime.now(timezone.utc).date().isoformat()
 
 
 def health_check(store: Store) -> tuple[str, str]:
