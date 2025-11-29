@@ -7,14 +7,11 @@ from datetime import timedelta
 
 from hoofline import reports
 from hoofline.access_handlers import handle_legacy_report
-from hoofline.cli_common import Result
+from hoofline.cli_common import Result, migrated_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
-from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.observability import configure_runtime
 from hoofline.reports_cli import ANALYTICS, LEGACY_KPI
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 
@@ -95,11 +92,7 @@ def _handle_kpi(store: Store, args: argparse.Namespace) -> Result:
 
 
 def handle_report_command(args: argparse.Namespace) -> Result:
-    config = from_env(db_override=args.db)  # migrations apply idempotently below
-    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command="report")
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    try:
-        apply_migrations(store)
+    with migrated_store(args) as store:
         command = args.report_command
         if command == "definition":
             return _handle_definition(store, args)
@@ -118,5 +111,3 @@ def handle_report_command(args: argparse.Namespace) -> Result:
         if command == "metrics":
             return _result(reports.report_metrics(store))
         raise ValidationError(f"unknown report command: {command}")
-    finally:
-        store.close()  # always release the connection

@@ -17,15 +17,12 @@ from hoofline.access_permissions import (
 )
 from hoofline.access_users import add_user, get_user, list_users, set_user_active, set_user_role
 from hoofline.audit_queries import export_audit, get_audit_entry, list_audit, verify_audit
-from hoofline.cli_common import page_from_args, result, today_from_args
-from hoofline.config import from_env
+from hoofline.cli_common import migrated_store, page_from_args, result, today_from_args
 from hoofline.dq import get_issue, list_issues, run_dq, transition_issue
 from hoofline.errors import ValidationError
-from hoofline.observability import configure_runtime
 from hoofline.report_snapshots import get_snapshot, list_snapshots, save_snapshot
 from hoofline.reports import arrears_report, occupancy_report, revenue_report
 from hoofline.reports_ops import feed_cost_report, health_report_kpi, lessons_report, staff_report
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 from hoofline.validation import require_actor
 
@@ -139,12 +136,5 @@ _HANDLERS = {"user": _handle_user, "perm": _handle_perm,
 
 
 def handle_access_command(args: argparse.Namespace) -> Result:
-    config = from_env(db_override=args.db)
-    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn,
-                      command=args.command)  # fmt: skip
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    try:
-        apply_migrations(store)
+    with migrated_store(args) as store:
         return _HANDLERS[args.command](store, args)
-    finally:
-        store.close()

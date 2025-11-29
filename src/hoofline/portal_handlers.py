@@ -4,10 +4,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import cli_common, portal
-from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.observability import configure_runtime
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 Result = cli_common.Result
@@ -97,12 +94,5 @@ def _handle_portal(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_portal_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``portal`` invocation; migrations apply first."""
-    config = from_env(db_override=args.db)
-    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn,
-                      command="portal")
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    try:
-        apply_migrations(store)
+    with cli_common.migrated_store(args) as store:
         return _handle_portal(store, args)
-    finally:
-        store.close()
