@@ -11,23 +11,13 @@ from __future__ import annotations
 import argparse
 
 from hoofline import health_records as health
-from hoofline.config import from_env
+from hoofline.cli_common import Result, migrated_store
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import Result, _page, _result
 from hoofline.health_cli import today_of as _today
-from hoofline.observability import bind_context, configure_logging
 from hoofline.programme_handlers import handle_programme
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
-
-
-def _open_store(args: argparse.Namespace) -> Store:
-    config = from_env(db_override=args.db)
-    configure_logging(config.log_level)
-    bind_context(command=args.command)
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    apply_migrations(store)
-    return store
 
 
 def _handle_pro(store: Store, args: argparse.Namespace) -> Result:
@@ -175,8 +165,7 @@ def _handle_health_records(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_health_command(args: argparse.Namespace) -> Result:
     """Dispatch pro/visit/vacc/worm and health-record subcommands."""
-    store = _open_store(args)
-    try:
+    with migrated_store(args) as store:
         if args.command == "pro":
             return _handle_pro(store, args)
         if args.command == "visit":
@@ -186,5 +175,3 @@ def handle_health_command(args: argparse.Namespace) -> Result:
         if args.command == "health":
             return _handle_health_records(store, args)
         raise ValidationError(f"unknown health command: {args.command}")
-    finally:
-        store.close()

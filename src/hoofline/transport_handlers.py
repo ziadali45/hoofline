@@ -5,13 +5,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline import transport
-from hoofline.cli_common import Result
+from hoofline.cli_common import Result, migrated_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
-from hoofline.config import from_env as load_config
 from hoofline.errors import ValidationError
-from hoofline.observability import configure_runtime as configure
-from hoofline.schema import apply_migrations as migrate
 from hoofline.store import Store
 
 
@@ -184,15 +181,9 @@ def _handle_transport_action(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_transport_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``vehicle``/``hire-box``/``transport`` invocation."""
-    config = load_config(db_override=args.db)
-    configure(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command)
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    try:
-        migrate(store)
+    with migrated_store(args) as store:
         if args.command == "vehicle":
             return _handle_vehicle(store, args)
         if args.command == "hire-box":
             return _handle_hire_box(store, args)
         return _handle_transport_action(store, args)
-    finally:
-        store.close()
