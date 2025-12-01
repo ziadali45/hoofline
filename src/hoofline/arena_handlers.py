@@ -5,11 +5,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline import arena
-from hoofline.config import from_env
+from hoofline.cli_common import Result, migrated_store
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
-from hoofline.feed_cli import Result, _page, _result
-from hoofline.observability import configure_runtime
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 
@@ -188,11 +187,7 @@ def _handle_series(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_arena_command(args: argparse.Namespace) -> Result:
     """Dispatch an ``arena`` invocation; migrations apply first."""
-    config = from_env(db_override=args.db)
-    configure_runtime(log_level=config.log_level, sentry_dsn=config.sentry_dsn, command="arena")
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    try:
-        apply_migrations(store)
+    with migrated_store(args) as store:
         command = args.arena_command
         if command in ("add", "list", "show", "maintenance", "reopen", "retire"):
             return _handle_arena(store, args)
@@ -215,5 +210,3 @@ def handle_arena_command(args: argparse.Namespace) -> Result:
         if command == "metrics":
             return _result(arena.arena_metrics(store))
         raise ValidationError(f"unknown arena command: {command}")
-    finally:
-        store.close()

@@ -5,14 +5,11 @@ from __future__ import annotations
 import argparse
 
 from hoofline import competition
-from hoofline.cli_common import Result
+from hoofline.cli_common import Result, migrated_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
 from hoofline.cli_common import today_from_args as _today
-from hoofline.config import from_env
 from hoofline.errors import ValidationError
-from hoofline.observability import configure_runtime
-from hoofline.schema import apply_migrations
 from hoofline.store import Store
 
 _TARGETS = {"open": "open", "close": "closed", "start": "running", "finish": "finished"}
@@ -192,13 +189,5 @@ _HANDLERS = {
 
 def handle_competition_command(args: argparse.Namespace) -> Result:
     """Dispatch a competition/class/entry/result invocation."""
-    config = from_env(db_override=args.db)
-    configure_runtime(
-        log_level=config.log_level, sentry_dsn=config.sentry_dsn, command=args.command
-    )
-    store = Store(config.db_path, busy_timeout_ms=config.busy_timeout_ms).open()
-    try:
-        apply_migrations(store)
+    with migrated_store(args) as store:
         return _HANDLERS[args.command](store, args)
-    finally:
-        store.close()
