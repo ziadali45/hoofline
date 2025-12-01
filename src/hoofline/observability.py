@@ -173,9 +173,10 @@ def _check_from(name: str, result: dict[str, object]) -> Check:
     return Check(name, str(result["status"]), str(result["detail"]))
 
 
-def check_horses(store: Store) -> Check:
-    """Passport risk among expected/resident/away horses is a warning."""
-    return _check_from("horses", horse_health(store))
+def _domain_check(name: str, health: Callable[[Store], dict[str, object]]
+                  ) -> Callable[[Store], Check]:
+    """Adapt a domain ``*_health`` payload to a named Check."""
+    return lambda store: _check_from(name, health(store))
 
 
 def horse_metrics(store: Store) -> dict[str, object]:
@@ -186,11 +187,6 @@ def horse_metrics(store: Store) -> dict[str, object]:
         for name, count in counters.items():
             metrics.increment(str(name), int(str(count)))
     return metrics.snapshot()
-
-
-def check_yard(store: Store) -> Check:
-    """Yard invariants (boxes/paddocks/turnout) as a health check."""
-    return _check_from("yard", yard_health(store))
 
 
 def check_stock(store: Store) -> Check:
@@ -219,26 +215,6 @@ def check_health_records(store: Store) -> Check:
 def check_lessons(store: Store) -> Check:
     """Lessons: overlapping live lessons or over-capacity is an error."""
     return _check_from("lessons", lesson_health(store))
-
-
-def check_arena(store: Store) -> Check:
-    """Arena: overlapping live use or over-capacity is an error."""
-    return _check_from("arena", arena_health(store))
-
-
-def check_transport(store: Store) -> Check:
-    """Transport: overlapping live bookings or over-capacity is an error."""
-    return _check_from("transport", transport_health(store))
-
-
-def check_competitions(store: Store) -> Check:
-    """Competitions: capacity/placing/fee invariant breaks are errors."""
-    return _check_from("competitions", competition_health(store))
-
-
-def check_notifications(store: Store) -> Check:
-    """Notifications: broken invariants error, dead messages warn."""
-    return _check_from("notifications", notification_health(store))
 
 
 def check_access(store: Store) -> Check:
@@ -284,19 +260,19 @@ def health_report(store: Store) -> dict[str, object]:
         ("database", check_database),
         ("schema", check_schema),
         ("owners", check_owners),
-        ("horses", check_horses),
+        ("horses", _domain_check("horses", horse_health)),
         ("disk", check_disk),
-        ("yard", check_yard),
+        ("yard", _domain_check("yard", yard_health)),
         ("stock", check_stock),
         ("livery", check_livery),
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
-        ("arena", check_arena),
+        ("arena", _domain_check("arena", arena_health)),
         ("rotas", check_rotas),
-        ("transport", check_transport),
-        ("competitions", check_competitions),
-        ("notifications", check_notifications),
+        ("transport", _domain_check("transport", transport_health)),
+        ("competitions", _domain_check("competitions", competition_health)),
+        ("notifications", _domain_check("notifications", notification_health)),
         ("access", check_access),
         ("reports", check_reports),
         ("portal", check_portal),
