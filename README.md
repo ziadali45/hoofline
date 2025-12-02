@@ -250,38 +250,13 @@ src/hoofline/
   a ``*_report.py`` for metrics/invariant health where relevant,
   and ``*_cli.py`` / ``*_handlers.py`` for its command tree; the
   per-domain guides under ``docs/`` describe each surface.
-  health_common.py  shared health helpers (40-44)
-  professionals.py  farriers, vets, dentists, physios
-  visits.py         visit scheduling, overlap, lifecycle
-  visit_completion.py  completion, billing, reschedule
-  health_events.py  append-only per-horse health events
-  programmes.py     vaccination/worming programme engine
-  programme_queries.py  programme due lists and dose history
-  vaccinations.py   vacc/worm wrappers over the engine
-  health_metrics.py combined due list, metrics, health check
-  health_records.py facade re-exporting the health surface
-  health_cli.py     pro/visit/vacc/worm/health parsers
-  health_handlers.py  pro/visit/health-record CLI dispatch
-  programme_handlers.py  vacc/worm CLI dispatch
-  lesson_common.py  shared lesson helpers (45-49)
-  instructors.py    instructor identity, rate, lifecycle
-  lesson_types.py   lesson types by code
-  lessons.py        booking, riders, overlap/capacity checks
-  lesson_lifecycle.py complete/no-show/cancel, notes, listing
-  lesson_packages.py prepaid credits, reserve/refund
-  lesson_report.py  instructor pay, metrics, health invariants
-  lesson.py         facade re-exporting the lesson surface
-  lessons_cli.py    instructor/lesson CLI parsers
-  lessons_handlers.py instructor/lesson CLI dispatch
-  arena_common.py   shared arena helpers (50-54)
-  arenas.py         arena identity, lifecycle, hourly rates
-  arena_bookings.py hold/confirm/complete/cancel, hold sweep
-  arena_blocks.py   maintenance/event/closure blocks
-  arena_series.py   weekly series, materialized bookings
-  arena_report.py   booking list, timetable, metrics, health
-  arena.py          facade re-exporting the arena surface
-  arena_cli.py      arena CLI parsers
-  arena_handlers.py arena CLI dispatch
+  health_*.py, professionals.py, visits.py, visit_completion.py,
+  programmes.py, programme_*.py, vaccinations.py
+                    visits, vacc/worm programmes, due lists, metrics
+  lesson_*.py, lessons*.py, instructors.py
+                    instructors, types, booking, packages, pay
+  arena_*.py, arenas.py
+                    arenas, bookings, blocks, series, timetable
   rota_common.py    shared rota helpers (55-59)
   rota_views.py     assignment/leave/entry row views
   staff.py          staff identity, role, rate, weekly cap
