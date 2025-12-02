@@ -232,56 +232,24 @@ src/hoofline/
                     notifications 75-79, access/reports/DQ/audit
                     80-84, integrity FKs 85-89, reports 90-94,
                     portal 95-99, portability 100-104)
-  owners.py         owner lifecycle, listing, obligation guard
-  owner_details.py  contacts, addresses, emergency contacts, notes
   observability.py  structlog logging, metrics, health checks
   error_tracking.py optional Sentry reporting, PII-scrubbed
-  horses.py         horse identity and lifecycle
-  horse_queries.py  horse list/show/stats read paths
-  horse_records.py  ownership shares and passports
-  horse_care.py     measurements, flags, notes
-  yard_common.py    shared yard helpers (paging, transitions, audit)
-  boxes.py          boxes and derived occupancy
-  assignments.py    horse-to-box assignments, overlap rules
-  paddocks.py       paddocks and capacity
-  turnout.py        turnout groups and membership
-  turnout_sessions.py  turnout out/in sessions
-  yard_report.py    occupancy, metrics, invariant health
-  yard_cli.py       yard argparse wiring and text rendering
-  yard_handlers.py  yard command handlers
-  stock.py          stock items and shared helpers (35-39)
-  stock_movements.py  movement ledger, on-hand, reorder
-  feed_plans.py     per-horse plans and daily issue
-  stock_counts.py   stock counts and metrics
-  feed.py           facade re-exporting the stock surface
-  feed_cli.py       stock and feed CLI commands
-  contract_common.py shared contract helpers (25-29)
-  contracts.py      contract creation, reads, lifecycle
-  contract_lifecycle.py notice and ending
-  contract_extras.py included service extras
-  contract_changes.py dated changes, proration base
-  contract_charge.py prorated period charge
-  contract_deposits.py deposits and deductions
-  contract_documents.py document register
-  livery_report.py  livery metrics, invariant health
-  livery.py         facade re-exporting the contract surface
-  livery_cli.py     contract argparse wiring
-  livery_handlers.py contract command handlers
   metrics.py        thread-safe counters and duration samples
-  billing_common.py shared billing arithmetic and helpers (30-34)
-  pricing.py        versioned price list
-  invoices.py       invoice/line creation and totals
-  invoice_line_ops.py adding explicit/priced lines to drafts
-  invoice_queries.py invoice list/show read paths
-  invoice_lifecycle.py invoice issue and void
-  billing_generate.py monthly livery generation, proration
-  payments.py       payment record/clear/bounce allocation
-  credits.py        credit notes and allocations
-  billing_report.py statement, overdue, late fees, metrics
-  billing.py        facade re-exporting the billing surface
-  billing_cli.py    price/invoice/payment/credit/billing parsers
-  billing_handlers.py price/invoice handlers and dispatch
-  billing_report_handlers.py payment/credit/report handlers
+  owners*.py, horses*.py, horse_*.py
+                    owner/horse lifecycle, details, records, care
+  yard_*.py, boxes.py, assignments.py, paddocks.py, turnout*.py
+                    boxes, paddocks, turnout, occupancy, yard CLI
+  stock*.py, feed*.py
+                    stock ledger, feed plans, counts, stock/feed CLI
+  contract_*.py, contracts.py, livery*.py
+                    livery contracts, charges, deposits, documents
+  billing_*.py, pricing.py, invoices.py, invoice_*.py,
+  payments.py, credits.py
+                    pricing, invoices, generation, payments, credits
+  Each domain also has a facade module re-exporting its surface,
+  a ``*_report.py`` for metrics/invariant health where relevant,
+  and ``*_cli.py`` / ``*_handlers.py`` for its command tree; the
+  per-domain guides under ``docs/`` describe each surface.
   health_common.py  shared health helpers (40-44)
   professionals.py  farriers, vets, dentists, physios
   visits.py         visit scheduling, overlap, lifecycle
