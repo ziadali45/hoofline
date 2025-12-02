@@ -217,41 +217,11 @@ def check_lessons(store: Store) -> Check:
     return _check_from("lessons", lesson_health(store))
 
 
-def check_access(store: Store) -> Check:
-    """Access: broken audit chain/no owner errors, open DQ warns."""
-    return _check_from("access", access_health(store))
-
-
-def check_portal(store: Store) -> Check:
-    """Portal: broken invariants error, past-expiry tokens warn."""
-    return _check_from("portal", portal_health(store))
-
-
-def check_portability(store: Store) -> Check:
-    """Portability: broken invariants error, stale search warns."""
-    return _check_from("portability", portability_health(store))
-
-
-def check_reports(store: Store) -> Check:
-    """Reports: broken snapshot invariants error, failed runs warn."""
-    return _check_from("reports", report_health(store))
-
-
 def _safe_metrics(fn: Callable[[Store], dict[str, object]], store: Store) -> dict[str, object]:
     try:
         return fn(store)
     except Exception as exc:  # uninitialized database: schema check says so
         return {"error": str(exc)}
-
-
-def check_rotas(store: Store) -> Check:
-    """Rotas: overlapping live assignments or leave clashes error."""
-    return _check_from("rotas", rota_health(store))
-
-
-def check_livery(store: Store) -> Check:
-    """Livery invariants (contracts/deposits) as a health check."""
-    return _check_from("livery", livery_health(store))
 
 
 def health_report(store: Store) -> dict[str, object]:
@@ -264,19 +234,19 @@ def health_report(store: Store) -> dict[str, object]:
         ("disk", check_disk),
         ("yard", _domain_check("yard", yard_health)),
         ("stock", check_stock),
-        ("livery", check_livery),
+        ("livery", _domain_check("livery", livery_health)),
         ("billing", check_billing),
         ("health_records", check_health_records),
         ("lessons", check_lessons),
         ("arena", _domain_check("arena", arena_health)),
-        ("rotas", check_rotas),
+        ("rotas", _domain_check("rotas", rota_health)),
         ("transport", _domain_check("transport", transport_health)),
         ("competitions", _domain_check("competitions", competition_health)),
         ("notifications", _domain_check("notifications", notification_health)),
-        ("access", check_access),
-        ("reports", check_reports),
-        ("portal", check_portal),
-        ("portability", check_portability),
+        ("access", _domain_check("access", access_health)),
+        ("reports", _domain_check("reports", report_health)),
+        ("portal", _domain_check("portal", portal_health)),
+        ("portability", _domain_check("portability", portability_health)),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
