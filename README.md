@@ -257,45 +257,13 @@ src/hoofline/
                     instructors, types, booking, packages, pay
   arena_*.py, arenas.py
                     arenas, bookings, blocks, series, timetable
-  rota_common.py    shared rota helpers (55-59)
-  rota_views.py     assignment/leave/entry row views
-  staff.py          staff identity, role, rate, weekly cap
-  shifts.py         shift definitions, overnight windows
-  rota_assignments.py assignment rules, week view
-  rota_changes.py   swaps and absences
-  time_entries.py   clock in/out and approval
-  leave.py          leave requests and decisions
-  rota_report.py    staff pay, metrics, health invariants
-  rota.py           facade re-exporting the rota surface
-  rotas_cli.py      staff/shift/rota/leave CLI parsers
-  rotas_handlers.py staff/shift/rota/leave CLI dispatch
-  transport_common.py shared transport helpers (60-64)
-  vehicles.py        lorries/trailers, plates, rates, lifecycle
-  hire_boxes.py      travelling boxes, daily rate, lifecycle
-  transport_bookings.py booking, capacity/overlap, add horse/box
-  transport_legs.py  journey legs in km x10
-  transport_charges.py mileage charge, owner split, finalize
-  transport_lifecycle.py confirm/start/complete/cancel/no-show
-  transport_report.py manifest, metrics, health invariants
-  transport.py       facade re-exporting the transport surface
-  transport_cli.py   vehicle/hire-box/transport CLI parsers
-  transport_handlers.py vehicle/hire-box/transport dispatch
-  competition_common.py shared competition helpers (65-69)
-  competitions.py   competition creation, lifecycle, cancel
-  competition_classes.py class fee/capacity and listing
-  competition_entries.py entry gates, withdrawal refunds
-  competition_results.py placings, ties, prize recording
-  competition_fees.py fee totals and invoice linking
-  competition_report.py metrics and health invariants
-  competition.py    facade re-exporting the competition surface
-  competitions_cli.py competition/class/entry/result parsers
-  competitions_handlers.py competition CLI dispatch
-  tack_common.py     shared tack helpers (70-74)
-  tack_items.py      tack item lifecycle, condition moves
-  tack_assignments.py one active assignment per item
-  tack_maintenance.py maintenance and fit checks
-  tack_loans.py      loans, returns, overdue tracking
-  tack_report.py     overdue work, value, health, metrics
+  rota_*.py, rotas_*.py, staff.py, shifts.py, time_entries.py, leave.py
+                    staff, shifts, assignments, entries, leave, pay
+  transport_*.py, vehicles.py, hire_boxes.py
+                    vehicles, hire boxes, bookings, legs, charges
+  competition_*.py, competitions*.py
+                    competitions, classes, entries, results, fees
+  tack_*.py         tack items, assignments, maintenance, loans
   notify_common.py   shared notification helpers (75-79)
   notify_rules.py    rules by code, enable/disable
   notify_schedules.py reminder schedules, cron-like validation
