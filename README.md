@@ -264,36 +264,12 @@ src/hoofline/
   competition_*.py, competitions*.py
                     competitions, classes, entries, results, fees
   tack_*.py         tack items, assignments, maintenance, loans
-  notify_common.py   shared notification helpers (75-79)
-  notify_rules.py    rules by code, enable/disable
-  notify_schedules.py reminder schedules, cron-like validation
-  notify_queue.py    manual queue, list/show, dedupe insert
-  notify_sources.py  one candidate query per event
-  notify_sweep.py    idempotent sweep, schedule stamping
-  notify_delivery.py send-pending, retry, suppress, deliveries
-  notify_digest.py   period digests with status snapshots
-  notify_report.py   metrics, health invariants
-  notifications.py   facade re-exporting the notify surface
-  notify_cli.py      notify/digest CLI parsers
-  notify_handlers.py notify/digest dispatch
-  access_common.py  permission catalog, seed matrix (80-84)
-  access_users.py   user accounts, roles, last-owner guard
-  access_permissions.py seeding, grants, audited denial checks
-  access_guard.py   static command-to-permission table
-  reports.py        report facade; occupancy/revenue/arrears KPIs
-  reports_ops.py    lessons, feed-cost, health, staff KPIs
-  report_snapshots.py immutable KPI snapshots (RPT- refs)
-  report_common.py  shared report helpers (90-94)
-  report_definitions.py saved definitions, archive lifecycle
-  report_analytics.py occupancy, revenue, lesson analytics
-  report_ageing.py  arrears ageing buckets and entries
-  report_ops.py     feed cost, health compliance, staff hours
-  report_compute.py kind dispatch and summary bundle
-  report_runs.py    runs, KPI snapshots, lists
-  report_execute.py execute definitions, persist snapshots
-  report_metrics.py metrics, health invariants
-  reports_cli.py    report CLI parsers
-  reports_handlers.py report CLI dispatch
+  notify_*.py, notifications.py
+                    rules, sweep, queue, delivery, digests
+  access_*.py, dq*.py, audit_queries.py
+                    permissions, guard, DQ issues, audit queries
+  report_*.py, reports*.py
+                    definitions, runs, KPI/analytics, snapshots
   dq_checks.py      data-quality checks (detect, never fix)
   dq.py             issue lifecycle (DQI- refs)
   audit_queries.py  audit list/verify/export (EXP- refs)
