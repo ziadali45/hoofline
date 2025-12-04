@@ -270,35 +270,12 @@ src/hoofline/
                     permissions, guard, DQ issues, audit queries
   report_*.py, reports*.py
                     definitions, runs, KPI/analytics, snapshots
-  dq_checks.py      data-quality checks (detect, never fix)
-  dq.py             issue lifecycle (DQI- refs)
-  audit_queries.py  audit list/verify/export (EXP- refs)
-  access_report.py  access health invariants and metrics
-  access.py         facade re-exporting the access surface
-  access_cli.py     user/perm/dq/audit parsers
-  access_handlers.py access CLI dispatch
-  portal_common.py   hashed tokens, principal, access log (95-99)
-  portal_tokens.py   issue/list/revoke/rotate/expire, authenticate
-  portal_views.py    scoped profile/horses/invoices/contracts views
-  portal_requests.py requests, approvals, comments, events
-  portal_report.py   metrics, health invariants
-  portal.py          facade re-exporting the portal surface
-  portal_cli.py      portal CLI parsers
-  portal_handlers.py portal dispatch
-  cli_common.py     shared rendering/paging/actor CLI helpers
-  portability_common.py shared portability helpers (100-104)
-  portability_rows.py owner/horse import row validation
-  portability_bundle.py export/import bundles, checksums
-  portability_csv.py owner/horse CSV importers
-  portability_backup.py backup, verify, restore
-  portability_search.py search index rebuild and query
-  portability_report.py metrics, health invariants
-  portability.py    facade re-exporting the portability surface
-  portability_cli.py data CLI parsers
-  portability_handlers.py data dispatch
-  cli.py            argparse commands and exit-code mapping
-  cli_owners.py     the `owner` command group
-  cli_horses.py     the `horse` command tree
+  portal_*.py, portal.py
+                    hashed tokens, scoped views, requests
+  portability_*.py, portability.py
+                    bundles, CSV, backup/restore, search
+  cli.py, cli_*.py  argparse tree, shared rendering/paging/actor
+                    helpers, exit-code mapping
 tools/              checks library + duplication/hygiene/secrets CLIs
 tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
