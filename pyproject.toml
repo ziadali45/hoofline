@@ -48,6 +48,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "C4", "PIE", "RET", "ARG"
 "tests/*" = ["ARG001", "ARG002"]
 # Facade modules re-export their imports; __all__ is derived.
 "src/hoofline/billing.py" = ["F401"]
+"src/hoofline/transport.py" = ["F401"]
 
 [tool.mypy]
 python_version = "3.10"
