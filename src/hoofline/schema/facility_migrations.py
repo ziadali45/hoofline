@@ -49,4 +49,26 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "ON facility_assets (condition, kind)",
         ),
     ),
+    Migration(
+        106,
+        "facility_contractors",
+        _table(
+            "facility_contractors",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "name TEXT NOT NULL, "
+            "trade TEXT NOT NULL CHECK (trade IN ('general', 'building', "
+            "'fencing', 'plumbing', 'electrical', 'machinery', 'surface', 'other')), "
+            "email TEXT, phone TEXT, "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active', 'suspended', 'archived')), "
+            "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
+            "insurance_expires_on TEXT, license_no TEXT, " + _META,
+            "CREATE UNIQUE INDEX idx_facility_contractors_email "
+            "ON facility_contractors (email) WHERE email IS NOT NULL",
+            "CREATE INDEX idx_facility_contractors_status "
+            "ON facility_contractors (status, trade, name)",
+            "CREATE INDEX idx_facility_contractors_insurance "
+            "ON facility_contractors (insurance_expires_on, status)",
+        ),
+    ),
 )
