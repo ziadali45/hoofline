@@ -16,7 +16,21 @@ and timestamps are UTC ISO with ``Z``. See ``docs/facilities.md``.
 
 from __future__ import annotations
 
-from hoofline.schema.base import _META, Migration, _table, index
+from hoofline.schema.base import _META, Migration, _table, enum_check, index
+
+# Enum tuples are the single source for the DDL CHECKs below and
+# for facility_common's service-layer validation.
+ASSET_KINDS = ("building", "fencing", "plumbing", "electrical", "machinery", "surface", "other")
+ASSET_CONDITIONS, ASSET_STATUSES = ("good", "fair", "poor", "unsafe"), (
+    "active", "maintenance", "out_of_service", "retired")
+TRADES = ("general", "building", "fencing", "plumbing", "electrical",
+          "machinery", "surface", "other")
+CONTRACTOR_STATUSES, PRIORITIES = ("active", "suspended", "archived"), (
+    "low", "normal", "high", "urgent")
+WORK_STATUSES = ("open", "scheduled", "in_progress", "on_hold", "completed", "cancelled")
+INSPECTION_KINDS = ("routine", "safety", "insurance", "post_repair", "other")
+INSPECTION_STATUSES, INSPECTION_RESULTS = ("scheduled", "completed", "cancelled"), (
+    "pass", "fail", "advisory")
 
 FACILITY_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -25,13 +39,12 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "facility_assets",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "kind TEXT NOT NULL CHECK (kind IN ('building', 'fencing', "
-            "'plumbing', 'electrical', 'machinery', 'surface', 'other')), "
+            "kind TEXT NOT NULL " + enum_check("kind", ASSET_KINDS) + ", "
             "name TEXT NOT NULL, location TEXT NOT NULL, "
             "condition TEXT NOT NULL DEFAULT 'good' "
-            "CHECK (condition IN ('good', 'fair', 'poor', 'unsafe')), "
-            "status TEXT NOT NULL DEFAULT 'active' CHECK (status IN "
-            "('active', 'maintenance', 'out_of_service', 'retired')), "
+            + enum_check("condition", ASSET_CONDITIONS) + ", "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            + enum_check("status", ASSET_STATUSES) + ", "
             "installed_on TEXT NOT NULL, "
             "purchase_cents INTEGER NOT NULL CHECK (purchase_cents >= 0), "
             "replacement_cents INTEGER NOT NULL CHECK (replacement_cents >= 0), "
@@ -53,11 +66,10 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "facility_contractors",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "name TEXT NOT NULL, "
-            "trade TEXT NOT NULL CHECK (trade IN ('general', 'building', "
-            "'fencing', 'plumbing', 'electrical', 'machinery', 'surface', 'other')), "
+            "trade TEXT NOT NULL " + enum_check("trade", TRADES) + ", "
             "email TEXT, phone TEXT, "
             "status TEXT NOT NULL DEFAULT 'active' "
-            "CHECK (status IN ('active', 'suspended', 'archived')), "
+            + enum_check("status", CONTRACTOR_STATUSES) + ", "
             "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
             "insurance_expires_on TEXT, license_no TEXT, " + _META,
             index("idx_facility_contractors_email", "facility_contractors", "email",
@@ -78,9 +90,9 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "contractor_id INTEGER REFERENCES facility_contractors (id), "
             "title TEXT NOT NULL, description TEXT, "
             "priority TEXT NOT NULL DEFAULT 'normal' "
-            "CHECK (priority IN ('low', 'normal', 'high', 'urgent')), "
-            "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN "
-            "('open', 'scheduled', 'in_progress', 'on_hold', 'completed', 'cancelled')), "
+            + enum_check("priority", PRIORITIES) + ", "
+            "status TEXT NOT NULL DEFAULT 'open' "
+            + enum_check("status", WORK_STATUSES) + ", "
             "scheduled_on TEXT, due_on TEXT NOT NULL, "
             "started_at TEXT, completed_at TEXT, "
             "completion_note TEXT, cancel_reason TEXT, "
@@ -108,12 +120,11 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "asset_id INTEGER NOT NULL REFERENCES facility_assets (id), "
             "work_order_id INTEGER REFERENCES facility_work_orders (id), "
-            "kind TEXT NOT NULL CHECK (kind IN "
-            "('routine', 'safety', 'insurance', 'post_repair', 'other')), "
+            "kind TEXT NOT NULL " + enum_check("kind", INSPECTION_KINDS) + ", "
             "status TEXT NOT NULL DEFAULT 'scheduled' "
-            "CHECK (status IN ('scheduled', 'completed', 'cancelled')), "
+            + enum_check("status", INSPECTION_STATUSES) + ", "
             "scheduled_on TEXT NOT NULL, inspector TEXT NOT NULL, "
-            "result TEXT CHECK (result IN ('pass', 'fail', 'advisory')), "
+            "result TEXT " + enum_check("result", INSPECTION_RESULTS) + ", "
             "completed_on TEXT, findings TEXT, next_due_on TEXT, "
             "cancel_reason TEXT, " + _META + ", "
             "CHECK ((status = 'completed') = (result IS NOT NULL)), "
