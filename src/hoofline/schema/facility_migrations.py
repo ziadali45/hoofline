@@ -31,6 +31,8 @@ WORK_STATUSES = ("open", "scheduled", "in_progress", "on_hold", "completed", "ca
 INSPECTION_KINDS = ("routine", "safety", "insurance", "post_repair", "other")
 INSPECTION_STATUSES, INSPECTION_RESULTS = ("scheduled", "completed", "cancelled"), (
     "pass", "fail", "advisory")
+COST_KINDS, COST_STATUSES = ("labour", "materials", "hire", "permit", "other"), (
+    "recorded", "voided")
 
 FACILITY_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -138,6 +140,31 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
                   "status, scheduled_on, asset_id"),
             index("idx_facility_insp_asset", "facility_inspections",
                   "asset_id, completed_on, id"),
+        ),
+    ),
+    Migration(
+        109,
+        "facility_costs",
+        _table(
+            "facility_costs",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "asset_id INTEGER NOT NULL REFERENCES facility_assets (id), "
+            "work_order_id INTEGER REFERENCES facility_work_orders (id), "
+            "contractor_id INTEGER REFERENCES facility_contractors (id), "
+            "kind TEXT NOT NULL " + enum_check("kind", COST_KINDS) + ", "
+            "status TEXT NOT NULL DEFAULT 'recorded' "
+            + enum_check("status", COST_STATUSES) + ", "
+            "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
+            "incurred_on TEXT NOT NULL, description TEXT NOT NULL, "
+            "invoice_ref TEXT, void_reason TEXT, " + _META + ", "
+            "CHECK ((status = 'voided') = (void_reason IS NOT NULL))",
+            index("idx_facility_costs_asset", "facility_costs",
+                  "asset_id, status, incurred_on"),
+            index("idx_facility_costs_work", "facility_costs",
+                  "work_order_id, status, incurred_on"),
+            index("idx_facility_costs_contractor", "facility_costs",
+                  "contractor_id, status, incurred_on"),
+            index("idx_facility_costs_kind", "facility_costs", "kind, status, incurred_on"),
         ),
     ),
 )
