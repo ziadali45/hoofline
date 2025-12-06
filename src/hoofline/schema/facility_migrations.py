@@ -68,4 +68,36 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
                   "insurance_expires_on, status"),
         ),
     ),
+    Migration(
+        107,
+        "facility_work_orders",
+        _table(
+            "facility_work_orders",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "asset_id INTEGER NOT NULL REFERENCES facility_assets (id), "
+            "contractor_id INTEGER REFERENCES facility_contractors (id), "
+            "title TEXT NOT NULL, description TEXT, "
+            "priority TEXT NOT NULL DEFAULT 'normal' "
+            "CHECK (priority IN ('low', 'normal', 'high', 'urgent')), "
+            "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN "
+            "('open', 'scheduled', 'in_progress', 'on_hold', 'completed', 'cancelled')), "
+            "scheduled_on TEXT, due_on TEXT NOT NULL, "
+            "started_at TEXT, completed_at TEXT, "
+            "completion_note TEXT, cancel_reason TEXT, "
+            "estimated_cents INTEGER NOT NULL CHECK (estimated_cents >= 0), "
+            + _META + ", "
+            "CHECK (scheduled_on IS NULL OR due_on >= scheduled_on), "
+            "CHECK (status != 'scheduled' OR "
+            "(scheduled_on IS NOT NULL AND contractor_id IS NOT NULL)), "
+            "CHECK (status NOT IN ('in_progress', 'on_hold', 'completed') "
+            "OR started_at IS NOT NULL), "
+            "CHECK ((status = 'completed') = (completed_at IS NOT NULL)), "
+            "CHECK (status != 'completed' OR completion_note IS NOT NULL), "
+            "CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))",
+            index("idx_facility_work_asset", "facility_work_orders", "asset_id, status, due_on"),
+            index("idx_facility_work_contractor", "facility_work_orders",
+                  "contractor_id, status, scheduled_on"),
+            index("idx_facility_work_due", "facility_work_orders", "status, priority, due_on"),
+        ),
+    ),
 )
