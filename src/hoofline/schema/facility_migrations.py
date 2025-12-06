@@ -100,4 +100,33 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             index("idx_facility_work_due", "facility_work_orders", "status, priority, due_on"),
         ),
     ),
+    Migration(
+        108,
+        "facility_inspections",
+        _table(
+            "facility_inspections",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "asset_id INTEGER NOT NULL REFERENCES facility_assets (id), "
+            "work_order_id INTEGER REFERENCES facility_work_orders (id), "
+            "kind TEXT NOT NULL CHECK (kind IN "
+            "('routine', 'safety', 'insurance', 'post_repair', 'other')), "
+            "status TEXT NOT NULL DEFAULT 'scheduled' "
+            "CHECK (status IN ('scheduled', 'completed', 'cancelled')), "
+            "scheduled_on TEXT NOT NULL, inspector TEXT NOT NULL, "
+            "result TEXT CHECK (result IN ('pass', 'fail', 'advisory')), "
+            "completed_on TEXT, findings TEXT, next_due_on TEXT, "
+            "cancel_reason TEXT, " + _META + ", "
+            "CHECK ((status = 'completed') = (result IS NOT NULL)), "
+            "CHECK ((status = 'completed') = (completed_on IS NOT NULL)), "
+            "CHECK (result IS NULL OR result = 'pass' OR findings IS NOT NULL), "
+            "CHECK (next_due_on IS NULL OR status = 'completed'), "
+            "CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))",
+            index("idx_facility_insp_live", "facility_inspections", "asset_id, kind",
+                  unique=True, where="status = 'scheduled'"),
+            index("idx_facility_insp_due", "facility_inspections",
+                  "status, scheduled_on, asset_id"),
+            index("idx_facility_insp_asset", "facility_inspections",
+                  "asset_id, completed_on, id"),
+        ),
+    ),
 )
