@@ -64,17 +64,10 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
     return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
-def asset_label(conn: sqlite3.Connection, asset_id: object) -> tuple[str | None, str | None]:
-    """``(ref, name)`` for an asset id, for child-record views."""
-    return ref_name(conn, "facility_assets", asset_id)
-
-
-def contractor_label(conn: sqlite3.Connection,
-                     contractor_id: object) -> tuple[str | None, str | None]:
-    """``(ref, name)`` for a contractor id; ``(None, None)`` unassigned."""
-    if contractor_id is None:
-        return None, None
-    return ref_name(conn, "facility_contractors", contractor_id)
+def label(conn: sqlite3.Connection, table: str,
+          row_id: object) -> tuple[str | None, str | None]:
+    """``(ref, name)`` for a row id; ``(None, None)`` when unset."""
+    return (None, None) if row_id is None else ref_name(conn, table, row_id)
 
 
 def add_days(day: str, days: int) -> str:
