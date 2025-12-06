@@ -21,10 +21,10 @@ from hoofline.records import (
     counts_by_status,
     invariant_health,
     missing_health,
-    table_present,
     total,
 )
 from hoofline.records import scalar_int as _sum
+from hoofline.records import table_present as _table_present
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
 
@@ -109,7 +109,7 @@ def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]
 
 
 def facility_tables_present(store: Store) -> bool:
-    return table_present(store, "facility_assets")
+    return _table_present(store, "facility_assets")
 
 
 def facility_metrics(store: Store) -> dict[str, object]:

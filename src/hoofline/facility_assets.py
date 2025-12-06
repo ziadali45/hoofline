@@ -12,26 +12,30 @@ from __future__ import annotations
 from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     ASSET_TRANSITIONS,
+    Page,
     audit,
     check_transition,
+    choice_filters,
     fetch_ref,
     get_view,
     meta,
+    new_reference,
     note_rule,
     paged_view,
     update_row,
+    utc_now_iso,
+    where_of,
 )
-from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
     require_actor,
     require_choice,
-    require_int,
     require_money_cents,
     require_text,
 )
+from hoofline.validation import require_int as _require_int
 
 
 def asset_view(row: dict[str, object]) -> dict[str, object]:
@@ -60,7 +64,7 @@ def add_asset(store: Store, *, actor: str, kind: str, name: str, location: str,
     installed = parse_iso_date(installed_on, "installed_on")
     purchase = require_money_cents(purchase_cents, "purchase_cents")
     replacement = require_money_cents(replacement_cents, "replacement_cents")
-    interval = None if inspection_interval_days is None else require_int(
+    interval = None if inspection_interval_days is None else _require_int(
         inspection_interval_days, "inspection_interval_days", minimum=1, maximum=3650)
     note = note_rule(status_note, required=clean_condition == "unsafe",
                      label="unsafe asset")

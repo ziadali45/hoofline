@@ -19,18 +19,25 @@ from hoofline.errors import ConflictError
 from hoofline.records import (
     Page,
     check_transition,
+    choice_filters,
     fetch_by_ref,
+    new_reference,
     page_of,
     paged,
     ref_name,
     require_sort,
+    utc_now_iso,
+    where_of,
 )
 from hoofline.records import meta_view as meta
 from hoofline.records import total as row_total
 from hoofline.store import Store, domain_audit
 from hoofline.validation import optional_text, parse_iso_date, require_text
 
-__all__ = ["check_transition", "meta"]
+__all__ = [
+    "Page", "check_transition", "choice_filters", "meta",
+    "new_reference", "utc_now_iso", "where_of",
+]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 ASSET_TRANSITIONS: dict[str, tuple[str, ...]] = {
