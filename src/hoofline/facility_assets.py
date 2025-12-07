@@ -10,7 +10,14 @@ See ``docs/facilities.md``.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError
-from hoofline.facility_common import ASSET_TRANSITIONS, audit, check_transition, fetch_ref, meta
+from hoofline.facility_common import (
+    ASSET_TRANSITIONS,
+    audit,
+    check_transition,
+    fetch_ref,
+    meta,
+    note_rule,
+)
 from hoofline.records import (
     Page,
     choice_filters,
@@ -24,7 +31,6 @@ from hoofline.records import (
 from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
-    optional_text,
     parse_iso_date,
     require_actor,
     require_choice,
@@ -62,11 +68,8 @@ def add_asset(store: Store, *, actor: str, kind: str, name: str, location: str,
     replacement = require_money_cents(replacement_cents, "replacement_cents")
     interval = None if inspection_interval_days is None else require_int(
         inspection_interval_days, "inspection_interval_days", minimum=1, maximum=3650)
-    note = optional_text(status_note, "status_note", max_length=500)
-    if clean_condition == "unsafe" and note is None:
-        raise ConflictError("unsafe asset requires a status note")
-    if clean_condition != "unsafe" and note is not None:
-        raise ConflictError("status note is only for an unsafe asset")
+    note = note_rule(status_note, required=clean_condition == "unsafe",
+                     label="unsafe asset")
     status = "out_of_service" if clean_condition == "unsafe" else "active"
     stamp, ref = utc_now_iso(), new_reference("AST")
     with store.transaction() as conn:
@@ -122,11 +125,8 @@ def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
     """
     who = require_actor(actor)
     target = require_choice(status, "status", ASSET_STATUSES)
-    clean_note = optional_text(note, "note", max_length=500)
-    if target == "out_of_service" and clean_note is None:
-        raise ConflictError("out_of_service asset requires a note", detail=ref)
-    if target != "out_of_service" and clean_note is not None:
-        raise ConflictError("note is only for out_of_service", detail=ref)
+    clean_note = note_rule(note, required=target == "out_of_service",
+                           label="out_of_service asset")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "facility asset", ref)
