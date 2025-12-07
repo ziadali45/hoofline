@@ -19,6 +19,7 @@ from hoofline.facility_common import (
     get_view,
     meta,
     paged_view,
+    update_row,
 )
 from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import CONTRACTOR_STATUSES, TRADES
@@ -117,9 +118,8 @@ def set_contractor_status(store: Store, *, actor: str, ref: str,
                 (row["id"],)).fetchone()[0]
             if live:
                 raise ConflictError("contractor has live assigned work", detail=ref)
-        conn.execute(
-            "UPDATE facility_contractors SET status = ?, updated_at = ?, updated_by = ?"
-            " WHERE id = ?", (target, stamp, who, row["id"]))
+        update_row(conn, "facility_contractors", row["id"], {"status": target},
+                   stamp=stamp, actor=who)
         audit(conn, who, "facility.contractor.status", str(row["ref"]),
               {"from": row["status"], "to": target}, stamp)
         return contractor_view(fetch_ref(conn, "contractor", ref))
@@ -138,10 +138,9 @@ def set_contractor_insurance(store: Store, *, actor: str, ref: str,
         row = fetch_ref(conn, "contractor", ref)
         if row["status"] == "archived":
             raise ConflictError("archived contractor is frozen", detail=ref)
-        conn.execute(
-            "UPDATE facility_contractors SET insurance_expires_on = ?, license_no = ?,"
-            " updated_at = ?, updated_by = ? WHERE id = ?",
-            (insurance, license_clean, stamp, who, row["id"]))
+        update_row(conn, "facility_contractors", row["id"],
+                   {"insurance_expires_on": insurance, "license_no": license_clean},
+                   stamp=stamp, actor=who)
         audit(conn, who, "facility.contractor.insurance", str(row["ref"]),
               {"from": row["insurance_expires_on"], "to": insurance}, stamp)
         return contractor_view(fetch_ref(conn, "contractor", ref))

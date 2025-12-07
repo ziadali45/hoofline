@@ -19,6 +19,7 @@ from hoofline.facility_common import (
     meta,
     note_rule,
     paged_view,
+    update_row,
 )
 from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES
@@ -133,10 +134,8 @@ def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
             if live or pending:
                 raise ConflictError(
                     "asset has live work or a scheduled inspection", detail=ref)
-        conn.execute(
-            "UPDATE facility_assets SET status = ?, status_note = ?,"
-            " updated_at = ?, updated_by = ? WHERE id = ?",
-            (target, clean_note, stamp, who, row["id"]))
+        update_row(conn, "facility_assets", row["id"],
+                   {"status": target, "status_note": clean_note}, stamp=stamp, actor=who)
         audit(conn, who, "facility.asset.status", str(row["ref"]),
               {"from": row["status"], "to": target, "note": clean_note}, stamp)
         return asset_view(fetch_ref(conn, "facility asset", ref))
@@ -164,10 +163,9 @@ def set_asset_condition(store: Store, *, actor: str, ref: str, condition: str,
             status, status_note = "maintenance", None
         else:
             status, status_note = str(row["status"]), row["status_note"]
-        conn.execute(
-            "UPDATE facility_assets SET condition = ?, status = ?, status_note = ?,"
-            " updated_at = ?, updated_by = ? WHERE id = ?",
-            (target, status, status_note, stamp, who, row["id"]))
+        update_row(conn, "facility_assets", row["id"],
+                   {"condition": target, "status": status, "status_note": status_note},
+                   stamp=stamp, actor=who)
         audit(conn, who, "facility.asset.condition", str(row["ref"]),
               {"from": row["condition"], "to": target, "status": status}, stamp)
         return asset_view(fetch_ref(conn, "facility asset", ref))
