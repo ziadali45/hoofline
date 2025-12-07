@@ -118,3 +118,47 @@ invoice reference.
   separately so corrections stay visible.
 - Listing filters by status, kind, asset, work, contractor,
   and an inclusive incurred window.
+
+## Reports, metrics, health
+
+- `facility overdue --today YYYY-MM-DD`: live work past due,
+  scheduled inspections past their day, assets whose periodic
+  cycle has lapsed, unsafe assets, and active contractors
+  whose insurance is missing, expired, or expires within
+  30 days. Each group carries its count.
+- `facility spend --from YYYY-MM-DD --to YYYY-MM-DD`: recorded
+  total and count in the inclusive window, grouped by kind,
+  asset, and contractor, plus the voided total.
+- `facility metrics`: totals and counts by status/kind/
+  condition/priority, urgent open work, failed inspections,
+  recorded/voided cents, estimated open cents, and invariant
+  counters (cost link mismatches, double live inspections,
+  live work on retired assets, unsafe assets in service,
+  assigned non-active contractors, insurance gaps). Metrics
+  also surface under `metrics.facilities` and in Prometheus.
+- `facility health --today YYYY-MM-DD`: missing tables or a
+  broken invariant is an error; overdue, lapsed, unsafe, or
+  insurance attention is a warning; otherwise ok. It is part
+  of the aggregate health checks.
+
+## CLI
+
+```text
+facility asset add|show|list|status|condition
+facility contractor add|show|list|status|insurance
+facility work add|show|list|assign|unassign|start|hold|complete|cancel
+facility inspection schedule|show|list|complete|cancel
+facility cost add|show|list|void
+facility overdue [--today] | spend --from --to | metrics | health [--today]
+```
+
+Refs are positional (`facility work assign --actor jo WOR-...`);
+mutations require `--actor`. Example:
+
+```bash
+hoofline --db yard.db facility asset add --actor jo --kind fencing \
+  --name "North fence" --location "Top field" --installed-on 2024-01-15 \
+  --purchase-cents 500000 --replacement-cents 700000 \
+  --inspection-interval-days 180
+hoofline --db yard.db facility overdue --today 2026-02-02
+```
