@@ -10,7 +10,21 @@ See ``docs/facilities.md``.
 
 from __future__ import annotations
 
-from hoofline.facility_common import meta
+from hoofline.errors import ConflictError
+from hoofline.facility_common import audit, fetch_ref, meta
+from hoofline.records import new_reference, utc_now_iso
+from hoofline.schema.facility_migrations import TRADES
+from hoofline.store import Store
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_email,
+    require_money_cents,
+    require_phone,
+    require_text,
+)
 
 
 def contractor_view(row: dict[str, object]) -> dict[str, object]:
@@ -21,3 +35,35 @@ def contractor_view(row: dict[str, object]) -> dict[str, object]:
         "insurance_expires_on": row["insurance_expires_on"],
         "license_no": row["license_no"], **meta(row),
     }
+
+
+def add_contractor(store: Store, *, actor: str, name: str, trade: str,
+                   email: str | None, phone: str | None, hourly_cents: int,
+                   insurance_expires_on: str | None,
+                   license_no: str | None) -> dict[str, object]:
+    """Create an active contractor; email is unique when present."""
+    who = require_actor(actor)
+    clean_name = require_text(name, "name", max_length=120)
+    clean_trade = require_choice(trade, "trade", TRADES)
+    clean_email = require_email(email) if email is not None else None
+    clean_phone = require_phone(phone) if phone is not None else None
+    hourly = require_money_cents(hourly_cents, "hourly_cents")
+    insurance = None if insurance_expires_on is None else parse_iso_date(
+        insurance_expires_on, "insurance_expires_on")
+    license_clean = optional_text(license_no, "license_no", max_length=60)
+    stamp, ref = utc_now_iso(), new_reference("CTR")
+    with store.transaction() as conn:
+        if clean_email is not None and conn.execute(
+                "SELECT 1 FROM facility_contractors WHERE email = ?",
+                (clean_email,)).fetchone():
+            raise ConflictError("contractor email already exists", detail=clean_email)
+        conn.execute(
+            "INSERT INTO facility_contractors (ref, name, trade, email, phone, status,"
+            " hourly_cents, insurance_expires_on, license_no, created_at, created_by,"
+            " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)",
+            (ref, clean_name, clean_trade, clean_email, clean_phone, hourly, insurance,
+             license_clean, stamp, who, stamp, who))
+        audit(conn, who, "facility.contractor.add", ref,
+              {"trade": clean_trade, "hourly_cents": hourly,
+               "insurance_expires_on": insurance}, stamp)
+        return contractor_view(fetch_ref(conn, "contractor", ref))
