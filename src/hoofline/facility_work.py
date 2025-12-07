@@ -21,18 +21,10 @@ from hoofline.facility_common import (
     fetch_ref,
     meta,
     note_rule,
+    paged_view,
     update_row,
 )
-from hoofline.records import (
-    Page,
-    choice_filters,
-    new_reference,
-    page_of,
-    require_sort,
-    utc_now_iso,
-    where_of,
-)
-from hoofline.records import total as row_total
+from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import PRIORITIES, WORK_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -287,13 +279,9 @@ def list_work_orders(store: Store, *, page: Page, sort: str = "due_on",
         clauses.append("w.due_on < ? AND w.status IN"
                        " ('open', 'scheduled', 'in_progress', 'on_hold')")
         params.append(parse_iso_date(overdue_on, "overdue_on"))
-    field, descending = require_sort(sort, tuple(_SORTS))
-    direction = "DESC" if descending else "ASC"
     where = where_of(clauses)
-    rows = store.query(
-        _SELECT + where + f" ORDER BY {_SORTS[field]} {direction}, w.id LIMIT ? OFFSET ?",
-        (*params, page.limit, page.offset))
     from_where = ("facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
                   " LEFT JOIN facility_contractors c ON c.id = w.contractor_id" + where)
-    count = row_total(store, from_where, tuple(params))
-    return page_of([work_view(row, today=overdue_on) for row in rows], count, page)
+    return paged_view(store, alias="w", from_where=from_where, params=params, page=page,
+                      sort=sort, sorts=_SORTS, select=_SELECT, where=where,
+                      view=lambda row: work_view(row, today=overdue_on))
