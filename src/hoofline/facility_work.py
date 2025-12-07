@@ -28,6 +28,7 @@ from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
     parse_iso_date,
+    parse_iso_datetime,
     require_actor,
     require_choice,
     require_money_cents,
@@ -166,3 +167,45 @@ def unassign_work_order(store: Store, *, actor: str, ref: str) -> dict[str, obje
                      {"contractor_id": None, "scheduled_on": None, "status": "open"},
                      actor=who, stamp=stamp, action="facility.work.unassign",
                      detail={"contractor_ref": row["contractor_ref"]})
+
+
+def _park_asset(conn: sqlite3.Connection, asset_id: object, *, stamp: str,
+                actor: str) -> None:
+    """An active asset under live work reads ``maintenance``."""
+    conn.execute(
+        "UPDATE facility_assets SET status = 'maintenance', updated_at = ?,"
+        " updated_by = ? WHERE id = ? AND status = 'active'", (stamp, actor, asset_id))
+
+
+def start_work_order(store: Store, *, actor: str, ref: str,
+                     at: str | None = None) -> dict[str, object]:
+    """Start a scheduled job, or resume a held one.
+
+    ``started_at`` is stamped once, at the first start; resuming
+    keeps the original. The asset parks in ``maintenance``.
+    """
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    started = parse_iso_datetime(at, "at") if at is not None else stamp
+    with store.transaction() as conn:
+        row = fetch_work(conn, ref)
+        check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "in_progress")
+        _park_asset(conn, row["asset_id"], stamp=stamp, actor=who)
+        return _move(conn, row,
+                     {"status": "in_progress",
+                      "started_at": row["started_at"] or started},
+                     actor=who, stamp=stamp, action="facility.work.start",
+                     detail={"from": row["status"], "asset_ref": row["asset_ref"]})
+
+
+def hold_work_order(store: Store, *, actor: str, ref: str,
+                    reason: str) -> dict[str, object]:
+    """Hold an in-progress job; the reason rides the audit entry."""
+    who = require_actor(actor)
+    clean_reason = require_text(reason, "reason", max_length=500)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_work(conn, ref)
+        check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "on_hold")
+        return _move(conn, row, {"status": "on_hold"}, actor=who, stamp=stamp,
+                     action="facility.work.hold", detail={"reason": clean_reason})
