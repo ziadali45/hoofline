@@ -151,3 +151,34 @@ def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
         audit(conn, who, "facility.asset.status", str(row["ref"]),
               {"from": row["status"], "to": target, "note": clean_note}, stamp)
         return asset_view(fetch_ref(conn, "facility asset", ref))
+
+
+def set_asset_condition(store: Store, *, actor: str, ref: str, condition: str,
+                        note: str | None = None) -> dict[str, object]:
+    """Record condition; ``unsafe`` parks the asset out of service.
+
+    Leaving ``unsafe`` lands in ``maintenance``, never straight
+    back to ``active``: a human returns it to service explicitly.
+    A retired asset's condition is frozen.
+    """
+    who = require_actor(actor)
+    target = require_choice(condition, "condition", ASSET_CONDITIONS)
+    clean_note = note_rule(note, required=target == "unsafe", label="unsafe asset")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "facility asset", ref)
+        if row["status"] == "retired":
+            raise ConflictError("retired asset condition is frozen", detail=ref)
+        if target == "unsafe":
+            status, status_note = "out_of_service", clean_note
+        elif row["condition"] == "unsafe":
+            status, status_note = "maintenance", None
+        else:
+            status, status_note = str(row["status"]), row["status_note"]
+        conn.execute(
+            "UPDATE facility_assets SET condition = ?, status = ?, status_note = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, status, status_note, stamp, who, row["id"]))
+        audit(conn, who, "facility.asset.condition", str(row["ref"]),
+              {"from": row["condition"], "to": target, "status": status}, stamp)
+        return asset_view(fetch_ref(conn, "facility asset", ref))
