@@ -20,6 +20,7 @@ from hoofline.facility_common import (
     check_transition,
     fetch_ref,
     meta,
+    note_rule,
     update_row,
 )
 from hoofline.records import new_reference, utc_now_iso
@@ -209,3 +210,54 @@ def hold_work_order(store: Store, *, actor: str, ref: str,
         check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "on_hold")
         return _move(conn, row, {"status": "on_hold"}, actor=who, stamp=stamp,
                      action="facility.work.hold", detail={"reason": clean_reason})
+
+
+def _release_asset(conn: sqlite3.Connection, row: dict[str, object], *, stamp: str,
+                   actor: str) -> None:
+    """Back to ``active`` when no other live job holds the asset."""
+    others = conn.execute(
+        "SELECT COUNT(*) FROM facility_work_orders WHERE asset_id = ? AND id != ?"
+        " AND status IN ('in_progress', 'on_hold')",
+        (row["asset_id"], row["id"])).fetchone()[0]
+    if not others:
+        conn.execute(
+            "UPDATE facility_assets SET status = 'active', updated_at = ?,"
+            " updated_by = ? WHERE id = ? AND status = 'maintenance'"
+            " AND condition != 'unsafe'", (stamp, actor, row["asset_id"]))
+
+
+def complete_work_order(store: Store, *, actor: str, ref: str, note: str,
+                        at: str | None = None) -> dict[str, object]:
+    """Complete an in-progress job with a note; releases the asset."""
+    who = require_actor(actor)
+    clean_note = note_rule(note, required=True, label="completed work order")
+    stamp = utc_now_iso()
+    completed = parse_iso_datetime(at, "at") if at is not None else stamp
+    with store.transaction() as conn:
+        row = fetch_work(conn, ref)
+        check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "completed")
+        if completed < str(row["started_at"]):
+            raise ValidationError("completed_at must not precede started_at",
+                                  detail=completed)
+        _release_asset(conn, row, stamp=stamp, actor=who)
+        return _move(conn, row,
+                     {"status": "completed", "completed_at": completed,
+                      "completion_note": clean_note},
+                     actor=who, stamp=stamp, action="facility.work.complete",
+                     detail={"note": clean_note, "actual_cents": row["actual_cents"],
+                             "estimated_cents": row["estimated_cents"]})
+
+
+def cancel_work_order(store: Store, *, actor: str, ref: str,
+                      reason: str) -> dict[str, object]:
+    """Cancel any live job with a reason; releases the asset."""
+    who = require_actor(actor)
+    clean_reason = note_rule(reason, required=True, label="cancelled work order")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_work(conn, ref)
+        check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "cancelled")
+        _release_asset(conn, row, stamp=stamp, actor=who)
+        return _move(conn, row, {"status": "cancelled", "cancel_reason": clean_reason},
+                     actor=who, stamp=stamp, action="facility.work.cancel",
+                     detail={"reason": clean_reason, "from": row["status"]})
