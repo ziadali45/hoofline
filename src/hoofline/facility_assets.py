@@ -10,7 +10,7 @@ See ``docs/facilities.md``.
 from __future__ import annotations
 
 from hoofline.errors import ConflictError
-from hoofline.facility_common import audit, fetch_ref, meta
+from hoofline.facility_common import ASSET_TRANSITIONS, audit, check_transition, fetch_ref, meta
 from hoofline.records import (
     Page,
     choice_filters,
@@ -109,3 +109,45 @@ def list_assets(store: Store, *, page: Page, sort: str = "name",
                  order="a.id", page=page, sort=sort, sorts=_SORTS)
     count = total(store, from_where, tuple(params))
     return page_of([asset_view(row) for row in rows], count, page)
+
+
+def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
+                     note: str | None = None) -> dict[str, object]:
+    """Move active/maintenance/out_of_service/retired with guards.
+
+    ``out_of_service`` requires a note, other moves must not carry
+    one, an unsafe asset cannot return to service by status alone,
+    and retiring is refused while live work or a scheduled
+    inspection still points at the asset.
+    """
+    who = require_actor(actor)
+    target = require_choice(status, "status", ASSET_STATUSES)
+    clean_note = optional_text(note, "note", max_length=500)
+    if target == "out_of_service" and clean_note is None:
+        raise ConflictError("out_of_service asset requires a note", detail=ref)
+    if target != "out_of_service" and clean_note is not None:
+        raise ConflictError("note is only for out_of_service", detail=ref)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "facility asset", ref)
+        check_transition(ASSET_TRANSITIONS, "facility asset", str(row["status"]), target)
+        if row["condition"] == "unsafe" and target in ("active", "maintenance"):
+            raise ConflictError("regrade the unsafe condition first", detail=ref)
+        if target == "retired":
+            live = conn.execute(
+                "SELECT COUNT(*) FROM facility_work_orders WHERE asset_id = ?"
+                " AND status IN ('open', 'scheduled', 'in_progress', 'on_hold')",
+                (row["id"],)).fetchone()[0]
+            pending = conn.execute(
+                "SELECT COUNT(*) FROM facility_inspections WHERE asset_id = ?"
+                " AND status = 'scheduled'", (row["id"],)).fetchone()[0]
+            if live or pending:
+                raise ConflictError(
+                    "asset has live work or a scheduled inspection", detail=ref)
+        conn.execute(
+            "UPDATE facility_assets SET status = ?, status_note = ?,"
+            " updated_at = ?, updated_by = ? WHERE id = ?",
+            (target, clean_note, stamp, who, row["id"]))
+        audit(conn, who, "facility.asset.status", str(row["ref"]),
+              {"from": row["status"], "to": target, "note": clean_note}, stamp)
+        return asset_view(fetch_ref(conn, "facility asset", ref))
