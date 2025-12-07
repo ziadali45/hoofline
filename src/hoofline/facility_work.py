@@ -3,9 +3,8 @@
 Raised ``open`` against one asset, assigned to a contractor for
 a scheduled day (insurance must cover that day), then started,
 optionally held, and completed with a note or cancelled with a
-reason. Starting parks an active asset in ``maintenance``;
-finishing the last live job returns it to ``active`` unless its
-condition says otherwise. See ``docs/facilities.md``.
+reason. Starting parks the asset in ``maintenance``; finishing
+the last live job returns it to ``active``. See docs/facilities.md.
 """
 
 from __future__ import annotations
@@ -170,12 +169,18 @@ def unassign_work_order(store: Store, *, actor: str, ref: str) -> dict[str, obje
                      detail={"contractor_ref": row["contractor_ref"]})
 
 
+def _asset_status_if(conn: sqlite3.Connection, asset_id: object, target: str,
+                     current: str, *, stamp: str, actor: str, guard: str = "") -> None:
+    """Move an asset between two statuses, only from ``current``."""
+    conn.execute(
+        f"UPDATE facility_assets SET status = ?, updated_at = ?, updated_by = ?"
+        f" WHERE id = ? AND status = ?{guard}", (target, stamp, actor, asset_id, current))
+
+
 def _park_asset(conn: sqlite3.Connection, asset_id: object, *, stamp: str,
                 actor: str) -> None:
     """An active asset under live work reads ``maintenance``."""
-    conn.execute(
-        "UPDATE facility_assets SET status = 'maintenance', updated_at = ?,"
-        " updated_by = ? WHERE id = ? AND status = 'active'", (stamp, actor, asset_id))
+    _asset_status_if(conn, asset_id, "maintenance", "active", stamp=stamp, actor=actor)
 
 
 def start_work_order(store: Store, *, actor: str, ref: str,
@@ -220,10 +225,8 @@ def _release_asset(conn: sqlite3.Connection, row: dict[str, object], *, stamp: s
         " AND status IN ('in_progress', 'on_hold')",
         (row["asset_id"], row["id"])).fetchone()[0]
     if not others:
-        conn.execute(
-            "UPDATE facility_assets SET status = 'active', updated_at = ?,"
-            " updated_by = ? WHERE id = ? AND status = 'maintenance'"
-            " AND condition != 'unsafe'", (stamp, actor, row["asset_id"]))
+        _asset_status_if(conn, row["asset_id"], "active", "maintenance",
+                         stamp=stamp, actor=actor, guard=" AND condition != 'unsafe'")
 
 
 def complete_work_order(store: Store, *, actor: str, ref: str, note: str,
