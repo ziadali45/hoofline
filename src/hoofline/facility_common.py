@@ -28,7 +28,7 @@ from hoofline.records import (
 from hoofline.records import meta_view as meta
 from hoofline.records import total as row_total
 from hoofline.store import Store, domain_audit
-from hoofline.validation import optional_text, parse_iso_date
+from hoofline.validation import optional_text, parse_iso_date, require_text
 
 __all__ = ["check_transition", "meta"]
 
@@ -171,3 +171,17 @@ def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
     fetch_ref(conn, entity, ref)
     row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
     return dict(row)
+
+
+
+def ref_filter(clauses: list[str], params: list[object], column: str,
+               value: str | None, field: str) -> None:
+    """Append an exact ref filter when ``value`` is present."""
+    if value is not None:
+        clauses.append(f"{column} = ?")
+        params.append(require_text(value, field, max_length=20))
+
+
+def parse_today(today: str | None) -> str | None:
+    """Validated explicit today, or None when not supplied."""
+    return parse_iso_date(today, "today") if today is not None else None
