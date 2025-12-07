@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.facility_common import fetch_joined, meta
+from hoofline.errors import ConflictError
+from hoofline.facility_common import fetch_joined, fetch_ref, meta
 
 _SELECT = (
     "SELECT f.*, a.ref AS asset_ref, a.name AS asset_name,"
@@ -40,3 +41,37 @@ def cost_view(row: dict[str, object]) -> dict[str, object]:
 def fetch_cost(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined cost row by ref; NotFoundError when absent."""
     return fetch_joined(conn, "facility cost", ref, _SELECT, "f")
+
+
+def _resolve_links(conn: sqlite3.Connection, asset_ref: str, work_ref: str | None,
+                   contractor_ref: str | None) -> tuple[dict[str, object],
+                                                         dict[str, object] | None,
+                                                         dict[str, object] | None]:
+    """Asset/work/contractor rows that agree with each other.
+
+    A cost on a work order inherits its contractor when none is
+    named; naming a different one, a different asset, cancelled
+    work, or an archived contractor are all conflicts.
+    """
+    asset = fetch_ref(conn, "facility asset", asset_ref)
+    work = fetch_ref(conn, "work order", work_ref) if work_ref else None
+    contractor = fetch_ref(conn, "contractor", contractor_ref) if contractor_ref else None
+    if work is not None:
+        if int(str(work["asset_id"])) != int(str(asset["id"])):
+            raise ConflictError("work order belongs to a different asset",
+                                detail=str(work["ref"]))
+        if work["status"] == "cancelled":
+            raise ConflictError("cancelled work order takes no costs",
+                                detail=str(work["ref"]))
+        if contractor is None and work["contractor_id"] is not None:
+            row = conn.execute("SELECT * FROM facility_contractors WHERE id = ?",
+                               (work["contractor_id"],)).fetchone()
+            contractor = dict(row) if row else None
+        elif contractor is not None and work["contractor_id"] is not None and \
+                int(str(contractor["id"])) != int(str(work["contractor_id"])):
+            raise ConflictError("contractor does not match the work order",
+                                detail=str(contractor["ref"]))
+    if contractor is not None and contractor["status"] == "archived":
+        raise ConflictError("archived contractor takes no new costs",
+                            detail=str(contractor["ref"]))
+    return asset, work, contractor
