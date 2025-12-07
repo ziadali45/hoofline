@@ -16,18 +16,11 @@ from hoofline.facility_common import (
     audit,
     check_transition,
     fetch_ref,
+    get_view,
     meta,
+    paged_view,
 )
-from hoofline.records import (
-    Page,
-    choice_filters,
-    new_reference,
-    page_of,
-    paged,
-    total,
-    utc_now_iso,
-    where_of,
-)
+from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import CONTRACTOR_STATUSES, TRADES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -85,8 +78,7 @@ def add_contractor(store: Store, *, actor: str, name: str, trade: str,
 
 
 def get_contractor(store: Store, ref: str) -> dict[str, object]:
-    with store.transaction() as conn:
-        return contractor_view(fetch_ref(conn, "contractor", ref))
+    return get_view(store, "contractor", ref, contractor_view)
 
 
 _SORTS = {"ref": "c.ref", "name": "c.name", "trade": "c.trade", "status": "c.status",
@@ -103,11 +95,10 @@ def list_contractors(store: Store, *, page: Page, sort: str = "name",
     if insured_on is not None:
         clauses.append("c.insurance_expires_on >= ?")
         params.append(parse_iso_date(insured_on, "insured_on"))
-    from_where = f"facility_contractors c{where_of(clauses)}"
-    rows = paged(store, select="SELECT c.*", from_where=from_where, params=tuple(params),
-                 order="c.id", page=page, sort=sort, sorts=_SORTS)
-    count = total(store, from_where, tuple(params))
-    return page_of([contractor_view(row) for row in rows], count, page)
+    return paged_view(store, alias="c",
+                      from_where=f"facility_contractors c{where_of(clauses)}",
+                      params=params, page=page, sort=sort, sorts=_SORTS,
+                      view=contractor_view)
 
 
 def set_contractor_status(store: Store, *, actor: str, ref: str,
