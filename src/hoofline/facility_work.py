@@ -12,8 +12,16 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError
-from hoofline.facility_common import audit, fetch_ref, meta
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.facility_common import (
+    WORK_TRANSITIONS,
+    audit,
+    check_contractor_assignable,
+    check_transition,
+    fetch_ref,
+    meta,
+    update_row,
+)
 from hoofline.records import new_reference, utc_now_iso
 from hoofline.schema.facility_migrations import PRIORITIES
 from hoofline.store import Store
@@ -114,3 +122,41 @@ def get_work_order(store: Store, ref: str, *, today: str | None = None) -> dict[
     day = parse_iso_date(today, "today") if today is not None else None
     with store.transaction() as conn:
         return work_view(fetch_work(conn, ref), today=day)
+
+
+def assign_work_order(store: Store, *, actor: str, ref: str, contractor_ref: str,
+                      scheduled_on: str) -> dict[str, object]:
+    """Schedule (or reschedule) with an insured active contractor."""
+    who = require_actor(actor)
+    scheduled = parse_iso_date(scheduled_on, "scheduled_on")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_work(conn, ref)
+        if row["status"] not in ("open", "scheduled"):
+            check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "scheduled")
+        if scheduled > str(row["due_on"]):
+            raise ValidationError("scheduled_on must not follow due_on", detail=scheduled)
+        contractor = fetch_ref(conn, "contractor", contractor_ref)
+        check_contractor_assignable(contractor, scheduled)
+        update_row(conn, "facility_work_orders", row["id"],
+                   {"contractor_id": contractor["id"], "scheduled_on": scheduled,
+                    "status": "scheduled"}, stamp=stamp, actor=who)
+        audit(conn, who, "facility.work.assign", str(row["ref"]),
+              {"contractor_ref": contractor["ref"], "scheduled_on": scheduled,
+               "from": row["status"]}, stamp)
+        return work_view(fetch_work(conn, ref))
+
+
+def unassign_work_order(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    """Return a scheduled job to open, clearing contractor and day."""
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_work(conn, ref)
+        check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "open")
+        update_row(conn, "facility_work_orders", row["id"],
+                   {"contractor_id": None, "scheduled_on": None, "status": "open"},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "facility.work.unassign", str(row["ref"]),
+              {"contractor_ref": row["contractor_ref"]}, stamp)
+        return work_view(fetch_work(conn, ref))
