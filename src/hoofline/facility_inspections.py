@@ -12,7 +12,14 @@ from __future__ import annotations
 import sqlite3
 
 from hoofline.errors import ConflictError
-from hoofline.facility_common import audit, days_between, fetch_joined, fetch_ref, meta
+from hoofline.facility_common import (
+    audit,
+    days_between,
+    fetch_joined,
+    fetch_ref,
+    meta,
+    update_row,
+)
 from hoofline.records import new_reference, utc_now_iso
 from hoofline.schema.facility_migrations import INSPECTION_KINDS
 from hoofline.store import Store
@@ -85,3 +92,25 @@ def get_inspection(store: Store, ref: str,
     day = parse_iso_date(today, "today") if today is not None else None
     with store.transaction() as conn:
         return inspection_view(fetch_inspection(conn, ref), today=day)
+
+
+def _apply_result(conn: sqlite3.Connection, asset: dict[str, object], result: str,
+                  findings: str | None, *, stamp: str, actor: str) -> None:
+    """Move the asset to match an inspection result.
+
+    ``fail`` parks it unsafe/out_of_service with the findings as
+    the status note; ``advisory`` downgrades a good asset to fair;
+    ``pass`` clears an unsafe asset back to fair/maintenance so a
+    human still returns it to service explicitly.
+    """
+    if result == "fail":
+        fields = {"condition": "unsafe", "status": "out_of_service",
+                  "status_note": findings}
+    elif result == "advisory" and asset["condition"] == "good":
+        fields = {"condition": "fair"}
+    elif result == "pass" and asset["condition"] == "unsafe":
+        fields = {"condition": "fair", "status": "maintenance", "status_note": None}
+    else:
+        return
+    if asset["status"] != "retired":
+        update_row(conn, "facility_assets", asset["id"], fields, stamp=stamp, actor=actor)
