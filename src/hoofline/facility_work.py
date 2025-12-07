@@ -2,9 +2,9 @@
 
 Raised ``open`` against one asset, assigned to a contractor for
 a scheduled day (insurance must cover that day), then started,
-optionally held, and completed with a note or cancelled with a
-reason. Starting parks the asset in ``maintenance``; finishing
-the last live job returns it to ``active``. See docs/facilities.md.
+held, completed with a note, or cancelled with a reason.
+Starting parks the asset in ``maintenance``; finishing the last
+live job returns it to ``active``. See docs/facilities.md.
 """
 
 from __future__ import annotations
@@ -22,8 +22,17 @@ from hoofline.facility_common import (
     note_rule,
     update_row,
 )
-from hoofline.records import new_reference, utc_now_iso
-from hoofline.schema.facility_migrations import PRIORITIES
+from hoofline.records import (
+    Page,
+    choice_filters,
+    new_reference,
+    page_of,
+    require_sort,
+    utc_now_iso,
+    where_of,
+)
+from hoofline.records import total as row_total
+from hoofline.schema.facility_migrations import PRIORITIES, WORK_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -79,12 +88,8 @@ def fetch_work(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 def insert_work(conn: sqlite3.Connection, *, actor: str, asset: dict[str, object],
                 title: str, description: str | None, priority: str, due_on: str,
                 estimated_cents: int, stamp: str) -> str:
-    """Insert one open work order inside ``conn``'s transaction.
-
-    Shared by the public raise path and by a failed inspection
-    raising follow-up work, so both spell the row and its audit
-    entry exactly once. Inputs arrive already validated.
-    """
+    """Insert one open work order; shared by raise and inspection
+    failure follow-up. Inputs arrive already validated."""
     if asset["status"] == "retired":
         raise ConflictError("retired asset takes no new work", detail=str(asset["ref"]))
     ref = new_reference("WOR")
@@ -185,11 +190,8 @@ def _park_asset(conn: sqlite3.Connection, asset_id: object, *, stamp: str,
 
 def start_work_order(store: Store, *, actor: str, ref: str,
                      at: str | None = None) -> dict[str, object]:
-    """Start a scheduled job, or resume a held one.
-
-    ``started_at`` is stamped once, at the first start; resuming
-    keeps the original. The asset parks in ``maintenance``.
-    """
+    """Start a scheduled job or resume a held one; ``started_at``
+    is stamped once and the asset parks in ``maintenance``."""
     who = require_actor(actor)
     stamp = utc_now_iso()
     started = parse_iso_datetime(at, "at") if at is not None else stamp
@@ -264,3 +266,35 @@ def cancel_work_order(store: Store, *, actor: str, ref: str,
         return _move(conn, row, {"status": "cancelled", "cancel_reason": clean_reason},
                      actor=who, stamp=stamp, action="facility.work.cancel",
                      detail={"reason": clean_reason, "from": row["status"]})
+
+
+_SORTS = {"ref": "w.ref", "due_on": "w.due_on", "scheduled_on": "w.scheduled_on",
+          "priority": "w.priority", "status": "w.status", "estimated_cents": "w.estimated_cents"}
+
+
+def list_work_orders(store: Store, *, page: Page, sort: str = "due_on",
+                     status: str | None = None, priority: str | None = None,
+                     asset_ref: str | None = None, contractor_ref: str | None = None,
+                     overdue_on: str | None = None) -> dict[str, object]:
+    """Paged work orders; ``overdue_on`` keeps live jobs past due."""
+    clauses, params = choice_filters(
+        (("w.status", status, WORK_STATUSES), ("w.priority", priority, PRIORITIES)))
+    for column, value, field in (("a.ref", asset_ref, "asset ref"),
+                                 ("c.ref", contractor_ref, "contractor ref")):
+        if value is not None:
+            clauses.append(f"{column} = ?")
+            params.append(require_text(value, field, max_length=20))
+    if overdue_on is not None:
+        clauses.append("w.due_on < ? AND w.status IN"
+                       " ('open', 'scheduled', 'in_progress', 'on_hold')")
+        params.append(parse_iso_date(overdue_on, "overdue_on"))
+    field, descending = require_sort(sort, tuple(_SORTS))
+    direction = "DESC" if descending else "ASC"
+    where = where_of(clauses)
+    rows = store.query(
+        _SELECT + where + f" ORDER BY {_SORTS[field]} {direction}, w.id LIMIT ? OFFSET ?",
+        (*params, page.limit, page.offset))
+    from_where = ("facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
+                  " LEFT JOIN facility_contractors c ON c.id = w.contractor_id" + where)
+    count = row_total(store, from_where, tuple(params))
+    return page_of([work_view(row, today=overdue_on) for row in rows], count, page)
