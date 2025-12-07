@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import (
+    FAIL_DUE_DAYS,
+    add_days,
     audit,
     days_between,
     fetch_joined,
@@ -20,10 +22,19 @@ from hoofline.facility_common import (
     meta,
     update_row,
 )
+from hoofline.facility_work import insert_work
 from hoofline.records import new_reference, utc_now_iso
-from hoofline.schema.facility_migrations import INSPECTION_KINDS
+from hoofline.schema.facility_migrations import INSPECTION_KINDS, INSPECTION_RESULTS
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, require_actor, require_choice, require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_bool,
+    require_choice,
+    require_money_cents,
+    require_text,
+)
 
 _SELECT = (
     "SELECT i.*, a.ref AS asset_ref, a.name AS asset_name,"
@@ -114,3 +125,47 @@ def _apply_result(conn: sqlite3.Connection, asset: dict[str, object], result: st
         return
     if asset["status"] != "retired":
         update_row(conn, "facility_assets", asset["id"], fields, stamp=stamp, actor=actor)
+
+
+def complete_inspection(store: Store, *, actor: str, ref: str, result: str,
+                        completed_on: str, findings: str | None, raise_work: bool = False,
+                        estimated_cents: int = 0) -> dict[str, object]:
+    """Complete a scheduled inspection; fail/advisory need
+    findings, and a failure can raise follow-up work atomically."""
+    who = require_actor(actor)
+    clean_result = require_choice(result, "result", INSPECTION_RESULTS)
+    completed = parse_iso_date(completed_on, "completed_on")
+    clean_findings = optional_text(findings, "findings", max_length=1000)
+    if clean_result != "pass" and clean_findings is None:
+        raise ConflictError(f"{clean_result} inspection requires findings", detail=ref)
+    want_work = require_bool(raise_work, "raise_work")
+    estimated = require_money_cents(estimated_cents, "estimated_cents")
+    if want_work and clean_result != "fail":
+        raise ValidationError("only a failed inspection raises work", detail=clean_result)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_inspection(conn, ref)
+        if row["status"] != "scheduled":
+            raise ConflictError(f"inspection is {row['status']}", detail=ref)
+        asset = fetch_ref(conn, "facility asset", str(row["asset_ref"]))
+        interval = asset["inspection_interval_days"]
+        next_due = (add_days(completed, int(str(interval)))
+                    if interval is not None and clean_result != "fail" else None)
+        work_ref = None
+        if want_work:
+            work_ref = insert_work(
+                conn, actor=who, asset=asset, title=f"Inspection failure: {asset['name']}",
+                description=clean_findings,
+                priority="urgent" if row["kind"] == "safety" else "high",
+                due_on=add_days(completed, FAIL_DUE_DAYS), estimated_cents=estimated,
+                stamp=stamp)
+        work_id = fetch_ref(conn, "work order", work_ref)["id"] if work_ref else None
+        _apply_result(conn, asset, clean_result, clean_findings, stamp=stamp, actor=who)
+        update_row(conn, "facility_inspections", row["id"],
+                   {"status": "completed", "result": clean_result, "completed_on": completed,
+                    "findings": clean_findings, "next_due_on": next_due,
+                    "work_order_id": work_id}, stamp=stamp, actor=who)
+        audit(conn, who, "facility.inspection.complete", str(row["ref"]),
+              {"result": clean_result, "next_due_on": next_due, "work_order_ref": work_ref},
+              stamp)
+        return inspection_view(fetch_inspection(conn, ref))
