@@ -142,3 +142,12 @@ def update_row(conn: sqlite3.Connection, table: str, row_id: object,
     conn.execute(
         f"UPDATE {table} SET {assignments}, updated_at = ?, updated_by = ? WHERE id = ?",
         (*fields.values(), stamp, actor, row_id))
+
+
+
+def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
+                 alias: str) -> dict[str, object]:
+    """Joined row by ref; the plain fetch raises NotFound first."""
+    fetch_ref(conn, entity, ref)
+    row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
+    return dict(row)
