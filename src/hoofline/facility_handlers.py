@@ -97,3 +97,27 @@ def _handle_work(store: Store, args: argparse.Namespace) -> Result:
         return _result(facilities.cancel_work_order(
             store, actor=args.actor, ref=args.ref, reason=args.reason))
     raise ValidationError(f"unknown work command: {command}")
+
+
+def _handle_inspection(store: Store, args: argparse.Namespace) -> Result:
+    command = args.inspection_command
+    if command == "schedule":
+        return _result(facilities.schedule_inspection(
+            store, actor=args.actor, asset_ref=args.asset, kind=args.kind,
+            scheduled_on=args.scheduled_on, inspector=args.inspector))
+    if command == "show":
+        return _result(facilities.get_inspection(store, args.ref, today=args.today))
+    if command == "list":
+        return _result(facilities.list_inspections(
+            store, page=_page(args), sort=args.sort, status=args.status,
+            kind=args.kind, result=args.result, asset_ref=args.asset,
+            overdue_on=args.overdue_on))
+    if command == "complete":
+        return _result(facilities.complete_inspection(
+            store, actor=args.actor, ref=args.ref, result=args.result,
+            completed_on=args.completed_on, findings=args.findings,
+            raise_work=args.raise_work, estimated_cents=args.estimated_cents))
+    if command == "cancel":
+        return _result(facilities.cancel_inspection(
+            store, actor=args.actor, ref=args.ref, reason=args.reason))
+    raise ValidationError(f"unknown inspection command: {command}")
