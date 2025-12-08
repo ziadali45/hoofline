@@ -20,6 +20,16 @@ def actor_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--actor", required=True, help="who is performing this")
 
 
+def ref_command(sub: argparse._SubParsersAction, name: str, help_text: str,  # type: ignore[type-arg]
+                *, actor: bool = False) -> argparse.ArgumentParser:
+    """One subcommand taking a positional ``ref`` (and maybe actor)."""
+    parser: argparse.ArgumentParser = sub.add_parser(name, help=help_text)
+    if actor:
+        actor_arg(parser)
+    parser.add_argument("ref")
+    return parser
+
+
 def page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
     """Bounded list paging: limit/offset/sort, validated downstream."""
     parser.add_argument("--limit", type=int, default=50)
