@@ -10,8 +10,19 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.errors import ConflictError
-from hoofline.facility_common import fetch_joined, fetch_ref, meta
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.facility_common import audit, fetch_joined, fetch_ref, meta
+from hoofline.records import new_reference, utc_now_iso
+from hoofline.schema.facility_migrations import COST_KINDS
+from hoofline.store import Store
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_money_cents,
+    require_text,
+)
 
 _SELECT = (
     "SELECT f.*, a.ref AS asset_ref, a.name AS asset_name,"
@@ -75,3 +86,34 @@ def _resolve_links(conn: sqlite3.Connection, asset_ref: str, work_ref: str | Non
         raise ConflictError("archived contractor takes no new costs",
                             detail=str(contractor["ref"]))
     return asset, work, contractor
+
+
+def add_cost(store: Store, *, actor: str, asset_ref: str, work_ref: str | None,
+             contractor_ref: str | None, kind: str, amount_cents: int,
+             incurred_on: str, description: str,
+             invoice_ref: str | None) -> dict[str, object]:
+    """Record a positive USD-cent cost against agreeing links."""
+    who = require_actor(actor)
+    clean_kind = require_choice(kind, "kind", COST_KINDS)
+    amount = require_money_cents(amount_cents, "amount_cents")
+    if amount == 0:
+        raise ValidationError("amount_cents must be positive", detail="0")
+    incurred = parse_iso_date(incurred_on, "incurred_on")
+    clean_description = require_text(description, "description", max_length=500)
+    clean_invoice = optional_text(invoice_ref, "invoice_ref", max_length=60)
+    stamp, ref = utc_now_iso(), new_reference("CST")
+    with store.transaction() as conn:
+        asset, work, contractor = _resolve_links(conn, asset_ref, work_ref, contractor_ref)
+        conn.execute(
+            "INSERT INTO facility_costs (ref, asset_id, work_order_id, contractor_id,"
+            " kind, status, amount_cents, incurred_on, description, invoice_ref,"
+            " created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, ?, 'recorded', ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ref, asset["id"], work["id"] if work else None,
+             contractor["id"] if contractor else None, clean_kind, amount, incurred,
+             clean_description, clean_invoice, stamp, who, stamp, who))
+        audit(conn, who, "facility.cost.add", ref,
+              {"asset_ref": asset["ref"], "work_order_ref": work_ref,
+               "contractor_ref": contractor["ref"] if contractor else None,
+               "kind": clean_kind, "amount_cents": amount}, stamp)
+        return cost_view(fetch_cost(conn, ref))
