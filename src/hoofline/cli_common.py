@@ -10,7 +10,7 @@ stay x100 integers and money stays USD cents in both renderings.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -41,6 +41,16 @@ def open_store(args: argparse.Namespace) -> Store:
 def actor_arg(parser: argparse.ArgumentParser) -> None:
     """Every mutation names its actor; the flag is always required."""
     parser.add_argument("--actor", required=True, help="who is performing this")
+
+
+def ref_command(sub: argparse._SubParsersAction, name: str, help_text: str,  # type: ignore[type-arg]
+                *, actor: bool = False) -> argparse.ArgumentParser:
+    """One subcommand taking a positional ``ref`` (and maybe actor)."""
+    parser: argparse.ArgumentParser = sub.add_parser(name, help=help_text)
+    if actor:
+        actor_arg(parser)
+    parser.add_argument("ref")
+    return parser
 
 
 def page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
@@ -131,3 +141,10 @@ def migrated_store(args: argparse.Namespace) -> Iterator[Store]:
         yield store
     finally:
         store.close()
+
+
+def run_domain(args: argparse.Namespace,
+               handler: Callable[[Store, argparse.Namespace], Result]) -> Result:
+    """Dispatch one domain handler on a migrated store; always closes."""
+    with migrated_store(args) as store:
+        return handler(store, args)

@@ -16,6 +16,7 @@ from hoofline.schema.base import (
 )
 from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.competition_migrations import COMPETITION_MIGRATIONS
+from hoofline.schema.facility_migrations import FACILITY_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
@@ -394,7 +395,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     # Arena 50-54, rota 55-59, transport 60-64, competitions 65-69,
     # tack 70-74, notifications 75-79, access/reports/DQ/audit 80-84,
     # integrity 85-89, reports/analytics 90-94, owner portal 95-99,
-    # then portability 100-104 last, all in ascending order.
+    # portability 100-104, then facilities 105-109 last, ascending.
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
@@ -406,6 +407,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     *REPORT_MIGRATIONS,
     *PORTAL_MIGRATIONS,
     *PORTABILITY_MIGRATIONS,
+    *FACILITY_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
