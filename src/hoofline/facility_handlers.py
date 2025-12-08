@@ -61,3 +61,39 @@ def _handle_contractor(store: Store, args: argparse.Namespace) -> Result:
             insurance_expires_on=args.insurance_expires_on,
             license_no=args.license_no))
     raise ValidationError(f"unknown contractor command: {command}")
+
+
+def _handle_work(store: Store, args: argparse.Namespace) -> Result:
+    command = args.work_command
+    if command == "add":
+        return _result(facilities.add_work_order(
+            store, actor=args.actor, asset_ref=args.asset, title=args.title,
+            description=args.description, priority=args.priority,
+            due_on=args.due_on, estimated_cents=args.estimated_cents))
+    if command == "show":
+        return _result(facilities.get_work_order(store, args.ref, today=args.today))
+    if command == "list":
+        return _result(facilities.list_work_orders(
+            store, page=_page(args), sort=args.sort, status=args.status,
+            priority=args.priority, asset_ref=args.asset,
+            contractor_ref=args.contractor, overdue_on=args.overdue_on))
+    if command == "assign":
+        return _result(facilities.assign_work_order(
+            store, actor=args.actor, ref=args.ref, contractor_ref=args.contractor,
+            scheduled_on=args.scheduled_on))
+    if command == "unassign":
+        return _result(facilities.unassign_work_order(
+            store, actor=args.actor, ref=args.ref))
+    if command == "start":
+        return _result(facilities.start_work_order(
+            store, actor=args.actor, ref=args.ref, at=args.at))
+    if command == "hold":
+        return _result(facilities.hold_work_order(
+            store, actor=args.actor, ref=args.ref, reason=args.reason))
+    if command == "complete":
+        return _result(facilities.complete_work_order(
+            store, actor=args.actor, ref=args.ref, note=args.note, at=args.at))
+    if command == "cancel":
+        return _result(facilities.cancel_work_order(
+            store, actor=args.actor, ref=args.ref, reason=args.reason))
+    raise ValidationError(f"unknown work command: {command}")
