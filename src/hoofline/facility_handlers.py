@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 
 from hoofline import facilities
-from hoofline.cli_common import Result
+from hoofline.cli_common import Result, run_domain
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
+from hoofline.health_metrics import utc_today
 from hoofline.store import Store
 
 
@@ -142,3 +143,32 @@ def _handle_cost(store: Store, args: argparse.Namespace) -> Result:
         return _result(facilities.void_cost(
             store, actor=args.actor, ref=args.ref, reason=args.reason))
     raise ValidationError(f"unknown cost command: {command}")
+
+
+_HANDLERS = {"asset": _handle_asset, "contractor": _handle_contractor,
+             "work": _handle_work, "inspection": _handle_inspection,
+             "cost": _handle_cost}
+
+
+def _handle_facility(store: Store, args: argparse.Namespace) -> Result:
+    command = args.facility_command
+    handler = _HANDLERS.get(command)
+    if handler is not None:
+        return handler(store, args)
+    if command == "overdue":
+        return _result(facilities.overdue_report(
+            store, today=args.today or utc_today()))
+    if command == "spend":
+        return _result(facilities.spend_report(
+            store, from_on=args.from_on, to_on=args.to_on))
+    if command == "metrics":
+        return _result(facilities.facility_metrics(store))
+    if command == "health":
+        return _result(facilities.facility_health(
+            store, today=args.today or utc_today()))
+    raise ValidationError(f"unknown facility command: {command}")
+
+
+def handle_facility_command(args: argparse.Namespace) -> Result:
+    """Dispatch a ``facility`` invocation."""
+    return run_domain(args, _handle_facility)
