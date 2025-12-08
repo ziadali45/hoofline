@@ -49,3 +49,27 @@ def _asset_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
     condition.add_argument("--condition", required=True,
                            choices=facilities.ASSET_CONDITIONS)
     condition.add_argument("--note", help="required when unsafe")
+
+
+def _contractor_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    sub = _sub(commands, "contractor", "facility contractors")
+    add = sub.add_parser("add", help="add a contractor")
+    _actor(add)
+    add.add_argument("--name", required=True)
+    add.add_argument("--trade", required=True, choices=facilities.TRADES)
+    add.add_argument("--email")
+    add.add_argument("--phone", help="+ followed by 7-15 digits")
+    add.add_argument("--hourly-cents", type=int, required=True)
+    add.add_argument("--insurance-expires-on", help="YYYY-MM-DD")
+    add.add_argument("--license-no")
+    _ref(sub, "show", "show one contractor")
+    listing = sub.add_parser("list", help="list contractors")
+    listing.add_argument("--status", choices=facilities.CONTRACTOR_STATUSES)
+    listing.add_argument("--trade", choices=facilities.TRADES)
+    listing.add_argument("--insured-on", help="YYYY-MM-DD cover must include")
+    _page_args(listing, "name")
+    status = _ref(sub, "status", "move contractor status", actor=True)
+    status.add_argument("--status", required=True, choices=facilities.CONTRACTOR_STATUSES)
+    insurance = _ref(sub, "insurance", "record insurance/licence", actor=True)
+    insurance.add_argument("--insurance-expires-on", help="YYYY-MM-DD")
+    insurance.add_argument("--license-no")
