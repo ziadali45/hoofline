@@ -45,12 +45,10 @@ from hoofline.validation import (
     require_text,
 )
 
-_SELECT = (
-    "SELECT i.*, a.ref AS asset_ref, a.name AS asset_name,"
-    " w.ref AS work_order_ref FROM facility_inspections i"
-    " JOIN facility_assets a ON a.id = i.asset_id"
-    " LEFT JOIN facility_work_orders w ON w.id = i.work_order_id"
-)
+_FROM = ("facility_inspections i JOIN facility_assets a ON a.id = i.asset_id"
+         " LEFT JOIN facility_work_orders w ON w.id = i.work_order_id")
+_SELECT = ("SELECT i.*, a.ref AS asset_ref, a.name AS asset_name,"
+           " w.ref AS work_order_ref FROM " + _FROM)
 
 
 def inspection_view(row: dict[str, object],
@@ -238,8 +236,6 @@ def list_inspections(store: Store, *, page: Page, sort: str = "scheduled_on",
         clauses.append("i.status = 'scheduled' AND i.scheduled_on < ?")
         params.append(parse_iso_date(overdue_on, "overdue_on"))
     where = where_of(clauses)
-    from_where = ("facility_inspections i JOIN facility_assets a ON a.id = i.asset_id"
-                  " LEFT JOIN facility_work_orders w ON w.id = i.work_order_id" + where)
-    return paged_view(store, alias="i", from_where=from_where, params=params, page=page,
+    return paged_view(store, alias="i", from_where=_FROM + where, params=params, page=page,
                       sort=sort, sorts=_SORTS, select=_SELECT, where=where,
                       view=lambda row: inspection_view(row, today=overdue_on))
