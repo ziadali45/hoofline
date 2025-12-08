@@ -185,3 +185,10 @@ def ref_filter(clauses: list[str], params: list[object], column: str,
 def parse_today(today: str | None) -> str | None:
     """Validated explicit today, or None when not supplied."""
     return parse_iso_date(today, "today") if today is not None else None
+
+
+
+def label_fields(row: dict[str, object], prefix: str) -> dict[str, object]:
+    """``{prefix_ref, prefix_name}`` from a joined row's columns."""
+    return {f"{prefix}_ref": row.get(f"{prefix}_ref"),
+            f"{prefix}_name": row.get(f"{prefix}_name")}

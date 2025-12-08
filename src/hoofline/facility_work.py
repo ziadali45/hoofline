@@ -19,6 +19,7 @@ from hoofline.facility_common import (
     check_transition,
     fetch_joined,
     fetch_ref,
+    label_fields,
     meta,
     note_rule,
     paged_view,
@@ -55,9 +56,7 @@ def work_view(row: dict[str, object], *, today: str | None = None) -> dict[str, 
     insurance = row.get("contractor_insurance_expires_on")
     return {
         "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "asset_ref": row.get("asset_ref"), "asset_name": row.get("asset_name"),
-        "contractor_ref": row.get("contractor_ref"),
-        "contractor_name": row.get("contractor_name"),
+        **label_fields(row, "asset"), **label_fields(row, "contractor"),
         "title": str(row["title"]), "description": row["description"],
         "priority": str(row["priority"]), "status": str(row["status"]),
         "scheduled_on": row["scheduled_on"], "due_on": str(row["due_on"]),
