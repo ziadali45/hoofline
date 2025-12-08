@@ -56,6 +56,26 @@ def overdue_report(store: Store, *, today: str) -> dict[str, object]:
             "insurance_attention_count": len(insurance)}
 
 
+def _grouped_spend(store: Store, table: str, fk: str, prefix: str, window: str,
+                   start: str, end: str) -> list[dict[str, object]]:
+    """Recorded spend grouped by one joined ref/name table."""
+    return [{f"{prefix}_ref": row["ref"], f"{prefix}_name": row["name"],
+             "total_cents": int(str(row["n"])), "cost_count": int(str(row["c"]))}
+            for row in store.query(
+                f"SELECT x.ref, x.name, SUM(f.amount_cents) AS n, COUNT(*) AS c"
+                f" FROM facility_costs f JOIN {table} x ON x.id = f.{fk}"
+                f" WHERE f.{window} GROUP BY x.id ORDER BY n DESC, x.ref",
+                (start, end))]
+
+
+def _window_sum(store: Store, status: str, start: str, end: str) -> dict[str, object]:
+    """Sum and count of costs with one status in the window."""
+    return store.query_one(
+        "SELECT COALESCE(SUM(amount_cents), 0) AS n, COUNT(*) AS c FROM facility_costs"
+        " WHERE status = ? AND incurred_on BETWEEN ? AND ?",
+        (status, start, end)) or {"n": 0, "c": 0}
+
+
 def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]:
     """Recorded spend in an inclusive window, grouped three ways.
 
@@ -69,29 +89,12 @@ def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]
     by_kind = {str(row["kind"]): int(str(row["n"])) for row in store.query(
         f"SELECT kind, SUM(amount_cents) AS n FROM facility_costs WHERE {window}"
         " GROUP BY kind ORDER BY kind", (start, end))}
-    by_asset = [{"asset_ref": row["ref"], "asset_name": row["name"],
-                 "total_cents": int(str(row["n"])), "cost_count": int(str(row["c"]))}
-                for row in store.query(
-                    "SELECT a.ref, a.name, SUM(f.amount_cents) AS n, COUNT(*) AS c"
-                    " FROM facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
-                    f" WHERE f.{window} GROUP BY a.id ORDER BY n DESC, a.ref",
-                    (start, end))]
-    by_contractor = [{"contractor_ref": row["ref"], "contractor_name": row["name"],
-                      "total_cents": int(str(row["n"])),
-                      "cost_count": int(str(row["c"]))}
-                     for row in store.query(
-                         "SELECT c.ref, c.name, SUM(f.amount_cents) AS n, COUNT(*) AS c"
-                         " FROM facility_costs f"
-                         " JOIN facility_contractors c ON c.id = f.contractor_id"
-                         f" WHERE f.{window} GROUP BY c.id ORDER BY n DESC, c.ref",
-                         (start, end))]
-    totals = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS n, COUNT(*) AS c FROM facility_costs"
-        f" WHERE {window}", (start, end)) or {"n": 0, "c": 0}
-    voided = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS n FROM facility_costs"
-        " WHERE status = 'voided' AND incurred_on BETWEEN ? AND ?",
-        (start, end)) or {"n": 0}
+    by_asset = _grouped_spend(store, "facility_assets", "asset_id", "asset",
+                              window, start, end)
+    by_contractor = _grouped_spend(store, "facility_contractors", "contractor_id",
+                                   "contractor", window, start, end)
+    totals = _window_sum(store, "recorded", start, end)
+    voided = _window_sum(store, "voided", start, end)
     return {"from_on": start, "to_on": end, "total_cents": int(str(totals["n"])),
             "cost_count": int(str(totals["c"])), "voided_cents": int(str(voided["n"])),
             "by_kind": by_kind, "by_asset": by_asset, "by_contractor": by_contractor}
