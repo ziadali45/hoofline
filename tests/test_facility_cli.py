@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from conftest import run_cli
+from hoofline.cli import main
 
 
 def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
@@ -49,3 +50,30 @@ def test_cli_work_flow_to_completion(capsys: pytest.CaptureFixture[str],
     assert done["status"] == "completed" and done["actual_cents"] == 12500
     shown = run_cli(capsys, db, "facility", "asset", "show", refs["asset"])
     assert shown["status"] == "active"
+
+
+def test_cli_inspection_fail_and_reports(capsys: pytest.CaptureFixture[str],
+                                         tmp_path: Path) -> None:
+    db, refs = seeded(capsys, tmp_path)
+    inspection = run_cli(capsys, db, "facility", "inspection", "schedule",
+                         "--actor", "jo", "--asset", refs["asset"],
+                         "--kind", "safety", "--scheduled-on", "2026-01-10",
+                         "--inspector", "Sam")
+    done = run_cli(capsys, db, "facility", "inspection", "complete",
+                   "--actor", "jo", inspection["ref"], "--result", "fail",
+                   "--completed-on", "2026-01-10",
+                   "--findings", "gate latch broken", "--raise-work",
+                   "--estimated-cents", "25000")
+    assert done["work_order_ref"].startswith("WOR-")
+    overdue = run_cli(capsys, db, "facility", "overdue", "--today", "2026-02-02")
+    assert overdue["unsafe_count"] == 1 and overdue["work_overdue_count"] == 2
+    spend = run_cli(capsys, db, "facility", "spend", "--from", "2026-01-01",
+                    "--to", "2026-01-31")
+    assert spend["total_cents"] == 0
+    metrics = run_cli(capsys, db, "facility", "metrics")
+    assert metrics["inspections_failed"] == 1 and metrics["work_open_urgent"] == 1
+    health = run_cli(capsys, db, "facility", "health", "--today", "2026-02-02")
+    assert health["status"] == "warn"
+    assert main(["--db", db, "--json", "facility", "asset", "show",
+                 "AST-NOPE00"]) == 3
+    capsys.readouterr()
