@@ -161,12 +161,15 @@ def set_asset_condition(store: Store, *, actor: str, ref: str, condition: str,
         row = fetch_ref(conn, "facility asset", ref)
         if row["status"] == "retired":
             raise ConflictError("retired asset condition is frozen", detail=ref)
+        status: str
+        status_note: str | None
         if target == "unsafe":
             status, status_note = "out_of_service", clean_note
         elif row["condition"] == "unsafe":
             status, status_note = "maintenance", None
         else:
-            status, status_note = str(row["status"]), row["status_note"]
+            status = str(row["status"])
+            status_note = None if row["status_note"] is None else str(row["status_note"])
         update_row(conn, "facility_assets", row["id"],
                    {"condition": target, "status": status, "status_note": status_note},
                    stamp=stamp, actor=who)
