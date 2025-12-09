@@ -14,20 +14,24 @@ import sqlite3
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import (
     WORK_TRANSITIONS,
+    Page,
     audit,
     check_contractor_assignable,
     check_transition,
+    choice_filters,
     fetch_joined,
     fetch_ref,
-    label_fields,
     meta,
+    new_reference,
     note_rule,
     paged_view,
-    parse_today,
     ref_filter,
     update_row,
+    utc_now_iso,
+    where_of,
 )
-from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
+from hoofline.facility_common import label_fields as _label_fields
+from hoofline.facility_common import parse_today as _parse_today
 from hoofline.schema.facility_migrations import PRIORITIES, WORK_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -57,7 +61,7 @@ def work_view(row: dict[str, object], *, today: str | None = None) -> dict[str, 
     insurance = row.get("contractor_insurance_expires_on")
     return {
         "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **label_fields(row, "asset"), **label_fields(row, "contractor"),
+        **_label_fields(row, "asset"), **_label_fields(row, "contractor"),
         "title": str(row["title"]), "description": row["description"],
         "priority": str(row["priority"]), "status": str(row["status"]),
         "scheduled_on": row["scheduled_on"], "due_on": str(row["due_on"]),
@@ -119,7 +123,7 @@ def add_work_order(store: Store, *, actor: str, asset_ref: str, title: str,
 
 def get_work_order(store: Store, ref: str, *, today: str | None = None) -> dict[str, object]:
     with store.transaction() as conn:
-        return work_view(fetch_work(conn, ref), today=parse_today(today))
+        return work_view(fetch_work(conn, ref), today=_parse_today(today))
 
 
 def _move(conn: sqlite3.Connection, row: dict[str, object], fields: dict[str, object],

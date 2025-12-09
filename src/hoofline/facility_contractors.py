@@ -13,15 +13,19 @@ from __future__ import annotations
 from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     CONTRACTOR_TRANSITIONS,
+    Page,
     audit,
     check_transition,
+    choice_filters,
     fetch_ref,
-    get_view,
     meta,
+    new_reference,
     paged_view,
     update_row,
+    utc_now_iso,
+    where_of,
 )
-from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
+from hoofline.facility_common import get_view as _get_view
 from hoofline.schema.facility_migrations import CONTRACTOR_STATUSES, TRADES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -79,7 +83,7 @@ def add_contractor(store: Store, *, actor: str, name: str, trade: str,
 
 
 def get_contractor(store: Store, ref: str) -> dict[str, object]:
-    return get_view(store, "contractor", ref, contractor_view)
+    return _get_view(store, "contractor", ref, contractor_view)
 
 
 _SORTS = {"ref": "c.ref", "name": "c.name", "trade": "c.trade", "status": "c.status",

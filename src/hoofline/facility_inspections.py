@@ -14,21 +14,25 @@ import sqlite3
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import (
     FAIL_DUE_DAYS,
+    Page,
     add_days,
     audit,
+    choice_filters,
     days_between,
     fetch_joined,
     fetch_ref,
     label_fields,
-    meta,
+    new_reference,
     note_rule,
     paged_view,
     parse_today,
     ref_filter,
     update_row,
+    utc_now_iso,
+    where_of,
 )
+from hoofline.facility_common import meta as _meta
 from hoofline.facility_work import insert_work
-from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
 from hoofline.schema.facility_migrations import (
     INSPECTION_KINDS,
     INSPECTION_RESULTS,
@@ -65,7 +69,7 @@ def inspection_view(row: dict[str, object],
         "next_due_on": row["next_due_on"], "cancel_reason": row["cancel_reason"],
         "overdue": overdue,
         "days_overdue": days_between(str(row["scheduled_on"]), today) if overdue else 0,
-        **meta(row),
+        **_meta(row),
     }
 
 

@@ -12,17 +12,21 @@ import sqlite3
 
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import (
+    Page,
     audit,
+    choice_filters,
     fetch_joined,
     fetch_ref,
     label_fields,
     meta,
-    note_rule,
+    new_reference,
     paged_view,
     ref_filter,
     update_row,
+    utc_now_iso,
+    where_of,
 )
-from hoofline.records import Page, choice_filters, new_reference, utc_now_iso, where_of
+from hoofline.facility_common import note_rule as _note_rule
 from hoofline.schema.facility_migrations import COST_KINDS, COST_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -31,8 +35,8 @@ from hoofline.validation import (
     require_actor,
     require_choice,
     require_money_cents,
-    require_text,
 )
+from hoofline.validation import require_text as _require_text
 
 _FROM = ("facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
          " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
@@ -105,7 +109,7 @@ def add_cost(store: Store, *, actor: str, asset_ref: str, work_ref: str | None,
     if amount == 0:
         raise ValidationError("amount_cents must be positive", detail="0")
     incurred = parse_iso_date(incurred_on, "incurred_on")
-    clean_description = require_text(description, "description", max_length=500)
+    clean_description = _require_text(description, "description", max_length=500)
     clean_invoice = optional_text(invoice_ref, "invoice_ref", max_length=60)
     stamp, ref = utc_now_iso(), new_reference("CST")
     with store.transaction() as conn:
@@ -134,7 +138,7 @@ def void_cost(store: Store, *, actor: str, ref: str,
               reason: str) -> dict[str, object]:
     """Void a recorded cost with a reason; totals exclude it."""
     who = require_actor(actor)
-    clean_reason = note_rule(reason, required=True, label="voided cost")
+    clean_reason = _note_rule(reason, required=True, label="voided cost")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_cost(conn, ref)
