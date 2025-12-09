@@ -48,3 +48,28 @@ def test_spend_report_groups_and_voided(yard_store: Store) -> None:
     assert by_contractor[0]["contractor_ref"] == refs["contractor"]
     with pytest.raises(ValidationError, match="to_on must not precede"):
         facilities.spend_report(yard_store, from_on="2026-02-01", to_on="2026-01-01")
+
+
+def test_metrics_and_health_ok_then_warn(yard_store: Store) -> None:
+    facility_setup(yard_store)
+    metrics = facilities.facility_metrics(yard_store)
+    assert metrics["assets_total"] == 1 and metrics["work_total"] == 1
+    assert metrics["estimated_open_cents"] == 40_000
+    assert metrics["assigned_suspended"] == 0
+    healthy = facilities.facility_health(yard_store, today="2024-02-01")
+    assert healthy["status"] == "ok"
+    lapsed = facilities.facility_health(yard_store, today="2026-01-15")
+    assert lapsed["status"] == "warn"
+    assert "cycles lapsed" in str(lapsed["detail"])
+
+
+def test_health_error_when_assigned_contractor_suspended(yard_store: Store) -> None:
+    refs = facility_setup(yard_store)
+    assign_work(yard_store, refs)
+    facilities.set_contractor_status(yard_store, actor="jo",
+                                     ref=refs["contractor"], status="suspended")
+    metrics = facilities.facility_metrics(yard_store)
+    assert metrics["assigned_suspended"] == 1
+    health = facilities.facility_health(yard_store, today="2026-01-15")
+    assert health["status"] == "error"
+    assert "invariant violations" in str(health["detail"])
