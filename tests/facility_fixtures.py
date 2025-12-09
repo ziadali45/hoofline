@@ -59,3 +59,16 @@ def assign_work(store: Store, refs: dict[str, str], *,
         store, actor="jo", ref=refs["work"],
         contractor_ref=contractor_ref or refs["contractor"],
         scheduled_on=scheduled_on)
+
+
+
+def record_cost(store: Store, refs: dict[str, str], **over: object) -> dict[str, object]:
+    """Record the standard materials cost against the setup work."""
+    args: dict[str, object] = {
+        "actor": "jo", "asset_ref": refs["asset"], "work_ref": refs["work"],
+        "contractor_ref": None, "kind": "materials", "amount_cents": 12_500,
+        "incurred_on": "2026-01-21", "description": "rails and posts",
+        "invoice_ref": "INV-9",
+    }
+    args.update(over)
+    return facilities.add_cost(store, **args)  # type: ignore[arg-type]
