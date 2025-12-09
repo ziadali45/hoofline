@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.facility_fixtures import facility_setup, make_contractor
+from tests.facility_fixtures import assign_work, facility_setup, make_contractor
 
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError
@@ -31,9 +31,7 @@ def test_contractor_email_unique_and_validated(yard_store: Store) -> None:
 
 def test_contractor_status_insurance_and_archive_guard(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
-    facilities.assign_work_order(yard_store, actor="jo", ref=refs["work"],
-                                 contractor_ref=refs["contractor"],
-                                 scheduled_on="2026-01-20")
+    assign_work(yard_store, refs)
     with pytest.raises(ConflictError, match="live assigned work"):
         facilities.set_contractor_status(yard_store, actor="jo",
                                          ref=refs["contractor"], status="archived")

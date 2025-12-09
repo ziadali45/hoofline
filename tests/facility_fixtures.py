@@ -48,3 +48,14 @@ def facility_setup(store: Store) -> dict[str, str]:
     work = make_work(store, str(asset["ref"]))
     return {"asset": str(asset["ref"]), "contractor": str(contractor["ref"]),
             "work": str(work["ref"])}
+
+
+
+def assign_work(store: Store, refs: dict[str, str], *,
+                contractor_ref: str | None = None,
+                scheduled_on: str = "2026-01-20") -> dict[str, object]:
+    """Assign the setup work order, defaulting to its contractor."""
+    return facilities.assign_work_order(
+        store, actor="jo", ref=refs["work"],
+        contractor_ref=contractor_ref or refs["contractor"],
+        scheduled_on=scheduled_on)
