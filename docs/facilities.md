@@ -77,3 +77,44 @@ estimated cost in cents. Retired assets take no new work.
   an overdue flag for a given `--today`.
 - Listing filters by status, priority, asset, contractor, and
   `--overdue-on`; sorts are bounded and validated.
+
+## Inspections
+
+Kinds: `routine|safety|insurance|post_repair|other`. Status:
+`scheduled|completed|cancelled`. Results: `pass|fail|advisory`.
+At most one scheduled inspection per asset and kind, held by a
+partial unique index; retired assets take no new inspections.
+
+- `pass` and `advisory` schedule the next due date from the
+  asset's interval. Advisory requires findings and downgrades
+  a `good` asset to `fair`.
+- `fail` requires findings, marks the asset `unsafe` and
+  `out_of_service` with the findings as its status note, and
+  leaves the cycle due immediately. With `--raise-work` it
+  also raises follow-up work in the same transaction: urgent
+  for safety inspections, high otherwise, due seven days after
+  completion. Only a failed inspection can raise work.
+- A passing inspection can clear an unsafe asset back to
+  `fair`/`maintenance`.
+- The next-due cycle: no interval means no cycle; never
+  inspected means installed date plus interval; a last fail is
+  due on its completion day; otherwise the stored next due
+  date (or completion plus interval) applies.
+
+## Costs
+
+Kinds: `labour|materials|hire|permit|other`. Status:
+`recorded|voided`. A cost is a positive cent amount pinned to
+one asset, optionally to the work order and contractor that
+caused it, with an incurred date, description, and optional
+invoice reference.
+
+- Asset, work order, and contractor must agree: a cost on a
+  work order inherits its contractor when none is named, and
+  naming a different contractor is a conflict.
+- Cancelled work and archived contractors take no new costs.
+- Voiding needs a reason, keeps the row, and excludes it from
+  work actuals and spend totals; the voided total is reported
+  separately so corrections stay visible.
+- Listing filters by status, kind, asset, work, contractor,
+  and an inclusive incurred window.
