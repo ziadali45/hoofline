@@ -52,3 +52,28 @@ assignment can gate on cover (below).
   is allowed, and health then flags the assigned work.
 - An archived contractor is frozen: no insurance renewal, no
   new costs, no assignment.
+
+## Work orders
+
+Priority: `low|normal|high|urgent`. Status:
+`open|scheduled|in_progress|on_hold|completed|cancelled`.
+A work order names one asset, a title, a due date, and an
+estimated cost in cents. Retired assets take no new work.
+
+- Assigning (or rescheduling) requires an active contractor
+  whose insurance covers the scheduled day, and the scheduled
+  day must not follow the due day. Unassigning returns the
+  order to `open` and clears contractor and schedule.
+- Starting stamps `started_at` once and parks an active asset
+  in `maintenance`. Holding needs a reason; resuming keeps the
+  original start stamp.
+- Completing needs a note and a completion time not before the
+  start. Cancelling needs a reason. Either releases the asset
+  back to `active` when no other job is in progress or on hold
+  and the asset is not unsafe.
+- The view joins asset and contractor labels and reports
+  recorded actual cents, variance against the estimate,
+  `over_estimate`, whether insurance covers the due day, and
+  an overdue flag for a given `--today`.
+- Listing filters by status, priority, asset, contractor, and
+  `--overdue-on`; sorts are bounded and validated.
