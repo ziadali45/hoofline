@@ -56,6 +56,8 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "C4", "PIE", "RET", "ARG"
 [tool.mypy]
 python_version = "3.10"
 strict = true
+# Domain facades re-export their imports (derived __all__).
+implicit_reexport = true
 files = ["src/hoofline", "tools"]
 warn_unused_configs = true
 
