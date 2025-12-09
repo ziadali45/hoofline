@@ -6,6 +6,7 @@ from tests.facility_fixtures import assign_work, facility_setup, make_asset
 
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import Page
 from hoofline.store import Store
 
 
@@ -50,3 +51,37 @@ def test_cost_link_mismatches_refused(yard_store: Store) -> None:
                                  reason="deferred")
     with pytest.raises(ConflictError, match="cancelled work order takes no costs"):
         _cost(yard_store, refs)
+
+
+def test_void_cost_excluded_from_actuals(yard_store: Store) -> None:
+    refs = facility_setup(yard_store)
+    assign_work(yard_store, refs)
+    cost = _cost(yard_store, refs)
+    _cost(yard_store, refs, kind="labour", amount_cents=50_000,
+          description="crew day", invoice_ref="INV-10")
+    work = facilities.get_work_order(yard_store, refs["work"])
+    assert work["actual_cents"] == 62_500 and work["over_estimate"] is True
+    voided = facilities.void_cost(yard_store, actor="jo", ref=str(cost["ref"]),
+                                   reason="duplicate invoice")
+    assert voided["status"] == "voided"
+    assert voided["void_reason"] == "duplicate invoice"
+    work = facilities.get_work_order(yard_store, refs["work"])
+    assert work["actual_cents"] == 50_000
+    with pytest.raises(ConflictError, match="cost is voided"):
+        facilities.void_cost(yard_store, actor="jo", ref=str(cost["ref"]),
+                             reason="again")
+
+
+def test_list_costs_window_and_filters(yard_store: Store) -> None:
+    refs = facility_setup(yard_store)
+    _cost(yard_store, refs, work_ref=None)
+    _cost(yard_store, refs, work_ref=None, incurred_on="2026-03-01",
+          description="later hire", kind="hire")
+    window = facilities.list_costs(yard_store, page=Page(),
+                                   from_on="2026-01-01", to_on="2026-01-31")
+    assert window["total"] == 1
+    by_kind = facilities.list_costs(yard_store, page=Page(), kind="hire")
+    assert by_kind["total"] == 1
+    with pytest.raises(ValidationError, match="to_on must not precede from_on"):
+        facilities.list_costs(yard_store, page=Page(),
+                              from_on="2026-02-01", to_on="2026-01-01")
