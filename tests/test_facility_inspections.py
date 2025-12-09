@@ -18,6 +18,15 @@ def _schedule(store: Store, asset_ref: str, **over: object) -> dict[str, object]
     return facilities.schedule_inspection(store, **args)  # type: ignore[arg-type]
 
 
+def _complete(store: Store, ref: object, **over: object) -> dict[str, object]:
+    args: dict[str, object] = {
+        "actor": "jo", "ref": str(ref), "result": "pass",
+        "completed_on": "2026-01-10", "findings": None,
+    }
+    args.update(over)
+    return facilities.complete_inspection(store, **args)  # type: ignore[arg-type]
+
+
 def test_schedule_one_live_per_asset_kind(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
     inspection = _schedule(yard_store, refs["asset"])
@@ -35,15 +44,11 @@ def test_schedule_one_live_per_asset_kind(yard_store: Store) -> None:
 def test_complete_pass_schedules_next_due(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
     inspection = _schedule(yard_store, refs["asset"])
-    done = facilities.complete_inspection(
-        yard_store, actor="jo", ref=str(inspection["ref"]), result="pass",
-        completed_on="2026-01-10", findings=None)
+    done = _complete(yard_store, inspection["ref"])
     assert done["status"] == "completed" and done["result"] == "pass"
     assert done["next_due_on"] == "2026-07-09"  # 180 days after completion
     with pytest.raises(ConflictError, match="inspection is completed"):
-        facilities.complete_inspection(
-            yard_store, actor="jo", ref=str(inspection["ref"]), result="pass",
-            completed_on="2026-01-11", findings=None)
+        _complete(yard_store, inspection["ref"], completed_on="2026-01-11")
 
 
 
@@ -51,28 +56,23 @@ def test_complete_advisory_requires_findings_and_downgrades(yard_store: Store) -
     refs = facility_setup(yard_store)
     inspection = _schedule(yard_store, refs["asset"])
     with pytest.raises(ConflictError, match="advisory inspection requires findings"):
-        facilities.complete_inspection(
-            yard_store, actor="jo", ref=str(inspection["ref"]), result="advisory",
-            completed_on="2026-01-10", findings=None)
-    done = facilities.complete_inspection(
-        yard_store, actor="jo", ref=str(inspection["ref"]), result="advisory",
-        completed_on="2026-01-10", findings="posts weathering")
+        _complete(yard_store, inspection["ref"], result="advisory")
+    done = _complete(yard_store, inspection["ref"], result="advisory",
+                     findings="posts weathering")
     assert done["next_due_on"] == "2026-07-09"
     assert facilities.get_asset(yard_store, refs["asset"])["condition"] == "fair"
     with pytest.raises(ValidationError, match="only a failed inspection raises work"):
         other = _schedule(yard_store, refs["asset"], kind="insurance")
-        facilities.complete_inspection(
-            yard_store, actor="jo", ref=str(other["ref"]), result="pass",
-            completed_on="2026-01-12", findings=None, raise_work=True)
+        _complete(yard_store, other["ref"], completed_on="2026-01-12",
+                  raise_work=True)
 
 
 def test_failed_safety_inspection_raises_urgent_work(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
     inspection = _schedule(yard_store, refs["asset"], kind="safety")
-    done = facilities.complete_inspection(
-        yard_store, actor="jo", ref=str(inspection["ref"]), result="fail",
-        completed_on="2026-01-10", findings="gate latch broken",
-        raise_work=True, estimated_cents=25_000)
+    done = _complete(yard_store, inspection["ref"], result="fail",
+                     findings="gate latch broken", raise_work=True,
+                     estimated_cents=25_000)
     assert done["next_due_on"] is None
     assert str(done["work_order_ref"]).startswith("WOR-")
     asset = facilities.get_asset(yard_store, refs["asset"])
