@@ -19,7 +19,9 @@ from hoofline.cli_common import ref_command as _ref
 def _sub(commands: argparse._SubParsersAction, name: str,  # type: ignore[type-arg]
          help_text: str) -> argparse._SubParsersAction:  # type: ignore[type-arg]
     parser = commands.add_parser(name, help=help_text)
-    return parser.add_subparsers(dest=f"{name}_command", required=True)
+    sub: argparse._SubParsersAction = parser.add_subparsers(  # type: ignore[type-arg]
+        dest=f"{name}_command", required=True)
+    return sub
 
 
 def _listing(sub: argparse._SubParsersAction, help_text: str,  # type: ignore[type-arg]
