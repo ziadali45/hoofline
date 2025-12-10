@@ -125,6 +125,7 @@ def _apply_result(conn: sqlite3.Connection, asset: dict[str, object], result: st
     ``pass`` clears an unsafe asset back to fair/maintenance so a
     human still returns it to service explicitly.
     """
+    fields: dict[str, object]
     if result == "fail":
         fields = {"condition": "unsafe", "status": "out_of_service",
                   "status_note": findings}
