@@ -68,7 +68,8 @@ def inspection_view(row: dict[str, object],
         "completed_on": row["completed_on"], "findings": row["findings"],
         "next_due_on": row["next_due_on"], "cancel_reason": row["cancel_reason"],
         "overdue": overdue,
-        "days_overdue": days_between(str(row["scheduled_on"]), today) if overdue else 0,
+        "days_overdue": (days_between(str(row["scheduled_on"]), today)
+                         if overdue and today else 0),
         **_meta(row),
     }
 
