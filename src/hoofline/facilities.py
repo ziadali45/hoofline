@@ -64,18 +64,5 @@ from hoofline.schema.facility_migrations import (
     WORK_STATUSES,
 )
 
-__all__ = [
-    "ASSET_CONDITIONS", "ASSET_KINDS", "ASSET_STATUSES", "CONTRACTOR_STATUSES",
-    "COST_KINDS", "COST_STATUSES", "INSPECTION_KINDS", "INSPECTION_RESULTS",
-    "INSPECTION_STATUSES", "PRIORITIES", "TRADES", "WORK_STATUSES",
-    "add_asset", "add_contractor", "add_cost", "add_work_order", "assign_work_order",
-    "cancel_inspection", "cancel_work_order", "complete_inspection",
-    "complete_work_order", "facility_health", "facility_metrics",
-    "facility_tables_present", "get_asset", "get_contractor", "get_cost",
-    "get_inspection", "get_work_order", "hold_work_order", "list_assets",
-    "list_contractors", "list_costs", "list_inspections", "list_work_orders",
-    "next_inspection_due", "overdue_report", "schedule_inspection",
-    "set_asset_condition", "set_asset_status", "set_contractor_insurance",
-    "set_contractor_status", "spend_report", "start_work_order",
-    "unassign_work_order", "void_cost",
-]
+# Facade: every imported name above is the public surface.
+__all__ = sorted(name for name in globals() if not name.startswith("_"))

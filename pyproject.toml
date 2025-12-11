@@ -52,6 +52,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "C4", "PIE", "RET", "ARG"
 "src/hoofline/rota.py" = ["F401"]
 "src/hoofline/arena.py" = ["F401"]
 "src/hoofline/competition.py" = ["F401"]
+"src/hoofline/facilities.py" = ["F401"]
 
 [tool.mypy]
 python_version = "3.10"
