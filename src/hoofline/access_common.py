@@ -46,6 +46,7 @@ _CATALOG: dict[str, tuple[str, ...]] = {
     "competition": ("manage", "read"),
     "tack": ("manage", "read"),
     "notify": ("manage", "read"),
+    "facility": ("manage", "read"),
     "report": ("read", "snapshot"),
     "dq": ("run", "resolve", "read"),
     "audit": ("read", "export"),
@@ -60,7 +61,8 @@ _STAFF = (
     "owner.create", "owner.update", "horse.create", "horse.update", "yard.manage",
     "contract.create", "contract.update", "payment.record", "stock.manage",
     "feed.plan", "health.manage", "lesson.manage", "arena.manage",
-    "transport.manage", "competition.manage", "tack.manage", "notify.manage", "dq.run",
+    "transport.manage", "competition.manage", "tack.manage", "notify.manage",
+    "facility.manage", "dq.run",
 )  # fmt: skip
 SEED_MATRIX: dict[str, tuple[str, ...]] = {
     "owner": PERMISSIONS,
