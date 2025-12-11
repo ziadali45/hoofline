@@ -10,7 +10,7 @@ stay x100 integers and money stays USD cents in both renderings.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -141,10 +141,3 @@ def migrated_store(args: argparse.Namespace) -> Iterator[Store]:
         yield store
     finally:
         store.close()
-
-
-def run_domain(args: argparse.Namespace,
-               handler: Callable[[Store, argparse.Namespace], Result]) -> Result:
-    """Dispatch one domain handler on a migrated store; always closes."""
-    with migrated_store(args) as store:
-        return handler(store, args)

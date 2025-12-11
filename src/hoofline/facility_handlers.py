@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from hoofline import facilities
-from hoofline.cli_common import Result, run_domain
+from hoofline.cli_common import Result, migrated_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
@@ -171,4 +171,5 @@ def _handle_facility(store: Store, args: argparse.Namespace) -> Result:
 
 def handle_facility_command(args: argparse.Namespace) -> Result:
     """Dispatch a ``facility`` invocation."""
-    return run_domain(args, _handle_facility)
+    with migrated_store(args) as store:
+        return _handle_facility(store, args)
