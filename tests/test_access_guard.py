@@ -15,6 +15,8 @@ def test_mutating_commands_map_to_permissions() -> None:
     assert permission_for("user", ("add",)) == "user.manage"
     assert permission_for("dq", ("run",)) == "dq.run"
     assert permission_for("audit", ("export",)) == "audit.export"
+    assert permission_for("facility", ("asset", "add")) == "facility.manage"
+    assert permission_for("facility", ("work", "complete")) == "facility.manage"
 
 
 def test_reads_need_no_permission() -> None:
@@ -25,3 +27,6 @@ def test_reads_need_no_permission() -> None:
     assert permission_for("audit", ("verify",)) is None
     assert permission_for("perm", ("check",)) is None
     assert permission_for("version", ()) is None
+    assert permission_for("facility", ("overdue",)) is None
+    assert permission_for("facility", ("spend",)) is None
+    assert permission_for("facility", ("health",)) is None
