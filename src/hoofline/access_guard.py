@@ -29,6 +29,7 @@ _DOMAIN: dict[str, str] = {
     "class": "competition.manage", "entry": "competition.manage",
     "result": "competition.manage", "tack": "tack.manage",
     "notify": "notify.manage", "digest": "notify.manage",
+    "facility": "facility.manage",
     "user": "user.manage", "perm": "user.manage",
 }  # fmt: skip
 
@@ -61,7 +62,7 @@ _OVERRIDES: dict[tuple[str, str], str] = {
 _READ_VERBS = frozenset(
     {"list", "show", "metrics", "statement", "fees", "timetable", "bookings",
      "booking", "due", "check", "verify", "balance", "pay", "manifest",
-     "charge", "overdue", "value-report"}
+     "charge", "overdue", "value-report", "spend", "health"}
 )  # fmt: skip
 
 
