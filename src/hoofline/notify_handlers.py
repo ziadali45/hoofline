@@ -6,7 +6,8 @@ import argparse
 
 from hoofline import notifications
 from hoofline.cli_common import Result, migrated_store
-from hoofline.cli_common import page_of as _page, result as _result
+from hoofline.cli_common import page_of as _page
+from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
 from hoofline.store import Store
 
