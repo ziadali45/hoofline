@@ -13,8 +13,8 @@ META = ("2027-01-01T00:00:00Z", "jo", "2027-01-01T00:00:00Z", "jo")
 
 def test_block_versions_and_tables(yard_store: Store) -> None:
     versions = [migration.version for migration in MIGRATIONS]
-    assert [v for v in versions if v >= 100] == [100, 101, 102, 103, 104]
-    assert current_version(yard_store) == versions[-1] == 104
+    assert [v for v in versions if 100 <= v <= 104] == [100, 101, 102, 103, 104]
+    assert current_version(yard_store) == versions[-1] == 109
     tables = {row["name"] for row in yard_store.query(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"export_bundles", "export_bundle_sections", "import_runs",
@@ -50,6 +50,7 @@ def test_upgrade_from_99(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     apply_migrations(store)
     monkeypatch.undo()
     assert current_version(store) == 99
-    assert apply_migrations(store) == [100, 101, 102, 103, 104]
-    assert apply_migrations(store) == [] and current_version(store) == 104
+    assert apply_migrations(store) == [100, 101, 102, 103, 104,
+                                       105, 106, 107, 108, 109]
+    assert apply_migrations(store) == [] and current_version(store) == 109
     store.close()
