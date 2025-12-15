@@ -28,7 +28,7 @@ def test_export_records_bundle_and_sections(yard_store: Store, tmp_path: Path) -
     assert stat.S_IMODE(os.stat(out).st_mode) == 0o600
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert payload["format"] == "hoofline-bundle" and payload["version"] == 1
-    assert payload["schema_version"] == 104
+    assert payload["schema_version"] == 109
     assert {row["ref"] for row in payload["sections"]["owners"]} == {
         refs["sam"], refs["acme"]}
     assert all("id" not in row for rows in payload["sections"].values()
