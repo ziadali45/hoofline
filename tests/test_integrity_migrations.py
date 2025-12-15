@@ -49,9 +49,10 @@ def test_upgrade_preserves_rows_and_adds_foreign_keys(
             (box["id"], STAMP, STAMP),
         )
     expected = [85, 86, 87, 88, 89, 90, 91, 92, 93, 94,
-                95, 96, 97, 98, 99, 100, 101, 102, 103, 104]
+                95, 96, 97, 98, 99, 100, 101, 102, 103, 104,
+                105, 106, 107, 108, 109]
     assert apply_migrations(store) == expected
-    assert current_version(store) == 104
+    assert current_version(store) == 109
     owners = store.query("SELECT horse_id, owner_id, share_bp FROM horse_owners")
     assert owners == [{"horse_id": 7, "owner_id": 11, "share_bp": 10000}]
     assigned = store.query("SELECT horse_id, from_date FROM box_assignments")
