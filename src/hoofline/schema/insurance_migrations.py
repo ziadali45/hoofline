@@ -52,4 +52,54 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
                   "status, ends_on"),
         ),
     ),
+    Migration(
+        116,
+        "insurance_coverage",
+        _table(
+            "insurance_coverage",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "policy_id INTEGER NOT NULL REFERENCES insurance_policies (id), "
+            "kind TEXT NOT NULL " + enum_check("kind", COVERAGE_KINDS) + ", "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            + enum_check("status", COVERAGE_STATUSES) + ", "
+            "limit_cents INTEGER NOT NULL CHECK (limit_cents > 0), "
+            "excess_cents INTEGER NOT NULL CHECK (excess_cents >= 0), "
+            "waiting_days INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (waiting_days BETWEEN 0 AND 365), "
+            "note TEXT, " + _META + ", CHECK (excess_cents <= limit_cents), "
+            "UNIQUE (policy_id, kind)",
+            index("idx_insurance_coverage_policy", "insurance_coverage",
+                  "policy_id, status, kind"),
+            index("idx_insurance_coverage_kind", "insurance_coverage", "kind, status"),
+        ),
+    ),
+    Migration(
+        117,
+        "insurance_claims",
+        _table(
+            "insurance_claims",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "policy_id INTEGER NOT NULL REFERENCES insurance_policies (id), "
+            "coverage_id INTEGER NOT NULL REFERENCES insurance_coverage (id), "
+            "incident_on TEXT NOT NULL, reported_on TEXT NOT NULL, "
+            "description TEXT NOT NULL, "
+            "claimed_cents INTEGER NOT NULL CHECK (claimed_cents > 0), "
+            "status TEXT NOT NULL DEFAULT 'submitted' "
+            + enum_check("status", CLAIM_STATUSES) + ", "
+            "approved_cents INTEGER CHECK (approved_cents IS NULL OR approved_cents > 0), "
+            "decided_on TEXT, decision_note TEXT, " + _META + ", "
+            "CHECK (reported_on >= incident_on), "
+            "CHECK (approved_cents IS NULL OR approved_cents <= claimed_cents), "
+            "CHECK (status NOT IN ('approved', 'partially_approved', 'paid') "
+            "OR (approved_cents IS NOT NULL AND decided_on IS NOT NULL)), "
+            "CHECK (status != 'partially_approved' OR approved_cents < claimed_cents), "
+            "CHECK (status != 'approved' OR approved_cents = claimed_cents), "
+            "CHECK (status NOT IN ('denied', 'withdrawn') OR approved_cents IS NULL)",
+            index("idx_insurance_claims_policy", "insurance_claims",
+                  "policy_id, status, reported_on"),
+            index("idx_insurance_claims_coverage", "insurance_claims",
+                  "coverage_id, status"),
+            index("idx_insurance_claims_status", "insurance_claims", "status, reported_on"),
+        ),
+    ),
 )
