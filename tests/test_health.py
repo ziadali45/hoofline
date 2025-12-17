@@ -34,6 +34,7 @@ def test_health_ok_after_init(yard_store: Store) -> None:
         "reports",
         "portal",
         "portability",
+        "facilities",
     }
     metrics = report["metrics"]
     assert isinstance(metrics, dict)
