@@ -9,7 +9,7 @@ policy to its successor. Money is USD cents. See docs/insurance.md.
 
 from __future__ import annotations
 
-from hoofline.schema.base import _META, Migration, _table, enum_check, index
+from hoofline.schema.base import _META, Migration, _table, enum_check, fk, index
 
 # Enum tuples feed both the DDL CHECKs and service validation.
 POLICY_STATUSES = ("draft", "active", "lapsed", "expired", "cancelled")
@@ -27,8 +27,7 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "insurance_policies",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "horse_id INTEGER NOT NULL REFERENCES horses (id), "
-            "owner_id INTEGER NOT NULL REFERENCES owners (id), "
+            + fk("horse_id", "horses") + fk("owner_id", "owners")
             "insurer TEXT NOT NULL, policy_number TEXT NOT NULL, "
             "status TEXT NOT NULL DEFAULT 'draft' "
             + enum_check("status", POLICY_STATUSES) + ", "
@@ -58,8 +57,8 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "insurance_coverage",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "policy_id INTEGER NOT NULL REFERENCES insurance_policies (id), "
-            "kind TEXT NOT NULL " + enum_check("kind", COVERAGE_KINDS) + ", "
+            + fk("policy_id", "insurance_policies")
+            + "kind TEXT NOT NULL " + enum_check("kind", COVERAGE_KINDS) + ", "
             "status TEXT NOT NULL DEFAULT 'active' "
             + enum_check("status", COVERAGE_STATUSES) + ", "
             "limit_cents INTEGER NOT NULL CHECK (limit_cents > 0), "
@@ -79,8 +78,8 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "insurance_claims",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "policy_id INTEGER NOT NULL REFERENCES insurance_policies (id), "
-            "coverage_id INTEGER NOT NULL REFERENCES insurance_coverage (id), "
+            + fk("policy_id", "insurance_policies")
+            + fk("coverage_id", "insurance_coverage")
             "incident_on TEXT NOT NULL, reported_on TEXT NOT NULL, "
             "description TEXT NOT NULL, "
             "claimed_cents INTEGER NOT NULL CHECK (claimed_cents > 0), "
