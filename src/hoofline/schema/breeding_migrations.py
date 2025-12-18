@@ -29,3 +29,28 @@ FOAL_SEXES = ("colt", "filly")
 REGISTRATION_STATUSES = ("pending", "registered", "rejected", "withdrawn")
 
 BREEDING_MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        110,
+        "breeding_profiles",
+        _table(
+            "breeding_profiles",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "horse_id INTEGER NOT NULL UNIQUE REFERENCES horses (id), "
+            "role TEXT NOT NULL " + enum_check("role", PROFILE_ROLES) + ", "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            + enum_check("status", PROFILE_STATUSES) + ", "
+            "stud_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (stud_fee_cents >= 0), "
+            "season_cap INTEGER CHECK (season_cap IS NULL "
+            "OR season_cap BETWEEN 1 AND 500), "
+            "available_from TEXT, available_to TEXT, status_note TEXT, " + _META + ", "
+            "CHECK (role = 'stallion' OR stud_fee_cents = 0), "
+            "CHECK (role = 'stallion' OR season_cap IS NULL), "
+            "CHECK (available_from IS NULL OR available_to IS NULL "
+            "OR available_to >= available_from), "
+            "CHECK (status = 'active' OR status_note IS NOT NULL)",
+            index("idx_breeding_profiles_status", "breeding_profiles",
+                  "status, role, horse_id"),
+            index("idx_breeding_profiles_window", "breeding_profiles",
+                  "available_from, available_to, status"),
+        ),
+    ),
