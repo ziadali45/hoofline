@@ -18,6 +18,7 @@ from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.competition_migrations import COMPETITION_MIGRATIONS
 from hoofline.schema.facility_migrations import FACILITY_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
+from hoofline.schema.insurance_migrations import INSURANCE_MIGRATIONS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
 from hoofline.schema.lesson_migrations import LESSON_MIGRATIONS
 from hoofline.schema.livery_block import LIVERY_MIGRATIONS
@@ -408,6 +409,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     *PORTAL_MIGRATIONS,
     *PORTABILITY_MIGRATIONS,
     *FACILITY_MIGRATIONS,
+    # Insurance 115-119; 110-114 are reserved for the parallel block.
+    *INSURANCE_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version
