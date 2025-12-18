@@ -54,3 +54,30 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
                   "available_from, available_to, status"),
         ),
     ),
+    Migration(
+        111,
+        "coverings",
+        _table(
+            "coverings",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "mare_id INTEGER NOT NULL REFERENCES horses (id), "
+            "stallion_id INTEGER NOT NULL REFERENCES horses (id), "
+            "method TEXT NOT NULL " + enum_check("method", COVERING_METHODS) + ", "
+            "status TEXT NOT NULL DEFAULT 'booked' "
+            + enum_check("status", COVERING_STATUSES) + ", "
+            "covering_on TEXT NOT NULL, "
+            "fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0), "
+            "notes TEXT, cancel_reason TEXT, " + _META + ", "
+            "CHECK (mare_id != stallion_id), "
+            "CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))",
+            index("idx_coverings_mare_booked", "coverings", "mare_id",
+                  unique=True, where="status = 'booked'"),
+            index("idx_coverings_pair_day", "coverings",
+                  "mare_id, stallion_id, covering_on, method",
+                  unique=True, where="status != 'cancelled'"),
+            index("idx_coverings_mare", "coverings", "mare_id, status, covering_on"),
+            index("idx_coverings_stallion", "coverings",
+                  "stallion_id, status, covering_on"),
+            index("idx_coverings_due", "coverings", "status, covering_on, mare_id"),
+        ),
+    ),
