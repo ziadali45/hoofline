@@ -28,6 +28,12 @@ ASSISTANCE_KINDS = ("unassisted", "assisted", "veterinary", "caesarean")
 FOAL_SEXES = ("colt", "filly")
 REGISTRATION_STATUSES = ("pending", "registered", "rejected", "withdrawn")
 
+def _enum(column: str, values: tuple[str, ...], default: str | None = None) -> str:
+    """One NOT NULL enum column definition with its CHECK, once."""
+    fallback = f"DEFAULT '{default}' " if default else ""
+    return f"{column} TEXT NOT NULL {fallback}" + enum_check(column, values) + ", "
+
+
 BREEDING_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         110,
@@ -36,9 +42,7 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "breeding_profiles",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "horse_id INTEGER NOT NULL UNIQUE REFERENCES horses (id), "
-            "role TEXT NOT NULL " + enum_check("role", PROFILE_ROLES) + ", "
-            "status TEXT NOT NULL DEFAULT 'active' "
-            + enum_check("status", PROFILE_STATUSES) + ", "
+            _enum("role", PROFILE_ROLES) + _enum("status", PROFILE_STATUSES, "active")
             "stud_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (stud_fee_cents >= 0), "
             "season_cap INTEGER CHECK (season_cap IS NULL "
             "OR season_cap BETWEEN 1 AND 500), "
@@ -62,9 +66,8 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "mare_id INTEGER NOT NULL REFERENCES horses (id), "
             "stallion_id INTEGER NOT NULL REFERENCES horses (id), "
-            "method TEXT NOT NULL " + enum_check("method", COVERING_METHODS) + ", "
-            "status TEXT NOT NULL DEFAULT 'booked' "
-            + enum_check("status", COVERING_STATUSES) + ", "
+            _enum("method", COVERING_METHODS)
+            + _enum("status", COVERING_STATUSES, "booked")
             "covering_on TEXT NOT NULL, "
             "fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0), "
             "notes TEXT, cancel_reason TEXT, " + _META + ", "
