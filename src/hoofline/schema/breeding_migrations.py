@@ -111,3 +111,26 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
                   "next_check_on, result, covering_id"),
         ),
     ),
+    Migration(
+        113,
+        "foalings",
+        _table(
+            "foalings",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "mare_id INTEGER NOT NULL REFERENCES horses (id), "
+            "covering_id INTEGER REFERENCES coverings (id), "
+            "foaled_on TEXT NOT NULL, "
+            + _enum("outcome", FOALING_OUTCOMES)
+            + "foal_count INTEGER NOT NULL DEFAULT 1 "
+            "CHECK (foal_count BETWEEN 1 AND 2), "
+            + _enum("assistance", ASSISTANCE_KINDS)
+            + "attendant TEXT NOT NULL, complications TEXT, " + _META + ", "
+            "CHECK (outcome != 'mixed' OR foal_count = 2), "
+            "CHECK ((outcome = 'live' AND assistance IN ('unassisted', 'assisted')) "
+            "OR complications IS NOT NULL)",
+            index("idx_foalings_covering", "foalings", "covering_id",
+                  unique=True, where="covering_id IS NOT NULL"),
+            index("idx_foalings_mare", "foalings", "mare_id, foaled_on, id"),
+            index("idx_foalings_outcome", "foalings", "outcome, foaled_on, mare_id"),
+        ),
+    ),
