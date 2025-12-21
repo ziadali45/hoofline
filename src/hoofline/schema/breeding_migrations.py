@@ -13,7 +13,7 @@ dam, sire, and registry. Money is integer USD cents, dates are
 
 from __future__ import annotations
 
-from hoofline.schema.base import _META, Migration, _table, enum_check, index
+from hoofline.schema.base import _META, Migration, _table, enum_check, fk, index
 
 # Enum tuples are the single source for the DDL CHECKs below and
 # for breeding_common's service-layer validation.
@@ -64,8 +64,7 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "coverings",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "mare_id INTEGER NOT NULL REFERENCES horses (id), "
-            "stallion_id INTEGER NOT NULL REFERENCES horses (id), "
+            fk("mare_id", "horses") + fk("stallion_id", "horses")
             _enum("method", COVERING_METHODS)
             + _enum("status", COVERING_STATUSES, "booked")
             "covering_on TEXT NOT NULL, "
@@ -90,8 +89,7 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "pregnancy_checks",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "covering_id INTEGER NOT NULL REFERENCES coverings (id), "
-            "mare_id INTEGER NOT NULL REFERENCES horses (id), "
+            fk("covering_id", "coverings") + fk("mare_id", "horses")
             "checked_on TEXT NOT NULL, "
             + _enum("method", CHECK_METHODS) + _enum("result", CHECK_RESULTS)
             + "expected_foaling_on TEXT, next_check_on TEXT, note TEXT, "
@@ -117,8 +115,8 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "foalings",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            "mare_id INTEGER NOT NULL REFERENCES horses (id), "
-            "covering_id INTEGER REFERENCES coverings (id), "
+            fk("mare_id", "horses")
+            + "covering_id INTEGER REFERENCES coverings (id), "
             "foaled_on TEXT NOT NULL, "
             + _enum("outcome", FOALING_OUTCOMES)
             + "foal_count INTEGER NOT NULL DEFAULT 1 "
