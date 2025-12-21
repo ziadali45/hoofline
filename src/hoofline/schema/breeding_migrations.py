@@ -84,3 +84,30 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             index("idx_coverings_due", "coverings", "status, covering_on, mare_id"),
         ),
     ),
+    Migration(
+        112,
+        "pregnancy_checks",
+        _table(
+            "pregnancy_checks",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "covering_id INTEGER NOT NULL REFERENCES coverings (id), "
+            "mare_id INTEGER NOT NULL REFERENCES horses (id), "
+            "checked_on TEXT NOT NULL, "
+            + _enum("method", CHECK_METHODS) + _enum("result", CHECK_RESULTS)
+            + "expected_foaling_on TEXT, next_check_on TEXT, note TEXT, "
+            + _META + ", "
+            "CHECK ((result = 'in_foal') = (expected_foaling_on IS NOT NULL)), "
+            "CHECK (expected_foaling_on IS NULL "
+            "OR expected_foaling_on > checked_on), "
+            "CHECK (next_check_on IS NULL OR next_check_on > checked_on), "
+            "UNIQUE (covering_id, checked_on, method)",
+            index("idx_pregnancy_checks_covering", "pregnancy_checks",
+                  "covering_id, checked_on, id"),
+            index("idx_pregnancy_checks_mare", "pregnancy_checks",
+                  "mare_id, result, checked_on"),
+            index("idx_pregnancy_checks_due", "pregnancy_checks",
+                  "expected_foaling_on, result, mare_id"),
+            index("idx_pregnancy_checks_next", "pregnancy_checks",
+                  "next_check_on, result, covering_id"),
+        ),
+    ),
