@@ -132,3 +132,34 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             index("idx_foalings_outcome", "foalings", "outcome, foaled_on, mare_id"),
         ),
     ),
+    Migration(
+        114,
+        "foal_registrations",
+        _table(
+            "foal_registrations",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            + fk("foaling_id", "foalings")
+            + "horse_id INTEGER NOT NULL UNIQUE REFERENCES horses (id), "
+            + fk("dam_id", "horses")
+            + "sire_id INTEGER REFERENCES horses (id), "
+            "registry TEXT NOT NULL, registration_number TEXT, "
+            + _enum("status", REGISTRATION_STATUSES, "pending")
+            + "fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0), "
+            "registered_on TEXT, decision_note TEXT, " + _META + ", "
+            "CHECK ((status = 'registered') "
+            "= (registration_number IS NOT NULL)), "
+            "CHECK ((status = 'registered') = (registered_on IS NOT NULL)), "
+            "CHECK ((status IN ('rejected', 'withdrawn')) "
+            "= (decision_note IS NOT NULL))",
+            index("idx_foal_reg_number", "foal_registrations",
+                  "registry, registration_number", unique=True,
+                  where="registration_number IS NOT NULL"),
+            index("idx_foal_reg_foaling", "foal_registrations",
+                  "foaling_id, status, id"),
+            index("idx_foal_reg_registry", "foal_registrations",
+                  "registry, status, registered_on"),
+            index("idx_foal_reg_parents", "foal_registrations",
+                  "dam_id, sire_id, status"),
+        ),
+    ),
+)
