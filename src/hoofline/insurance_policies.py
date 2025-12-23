@@ -46,4 +46,4 @@ def policy_view(row: dict[str, object]) -> dict[str, object]:
 
 def fetch_policy(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined policy row by ref; NotFoundError when absent."""
-    return fc.fetch_joined(conn, "policy", ref, _SELECT, "p")
+    return ic.fetch_joined(conn, "policy", ref, _SELECT, "p")

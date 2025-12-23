@@ -53,3 +53,17 @@ def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
            actor: str, stamp: str) -> int:
     """Insert one meta-stamped row; static table/columns, bound values."""
     return insert_meta_row(conn, table, values, actor, at=stamp)
+
+
+def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
+                 alias: str) -> dict[str, object]:
+    """Joined row by ref; the plain fetch raises NotFound first."""
+    fetch_ref(conn, entity, ref)
+    row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
+    return dict(row)
+
+
+def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
+    """One COUNT(*) with bound params, as int."""
+    row = conn.execute(sql, params).fetchone()
+    return int(row[0]) if row else 0
