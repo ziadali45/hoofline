@@ -11,8 +11,9 @@ renumbers an old one. The integrity block 85-89 (in
 shipped as plain integers while blocks were built in parallel,
 reports/analytics are 90-94 (in ``report_migrations``), the owner
 portal is 95-99 (in ``portal_migrations``), portability is
-100-104 (in ``portability_migrations``), and facilities are
-105-109 (in ``facility_migrations``), the highest block.
+100-104 (in ``portability_migrations``), facilities are
+105-109 (in ``facility_migrations``), and breeding/foaling are
+110-114 (in ``breeding_migrations``), the highest block.
 ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.
