@@ -47,3 +47,48 @@ def policy_view(row: dict[str, object]) -> dict[str, object]:
 def fetch_policy(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined policy row by ref; NotFoundError when absent."""
     return ic.fetch_joined(conn, "policy", ref, _SELECT, "p")
+
+
+def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
+               insurer: str, policy_number: str, starts_on: str, ends_on: str,
+               premium_cents: int, sum_insured_cents: int,
+               excess_cents: int) -> dict[str, object]:
+    """Create a draft policy for one horse and policyholder owner.
+
+    A deceased horse or archived owner takes no new policy, the
+    term must run forwards, excess stays below the sum insured,
+    and one insurer never reuses a policy number.
+    """
+    who = require_actor(actor)
+    clean_insurer = require_text(insurer, "insurer", max_length=120)
+    number = require_text(policy_number, "policy_number", max_length=60)
+    starts, ends = parse_iso_date(starts_on, "starts_on"), parse_iso_date(ends_on, "ends_on")
+    if ends <= starts:
+        raise ValidationError("ends_on must follow starts_on", detail=ends)
+    premium = ic.positive_cents(premium_cents, "premium_cents")
+    total = ic.positive_cents(sum_insured_cents, "sum_insured_cents")
+    excess = require_money_cents(excess_cents, "excess_cents")
+    if excess >= total:
+        raise ValidationError("excess_cents must stay below sum_insured_cents",
+                              detail=str(excess))
+    stamp, ref = fc.utc_now_iso(), fc.new_reference("POL")
+    with store.transaction() as conn:
+        horse, owner = ic.fetch_ref(conn, "horse", horse_ref), ic.fetch_ref(conn, "owner", owner_ref)
+        if horse["status"] == "deceased":
+            raise ConflictError("deceased horse takes no new policy", detail=horse_ref)
+        if owner["status"] == "archived":
+            raise ConflictError("archived owner takes no new policy", detail=owner_ref)
+        clash = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies"
+                               " WHERE insurer = ? AND policy_number = ?",
+                         (clean_insurer, number))
+        if clash:
+            raise ConflictError("insurer already uses this policy_number", detail=number)
+        ic.insert(conn, "insurance_policies",
+                  {"ref": ref, "horse_id": horse["id"], "owner_id": owner["id"],
+                   "insurer": clean_insurer, "policy_number": number, "status": "draft",
+                   "starts_on": starts, "ends_on": ends, "premium_cents": premium,
+                   "sum_insured_cents": total, "excess_cents": excess}, who, stamp)
+        ic.audit(conn, who, "insurance.policy.add", ref,
+                 {"horse_ref": horse_ref, "owner_ref": owner_ref, "insurer": clean_insurer,
+                  "premium_cents": premium, "sum_insured_cents": total}, stamp)
+        return policy_view(fetch_policy(conn, ref))
