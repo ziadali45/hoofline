@@ -95,8 +95,7 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
 
 
 def get_policy(store: Store, ref: str) -> dict[str, object]:
-    with store.transaction() as conn:
-        return policy_view(fetch_policy(conn, ref))
+    return ic.get_joined(store, "policy", ref, _SELECT, "p", policy_view)
 
 
 _SORTS = {"ref": "p.ref", "insurer": "p.insurer", "status": "p.status",

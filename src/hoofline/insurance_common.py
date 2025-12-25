@@ -8,11 +8,17 @@ come from ``facility_common``. See ``docs/insurance.md``.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from hoofline.errors import ValidationError
+from hoofline.facility_common import check_transition, update_row
 from hoofline.records import fetch_by_ref, insert_meta_row
 from hoofline.store import domain_audit
 from hoofline.validation import require_money_cents
+
+if TYPE_CHECKING:
+    from hoofline.store import Store
 
 # Explicit state machines: any pair not listed is a ConflictError.
 POLICY_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -67,3 +73,26 @@ def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int
     """One COUNT(*) with bound params, as int."""
     row = conn.execute(sql, params).fetchone()
     return int(row[0]) if row else 0
+
+
+View = Callable[[dict[str, object]], dict[str, object]]
+
+
+def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
+               view: View) -> dict[str, object]:
+    """One joined record by ref, rendered by its domain view."""
+    with store.transaction() as conn:
+        return view(fetch_joined(conn, entity, ref, select, alias))
+
+
+def move_status(conn: sqlite3.Connection, *, entity: str, table: str,
+                row: dict[str, object], target: str,
+                transitions: dict[str, tuple[str, ...]],
+                fields: dict[str, object], actor: str, stamp: str,
+                action: str, detail: dict[str, object]) -> None:
+    """Checked status move plus audit, in the caller's transaction."""
+    check_transition(transitions, entity, str(row["status"]), target)
+    update_row(conn, table, row["id"], {"status": target, **fields},
+               stamp=stamp, actor=actor)
+    audit(conn, actor, action, str(row["ref"]),
+          {"from": row["status"], "to": target, **detail}, stamp)
