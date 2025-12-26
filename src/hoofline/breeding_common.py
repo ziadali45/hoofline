@@ -79,3 +79,42 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 def fetch_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """One horse row by ref, or NotFound naming the horse."""
     return fetch_ref(conn, "horse", ref)
+
+
+def age_years_on(birth_date: str, on: str) -> int:
+    """Whole years old on a yard date (birthday reached counts)."""
+    born, day = date.fromisoformat(birth_date), date.fromisoformat(on)
+    years = day.year - born.year
+    if (day.month, day.day) < (born.month, born.day):
+        years -= 1
+    return years
+
+
+def check_breeding_age(horse: dict[str, object], on: str) -> None:
+    """Refuse breeding a horse under the minimum age on ``on``."""
+    if age_years_on(str(horse["birth_date"]), on) < MIN_BREEDING_AGE_YEARS:
+        raise ConflictError(
+            f"horse is under {MIN_BREEDING_AGE_YEARS} years on {on}",
+            detail=str(horse["ref"]))
+
+
+def check_horse_breedable(horse: dict[str, object], role: str) -> None:
+    """Sex must match the role; expected/deceased cannot breed.
+
+    A gelding matches neither role, so geldings are refused here
+    with the same message as any other sex/role mismatch.
+    """
+    if horse["sex"] != role:
+        raise ConflictError(f"{horse['sex']} horse cannot enrol as {role}",
+                            detail=str(horse["ref"]))
+    if horse["status"] in ("expected", "deceased"):
+        raise ConflictError(f"{horse['status']} horse cannot breed",
+                            detail=str(horse["ref"]))
+
+
+def profile_for_horse(conn: sqlite3.Connection,
+                      horse_id: object) -> dict[str, object] | None:
+    row = conn.execute("SELECT * FROM breeding_profiles WHERE horse_id = ?",
+                       (horse_id,)).fetchone()
+    return dict(row) if row else None
+
