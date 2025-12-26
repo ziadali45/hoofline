@@ -15,8 +15,12 @@ from hoofline import insurance_common as ic
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.insurance_migrations import POLICY_STATUSES
 from hoofline.store import Store
-from hoofline.validation import parse_iso_date, require_actor, require_money_cents
-from hoofline.validation import require_text
+from hoofline.validation import (
+    parse_iso_date,
+    require_actor,
+    require_money_cents,
+    require_text,
+)
 
 _FROM = ("insurance_policies p JOIN horses h ON h.id = p.horse_id"
          " JOIN owners o ON o.id = p.owner_id")
@@ -73,7 +77,8 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
                               detail=str(excess))
     stamp, ref = fc.utc_now_iso(), fc.new_reference("POL")
     with store.transaction() as conn:
-        horse, owner = ic.fetch_ref(conn, "horse", horse_ref), ic.fetch_ref(conn, "owner", owner_ref)
+        horse = ic.fetch_ref(conn, "horse", horse_ref)
+        owner = ic.fetch_ref(conn, "owner", owner_ref)
         if horse["status"] == "deceased":
             raise ConflictError("deceased horse takes no new policy", detail=horse_ref)
         if owner["status"] == "archived":
@@ -121,3 +126,46 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
     return fc.paged_view(store, alias="p", from_where=_FROM + where, params=params,
                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
                          where=where, view=policy_view)
+
+
+def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str) -> None:
+    """In-term, covered, and the horse's only active policy."""
+    if not str(row["starts_on"]) <= on <= str(row["ends_on"]):
+        raise ConflictError("activation day outside policy term", detail=on)
+    if not int(str(row["active_coverage_count"])):
+        raise ConflictError("policy needs active coverage to activate",
+                            detail=str(row["ref"]))
+    others = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
+                            " AND status = 'active' AND id != ?", (row["horse_id"], row["id"]))
+    if others:
+        raise ConflictError("horse already has an active policy", detail=str(row["ref"]))
+
+
+def activate_policy(store: Store, *, actor: str, ref: str,
+                    on: str | None = None) -> dict[str, object]:
+    """Draft to active; completes an accepted renewal, expiring its predecessor."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_policy(conn, ref)
+        day = parse_iso_date(on, "on") if on is not None else str(row["starts_on"])
+        _check_activatable(conn, row, day)
+        ic.move_status(conn, entity="policy", table="insurance_policies", row=row,
+                       target="active", transitions=ic.POLICY_TRANSITIONS,
+                       fields={"status_note": None}, actor=who, stamp=stamp,
+                       action="insurance.policy.activate", detail={"on": day})
+        renewal = conn.execute("SELECT * FROM insurance_renewals"
+                               " WHERE successor_policy_id = ? AND status = 'accepted'",
+                               (row["id"],)).fetchone()
+        if renewal is not None:
+            old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
+                                    (renewal["policy_id"],)).fetchone())
+            if old["status"] in ("active", "lapsed"):
+                ic.move_status(conn, entity="policy", table="insurance_policies", row=old,
+                               target="expired", transitions=ic.POLICY_TRANSITIONS,
+                               fields={"status_note": None}, actor=who, stamp=stamp,
+                               action="insurance.policy.expire", detail={"on": day})
+            fc.update_row(conn, "insurance_renewals", renewal["id"],
+                          {"status": "completed"}, stamp=stamp, actor=who)
+            ic.audit(conn, who, "insurance.renewal.complete", str(renewal["ref"]),
+                     {"policy_ref": old["ref"], "successor_ref": ref}, stamp)
+        return policy_view(fetch_policy(conn, ref))
