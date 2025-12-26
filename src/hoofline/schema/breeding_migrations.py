@@ -42,8 +42,8 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "breeding_profiles",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "horse_id INTEGER NOT NULL UNIQUE REFERENCES horses (id), "
-            _enum("role", PROFILE_ROLES) + _enum("status", PROFILE_STATUSES, "active")
-            "stud_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (stud_fee_cents >= 0), "
+            + _enum("role", PROFILE_ROLES) + _enum("status", PROFILE_STATUSES, "active")
+            + "stud_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (stud_fee_cents >= 0), "
             "season_cap INTEGER CHECK (season_cap IS NULL "
             "OR season_cap BETWEEN 1 AND 500), "
             "available_from TEXT, available_to TEXT, status_note TEXT, " + _META + ", "
@@ -64,10 +64,10 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "coverings",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            fk("mare_id", "horses") + fk("stallion_id", "horses")
-            _enum("method", COVERING_METHODS)
+            + fk("mare_id", "horses") + fk("stallion_id", "horses")
+            + _enum("method", COVERING_METHODS)
             + _enum("status", COVERING_STATUSES, "booked")
-            "covering_on TEXT NOT NULL, "
+            + "covering_on TEXT NOT NULL, "
             "fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0), "
             "notes TEXT, cancel_reason TEXT, " + _META + ", "
             "CHECK (mare_id != stallion_id), "
@@ -89,8 +89,8 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "pregnancy_checks",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            fk("covering_id", "coverings") + fk("mare_id", "horses")
-            "checked_on TEXT NOT NULL, "
+            + fk("covering_id", "coverings") + fk("mare_id", "horses")
+            + "checked_on TEXT NOT NULL, "
             + _enum("method", CHECK_METHODS) + _enum("result", CHECK_RESULTS)
             + "expected_foaling_on TEXT, next_check_on TEXT, note TEXT, "
             + _META + ", "
@@ -115,9 +115,9 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "foalings",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            fk("mare_id", "horses")
+            + fk("mare_id", "horses")
             + "covering_id INTEGER REFERENCES coverings (id), "
-            "foaled_on TEXT NOT NULL, "
+            + "foaled_on TEXT NOT NULL, "
             + _enum("outcome", FOALING_OUTCOMES)
             + "foal_count INTEGER NOT NULL DEFAULT 1 "
             "CHECK (foal_count BETWEEN 1 AND 2), "
@@ -142,7 +142,7 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             + "horse_id INTEGER NOT NULL UNIQUE REFERENCES horses (id), "
             + fk("dam_id", "horses")
             + "sire_id INTEGER REFERENCES horses (id), "
-            "registry TEXT NOT NULL, registration_number TEXT, "
+            + "registry TEXT NOT NULL, registration_number TEXT, "
             + _enum("status", REGISTRATION_STATUSES, "pending")
             + "fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0), "
             "registered_on TEXT, decision_note TEXT, " + _META + ", "
