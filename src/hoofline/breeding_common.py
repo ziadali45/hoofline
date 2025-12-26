@@ -118,3 +118,37 @@ def profile_for_horse(conn: sqlite3.Connection,
                        (horse_id,)).fetchone()
     return dict(row) if row else None
 
+
+
+def require_active_profile(conn: sqlite3.Connection, horse: dict[str, object],
+                           role: str, on: str) -> dict[str, object]:
+    """The horse's active profile covering ``on``, or Conflict.
+
+    Missing, wrong-role, resting/retired, and out-of-window
+    profiles all refuse; nothing is silently defaulted.
+    """
+    profile = profile_for_horse(conn, horse["id"])
+    if profile is None:
+        raise ConflictError(f"horse has no breeding profile as {role}",
+                            detail=str(horse["ref"]))
+    if profile["role"] != role or profile["status"] != "active":
+        raise ConflictError(
+            f"breeding profile is {profile['status']} {profile['role']}",
+            detail=str(profile["ref"]))
+    start, end = profile["available_from"], profile["available_to"]
+    if (start is not None and on < str(start)) or (end is not None and on > str(end)):
+        raise ConflictError("covering date outside availability window",
+                            detail=str(profile["ref"]))
+    return profile
+
+
+def expected_foaling_on(covering_on: str) -> str:
+    """Covering date plus the standard 340-day gestation."""
+    return add_days(covering_on, GESTATION_DAYS)
+
+
+def live_foals(outcome: str, foal_count: int) -> int:
+    """Live foals from a foaling outcome: mixed twins yield one."""
+    if outcome == "live":
+        return foal_count
+    return 1 if outcome == "mixed" else 0
