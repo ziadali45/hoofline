@@ -1,9 +1,8 @@
 """Insurance policies: create, show, list, and lifecycle moves.
 
-A policy starts ``draft``; activation needs active coverage and
-no other active policy for the horse. ``lapsed`` keeps the term
-for reinstatement, ``expired`` and ``cancelled`` are terminal,
-and nothing is hard-deleted. See ``docs/insurance.md``.
+Draft to active needs coverage and no other active policy for the
+horse; lapsed reinstates, expired/cancelled are terminal.
+See ``docs/insurance.md``.
 """
 
 from __future__ import annotations
@@ -128,7 +127,8 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
                          where=where, view=policy_view)
 
 
-def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str) -> None:
+def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str,
+                       exclude_id: object = None) -> None:
     """In-term, covered, and the horse's only active policy."""
     if not str(row["starts_on"]) <= on <= str(row["ends_on"]):
         raise ConflictError("activation day outside policy term", detail=on)
@@ -136,9 +136,18 @@ def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str
         raise ConflictError("policy needs active coverage to activate",
                             detail=str(row["ref"]))
     others = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
-                            " AND status = 'active' AND id != ?", (row["horse_id"], row["id"]))
+                            " AND status = 'active' AND id != ? AND id != ?",
+                      (row["horse_id"], row["id"], exclude_id or -1))
     if others:
         raise ConflictError("horse already has an active policy", detail=str(row["ref"]))
+
+
+def _move(conn: sqlite3.Connection, row: dict[str, object], target: str,
+          fields: dict[str, object], who: str, stamp: str, action: str,
+          detail: dict[str, object]) -> None:
+    ic.move_status(conn, entity="policy", table="insurance_policies", row=row,
+                   target=target, transitions=ic.POLICY_TRANSITIONS, fields=fields,
+                   actor=who, stamp=stamp, action=action, detail=detail)
 
 
 def activate_policy(store: Store, *, actor: str, ref: str,
@@ -148,24 +157,70 @@ def activate_policy(store: Store, *, actor: str, ref: str,
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
         day = parse_iso_date(on, "on") if on is not None else str(row["starts_on"])
-        _check_activatable(conn, row, day)
-        ic.move_status(conn, entity="policy", table="insurance_policies", row=row,
-                       target="active", transitions=ic.POLICY_TRANSITIONS,
-                       fields={"status_note": None}, actor=who, stamp=stamp,
-                       action="insurance.policy.activate", detail={"on": day})
         renewal = conn.execute("SELECT * FROM insurance_renewals"
                                " WHERE successor_policy_id = ? AND status = 'accepted'",
                                (row["id"],)).fetchone()
+        _check_activatable(conn, row, day, renewal["policy_id"] if renewal else None)
         if renewal is not None:
             old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
                                     (renewal["policy_id"],)).fetchone())
             if old["status"] in ("active", "lapsed"):
-                ic.move_status(conn, entity="policy", table="insurance_policies", row=old,
-                               target="expired", transitions=ic.POLICY_TRANSITIONS,
-                               fields={"status_note": None}, actor=who, stamp=stamp,
-                               action="insurance.policy.expire", detail={"on": day})
+                _move(conn, old, "expired", {"status_note": None}, who, stamp,
+                      "insurance.policy.expire", {"on": day})
+        _move(conn, row, "active", {"status_note": None}, who, stamp,
+              "insurance.policy.activate", {"on": day})
+        if renewal is not None:
             fc.update_row(conn, "insurance_renewals", renewal["id"],
                           {"status": "completed"}, stamp=stamp, actor=who)
             ic.audit(conn, who, "insurance.renewal.complete", str(renewal["ref"]),
                      {"policy_ref": old["ref"], "successor_ref": ref}, stamp)
+        return policy_view(fetch_policy(conn, ref))
+
+
+def lapse_policy(store: Store, *, actor: str, ref: str, note: str) -> dict[str, object]:
+    """Active to lapsed with a reason; the term stays for reinstatement."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = fc.note_rule(note, required=True, label="lapsed policy")
+    with store.transaction() as conn:
+        row = fetch_policy(conn, ref)
+        _move(conn, row, "lapsed", {"status_note": clean}, who, stamp,
+              "insurance.policy.lapse", {"note": clean})
+        return policy_view(fetch_policy(conn, ref))
+
+
+def reinstate_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str, object]:
+    """Lapsed back to active inside the term, still uniquely active."""
+    who, stamp, day = require_actor(actor), fc.utc_now_iso(), parse_iso_date(on, "on")
+    with store.transaction() as conn:
+        row = fetch_policy(conn, ref)
+        if row["status"] != "lapsed":
+            fc.check_transition(ic.POLICY_TRANSITIONS, "policy", str(row["status"]), "active")
+        _check_activatable(conn, row, day)
+        _move(conn, row, "active", {"status_note": None}, who, stamp,
+              "insurance.policy.reinstate", {"on": day})
+        return policy_view(fetch_policy(conn, ref))
+
+
+def expire_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str, object]:
+    """Active/lapsed to expired, only once the term has ended."""
+    who, stamp, day = require_actor(actor), fc.utc_now_iso(), parse_iso_date(on, "on")
+    with store.transaction() as conn:
+        row = fetch_policy(conn, ref)
+        if day <= str(row["ends_on"]):
+            raise ConflictError("policy term has not ended", detail=str(row["ends_on"]))
+        _move(conn, row, "expired", {"status_note": None}, who, stamp,
+              "insurance.policy.expire", {"on": day})
+        return policy_view(fetch_policy(conn, ref))
+
+
+def cancel_policy(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    """Cancel with a reason; open claims block cancellation."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = fc.note_rule(reason, required=True, label="cancelled policy")
+    with store.transaction() as conn:
+        row = fetch_policy(conn, ref)
+        if int(str(row["open_claim_count"])):
+            raise ConflictError("policy has open claims", detail=ref)
+        _move(conn, row, "cancelled", {"cancel_reason": clean, "status_note": None},
+              who, stamp, "insurance.policy.cancel", {"reason": clean})
         return policy_view(fetch_policy(conn, ref))
