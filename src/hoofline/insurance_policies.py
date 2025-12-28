@@ -142,14 +142,6 @@ def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str
         raise ConflictError("horse already has an active policy", detail=str(row["ref"]))
 
 
-def _move(conn: sqlite3.Connection, row: dict[str, object], target: str,
-          fields: dict[str, object], who: str, stamp: str, action: str,
-          detail: dict[str, object]) -> None:
-    ic.move_status(conn, entity="policy", table="insurance_policies", row=row,
-                   target=target, transitions=ic.POLICY_TRANSITIONS, fields=fields,
-                   actor=who, stamp=stamp, action=action, detail=detail)
-
-
 def activate_policy(store: Store, *, actor: str, ref: str,
                     on: str | None = None) -> dict[str, object]:
     """Draft to active; completes an accepted renewal, expiring its predecessor."""
@@ -165,10 +157,10 @@ def activate_policy(store: Store, *, actor: str, ref: str,
             old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
                                     (renewal["policy_id"],)).fetchone())
             if old["status"] in ("active", "lapsed"):
-                _move(conn, old, "expired", {"status_note": None}, who, stamp,
+                ic.move(conn, "policy", old, "expired", {"status_note": None}, who, stamp,
                       "insurance.policy.expire", {"on": day})
-        _move(conn, row, "active", {"status_note": None}, who, stamp,
-              "insurance.policy.activate", {"on": day})
+        ic.move(conn, "policy", row, "active", {"status_note": None}, who, stamp,
+                "insurance.policy.activate", {"on": day})
         if renewal is not None:
             fc.update_row(conn, "insurance_renewals", renewal["id"],
                           {"status": "completed"}, stamp=stamp, actor=who)
@@ -183,8 +175,8 @@ def lapse_policy(store: Store, *, actor: str, ref: str, note: str) -> dict[str, 
     clean = fc.note_rule(note, required=True, label="lapsed policy")
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
-        _move(conn, row, "lapsed", {"status_note": clean}, who, stamp,
-              "insurance.policy.lapse", {"note": clean})
+        ic.move(conn, "policy", row, "lapsed", {"status_note": clean}, who, stamp,
+                "insurance.policy.lapse", {"note": clean})
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -196,8 +188,8 @@ def reinstate_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str
         if row["status"] != "lapsed":
             fc.check_transition(ic.POLICY_TRANSITIONS, "policy", str(row["status"]), "active")
         _check_activatable(conn, row, day)
-        _move(conn, row, "active", {"status_note": None}, who, stamp,
-              "insurance.policy.reinstate", {"on": day})
+        ic.move(conn, "policy", row, "active", {"status_note": None}, who, stamp,
+                "insurance.policy.reinstate", {"on": day})
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -208,8 +200,8 @@ def expire_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str, o
         row = fetch_policy(conn, ref)
         if day <= str(row["ends_on"]):
             raise ConflictError("policy term has not ended", detail=str(row["ends_on"]))
-        _move(conn, row, "expired", {"status_note": None}, who, stamp,
-              "insurance.policy.expire", {"on": day})
+        ic.move(conn, "policy", row, "expired", {"status_note": None}, who, stamp,
+                "insurance.policy.expire", {"on": day})
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -221,6 +213,7 @@ def cancel_policy(store: Store, *, actor: str, ref: str, reason: str) -> dict[st
         row = fetch_policy(conn, ref)
         if int(str(row["open_claim_count"])):
             raise ConflictError("policy has open claims", detail=ref)
-        _move(conn, row, "cancelled", {"cancel_reason": clean, "status_note": None},
-              who, stamp, "insurance.policy.cancel", {"reason": clean})
+        ic.move(conn, "policy", row, "cancelled",
+                {"cancel_reason": clean, "status_note": None}, who, stamp,
+                "insurance.policy.cancel", {"reason": clean})
         return policy_view(fetch_policy(conn, ref))
