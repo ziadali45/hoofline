@@ -13,6 +13,7 @@ never drift. See ``docs/breeding.md``.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from datetime import date
 
 from hoofline.errors import ConflictError
@@ -36,7 +37,7 @@ from hoofline.records import (
     where_of,
 )
 from hoofline.records import meta_view as meta
-from hoofline.store import domain_audit
+from hoofline.store import Store, domain_audit
 
 __all__ = [
     "Page", "add_days", "check_transition", "choice_filters", "days_between",
@@ -152,3 +153,32 @@ def live_foals(outcome: str, foal_count: int) -> int:
     if outcome == "live":
         return foal_count
     return 1 if outcome == "mixed" else 0
+
+
+def labelled(alias: str, prefix: str) -> str:
+    """``alias.ref/name AS prefix_ref/prefix_name`` select columns."""
+    return f"{alias}.ref AS {prefix}_ref, {alias}.name AS {prefix}_name"
+
+
+def join_horse(alias: str, fk_column: str) -> str:
+    """Join horses under ``alias`` on a static FK column fragment."""
+    return f" JOIN horses {alias} ON {alias}.id = {fk_column}"
+
+
+def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str,
+                 select: str, alias: str) -> dict[str, object]:
+    """Joined row by ref; the plain fetch raises NotFound first."""
+    fetch_ref(conn, entity, ref)
+    row = conn.execute(select + f" WHERE {alias}.ref = ?",
+                       (ref.strip(),)).fetchone()
+    return dict(row)
+
+
+View = Callable[[dict[str, object]], dict[str, object]]
+
+
+def get_joined(store: Store, entity: str, ref: str, select: str,
+               alias: str, view: View) -> dict[str, object]:
+    """One joined record by ref, rendered by its domain view."""
+    with store.transaction() as conn:
+        return view(fetch_joined(conn, entity, ref, select, alias))
