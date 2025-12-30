@@ -84,3 +84,39 @@ def _stallion_terms(role: str, stud_fee_cents: int,
     if role == "mare" and (fee or cap is not None):
         raise ConflictError("mares carry no stud fee or season cap")
     return fee, cap
+
+
+def add_profile(store: Store, *, actor: str, horse_ref: str, role: str,
+                stud_fee_cents: int = 0, season_cap: int | None = None,
+                available_from: str | None = None,
+                available_to: str | None = None) -> dict[str, object]:
+    """Enrol one mare/stallion as an active breeding profile.
+
+    The role must match the horse's sex, the horse must not be
+    expected/deceased, and a second profile for the same horse is
+    a conflict naming the existing ref.
+    """
+    who = require_actor(actor)
+    clean_role = require_choice(role, "role", PROFILE_ROLES)
+    fee, cap = _stallion_terms(clean_role, stud_fee_cents, season_cap)
+    start, end = _window(available_from, available_to)
+    stamp, ref = utc_now_iso(), new_reference("BPR")
+    with store.transaction() as conn:
+        horse = fetch_horse(conn, horse_ref)
+        check_horse_breedable(horse, clean_role)
+        existing = profile_for_horse(conn, horse["id"])
+        if existing is not None:
+            raise ConflictError("horse already has a breeding profile",
+                                detail=str(existing["ref"]))
+        conn.execute(
+            "INSERT INTO breeding_profiles (ref, horse_id, role, status,"
+            " stud_fee_cents, season_cap, available_from, available_to,"
+            " status_note, created_at, created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, 'active', ?, ?, ?, ?, NULL, ?, ?, ?, ?)",
+            (ref, horse["id"], clean_role, fee, cap, start, end,
+             stamp, who, stamp, who))
+        audit(conn, who, "breeding.profile.add", ref,
+              {"horse": horse["ref"], "role": clean_role,
+               "stud_fee_cents": fee, "season_cap": cap}, stamp)
+        return profile_view(fetch_joined(conn, "breeding profile", ref,
+                                         _SELECT, "p"))
