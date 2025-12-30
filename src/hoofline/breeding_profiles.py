@@ -9,6 +9,8 @@ covering still involves the horse. See ``docs/breeding.md``.
 
 from __future__ import annotations
 
+import sqlite3
+
 from hoofline.breeding_common import (
     PROFILE_TRANSITIONS,
     Page,
@@ -60,6 +62,11 @@ def profile_view(row: dict[str, object]) -> dict[str, object]:
         "available_to": row["available_to"],
         "status_note": row["status_note"], **meta(row),
     }
+
+
+def _view_of(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Joined profile view by ref inside a transaction."""
+    return profile_view(fetch_joined(conn, "breeding profile", ref, _SELECT, "p"))
 
 
 def _window(available_from: str | None,
@@ -118,5 +125,4 @@ def add_profile(store: Store, *, actor: str, horse_ref: str, role: str,
         audit(conn, who, "breeding.profile.add", ref,
               {"horse": horse["ref"], "role": clean_role,
                "stud_fee_cents": fee, "season_cap": cap}, stamp)
-        return profile_view(fetch_joined(conn, "breeding profile", ref,
-                                         _SELECT, "p"))
+        return _view_of(conn, ref)
