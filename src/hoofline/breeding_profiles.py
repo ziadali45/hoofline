@@ -47,3 +47,40 @@ from hoofline.validation import (
 _SELECT = ("SELECT p.*, " + labelled("h", "horse")
            + " FROM breeding_profiles p" + join_horse("h", "p.horse_id"))
 
+
+
+def profile_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        **label_fields(row, "horse"), "role": str(row["role"]),
+        "status": str(row["status"]),
+        "stud_fee_cents": int(str(row["stud_fee_cents"])),
+        "season_cap": row["season_cap"],
+        "available_from": row["available_from"],
+        "available_to": row["available_to"],
+        "status_note": row["status_note"], **meta(row),
+    }
+
+
+def _window(available_from: str | None,
+            available_to: str | None) -> tuple[str | None, str | None]:
+    """Validated availability window; end must not precede start."""
+    start = parse_iso_date(available_from, "available_from") \
+        if available_from is not None else None
+    end = parse_iso_date(available_to, "available_to") \
+        if available_to is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("available_to must not precede available_from",
+                              detail=end)
+    return start, end
+
+
+def _stallion_terms(role: str, stud_fee_cents: int,
+                    season_cap: int | None) -> tuple[int, int | None]:
+    """Fee/cap are stallion-only; a mare carrying either refuses."""
+    fee = require_money_cents(stud_fee_cents, "stud_fee_cents")
+    cap = None if season_cap is None else require_int(
+        season_cap, "season_cap", minimum=1, maximum=500)
+    if role == "mare" and (fee or cap is not None):
+        raise ConflictError("mares carry no stud fee or season cap")
+    return fee, cap
