@@ -12,8 +12,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from hoofline.errors import ValidationError
-from hoofline.facility_common import check_transition, update_row
-from hoofline.records import fetch_by_ref, insert_meta_row
+from hoofline.facility_common import check_transition, note_rule, paged_view, update_row
+from hoofline.records import Page, fetch_by_ref, insert_meta_row
 from hoofline.store import domain_audit
 from hoofline.validation import require_money_cents
 
@@ -83,6 +83,20 @@ def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
     """One joined record by ref, rendered by its domain view."""
     with store.transaction() as conn:
         return view(fetch_joined(conn, entity, ref, select, alias))
+
+
+def required_note(note: str | None, label: str) -> str | None:
+    """A mandatory note/reason, spelled once for every lifecycle."""
+    return note_rule(note, required=True, label=label)
+
+
+def list_joined(store: Store, *, alias: str, from_where: str, where: str,
+                params: list[object], page: Page, sort: str,
+                sorts: dict[str, str], select: str, view: View) -> dict[str, object]:
+    """One joined page; the paged_view call spelled once."""
+    return paged_view(store, alias=alias, from_where=from_where + where, params=params,
+                      page=page, sort=sort, sorts=sorts, select=select, where=where,
+                      view=view)
 
 
 _MOVES = {"policy": ("insurance_policies", POLICY_TRANSITIONS),
