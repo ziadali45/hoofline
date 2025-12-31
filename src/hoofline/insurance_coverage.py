@@ -89,3 +89,58 @@ def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
 
 def get_coverage(store: Store, ref: str) -> dict[str, object]:
     return ic.get_joined(store, "coverage", ref, _SELECT, "c", coverage_view)
+
+
+_SORTS = {"ref": "c.ref", "kind": "c.kind", "status": "c.status",
+          "limit_cents": "c.limit_cents", "excess_cents": "c.excess_cents"}
+
+
+def list_coverage(store: Store, *, page: fc.Page, sort: str = "kind",
+                  status: str | None = None, kind: str | None = None,
+                  policy_ref: str | None = None,
+                  horse_ref: str | None = None) -> dict[str, object]:
+    """Paged coverage lines; exact filters, allow-list sort."""
+    clauses, params = fc.choice_filters(
+        (("c.status", status, COVERAGE_STATUSES), ("c.kind", kind, COVERAGE_KINDS)))
+    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
+    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    where = fc.where_of(clauses)
+    return ic.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=coverage_view)
+
+
+def set_coverage_status(store: Store, *, actor: str, ref: str,
+                        status: str) -> dict[str, object]:
+    """Exclude or reinstate a line on a draft/active policy.
+
+    Excluding is refused while open claims sit on the line, and
+    the last active line of an active policy cannot be excluded.
+    """
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    target = require_choice(status, "status", COVERAGE_STATUSES)
+    with store.transaction() as conn:
+        row = fetch_coverage(conn, ref)
+        if row["status"] == target:
+            raise ConflictError(f"coverage is already {target}", detail=ref)
+        if row["policy_status"] not in ("draft", "active"):
+            raise ConflictError(f"{row['policy_status']} policy coverage is frozen",
+                                detail=ref)
+        if target == "excluded":
+            open_claims = ic.count(
+                conn, "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
+                      " AND status IN ('submitted', 'under_review', 'approved',"
+                      " 'partially_approved')", (row["id"],))
+            if open_claims:
+                raise ConflictError("coverage has open claims", detail=ref)
+            if row["policy_status"] == "active":
+                others = ic.count(conn, "SELECT COUNT(*) FROM insurance_coverage"
+                                        " WHERE policy_id = ? AND status = 'active'"
+                                        " AND id != ?", (row["policy_id"], row["id"]))
+                if not others:
+                    raise ConflictError("active policy needs active coverage", detail=ref)
+        fc.update_row(conn, "insurance_coverage", row["id"], {"status": target},
+                      stamp=stamp, actor=who)
+        ic.audit(conn, who, "insurance.coverage.status", ref,
+                 {"from": row["status"], "to": target, "kind": row["kind"]}, stamp)
+        return coverage_view(fetch_coverage(conn, ref))
