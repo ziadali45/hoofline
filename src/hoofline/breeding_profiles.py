@@ -126,3 +126,38 @@ def add_profile(store: Store, *, actor: str, horse_ref: str, role: str,
               {"horse": horse["ref"], "role": clean_role,
                "stud_fee_cents": fee, "season_cap": cap}, stamp)
         return _view_of(conn, ref)
+
+
+def get_profile(store: Store, ref: str) -> dict[str, object]:
+    return get_joined(store, "breeding profile", ref, _SELECT, "p", profile_view)
+
+
+_SORTS = {"ref": "p.ref", "horse": "h.name", "role": "p.role",
+          "status": "p.status", "stud_fee_cents": "p.stud_fee_cents",
+          "available_from": "p.available_from"}
+
+
+def list_profiles(store: Store, *, page: Page, sort: str = "horse",
+                  role: str | None = None, status: str | None = None,
+                  horse_ref: str | None = None,
+                  available_on: str | None = None) -> dict[str, object]:
+    """Paged profiles; exact filters, allow-list sort, bound params.
+
+    ``available_on`` keeps active profiles whose window contains
+    the day (open-ended windows count as containing it).
+    """
+    clauses, params = choice_filters(
+        (("p.role", role, PROFILE_ROLES), ("p.status", status, PROFILE_STATUSES)))
+    ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    if available_on is not None:
+        day = parse_iso_date(available_on, "available_on")
+        clauses.append("p.status = 'active'"
+                       " AND (p.available_from IS NULL OR p.available_from <= ?)"
+                       " AND (p.available_to IS NULL OR p.available_to >= ?)")
+        params += [day, day]
+    where = where_of(clauses)
+    return paged_view(
+        store, alias="p",
+        from_where="breeding_profiles p" + join_horse("h", "p.horse_id") + where,
+        params=params, page=page, sort=sort, sorts=_SORTS, view=profile_view,
+        select=_SELECT, where=where)
