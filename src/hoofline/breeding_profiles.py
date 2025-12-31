@@ -161,3 +161,35 @@ def list_profiles(store: Store, *, page: Page, sort: str = "horse",
         from_where="breeding_profiles p" + join_horse("h", "p.horse_id") + where,
         params=params, page=page, sort=sort, sorts=_SORTS, view=profile_view,
         select=_SELECT, where=where)
+
+
+def set_profile_status(store: Store, *, actor: str, ref: str, status: str,
+                       note: str | None = None) -> dict[str, object]:
+    """Move active/resting/retired; non-active requires a note.
+
+    Retiring is refused while a booked covering still involves
+    the horse as mare or stallion: cancel or complete it first.
+    """
+    who = require_actor(actor)
+    target = require_choice(status, "status", PROFILE_STATUSES)
+    clean_note = note_rule(note, required=target != "active",
+                           label="resting/retired profile")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "breeding profile", ref)
+        check_transition(PROFILE_TRANSITIONS, "breeding profile",
+                         str(row["status"]), target)
+        if target == "retired":
+            booked = conn.execute(
+                "SELECT COUNT(*) FROM coverings WHERE status = 'booked'"
+                " AND (mare_id = ? OR stallion_id = ?)",
+                (row["horse_id"], row["horse_id"])).fetchone()[0]
+            if booked:
+                raise ConflictError("profile has a booked covering",
+                                    detail=str(row["ref"]))
+        update_row(conn, "breeding_profiles", row["id"],
+                   {"status": target, "status_note": clean_note},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "breeding.profile.status", str(row["ref"]),
+              {"from": row["status"], "to": target, "note": clean_note}, stamp)
+        return _view_of(conn, str(row["ref"]))
