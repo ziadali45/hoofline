@@ -193,3 +193,31 @@ def set_profile_status(store: Store, *, actor: str, ref: str, status: str,
         audit(conn, who, "breeding.profile.status", str(row["ref"]),
               {"from": row["status"], "to": target, "note": clean_note}, stamp)
         return _view_of(conn, str(row["ref"]))
+
+
+def set_profile_terms(store: Store, *, actor: str, ref: str,
+                      stud_fee_cents: int, season_cap: int | None,
+                      available_from: str | None,
+                      available_to: str | None) -> dict[str, object]:
+    """Replace fee/cap/window wholesale; omitted means cleared.
+
+    A retired profile's terms are frozen. Existing coverings keep
+    the fee they snapshotted; only future bookings see new terms.
+    """
+    who = require_actor(actor)
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "breeding profile", ref)
+        if row["status"] == "retired":
+            raise ConflictError("retired profile terms are frozen",
+                                detail=str(row["ref"]))
+        fee, cap = _stallion_terms(str(row["role"]), stud_fee_cents, season_cap)
+        start, end = _window(available_from, available_to)
+        update_row(conn, "breeding_profiles", row["id"],
+                   {"stud_fee_cents": fee, "season_cap": cap,
+                    "available_from": start, "available_to": end},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "breeding.profile.terms", str(row["ref"]),
+              {"stud_fee_cents": fee, "season_cap": cap,
+               "available_from": start, "available_to": end}, stamp)
+        return _view_of(conn, str(row["ref"]))
