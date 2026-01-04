@@ -19,7 +19,6 @@ from hoofline.breeding_common import (
     check_transition,
     choice_filters,
     fetch_horse,
-    fetch_joined,
     fetch_ref,
     get_joined,
     join_horse,
@@ -33,6 +32,7 @@ from hoofline.breeding_common import (
     ref_filter,
     update_row,
     utc_now_iso,
+    view_of,
     where_of,
 )
 from hoofline.errors import ConflictError, ValidationError
@@ -66,7 +66,7 @@ def profile_view(row: dict[str, object]) -> dict[str, object]:
 
 def _view_of(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined profile view by ref inside a transaction."""
-    return profile_view(fetch_joined(conn, "breeding profile", ref, _SELECT, "p"))
+    return view_of(conn, "breeding profile", ref, _SELECT, "p", profile_view)
 
 
 def _window(available_from: str | None,

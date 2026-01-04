@@ -20,7 +20,6 @@ from hoofline.breeding_common import (
     choice_filters,
     expected_foaling_on,
     fetch_horse,
-    fetch_joined,
     fetch_ref,
     get_joined,
     join_horse,
@@ -34,6 +33,7 @@ from hoofline.breeding_common import (
     require_active_profile,
     update_row,
     utc_now_iso,
+    view_of,
     where_of,
 )
 from hoofline.errors import ConflictError, ValidationError
@@ -70,7 +70,7 @@ def covering_view(row: dict[str, object]) -> dict[str, object]:
 
 def _view_of(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined covering view by ref inside a transaction."""
-    return covering_view(fetch_joined(conn, "covering", ref, _SELECT, "c"))
+    return view_of(conn, "covering", ref, _SELECT, "c", covering_view)
 
 
 def _mare_in_foal(conn: sqlite3.Connection, mare_id: object) -> bool:
