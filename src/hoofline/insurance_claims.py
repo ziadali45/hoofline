@@ -13,8 +13,13 @@ from hoofline import insurance_common as ic
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.insurance_migrations import CLAIM_STATUSES, COVERAGE_KINDS
 from hoofline.store import Store
-from hoofline.validation import optional_text, parse_iso_date, require_actor
-from hoofline.validation import require_choice, require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_text,
+)
 
 _FROM = ("insurance_claims k JOIN insurance_policies p ON p.id = k.policy_id"
          " JOIN insurance_coverage c ON c.id = k.coverage_id"
@@ -53,3 +58,53 @@ def claim_view(row: dict[str, object]) -> dict[str, object]:
 
 def fetch_claim(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return ic.fetch_joined(conn, "claim", ref, _SELECT, "k")
+
+
+def file_claim(store: Store, *, actor: str, coverage_ref: str, incident_on: str,
+               reported_on: str, description: str,
+               claimed_cents: int) -> dict[str, object]:
+    """File a submitted claim against one active coverage line.
+
+    Incident inside term and after waiting period; reporting may
+    lag term end by ``REPORT_GRACE_DAYS``; duplicates conflict.
+    """
+    who = require_actor(actor)
+    incident = parse_iso_date(incident_on, "incident_on")
+    reported = parse_iso_date(reported_on, "reported_on")
+    if reported < incident:
+        raise ValidationError("reported_on must not precede incident_on", detail=reported)
+    clean_description = require_text(description, "description", max_length=500)
+    claimed = ic.positive_cents(claimed_cents, "claimed_cents")
+    stamp, ref = fc.utc_now_iso(), fc.new_reference("CLM")
+    with store.transaction() as conn:
+        coverage = ic.fetch_ref(conn, "coverage", coverage_ref)
+        policy = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
+                                   (coverage["policy_id"],)).fetchone())
+        if policy["status"] in ("draft", "cancelled"):
+            raise ConflictError(f"{policy['status']} policy takes no claims",
+                                detail=str(policy["ref"]))
+        if coverage["status"] != "active":
+            raise ConflictError("excluded coverage takes no claims", detail=coverage_ref)
+        cover_from = fc.add_days(str(policy["starts_on"]), int(str(coverage["waiting_days"])))
+        if not cover_from <= incident <= str(policy["ends_on"]):
+            raise ConflictError("incident outside covered term or waiting period",
+                                detail=incident)
+        if reported > fc.add_days(str(policy["ends_on"]), ic.REPORT_GRACE_DAYS):
+            raise ConflictError("reported after the reporting grace period", detail=reported)
+        duplicate = ic.count(conn, "SELECT COUNT(*) FROM insurance_claims"
+                                   " WHERE coverage_id = ? AND incident_on = ?"
+                                   " AND claimed_cents = ? AND status IN"
+                                   " ('submitted', 'under_review', 'approved',"
+                                   " 'partially_approved')",
+                             (coverage["id"], incident, claimed))
+        if duplicate:
+            raise ConflictError("identical open claim already filed", detail=coverage_ref)
+        ic.insert(conn, "insurance_claims",
+                  {"ref": ref, "policy_id": policy["id"], "coverage_id": coverage["id"],
+                   "incident_on": incident, "reported_on": reported,
+                   "description": clean_description, "claimed_cents": claimed,
+                   "status": "submitted"}, who, stamp)
+        ic.audit(conn, who, "insurance.claim.file", ref,
+                 {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
+                  "claimed_cents": claimed, "incident_on": incident}, stamp)
+        return claim_view(fetch_claim(conn, ref))
