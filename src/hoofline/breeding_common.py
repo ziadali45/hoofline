@@ -182,3 +182,10 @@ def get_joined(store: Store, entity: str, ref: str, select: str,
     """One joined record by ref, rendered by its domain view."""
     with store.transaction() as conn:
         return view(fetch_joined(conn, entity, ref, select, alias))
+
+
+
+def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
+            alias: str, view: View) -> dict[str, object]:
+    """Joined view by ref inside a transaction, spelled once."""
+    return view(fetch_joined(conn, entity, ref, select, alias))
