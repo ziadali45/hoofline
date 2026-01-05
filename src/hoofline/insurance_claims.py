@@ -107,3 +107,27 @@ def file_claim(store: Store, *, actor: str, coverage_ref: str, incident_on: str,
                  {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
                   "claimed_cents": claimed, "incident_on": incident}, stamp)
         return claim_view(fetch_claim(conn, ref))
+
+
+def get_claim(store: Store, ref: str) -> dict[str, object]:
+    return ic.get_joined(store, "claim", ref, _SELECT, "k", claim_view)
+
+
+_SORTS = {"ref": "k.ref", "status": "k.status", "incident_on": "k.incident_on",
+          "reported_on": "k.reported_on", "claimed_cents": "k.claimed_cents"}
+
+
+def list_claims(store: Store, *, page: fc.Page, sort: str = "reported_on",
+                status: str | None = None, kind: str | None = None,
+                policy_ref: str | None = None, coverage_ref: str | None = None,
+                horse_ref: str | None = None) -> dict[str, object]:
+    """Paged claims; exact filters, allow-list sort, bound params."""
+    clauses, params = fc.choice_filters(
+        (("k.status", status, CLAIM_STATUSES), ("c.kind", kind, COVERAGE_KINDS)))
+    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
+    fc.ref_filter(clauses, params, "c.ref", coverage_ref, "coverage ref")
+    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    where = fc.where_of(clauses)
+    return ic.list_joined(store, alias="k", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=claim_view)
