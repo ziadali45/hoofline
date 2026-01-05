@@ -83,3 +83,40 @@ def _mare_in_foal(conn: sqlite3.Connection, mare_id: object) -> bool:
         " ORDER BY p.checked_on DESC, p.id DESC LIMIT 1",
         (mare_id,)).fetchone()
     return row is not None and row[0] == "in_foal"
+
+
+def book_covering(store: Store, *, actor: str, mare_ref: str,
+                  stallion_ref: str, covering_on: str, method: str,
+                  fee_cents: int | None = None,
+                  notes: str | None = None) -> dict[str, object]:
+    """Book one covering; fee snapshots the stud fee by default."""
+    who = require_actor(actor)
+    clean_method = require_choice(method, "method", COVERING_METHODS)
+    day = parse_iso_date(covering_on, "covering_on")
+    fee = None if fee_cents is None else require_money_cents(fee_cents, "fee_cents")
+    clean_notes = None if notes is None else require_text(notes, "notes")
+    stamp, ref = utc_now_iso(), new_reference("COV")
+    with store.transaction() as conn:
+        mare, stallion = fetch_horse(conn, mare_ref), fetch_horse(conn, stallion_ref)
+        if mare["id"] == stallion["id"]:
+            raise ConflictError("mare and stallion must differ", detail=mare_ref)
+        require_active_profile(conn, mare, "mare", day)
+        profile = require_active_profile(conn, stallion, "stallion", day)
+        check_breeding_age(mare, day)
+        check_breeding_age(stallion, day)
+        if _mare_in_foal(conn, mare["id"]):
+            raise ConflictError("mare is confirmed in foal", detail=mare_ref)
+        _check_bookable(conn, mare, stallion, profile, day, clean_method)
+        amount = int(str(profile["stud_fee_cents"])) if fee is None else fee
+        conn.execute(
+            "INSERT INTO coverings (ref, mare_id, stallion_id, method, status,"
+            " covering_on, fee_cents, notes, cancel_reason, created_at,"
+            " created_by, updated_at, updated_by)"
+            " VALUES (?, ?, ?, ?, 'booked', ?, ?, ?, NULL, ?, ?, ?, ?)",
+            (ref, mare["id"], stallion["id"], clean_method, day, amount,
+             clean_notes, stamp, who, stamp, who))
+        audit(conn, who, "breeding.covering.book", ref,
+              {"mare": mare["ref"], "stallion": stallion["ref"],
+               "method": clean_method, "covering_on": day,
+               "fee_cents": amount}, stamp)
+        return _view_of(conn, ref)
