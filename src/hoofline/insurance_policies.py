@@ -28,8 +28,7 @@ _SELECT = ("SELECT p.*, h.ref AS horse_ref, h.name AS horse_name,"
            " (SELECT COUNT(*) FROM insurance_coverage c WHERE c.policy_id = p.id"
            " AND c.status = 'active') AS active_coverage_count,"
            " (SELECT COUNT(*) FROM insurance_claims k WHERE k.policy_id = p.id"
-           " AND k.status IN ('submitted', 'under_review', 'approved',"
-           " 'partially_approved')) AS open_claim_count FROM " + _FROM)
+           " AND k.status IN " + ic.OPEN_CLAIMS_SQL + ") AS open_claim_count FROM " + _FROM)
 
 
 def policy_view(row: dict[str, object]) -> dict[str, object]:

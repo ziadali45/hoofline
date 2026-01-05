@@ -134,8 +134,7 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
         if target == "excluded":
             open_claims = ic.count(
                 conn, "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
-                      " AND status IN ('submitted', 'under_review', 'approved',"
-                      " 'partially_approved')", (row["id"],))
+                      " AND status IN " + ic.OPEN_CLAIMS_SQL, (row["id"],))
             if open_claims:
                 raise ConflictError("coverage has open claims", detail=ref)
             if row["policy_status"] == "active":
