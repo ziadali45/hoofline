@@ -131,3 +131,49 @@ def list_claims(store: Store, *, page: fc.Page, sort: str = "reported_on",
     return ic.list_joined(store, alias="k", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,
                           view=claim_view)
+
+
+def review_claim(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    """Submitted to under_review; decisions only happen from review."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_claim(conn, ref)
+        ic.move(conn, "claim", row, "under_review", {}, who, stamp,
+                "insurance.claim.review", {})
+        return claim_view(fetch_claim(conn, ref))
+
+
+def decide_claim(store: Store, *, actor: str, ref: str, approved_cents: int,
+                 decided_on: str, note: str | None = None) -> dict[str, object]:
+    """Approve in full or part from under_review.
+
+    Approval is capped by claimed minus effective excess and by
+    the coverage limit other approved claims have not used; a
+    claim at or below its excess can only be denied.
+    """
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    approved = ic.positive_cents(approved_cents, "approved_cents")
+    decided = parse_iso_date(decided_on, "decided_on")
+    clean_note = optional_text(note, "note", max_length=500)
+    with store.transaction() as conn:
+        row = fetch_claim(conn, ref)
+        if decided < str(row["reported_on"]):
+            raise ValidationError("decided_on must not precede reported_on", detail=decided)
+        claimed, excess = int(str(row["claimed_cents"])), effective_excess(row)
+        if approved > claimed - excess:
+            raise ConflictError("approved exceeds claimed minus excess", detail=str(approved))
+        used_row = conn.execute(
+            "SELECT COALESCE(SUM(approved_cents), 0) FROM insurance_claims"
+            " WHERE coverage_id = ? AND id != ? AND status IN"
+            " ('approved', 'partially_approved', 'paid')",
+            (row["coverage_id"], row["id"])).fetchone()
+        remaining = int(str(row["coverage_limit_cents"])) - int(used_row[0])
+        if approved > remaining:
+            raise ConflictError("approved exceeds remaining coverage limit",
+                                detail=str(remaining))
+        target = "approved" if approved == claimed else "partially_approved"
+        ic.move(conn, "claim", row, target,
+                {"approved_cents": approved, "decided_on": decided,
+                 "decision_note": clean_note}, who, stamp, "insurance.claim.decide",
+                {"approved_cents": approved, "decided_on": decided})
+        return claim_view(fetch_claim(conn, ref))
