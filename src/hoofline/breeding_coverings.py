@@ -153,3 +153,43 @@ def _check_bookable(conn: sqlite3.Connection, mare: dict[str, object],
         if int(used) >= int(str(cap)):
             raise ConflictError("stallion season cap reached",
                                 detail=str(profile["ref"]))
+
+
+def complete_covering(store: Store, *, actor: str, ref: str,
+                      covering_on: str | None = None) -> dict[str, object]:
+    """Mark a booked covering done, optionally on the actual day.
+
+    A corrected date re-checks the duplicate pair/day rule and
+    both horses' minimum age on the actual day.
+    """
+    who = require_actor(actor)
+    day = parse_iso_date(covering_on, "covering_on") \
+        if covering_on is not None else None
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "covering", ref)
+        check_transition(COVERING_TRANSITIONS, "covering",
+                         str(row["status"]), "completed")
+        actual = day or str(row["covering_on"])
+        if actual != row["covering_on"]:
+            clash = conn.execute(
+                "SELECT ref FROM coverings WHERE mare_id = ?"
+                " AND stallion_id = ? AND covering_on = ? AND method = ?"
+                " AND status != 'cancelled' AND id != ?",
+                (row["mare_id"], row["stallion_id"], actual,
+                 row["method"], row["id"])).fetchone()
+            if clash is not None:
+                raise ConflictError("covering already recorded for this pair and day",
+                                    detail=str(clash[0]))
+            for horse_id in (row["mare_id"], row["stallion_id"]):
+                horse = dict(conn.execute("SELECT * FROM horses WHERE id = ?",
+                                          (horse_id,)).fetchone())
+                check_breeding_age(horse, actual)
+        update_row(conn, "coverings", row["id"],
+                   {"status": "completed", "covering_on": actual},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "breeding.covering.complete", str(row["ref"]),
+              {"covering_on": actual,
+               "expected_foaling_on": expected_foaling_on(actual)}, stamp)
+        return _view_of(conn, str(row["ref"]))
+
