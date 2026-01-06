@@ -120,3 +120,36 @@ def book_covering(store: Store, *, actor: str, mare_ref: str,
                "method": clean_method, "covering_on": day,
                "fee_cents": amount}, stamp)
         return _view_of(conn, ref)
+
+
+def _check_bookable(conn: sqlite3.Connection, mare: dict[str, object],
+                    stallion: dict[str, object], profile: dict[str, object],
+                    day: str, method: str) -> None:
+    """One live booking per mare, no duplicate pair/day, cap room.
+
+    The season cap counts booked plus completed coverings whose
+    covering date falls in the same calendar year as ``day``.
+    """
+    live = conn.execute(
+        "SELECT ref FROM coverings WHERE mare_id = ? AND status = 'booked'",
+        (mare["id"],)).fetchone()
+    if live is not None:
+        raise ConflictError("mare already has a booked covering",
+                            detail=str(live[0]))
+    duplicate = conn.execute(
+        "SELECT ref FROM coverings WHERE mare_id = ? AND stallion_id = ?"
+        " AND covering_on = ? AND method = ? AND status != 'cancelled'",
+        (mare["id"], stallion["id"], day, method)).fetchone()
+    if duplicate is not None:
+        raise ConflictError("covering already recorded for this pair and day",
+                            detail=str(duplicate[0]))
+    cap = profile["season_cap"]
+    if cap is not None:
+        used = conn.execute(
+            "SELECT COUNT(*) FROM coverings WHERE stallion_id = ?"
+            " AND status IN ('booked', 'completed')"
+            " AND substr(covering_on, 1, 4) = ?",
+            (stallion["id"], day[:4])).fetchone()[0]
+        if int(used) >= int(str(cap)):
+            raise ConflictError("stallion season cap reached",
+                                detail=str(profile["ref"]))
