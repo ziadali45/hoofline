@@ -193,3 +193,21 @@ def complete_covering(store: Store, *, actor: str, ref: str,
                "expected_foaling_on": expected_foaling_on(actual)}, stamp)
         return _view_of(conn, str(row["ref"]))
 
+
+
+def cancel_covering(store: Store, *, actor: str, ref: str,
+                    reason: str) -> dict[str, object]:
+    """Cancel a booked covering; the reason is mandatory."""
+    who = require_actor(actor)
+    clean_reason = note_rule(reason, required=True, label="cancelled covering")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "covering", ref)
+        check_transition(COVERING_TRANSITIONS, "covering",
+                         str(row["status"]), "cancelled")
+        update_row(conn, "coverings", row["id"],
+                   {"status": "cancelled", "cancel_reason": clean_reason},
+                   stamp=stamp, actor=who)
+        audit(conn, who, "breeding.covering.cancel", str(row["ref"]),
+              {"reason": clean_reason}, stamp)
+        return _view_of(conn, str(row["ref"]))
