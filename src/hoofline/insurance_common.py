@@ -35,6 +35,7 @@ RENEWAL_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "declined": (), "expired": (), "completed": ()}
 OPEN_CLAIMS = ("submitted", "under_review", "approved", "partially_approved")
 OPEN_CLAIMS_SQL = "('submitted', 'under_review', 'approved', 'partially_approved')"
+APPROVED_CLAIMS_SQL = "('approved', 'partially_approved', 'paid')"
 EXPIRY_WARN_DAYS, CLAIM_AGE_DAYS, REPORT_GRACE_DAYS = 30, 14, 90
 
 audit = domain_audit("insurance")
