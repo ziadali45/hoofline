@@ -136,13 +136,10 @@ def _check_bookable(conn: sqlite3.Connection, mare: dict[str, object],
     if live is not None:
         raise ConflictError("mare already has a booked covering",
                             detail=str(live[0]))
-    duplicate = conn.execute(
-        "SELECT ref FROM coverings WHERE mare_id = ? AND stallion_id = ?"
-        " AND covering_on = ? AND method = ? AND status != 'cancelled'",
-        (mare["id"], stallion["id"], day, method)).fetchone()
+    duplicate = _duplicate_covering(conn, mare["id"], stallion["id"], day, method)
     if duplicate is not None:
         raise ConflictError("covering already recorded for this pair and day",
-                            detail=str(duplicate[0]))
+                            detail=duplicate)
     cap = profile["season_cap"]
     if cap is not None:
         used = conn.execute(
@@ -172,15 +169,11 @@ def complete_covering(store: Store, *, actor: str, ref: str,
                          str(row["status"]), "completed")
         actual = day or str(row["covering_on"])
         if actual != row["covering_on"]:
-            clash = conn.execute(
-                "SELECT ref FROM coverings WHERE mare_id = ?"
-                " AND stallion_id = ? AND covering_on = ? AND method = ?"
-                " AND status != 'cancelled' AND id != ?",
-                (row["mare_id"], row["stallion_id"], actual,
-                 row["method"], row["id"])).fetchone()
+            clash = _duplicate_covering(conn, row["mare_id"], row["stallion_id"],
+                                        actual, row["method"], row["id"])
             if clash is not None:
                 raise ConflictError("covering already recorded for this pair and day",
-                                    detail=str(clash[0]))
+                                    detail=clash)
             for horse_id in (row["mare_id"], row["stallion_id"]):
                 horse = dict(conn.execute("SELECT * FROM horses WHERE id = ?",
                                           (horse_id,)).fetchone())
@@ -211,3 +204,16 @@ def cancel_covering(store: Store, *, actor: str, ref: str,
         audit(conn, who, "breeding.covering.cancel", str(row["ref"]),
               {"reason": clean_reason}, stamp)
         return _view_of(conn, str(row["ref"]))
+
+
+
+def _duplicate_covering(conn: sqlite3.Connection, mare_id: object,
+                        stallion_id: object, day: str, method: object,
+                        exclude_id: object = None) -> str | None:
+    """Ref of a live covering for the same pair/day/method, if any."""
+    row = conn.execute(
+        "SELECT ref FROM coverings WHERE mare_id = ? AND stallion_id = ?"
+        " AND covering_on = ? AND method = ? AND status != 'cancelled'"
+        " AND (? IS NULL OR id != ?)",
+        (mare_id, stallion_id, day, method, exclude_id, exclude_id)).fetchone()
+    return str(row[0]) if row else None
