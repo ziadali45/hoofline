@@ -217,3 +217,38 @@ def _duplicate_covering(conn: sqlite3.Connection, mare_id: object,
         " AND (? IS NULL OR id != ?)",
         (mare_id, stallion_id, day, method, exclude_id, exclude_id)).fetchone()
     return str(row[0]) if row else None
+
+
+def get_covering(store: Store, ref: str) -> dict[str, object]:
+    return get_joined(store, "covering", ref, _SELECT, "c", covering_view)
+
+
+_SORTS = {"ref": "c.ref", "covering_on": "c.covering_on", "mare": "m.name",
+          "stallion": "s.name", "status": "c.status", "fee_cents": "c.fee_cents"}
+
+
+def list_coverings(store: Store, *, page: Page, sort: str = "covering_on",
+                   status: str | None = None, method: str | None = None,
+                   mare_ref: str | None = None, stallion_ref: str | None = None,
+                   from_on: str | None = None,
+                   to_on: str | None = None) -> dict[str, object]:
+    """Paged coverings; exact filters and an inclusive date window."""
+    clauses, params = choice_filters(
+        (("c.status", status, COVERING_STATUSES),
+         ("c.method", method, COVERING_METHODS)))
+    ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
+    ref_filter(clauses, params, "s.ref", stallion_ref, "stallion ref")
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    if start is not None:
+        clauses.append("c.covering_on >= ?")
+        params.append(start)
+    if end is not None:
+        clauses.append("c.covering_on <= ?")
+        params.append(end)
+    where = where_of(clauses)
+    return paged_view(store, alias="c", from_where=_FROM + where, params=params,
+                      page=page, sort=sort, sorts=_SORTS, view=covering_view,
+                      select=_SELECT, where=where)
