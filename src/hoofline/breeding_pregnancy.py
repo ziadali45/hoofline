@@ -48,3 +48,29 @@ _SELECT = ("SELECT p.*, c.ref AS covering_ref, " + labelled("m", "mare")
            + join_horse("m", "p.mare_id"))
 _FROM = ("pregnancy_checks p JOIN coverings c ON c.id = p.covering_id"
          + join_horse("m", "p.mare_id"))
+
+
+def check_view(row: dict[str, object]) -> dict[str, object]:
+    return {
+        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        "covering_ref": row["covering_ref"], **label_fields(row, "mare"),
+        "checked_on": str(row["checked_on"]), "method": str(row["method"]),
+        "result": str(row["result"]),
+        "expected_foaling_on": row["expected_foaling_on"],
+        "next_check_on": row["next_check_on"], "note": row["note"],
+        **meta(row),
+    }
+
+
+def _view_of(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Joined pregnancy-check view by ref inside a transaction."""
+    return view_of(conn, "pregnancy check", ref, _SELECT, "p", check_view)
+
+
+def _latest_result(conn: sqlite3.Connection, covering_id: object) -> str | None:
+    """Most recent check result for a covering, if any."""
+    row = conn.execute(
+        "SELECT result FROM pregnancy_checks WHERE covering_id = ?"
+        " ORDER BY checked_on DESC, id DESC LIMIT 1",
+        (covering_id,)).fetchone()
+    return str(row[0]) if row else None
