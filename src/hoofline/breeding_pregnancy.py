@@ -74,3 +74,58 @@ def _latest_result(conn: sqlite3.Connection, covering_id: object) -> str | None:
         " ORDER BY checked_on DESC, id DESC LIMIT 1",
         (covering_id,)).fetchone()
     return str(row[0]) if row else None
+
+
+def record_check(store: Store, *, actor: str, covering_ref: str,
+                 checked_on: str, method: str, result: str,
+                 next_check_on: str | None = None,
+                 note: str | None = None) -> dict[str, object]:
+    """Append one pregnancy check to a completed covering."""
+    who = require_actor(actor)
+    clean_method = require_choice(method, "method", CHECK_METHODS)
+    clean_result = require_choice(result, "result", CHECK_RESULTS)
+    day = parse_iso_date(checked_on, "checked_on")
+    next_day = parse_iso_date(next_check_on, "next_check_on") \
+        if next_check_on is not None else None
+    if next_day is not None and next_day <= day:
+        raise ConflictError("next_check_on must follow checked_on", detail=next_day)
+    clean_note = optional_text(note, "note")
+    stamp, ref = utc_now_iso(), new_reference("PCK")
+    with store.transaction() as conn:
+        covering = fetch_ref(conn, "covering", covering_ref)
+        if covering["status"] != "completed":
+            raise ConflictError("pregnancy check needs a completed covering",
+                                detail=str(covering["ref"]))
+        since = days_between(str(covering["covering_on"]), day)
+        if since < CHECK_MIN_DAYS[clean_method]:
+            raise ConflictError(
+                f"{clean_method} check needs {CHECK_MIN_DAYS[clean_method]}"
+                " days since covering", detail=day)
+        foaled = conn.execute(
+            "SELECT ref FROM foalings WHERE covering_id = ?",
+            (covering["id"],)).fetchone()
+        if foaled is not None:
+            raise ConflictError("covering already has a foaling",
+                                detail=str(foaled[0]))
+        latest = _latest_result(conn, covering["id"])
+        if clean_result == "in_foal" and latest in ("lost", "not_in_foal"):
+            raise ConflictError("pregnancy already closed for this covering",
+                                detail=str(covering["ref"]))
+        if clean_result == "lost" and latest != "in_foal":
+            raise ConflictError("lost needs a prior in_foal check",
+                                detail=str(covering["ref"]))
+        expected = expected_foaling_on(str(covering["covering_on"])) \
+            if clean_result == "in_foal" else None
+        conn.execute(
+            "INSERT INTO pregnancy_checks (ref, covering_id, mare_id,"
+            " checked_on, method, result, expected_foaling_on,"
+            " next_check_on, note, created_at, created_by, updated_at,"
+            " updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ref, covering["id"], covering["mare_id"], day, clean_method,
+             clean_result, expected, next_day, clean_note, stamp, who,
+             stamp, who))
+        audit(conn, who, "breeding.check.record", ref,
+              {"covering": covering["ref"], "method": clean_method,
+               "result": clean_result, "checked_on": day,
+               "expected_foaling_on": expected}, stamp)
+        return _view_of(conn, ref)
