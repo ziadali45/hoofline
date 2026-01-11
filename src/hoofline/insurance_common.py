@@ -15,7 +15,7 @@ from hoofline.errors import ValidationError
 from hoofline.facility_common import check_transition, note_rule, paged_view, update_row
 from hoofline.records import Page, fetch_by_ref, insert_meta_row
 from hoofline.store import domain_audit
-from hoofline.validation import require_money_cents
+from hoofline.validation import parse_iso_date, require_money_cents
 
 if TYPE_CHECKING:
     from hoofline.store import Store
@@ -96,6 +96,21 @@ def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
 def required_note(note: str | None, label: str) -> str | None:
     """A mandatory note/reason, spelled once for every lifecycle."""
     return note_rule(note, required=True, label=label)
+
+
+def window_filter(clauses: list[str], params: list[object], column: str,
+                  from_on: str | None, to_on: str | None) -> None:
+    """Inclusive date-window clauses on one static column."""
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    if start is not None:
+        clauses.append(f"{column} >= ?")
+        params.append(start)
+    if end is not None:
+        clauses.append(f"{column} <= ?")
+        params.append(end)
 
 
 def list_joined(store: Store, *, alias: str, from_where: str, where: str,
