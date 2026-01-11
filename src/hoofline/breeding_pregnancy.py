@@ -101,19 +101,7 @@ def record_check(store: Store, *, actor: str, covering_ref: str,
             raise ConflictError(
                 f"{clean_method} check needs {CHECK_MIN_DAYS[clean_method]}"
                 " days since covering", detail=day)
-        foaled = conn.execute(
-            "SELECT ref FROM foalings WHERE covering_id = ?",
-            (covering["id"],)).fetchone()
-        if foaled is not None:
-            raise ConflictError("covering already has a foaling",
-                                detail=str(foaled[0]))
-        latest = _latest_result(conn, covering["id"])
-        if clean_result == "in_foal" and latest in ("lost", "not_in_foal"):
-            raise ConflictError("pregnancy already closed for this covering",
-                                detail=str(covering["ref"]))
-        if clean_result == "lost" and latest != "in_foal":
-            raise ConflictError("lost needs a prior in_foal check",
-                                detail=str(covering["ref"]))
+        _check_sequence(conn, covering, clean_result)
         expected = expected_foaling_on(str(covering["covering_on"])) \
             if clean_result == "in_foal" else None
         conn.execute(
@@ -129,3 +117,22 @@ def record_check(store: Store, *, actor: str, covering_ref: str,
                "result": clean_result, "checked_on": day,
                "expected_foaling_on": expected}, stamp)
         return _view_of(conn, ref)
+
+
+
+def _check_sequence(conn: sqlite3.Connection, covering: dict[str, object],
+                    result: str) -> None:
+    """Result order rules: no check after foaling, lost needs
+    a prior in_foal, and in_foal cannot reopen a closed covering."""
+    foaled = conn.execute("SELECT ref FROM foalings WHERE covering_id = ?",
+                          (covering["id"],)).fetchone()
+    if foaled is not None:
+        raise ConflictError("covering already has a foaling",
+                            detail=str(foaled[0]))
+    latest = _latest_result(conn, covering["id"])
+    if result == "in_foal" and latest in ("lost", "not_in_foal"):
+        raise ConflictError("pregnancy already closed for this covering",
+                            detail=str(covering["ref"]))
+    if result == "lost" and latest != "in_foal":
+        raise ConflictError("lost needs a prior in_foal check",
+                            detail=str(covering["ref"]))
