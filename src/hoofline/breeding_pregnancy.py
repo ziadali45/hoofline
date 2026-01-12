@@ -136,3 +136,26 @@ def _check_sequence(conn: sqlite3.Connection, covering: dict[str, object],
     if result == "lost" and latest != "in_foal":
         raise ConflictError("lost needs a prior in_foal check",
                             detail=str(covering["ref"]))
+
+
+def get_check(store: Store, ref: str) -> dict[str, object]:
+    return get_joined(store, "pregnancy check", ref, _SELECT, "p", check_view)
+
+
+_SORTS = {"ref": "p.ref", "checked_on": "p.checked_on", "mare": "m.name",
+          "result": "p.result", "expected_foaling_on": "p.expected_foaling_on"}
+
+
+def list_checks(store: Store, *, page: Page, sort: str = "checked_on",
+                result: str | None = None, method: str | None = None,
+                covering_ref: str | None = None,
+                mare_ref: str | None = None) -> dict[str, object]:
+    """Paged pregnancy checks; exact filters, allow-list sort."""
+    clauses, params = choice_filters(
+        (("p.result", result, CHECK_RESULTS), ("p.method", method, CHECK_METHODS)))
+    ref_filter(clauses, params, "c.ref", covering_ref, "covering ref")
+    ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
+    where = where_of(clauses)
+    return paged_view(store, alias="p", from_where=_FROM + where, params=params,
+                      page=page, sort=sort, sorts=_SORTS, view=check_view,
+                      select=_SELECT, where=where)
