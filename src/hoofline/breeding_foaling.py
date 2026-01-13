@@ -53,3 +53,28 @@ _SELECT = ("SELECT f.*, c.ref AS covering_ref, c.covering_on AS covering_on, "
            " AND r.status IN ('pending', 'registered')) AS registered_count"
            " FROM foalings f LEFT JOIN coverings c ON c.id = f.covering_id"
            + join_horse("m", "f.mare_id"))
+_FROM = ("foalings f LEFT JOIN coverings c ON c.id = f.covering_id"
+         + join_horse("m", "f.mare_id"))
+
+
+def foaling_view(row: dict[str, object]) -> dict[str, object]:
+    outcome, count = str(row["outcome"]), int(str(row["foal_count"]))
+    covering_on = row.get("covering_on")
+    return {
+        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        **label_fields(row, "mare"), "covering_ref": row.get("covering_ref"),
+        "foaled_on": str(row["foaled_on"]), "outcome": outcome,
+        "foal_count": count, "live_foals": live_foals(outcome, count),
+        "assistance": str(row["assistance"]),
+        "attendant": str(row["attendant"]),
+        "complications": row["complications"],
+        "gestation_days": days_between(str(covering_on), str(row["foaled_on"]))
+        if covering_on is not None else None,
+        "registered_count": int(str(row.get("registered_count") or 0)),
+        **meta(row),
+    }
+
+
+def _view_of(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
+    """Joined foaling view by ref inside a transaction."""
+    return view_of(conn, "foaling", ref, _SELECT, "f", foaling_view)
