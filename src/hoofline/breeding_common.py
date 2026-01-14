@@ -16,7 +16,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import (
     add_days,
     days_between,
@@ -38,6 +38,7 @@ from hoofline.records import (
 )
 from hoofline.records import meta_view as meta
 from hoofline.store import Store, domain_audit
+from hoofline.validation import parse_iso_date
 
 __all__ = [
     "Page", "add_days", "check_transition", "choice_filters", "days_between",
@@ -189,3 +190,19 @@ def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
             alias: str, view: View) -> dict[str, object]:
     """Joined view by ref inside a transaction, spelled once."""
     return view(fetch_joined(conn, entity, ref, select, alias))
+
+
+
+def window_clauses(clauses: list[str], params: list[object], column: str,
+                   from_on: str | None, to_on: str | None) -> None:
+    """Append an inclusive date-window filter, validated once."""
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    if start is not None:
+        clauses.append(f"{column} >= ?")
+        params.append(start)
+    if end is not None:
+        clauses.append(f"{column} <= ?")
+        params.append(end)
