@@ -35,6 +35,7 @@ from hoofline.breeding_common import (
     utc_now_iso,
     view_of,
     where_of,
+    window_clauses,
 )
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import COVERING_METHODS, COVERING_STATUSES
@@ -238,16 +239,7 @@ def list_coverings(store: Store, *, page: Page, sort: str = "covering_on",
          ("c.method", method, COVERING_METHODS)))
     ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
     ref_filter(clauses, params, "s.ref", stallion_ref, "stallion ref")
-    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
-    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
-    if start is not None and end is not None and end < start:
-        raise ValidationError("to_on must not precede from_on", detail=end)
-    if start is not None:
-        clauses.append("c.covering_on >= ?")
-        params.append(start)
-    if end is not None:
-        clauses.append("c.covering_on <= ?")
-        params.append(end)
+    window_clauses(clauses, params, "c.covering_on", from_on, to_on)
     where = where_of(clauses)
     return paged_view(store, alias="c", from_where=_FROM + where, params=params,
                       page=page, sort=sort, sorts=_SORTS, view=covering_view,
