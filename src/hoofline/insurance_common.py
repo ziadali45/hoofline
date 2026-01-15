@@ -98,6 +98,14 @@ def required_note(note: str | None, label: str) -> str | None:
     return note_rule(note, required=True, label=label)
 
 
+def before_filter(clauses: list[str], params: list[object], column: str,
+                  value: str | None, field: str) -> None:
+    """``column <= value`` clause when a cutoff date is present."""
+    if value is not None:
+        clauses.append(f"{column} <= ?")
+        params.append(parse_iso_date(value, field))
+
+
 def window_filter(clauses: list[str], params: list[object], column: str,
                   from_on: str | None, to_on: str | None) -> None:
     """Inclusive date-window clauses on one static column."""
