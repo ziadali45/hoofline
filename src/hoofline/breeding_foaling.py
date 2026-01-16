@@ -34,6 +34,7 @@ from hoofline.breeding_common import (
     utc_now_iso,
     view_of,
     where_of,
+    window_clauses,
 )
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import ASSISTANCE_KINDS, FOALING_OUTCOMES
@@ -153,3 +154,29 @@ def _linked_covering(conn: sqlite3.Connection, mare: dict[str, object],
             f"gestation {gestation} days outside"
             f" {GESTATION_MIN_DAYS}-{GESTATION_MAX_DAYS}", detail=day)
     return covering
+
+
+def get_foaling(store: Store, ref: str) -> dict[str, object]:
+    return get_joined(store, "foaling", ref, _SELECT, "f", foaling_view)
+
+
+_SORTS = {"ref": "f.ref", "foaled_on": "f.foaled_on", "mare": "m.name",
+          "outcome": "f.outcome", "assistance": "f.assistance"}
+
+
+def list_foalings(store: Store, *, page: Page, sort: str = "foaled_on",
+                  outcome: str | None = None, assistance: str | None = None,
+                  mare_ref: str | None = None, covering_ref: str | None = None,
+                  from_on: str | None = None,
+                  to_on: str | None = None) -> dict[str, object]:
+    """Paged foalings; exact filters and an inclusive date window."""
+    clauses, params = choice_filters(
+        (("f.outcome", outcome, FOALING_OUTCOMES),
+         ("f.assistance", assistance, ASSISTANCE_KINDS)))
+    ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
+    ref_filter(clauses, params, "c.ref", covering_ref, "covering ref")
+    window_clauses(clauses, params, "f.foaled_on", from_on, to_on)
+    where = where_of(clauses)
+    return paged_view(store, alias="f", from_where=_FROM + where, params=params,
+                      page=page, sort=sort, sorts=_SORTS, view=foaling_view,
+                      select=_SELECT, where=where)
