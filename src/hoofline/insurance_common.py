@@ -11,7 +11,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from hoofline.errors import ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import check_transition, note_rule, paged_view, update_row
 from hoofline.records import Page, fetch_by_ref, insert_meta_row
 from hoofline.store import domain_audit
@@ -61,6 +61,14 @@ def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
            actor: str, stamp: str) -> int:
     """Insert one meta-stamped row; static table/columns, bound values."""
     return insert_meta_row(conn, table, values, actor, at=stamp)
+
+
+def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) -> None:
+    """One insurer never reuses a policy number."""
+    clash = count(conn, "SELECT COUNT(*) FROM insurance_policies"
+                        " WHERE insurer = ? AND policy_number = ?", (insurer, number))
+    if clash:
+        raise ConflictError("insurer already uses this policy_number", detail=number)
 
 
 def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
