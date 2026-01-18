@@ -130,3 +130,56 @@ def register_foal(store: Store, *, actor: str, foaling_ref: str, name: str,
                "sex": clean_sex, "registry": clean_registry,
                "fee_cents": fee}, stamp)
         return _view_of(conn, ref)
+
+
+def confirm_registration(store: Store, *, actor: str, ref: str,
+                         registration_number: str,
+                         registered_on: str) -> dict[str, object]:
+    """Confirm a pending registration with its registry number."""
+    who = require_actor(actor)
+    number = require_text(registration_number, "registration_number",
+                          max_length=60)
+    day = parse_iso_date(registered_on, "registered_on")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "foal registration", ref)
+        check_transition(REGISTRATION_TRANSITIONS, "foal registration",
+                         str(row["status"]), "registered")
+        foaling = fetch_ref(conn, "foaling",
+                            str(conn.execute(
+                                "SELECT ref FROM foalings WHERE id = ?",
+                                (row["foaling_id"],)).fetchone()[0]))
+        if day < str(foaling["foaled_on"]):
+            raise ConflictError("registered_on precedes foaling", detail=day)
+        clash = conn.execute(
+            "SELECT ref FROM foal_registrations WHERE registry = ?"
+            " AND registration_number = ? AND id != ?",
+            (row["registry"], number, row["id"])).fetchone()
+        if clash is not None:
+            raise ConflictError("registration number already used",
+                                detail=str(clash[0]))
+        update_row(conn, "foal_registrations", row["id"],
+                   {"status": "registered", "registration_number": number,
+                    "registered_on": day}, stamp=stamp, actor=who)
+        audit(conn, who, "breeding.foal.confirm", str(row["ref"]),
+              {"registration_number": number, "registered_on": day}, stamp)
+        return _view_of(conn, str(row["ref"]))
+
+
+def _close_registration(store: Store, *, actor: str, ref: str, target: str,
+                        reason: str) -> dict[str, object]:
+    """Reject/withdraw a pending registration; reason mandatory."""
+    who = require_actor(actor)
+    clean_reason = note_rule(reason, required=True, label=f"{target} registration")
+    stamp = utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_ref(conn, "foal registration", ref)
+        check_transition(REGISTRATION_TRANSITIONS, "foal registration",
+                         str(row["status"]), target)
+        update_row(conn, "foal_registrations", row["id"],
+                   {"status": target, "decision_note": clean_reason},
+                   stamp=stamp, actor=who)
+        audit(conn, who, f"breeding.foal.{target}", str(row["ref"]),
+              {"reason": clean_reason}, stamp)
+        return _view_of(conn, str(row["ref"]))
+
