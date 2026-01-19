@@ -183,3 +183,45 @@ def _close_registration(store: Store, *, actor: str, ref: str, target: str,
               {"reason": clean_reason}, stamp)
         return _view_of(conn, str(row["ref"]))
 
+
+
+def reject_registration(store: Store, *, actor: str, ref: str,
+                        reason: str) -> dict[str, object]:
+    """Reject a pending registration; frees the capacity slot."""
+    return _close_registration(store, actor=actor, ref=ref,
+                               target="rejected", reason=reason)
+
+
+def withdraw_registration(store: Store, *, actor: str, ref: str,
+                          reason: str) -> dict[str, object]:
+    """Withdraw a pending registration; frees the capacity slot."""
+    return _close_registration(store, actor=actor, ref=ref,
+                               target="withdrawn", reason=reason)
+
+
+def get_registration(store: Store, ref: str) -> dict[str, object]:
+    return get_joined(store, "foal registration", ref, _SELECT, "r",
+                      registration_view)
+
+
+_SORTS = {"ref": "r.ref", "horse": "h.name", "registry": "r.registry",
+          "status": "r.status", "registered_on": "r.registered_on"}
+
+
+def list_registrations(store: Store, *, page: Page, sort: str = "horse",
+                       status: str | None = None, registry: str | None = None,
+                       foaling_ref: str | None = None,
+                       dam_ref: str | None = None,
+                       sire_ref: str | None = None) -> dict[str, object]:
+    """Paged foal registrations; exact filters, allow-list sort."""
+    clauses, params = choice_filters((("r.status", status, REGISTRATION_STATUSES),))
+    if registry is not None:
+        clauses.append("r.registry = ?")
+        params.append(require_text(registry, "registry", max_length=120))
+    ref_filter(clauses, params, "f.ref", foaling_ref, "foaling ref")
+    ref_filter(clauses, params, "d.ref", dam_ref, "dam ref")
+    ref_filter(clauses, params, "s.ref", sire_ref, "sire ref")
+    where = where_of(clauses)
+    return paged_view(store, alias="r", from_where=_FROM + where, params=params,
+                      page=page, sort=sort, sorts=_SORTS,
+                      view=registration_view, select=_SELECT, where=where)
