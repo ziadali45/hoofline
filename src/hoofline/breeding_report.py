@@ -42,3 +42,51 @@ def _due_rows(store: Store, sql: str, params: tuple[object, ...],
         item["overdue"] = str(item[date_key]) < today
         rows.append(item)
     return rows
+
+
+def due_report(store: Store, *, today: str,
+               window_days: int = 30) -> dict[str, object]:
+    """Expected foalings, rechecks, and bookings due by horizon."""
+    day = parse_iso_date(today, "today")
+    window = require_int(window_days, "window_days", minimum=0, maximum=365)
+    horizon = add_days(day, window)
+    foalings = _due_rows(
+        store,
+        "SELECT p.ref AS check_ref, c.ref AS covering_ref,"
+        " m.ref AS mare_ref, m.name AS mare_name,"
+        " s.ref AS stallion_ref, p.expected_foaling_on"
+        " FROM pregnancy_checks p"
+        " JOIN coverings c ON c.id = p.covering_id"
+        " JOIN horses m ON m.id = p.mare_id"
+        " JOIN horses s ON s.id = c.stallion_id"
+        f" WHERE p.result = 'in_foal' AND {_LATEST} AND {_NO_FOALING}"
+        " AND p.expected_foaling_on <= ?"
+        " ORDER BY p.expected_foaling_on, m.name",
+        (horizon,), day, "expected_foaling_on")
+    checks = _due_rows(
+        store,
+        "SELECT p.ref AS check_ref, c.ref AS covering_ref,"
+        " m.ref AS mare_ref, m.name AS mare_name, p.result,"
+        " p.next_check_on FROM pregnancy_checks p"
+        " JOIN coverings c ON c.id = p.covering_id"
+        " JOIN horses m ON m.id = p.mare_id"
+        f" WHERE p.next_check_on IS NOT NULL AND {_LATEST} AND {_NO_FOALING}"
+        " AND p.result IN ('in_foal', 'inconclusive')"
+        " AND p.next_check_on <= ? ORDER BY p.next_check_on, m.name",
+        (horizon,), day, "next_check_on")
+    bookings = _due_rows(
+        store,
+        "SELECT c.ref AS covering_ref, m.ref AS mare_ref,"
+        " m.name AS mare_name, s.ref AS stallion_ref,"
+        " s.name AS stallion_name, c.method, c.covering_on, c.fee_cents"
+        " FROM coverings c JOIN horses m ON m.id = c.mare_id"
+        " JOIN horses s ON s.id = c.stallion_id"
+        " WHERE c.status = 'booked' AND c.covering_on <= ?"
+        " ORDER BY c.covering_on, m.name",
+        (horizon,), day, "covering_on")
+    return {"today": day, "window_days": window, "horizon": horizon,
+            "expected_foalings": foalings,
+            "expected_foaling_count": len(foalings),
+            "checks_due": checks, "checks_due_count": len(checks),
+            "booked_coverings": bookings,
+            "booked_covering_count": len(bookings)}
