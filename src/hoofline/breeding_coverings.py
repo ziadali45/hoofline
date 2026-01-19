@@ -37,7 +37,7 @@ from hoofline.breeding_common import (
     where_of,
     window_clauses,
 )
-from hoofline.errors import ConflictError, ValidationError
+from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import COVERING_METHODS, COVERING_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
