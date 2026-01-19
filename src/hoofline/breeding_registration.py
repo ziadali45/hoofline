@@ -145,11 +145,10 @@ def confirm_registration(store: Store, *, actor: str, ref: str,
         row = fetch_ref(conn, "foal registration", ref)
         check_transition(REGISTRATION_TRANSITIONS, "foal registration",
                          str(row["status"]), "registered")
-        foaling = fetch_ref(conn, "foaling",
-                            str(conn.execute(
-                                "SELECT ref FROM foalings WHERE id = ?",
-                                (row["foaling_id"],)).fetchone()[0]))
-        if day < str(foaling["foaled_on"]):
+        foaled_on = conn.execute(
+            "SELECT foaled_on FROM foalings WHERE id = ?",
+            (row["foaling_id"],)).fetchone()[0]
+        if day < str(foaled_on):
             raise ConflictError("registered_on precedes foaling", detail=day)
         clash = conn.execute(
             "SELECT ref FROM foal_registrations WHERE registry = ?"
