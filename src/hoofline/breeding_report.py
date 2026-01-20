@@ -102,16 +102,8 @@ def season_report(store: Store, *, year: int) -> dict[str, object]:
     clean_year = require_int(year, "year", minimum=2000, maximum=2100)
     prefix = f"{clean_year:04d}"
     in_year = "substr(covering_on, 1, 4) = ?"
-    checked = _sum(store, "SELECT COUNT(DISTINCT c.id) AS n FROM coverings c"
-                   " JOIN pregnancy_checks p ON p.covering_id = c.id"
-                   f" WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?",
-                   (prefix,))
-    conceived = _sum(
-        store, "SELECT COUNT(DISTINCT c.id) AS n FROM coverings c"
-        " JOIN pregnancy_checks p ON p.covering_id = c.id"
-        " AND p.result = 'in_foal'"
-        f" WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?",
-        (prefix,))
+    checked = _conception_count(store, prefix, "")
+    conceived = _conception_count(store, prefix, " AND p.result = 'in_foal'")
     stallions = [{
         "stallion_ref": row["ref"], "stallion_name": row["name"],
         "completed_coverings": int(str(row["n"])),
@@ -142,3 +134,20 @@ def season_report(store: Store, *, year: int) -> dict[str, object]:
             "substr(created_at, 1, 4) = ?", prefix),
         "by_stallion": stallions,
     }
+
+
+
+def _grouped(store: Store, table: str, column: str, where: str,
+             prefix: str) -> dict[str, int]:
+    """``{value: count}`` for one year-filtered table/column."""
+    return {str(row["v"]): int(str(row["n"])) for row in store.query(
+        f"SELECT {column} AS v, COUNT(*) AS n FROM {table}"
+        f" WHERE {where} GROUP BY {column} ORDER BY {column}", (prefix,))}
+
+
+def _conception_count(store: Store, prefix: str, extra: str) -> int:
+    """Distinct completed coverings of the year with a check."""
+    return _sum(store, "SELECT COUNT(DISTINCT c.id) AS n FROM coverings c"
+                " JOIN pregnancy_checks p ON p.covering_id = c.id" + extra
+                + " WHERE c.status = 'completed'"
+                " AND substr(c.covering_on, 1, 4) = ?", (prefix,))
