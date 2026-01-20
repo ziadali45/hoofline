@@ -90,3 +90,55 @@ def due_report(store: Store, *, today: str,
             "checks_due": checks, "checks_due_count": len(checks),
             "booked_coverings": bookings,
             "booked_covering_count": len(bookings)}
+
+
+def season_report(store: Store, *, year: int) -> dict[str, object]:
+    """One calendar year's breeding figures, rates with raw counts.
+
+    Conception counts completed coverings of the year that ever
+    checked ``in_foal`` over those with any check; zero checked
+    yields a null rate, never a fabricated zero.
+    """
+    clean_year = require_int(year, "year", minimum=2000, maximum=2100)
+    prefix = f"{clean_year:04d}"
+    in_year = "substr(covering_on, 1, 4) = ?"
+    checked = _sum(store, "SELECT COUNT(DISTINCT c.id) AS n FROM coverings c"
+                   " JOIN pregnancy_checks p ON p.covering_id = c.id"
+                   f" WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?",
+                   (prefix,))
+    conceived = _sum(
+        store, "SELECT COUNT(DISTINCT c.id) AS n FROM coverings c"
+        " JOIN pregnancy_checks p ON p.covering_id = c.id"
+        " AND p.result = 'in_foal'"
+        f" WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?",
+        (prefix,))
+    stallions = [{
+        "stallion_ref": row["ref"], "stallion_name": row["name"],
+        "completed_coverings": int(str(row["n"])),
+        "fees_cents": int(str(row["fees"])),
+    } for row in store.query(
+        "SELECT s.ref, s.name, COUNT(*) AS n, SUM(c.fee_cents) AS fees"
+        " FROM coverings c JOIN horses s ON s.id = c.stallion_id"
+        f" WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?"
+        " GROUP BY s.id ORDER BY fees DESC, s.ref", (prefix,))]
+    return {
+        "year": clean_year,
+        "coverings_by_status": _grouped(store, "coverings", "status", in_year, prefix),
+        "coverings_by_method": _grouped(store, "coverings", "method", in_year, prefix),
+        "completed_fees_cents": _sum(
+            store, "SELECT SUM(fee_cents) AS n FROM coverings"
+            f" WHERE status = 'completed' AND {in_year}", (prefix,)),
+        "conception": {"numerator": conceived, "denominator": checked,
+                       "basis_points": conceived * 10000 // checked
+                       if checked else None},
+        "foalings_by_outcome": _grouped(
+            store, "foalings", "outcome", "substr(foaled_on, 1, 4) = ?", prefix),
+        "live_foals": _sum(
+            store, "SELECT SUM(CASE outcome WHEN 'live' THEN foal_count"
+            " WHEN 'mixed' THEN 1 ELSE 0 END) AS n FROM foalings"
+            " WHERE substr(foaled_on, 1, 4) = ?", (prefix,)),
+        "registrations_by_status": _grouped(
+            store, "foal_registrations", "status",
+            "substr(created_at, 1, 4) = ?", prefix),
+        "by_stallion": stallions,
+    }
