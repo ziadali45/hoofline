@@ -151,3 +151,42 @@ def _conception_count(store: Store, prefix: str, extra: str) -> int:
                 " JOIN pregnancy_checks p ON p.covering_id = c.id" + extra
                 + " WHERE c.status = 'completed'"
                 " AND substr(c.covering_on, 1, 4) = ?", (prefix,))
+
+
+def breeding_tables_present(store: Store) -> bool:
+    return _table_present(store, "breeding_profiles")
+
+
+def breeding_metrics(store: Store) -> dict[str, object]:
+    """Aggregate counters, including invariant violation counts."""
+    return {
+        "profiles_total": total(store, "breeding_profiles"),
+        "profiles_by_status": counts_by_status(store, "breeding_profiles"),
+        "profiles_by_role": counts_by_status(store, "breeding_profiles",
+                                             column="role"),
+        "coverings_total": total(store, "coverings"),
+        "coverings_by_status": counts_by_status(store, "coverings"),
+        "coverings_by_method": counts_by_status(store, "coverings",
+                                                column="method"),
+        "completed_fees_cents": _sum(
+            store, "SELECT SUM(fee_cents) AS n FROM coverings"
+            " WHERE status = 'completed'"),
+        "checks_total": total(store, "pregnancy_checks"),
+        "checks_by_result": counts_by_status(store, "pregnancy_checks",
+                                             column="result"),
+        "mares_in_foal": _sum(
+            store, "SELECT COUNT(*) AS n FROM pregnancy_checks p"
+            f" WHERE p.result = 'in_foal' AND {_LATEST} AND {_NO_FOALING}"),
+        "foalings_total": total(store, "foalings"),
+        "foalings_by_outcome": counts_by_status(store, "foalings",
+                                                column="outcome"),
+        "live_foals": _sum(
+            store, "SELECT SUM(CASE outcome WHEN 'live' THEN foal_count"
+            " WHEN 'mixed' THEN 1 ELSE 0 END) AS n FROM foalings"),
+        "registrations_total": total(store, "foal_registrations"),
+        "registrations_by_status": counts_by_status(store, "foal_registrations"),
+        "registration_fees_cents": _sum(
+            store, "SELECT SUM(fee_cents) AS n FROM foal_registrations"
+            " WHERE status IN ('pending', 'registered')"),
+        **{name: _sum(store, sql) for name, sql in _INVARIANT_SQL.items()},
+    }
