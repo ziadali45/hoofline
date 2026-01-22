@@ -11,7 +11,6 @@ is integer USD cents. See ``docs/breeding.md``.
 from __future__ import annotations
 
 from hoofline.breeding_common import add_days, days_between
-from hoofline.errors import ValidationError
 from hoofline.records import (
     counts_by_status,
     invariant_health,
@@ -236,12 +235,9 @@ def breeding_health(store: Store, *, today: str) -> dict[str, object]:
         return {**broken, "metrics": metrics}
     day = parse_iso_date(today, "today")
     due = due_report(store, today=day, window_days=0)
-    overdue_foalings = sum(1 for row in due["expected_foalings"]  # type: ignore[union-attr]
-                           if row["overdue"])
-    overdue_checks = sum(1 for row in due["checks_due"]  # type: ignore[union-attr]
-                         if row["overdue"])
-    stale = sum(1 for row in due["booked_coverings"]  # type: ignore[union-attr]
-                if row["overdue"])
+    overdue_foalings = _overdue_count(due["expected_foalings"])
+    overdue_checks = _overdue_count(due["checks_due"])
+    stale = _overdue_count(due["booked_coverings"])
     detail = (f"{metrics['profiles_total']} profiles,"
               f" {metrics['mares_in_foal']} mares in foal,"
               f" {overdue_foalings} foalings overdue,"
@@ -250,3 +246,11 @@ def breeding_health(store: Store, *, today: str) -> dict[str, object]:
     warn = bool(overdue_foalings or overdue_checks or stale)
     return {"status": "warn" if warn else "ok", "detail": detail,
             "metrics": metrics}
+
+
+
+def _overdue_count(rows: object) -> int:
+    """Overdue rows in a due-report list payload."""
+    if not isinstance(rows, list):
+        return 0
+    return sum(1 for row in rows if isinstance(row, dict) and row.get("overdue"))
