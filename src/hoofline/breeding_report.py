@@ -190,3 +190,32 @@ def breeding_metrics(store: Store) -> dict[str, object]:
             " WHERE status IN ('pending', 'registered')"),
         **{name: _sum(store, sql) for name, sql in _INVARIANT_SQL.items()},
     }
+
+
+_COUNT = "SELECT COUNT(*) AS n FROM "
+_INVARIANT_SQL = {
+    "profile_role_mismatch": _COUNT + "breeding_profiles p"
+    " JOIN horses h ON h.id = p.horse_id WHERE p.role != h.sex",
+    "booked_without_active_profile": _COUNT + "coverings c"
+    " WHERE c.status = 'booked' AND (NOT EXISTS (SELECT 1"
+    " FROM breeding_profiles p WHERE p.horse_id = c.mare_id"
+    " AND p.role = 'mare' AND p.status = 'active') OR NOT EXISTS"
+    " (SELECT 1 FROM breeding_profiles p WHERE p.horse_id = c.stallion_id"
+    " AND p.role = 'stallion' AND p.status = 'active'))",
+    "double_booked_mare": _COUNT + "(SELECT mare_id FROM coverings"
+    " WHERE status = 'booked' GROUP BY mare_id HAVING COUNT(*) > 1)",
+    "check_mare_mismatch": _COUNT + "pregnancy_checks p"
+    " JOIN coverings c ON c.id = p.covering_id WHERE p.mare_id != c.mare_id",
+    "check_on_uncompleted": _COUNT + "pregnancy_checks p"
+    " JOIN coverings c ON c.id = p.covering_id WHERE c.status != 'completed'",
+    "foaling_mare_mismatch": _COUNT + "foalings f"
+    " JOIN coverings c ON c.id = f.covering_id WHERE f.mare_id != c.mare_id",
+    "registration_dam_mismatch": _COUNT + "foal_registrations r"
+    " JOIN foalings f ON f.id = r.foaling_id WHERE r.dam_id != f.mare_id",
+    "registration_over_capacity": _COUNT + "foalings f WHERE"
+    " (SELECT COUNT(*) FROM foal_registrations r WHERE r.foaling_id = f.id"
+    " AND r.status IN ('pending', 'registered')) >"
+    " CASE f.outcome WHEN 'live' THEN f.foal_count"
+    " WHEN 'mixed' THEN 1 ELSE 0 END",
+}
+_INVARIANTS = tuple(_INVARIANT_SQL)
