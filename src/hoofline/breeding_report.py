@@ -219,3 +219,34 @@ _INVARIANT_SQL = {
     " WHEN 'mixed' THEN 1 ELSE 0 END",
 }
 _INVARIANTS = tuple(_INVARIANT_SQL)
+
+
+def breeding_health(store: Store, *, today: str) -> dict[str, object]:
+    """Broken invariants are errors; overdue attention warns.
+
+    Warnings: expected foalings past their date with no foaling
+    recorded, rechecks overdue, and booked coverings whose day
+    has passed without completion or cancellation.
+    """
+    if not breeding_tables_present(store):
+        return missing_health("breeding", status="error")
+    metrics = breeding_metrics(store)
+    broken = invariant_health("breeding", metrics, _INVARIANTS)
+    if broken is not None:
+        return {**broken, "metrics": metrics}
+    day = parse_iso_date(today, "today")
+    due = due_report(store, today=day, window_days=0)
+    overdue_foalings = sum(1 for row in due["expected_foalings"]  # type: ignore[union-attr]
+                           if row["overdue"])
+    overdue_checks = sum(1 for row in due["checks_due"]  # type: ignore[union-attr]
+                         if row["overdue"])
+    stale = sum(1 for row in due["booked_coverings"]  # type: ignore[union-attr]
+                if row["overdue"])
+    detail = (f"{metrics['profiles_total']} profiles,"
+              f" {metrics['mares_in_foal']} mares in foal,"
+              f" {overdue_foalings} foalings overdue,"
+              f" {overdue_checks} checks overdue,"
+              f" {stale} stale bookings")
+    warn = bool(overdue_foalings or overdue_checks or stale)
+    return {"status": "warn" if warn else "ok", "detail": detail,
+            "metrics": metrics}
