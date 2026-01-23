@@ -106,3 +106,23 @@ _INVARIANT_SQL = {
     "claim_outside_term": _COUNT + "insurance_claims k JOIN insurance_policies p"
     " ON p.id = k.policy_id WHERE k.incident_on < p.starts_on OR k.incident_on > p.ends_on",
 }
+
+
+def insurance_health(store: Store, *, today: str) -> dict[str, object]:
+    """Broken invariants are errors; attention items are warnings."""
+    if not insurance_tables_present(store):
+        return missing_health("insurance", status="error")
+    metrics = insurance_metrics(store)
+    broken = invariant_health("insurance", metrics, tuple(_INVARIANT_SQL))
+    if broken is not None:
+        return {**broken, "metrics": metrics}
+    attention = attention_report(store, today=today)
+    counts = {key: int(str(attention[key])) for key in (
+        "expiring_count", "lapsed_count", "aged_claim_count", "renewals_due_count")}
+    unpaid = int(str(attention["unpaid_approved_cents"]))
+    detail = (f"{metrics['policies_total']} policies, {metrics['claims_open']} claims open,"
+              f" {counts['expiring_count']} expiring, {counts['lapsed_count']} lapsed,"
+              f" {counts['aged_claim_count']} aged claims,"
+              f" {counts['renewals_due_count']} renewals due, {unpaid} cents unpaid")
+    warn = any(counts.values()) or unpaid > 0
+    return {"status": "warn" if warn else "ok", "detail": detail, "metrics": metrics}
