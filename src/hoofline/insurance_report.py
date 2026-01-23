@@ -7,8 +7,15 @@ from hoofline import insurance_claims as claims
 from hoofline import insurance_common as ic
 from hoofline import insurance_policies as policies
 from hoofline import insurance_renewals as renewals
-from hoofline.records import Page, counts_by_status, invariant_health, missing_health
-from hoofline.records import scalar_int, table_present, total
+from hoofline.records import (
+    Page,
+    counts_by_status,
+    invariant_health,
+    missing_health,
+    scalar_int,
+    table_present,
+    total,
+)
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
 
@@ -27,16 +34,9 @@ def attention_report(store: Store, *, today: str) -> dict[str, object]:
                  if isinstance(item, dict) and item["status"] in ("pending", "offered")]
     with store.transaction() as conn:
         aged = [claims.claim_view(dict(row)) for row in conn.execute(
-            "SELECT k.*, p.ref AS policy_ref, p.excess_cents AS policy_excess_cents,"
-            " c.ref AS coverage_ref, c.kind AS coverage_kind,"
-            " c.limit_cents AS coverage_limit_cents,"
-            " c.excess_cents AS coverage_excess_cents, h.ref AS horse_ref,"
-            " h.name AS horse_name, 0 AS paid_cents FROM insurance_claims k"
-            " JOIN insurance_policies p ON p.id = k.policy_id"
-            " JOIN insurance_coverage c ON c.id = k.coverage_id"
-            " JOIN horses h ON h.id = p.horse_id"
-            " WHERE k.status IN ('submitted', 'under_review') AND k.reported_on < ?"
-            " ORDER BY k.reported_on, k.ref", (aged_before,)).fetchall()]
+            claims.CLAIM_SELECT + " WHERE k.status IN ('submitted', 'under_review')"
+            " AND k.reported_on < ? ORDER BY k.reported_on, k.ref",
+            (aged_before,)).fetchall()]
         unpaid = ic.sum_cents(
             conn, "SELECT COALESCE(SUM(k.approved_cents), 0) FROM insurance_claims k"
                   " WHERE k.status IN ('approved', 'partially_approved')", ())

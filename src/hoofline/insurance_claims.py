@@ -31,6 +31,7 @@ _SELECT = ("SELECT k.*, p.ref AS policy_ref, p.excess_cents AS policy_excess_cen
            " (SELECT COALESCE(SUM(y.amount_cents), 0) FROM insurance_payouts y"
            " WHERE y.claim_id = k.id AND y.status = 'recorded') AS paid_cents"
            " FROM " + _FROM)
+CLAIM_SELECT = _SELECT
 
 
 def effective_excess(row: dict[str, object]) -> int:
