@@ -21,6 +21,7 @@ from hoofline import __version__
 from hoofline.access_report import access_health, access_metrics
 from hoofline.arena_report import arena_health, arena_metrics
 from hoofline.billing_report import billing_health
+from hoofline.breeding_report import breeding_health, breeding_metrics
 from hoofline.competition_report import competition_health, competition_metrics
 from hoofline.error_tracking import init_error_tracking
 from hoofline.facility_report import facility_health, facility_metrics
@@ -250,6 +251,8 @@ def health_report(store: Store) -> dict[str, object]:
         ("portability", _domain_check("portability", portability_health)),
         ("facilities", _domain_check(
             "facilities", partial(facility_health, today=utc_today()))),
+        ("breeding", _domain_check(
+            "breeding", partial(breeding_health, today=utc_today()))),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -273,6 +276,7 @@ def health_report(store: Store) -> dict[str, object]:
             ("portal", portal_metrics),
             ("portability", portability_metrics),
             ("facilities", facility_metrics),
+            ("breeding", breeding_metrics),
         )
     }
     billing = billing_health(store)["metrics"]
@@ -302,8 +306,8 @@ def metric_counters(store: Store) -> dict[str, int]:
 
     Horse/yard counters as-is; stock, lesson, arena, rota,
     transport, competition, notification, access, report, portal,
-    portability, and facility counters group-prefixed. Non-numeric
-    leaves are skipped.
+    portability, facility, and breeding counters group-prefixed.
+    Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]
     out: dict[str, int] = {}
