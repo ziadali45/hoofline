@@ -15,13 +15,11 @@ from hoofline import insurance_common as ic
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.insurance_migrations import PAYOUT_METHODS, PAYOUT_STATUSES
 from hoofline.store import Store
-from hoofline.validation import (
-    optional_text,
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_text,
-)
+from hoofline.validation import optional_text as optional_text
+from hoofline.validation import parse_iso_date as parse_iso_date
+from hoofline.validation import require_actor as require_actor
+from hoofline.validation import require_choice as require_choice
+from hoofline.validation import require_text as require_text
 
 _FROM = ("insurance_payouts y JOIN insurance_claims k ON k.id = y.claim_id"
          " JOIN insurance_policies p ON p.id = k.policy_id")
