@@ -139,3 +139,19 @@ def _renewal_parser(commands: argparse._SubParsersAction) -> None:  # type: igno
     decline.add_argument("--note")
     expire = _ref(sub, "expire", "expire a past-due renewal", actor=True)
     expire.add_argument("--on", required=True, help="YYYY-MM-DD")
+
+
+def add_insurance_commands(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    """Register ``insurance`` with its entity groups and reports."""
+    parser = sub.add_parser("insurance", help="horse insurance and claims")
+    commands = parser.add_subparsers(dest="insurance_command", required=True)
+    _policy_parser(commands)
+    _coverage_parser(commands)
+    _claim_parser(commands)
+    _payout_parser(commands)
+    _renewal_parser(commands)
+    attention = commands.add_parser("attention", help="expiring, lapsed, aged, due")
+    attention.add_argument("--today", help="YYYY-MM-DD")
+    commands.add_parser("metrics", help="insurance counters")
+    health = commands.add_parser("health", help="insurance health")
+    health.add_argument("--today", help="YYYY-MM-DD")
