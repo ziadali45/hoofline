@@ -91,3 +91,51 @@ def _claim_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
     withdraw = _ref(sub, "withdraw", "withdraw a claim", actor=True)
     withdraw.add_argument("--reason", required=True)
     withdraw.add_argument("--decided-on", required=True, help="YYYY-MM-DD")
+
+
+def _payout_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    sub = _sub(commands, "payout", "claim payouts")
+    add = sub.add_parser("record", help="record a payout")
+    _actor(add)
+    add.add_argument("--claim", required=True)
+    add.add_argument("--amount-cents", type=int, required=True)
+    add.add_argument("--paid-on", required=True, help="YYYY-MM-DD")
+    add.add_argument("--method", required=True, choices=insurance.PAYOUT_METHODS)
+    add.add_argument("--payee", required=True)
+    add.add_argument("--external-ref")
+    _ref(sub, "show", "show one payout")
+    listing = _listing(sub, "list payouts", "paid_on")
+    listing.add_argument("--status", choices=insurance.PAYOUT_STATUSES)
+    listing.add_argument("--method", choices=insurance.PAYOUT_METHODS)
+    for flag in ("--claim", "--policy", "--from", "--to"):
+        listing.add_argument(flag, dest=flag[2:].replace("-", "_") + ("_on" if flag in
+                             ("--from", "--to") else ""))
+    void = _ref(sub, "void", "void a recorded payout", actor=True)
+    void.add_argument("--reason", required=True)
+
+
+def _renewal_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    sub = _sub(commands, "renewal", "policy renewals")
+    schedule = sub.add_parser("schedule", help="schedule a renewal")
+    _actor(schedule)
+    schedule.add_argument("--policy", required=True)
+    schedule.add_argument("--due-on", help="YYYY-MM-DD, defaults to policy end")
+    _ref(sub, "show", "show one renewal")
+    listing = _listing(sub, "list renewals", "due_on")
+    listing.add_argument("--status", choices=insurance.RENEWAL_STATUSES)
+    for flag in ("--policy", "--horse", "--due-before"):
+        listing.add_argument(flag)
+    offer = _ref(sub, "offer", "offer renewal terms", actor=True)
+    offer.add_argument("--premium-cents", type=int, required=True)
+    offer.add_argument("--offered-on", required=True, help="YYYY-MM-DD")
+    offer.add_argument("--note")
+    accept = _ref(sub, "accept", "accept a renewal offer", actor=True)
+    accept.add_argument("--policy-number", required=True)
+    accept.add_argument("--decided-on", required=True, help="YYYY-MM-DD")
+    accept.add_argument("--starts-on", help="YYYY-MM-DD")
+    accept.add_argument("--ends-on", help="YYYY-MM-DD")
+    decline = _ref(sub, "decline", "decline a renewal", actor=True)
+    decline.add_argument("--decided-on", required=True, help="YYYY-MM-DD")
+    decline.add_argument("--note")
+    expire = _ref(sub, "expire", "expire a past-due renewal", actor=True)
+    expire.add_argument("--on", required=True, help="YYYY-MM-DD")
