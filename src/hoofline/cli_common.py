@@ -62,6 +62,14 @@ def sub_commands(commands: argparse._SubParsersAction, name: str,  # type: ignor
     return sub
 
 
+def reason_command(sub: argparse._SubParsersAction, name: str,  # type: ignore[type-arg]
+                   help_text: str) -> argparse.ArgumentParser:
+    """An actor+ref command carrying a required ``--reason``."""
+    parser = ref_command(sub, name, help_text, actor=True)
+    parser.add_argument("--reason", required=True)
+    return parser
+
+
 def listing_command(sub: argparse._SubParsersAction, help_text: str,  # type: ignore[type-arg]
                     sort: str) -> argparse.ArgumentParser:
     """A list subcommand with bounded paging, spelled once."""
