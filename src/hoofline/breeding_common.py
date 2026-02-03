@@ -38,12 +38,22 @@ from hoofline.records import (
 )
 from hoofline.records import meta_view as meta
 from hoofline.store import Store, domain_audit
-from hoofline.validation import parse_iso_date
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+    require_int,
+    require_money_cents,
+    require_text,
+)
 
 __all__ = [
     "Page", "add_days", "check_transition", "choice_filters", "days_between",
-    "label_fields", "meta", "new_reference", "note_rule", "paged_view",
-    "parse_today", "ref_filter", "update_row", "utc_now_iso", "where_of",
+    "label_fields", "meta", "new_reference", "note_rule", "optional_text",
+    "paged_view", "parse_iso_date", "parse_today", "ref_filter",
+    "require_actor", "require_choice", "require_int", "require_money_cents",
+    "require_text", "update_row", "utc_now_iso", "where_of",
 ]
 
 # Explicit state machines: any pair not listed is a ConflictError.

@@ -30,7 +30,12 @@ from hoofline.breeding_common import (
     new_reference,
     note_rule,
     paged_view,
+    parse_iso_date,
     ref_filter,
+    require_actor,
+    require_choice,
+    require_int,
+    require_text,
     utc_now_iso,
     view_of,
     where_of,
@@ -39,13 +44,6 @@ from hoofline.breeding_common import (
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import ASSISTANCE_KINDS, FOALING_OUTCOMES
 from hoofline.store import Store
-from hoofline.validation import (
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_int,
-    require_text,
-)
 
 _SELECT = ("SELECT f.*, c.ref AS covering_ref, c.covering_on AS covering_on, "
            + labelled("m", "mare")
