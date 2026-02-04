@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 
 from hoofline import insurance
 from hoofline.cli_common import Result, migrated_store
@@ -11,6 +12,16 @@ from hoofline.cli_common import result as _result
 from hoofline.errors import ValidationError
 from hoofline.records import utc_today
 from hoofline.store import Store
+
+Moves = dict[str, Callable[[], dict[str, object]]]
+
+
+def _dispatch(command: str, moves: Moves, entity: str) -> Result:
+    """Run one mapped mutation command or raise a typed error."""
+    action = moves.get(command)
+    if action is None:
+        raise ValidationError(f"unknown {entity} command: {command}")
+    return _result(action())
 
 
 def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
@@ -39,9 +50,7 @@ def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
                  store, actor=args.actor, ref=args.ref, on=args.on),
              "cancel": lambda: insurance.cancel_policy(
                  store, actor=args.actor, ref=args.ref, reason=args.reason)}
-    if command in moves:
-        return _result(moves[command]())
-    raise ValidationError(f"unknown policy command: {command}")
+    return _dispatch(command, moves, "policy")
 
 
 def _handle_coverage(store: Store, args: argparse.Namespace) -> Result:
@@ -92,7 +101,5 @@ def _handle_claim(store: Store, args: argparse.Namespace) -> Result:
              "withdraw": lambda: insurance.withdraw_claim(
                  store, actor=args.actor, ref=args.ref, reason=args.reason,
                  decided_on=args.decided_on)}
-    if command in moves:
-        return _result(moves[command]())
-    raise ValidationError(f"unknown claim command: {command}")
+    return _dispatch(command, moves, "claim")
 
