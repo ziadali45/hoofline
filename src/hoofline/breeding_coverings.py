@@ -29,8 +29,13 @@ from hoofline.breeding_common import (
     new_reference,
     note_rule,
     paged_view,
+    parse_iso_date,
     ref_filter,
     require_active_profile,
+    require_actor,
+    require_choice,
+    require_money_cents,
+    require_text,
     update_row,
     utc_now_iso,
     view_of,
@@ -40,13 +45,6 @@ from hoofline.breeding_common import (
 from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import COVERING_METHODS, COVERING_STATUSES
 from hoofline.store import Store
-from hoofline.validation import (
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_money_cents,
-    require_text,
-)
 
 _SELECT = ("SELECT c.*, " + labelled("m", "mare") + ", " + labelled("s", "stallion")
            + " FROM coverings c" + join_horse("m", "c.mare_id")
