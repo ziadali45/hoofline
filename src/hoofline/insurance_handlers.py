@@ -150,3 +150,26 @@ def _handle_renewal(store: Store, args: argparse.Namespace) -> Result:
                  store, actor=args.actor, ref=args.ref, on=args.on)}
     return _dispatch(command, moves, "renewal")
 
+
+_HANDLERS = {"policy": _handle_policy, "coverage": _handle_coverage,
+             "claim": _handle_claim, "payout": _handle_payout,
+             "renewal": _handle_renewal}
+
+
+def handle_insurance_command(args: argparse.Namespace) -> Result:
+    """Dispatch an ``insurance`` invocation; migrations apply first."""
+    with migrated_store(args) as store:
+        command = args.insurance_command
+        handler = _HANDLERS.get(command)
+        if handler is not None:
+            return handler(store, args)
+        if command == "attention":
+            return _result(insurance.attention_report(
+                store, today=args.today or utc_today()))
+        if command == "metrics":
+            return _result(insurance.insurance_metrics(store))
+        if command == "health":
+            return _result(insurance.insurance_health(
+                store, today=args.today or utc_today()))
+        raise ValidationError(f"unknown insurance command: {command}")
+
