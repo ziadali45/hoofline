@@ -28,7 +28,12 @@ from hoofline.breeding_common import (
     new_reference,
     note_rule,
     paged_view,
+    parse_iso_date,
     ref_filter,
+    require_actor,
+    require_choice,
+    require_money_cents,
+    require_text,
     update_row,
     utc_now_iso,
     view_of,
@@ -38,13 +43,6 @@ from hoofline.errors import ConflictError
 from hoofline.horses import validate_identity
 from hoofline.schema.breeding_migrations import FOAL_SEXES, REGISTRATION_STATUSES
 from hoofline.store import Store
-from hoofline.validation import (
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_money_cents,
-    require_text,
-)
 
 _SELECT = ("SELECT r.*, f.ref AS foaling_ref, " + labelled("h", "horse")
            + ", " + labelled("d", "dam")
