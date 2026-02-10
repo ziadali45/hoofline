@@ -110,7 +110,7 @@ def season_report(store: Store, *, year: int) -> dict[str, object]:
     } for row in store.query(
         "SELECT s.ref, s.name, COUNT(*) AS n, SUM(c.fee_cents) AS fees"
         " FROM coverings c JOIN horses s ON s.id = c.stallion_id"
-        f" WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?"
+        " WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?"
         " GROUP BY s.id ORDER BY fees DESC, s.ref", (prefix,))]
     return {
         "year": clean_year,
