@@ -11,12 +11,7 @@ is integer USD cents. See ``docs/breeding.md``.
 from __future__ import annotations
 
 from hoofline.breeding_common import add_days, days_between
-from hoofline.records import (
-    counts_by_status,
-    invariant_health,
-    missing_health,
-    total,
-)
+from hoofline.records import counts_by_status, invariant_health, missing_health, total
 from hoofline.records import scalar_int as _sum
 from hoofline.records import table_present as _table_present
 from hoofline.store import Store
