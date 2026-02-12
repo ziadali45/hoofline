@@ -28,8 +28,13 @@ from hoofline.breeding_common import (
     new_reference,
     note_rule,
     paged_view,
+    parse_iso_date,
     profile_for_horse,
     ref_filter,
+    require_actor,
+    require_choice,
+    require_int,
+    require_money_cents,
     update_row,
     utc_now_iso,
     view_of,
@@ -38,13 +43,6 @@ from hoofline.breeding_common import (
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import PROFILE_ROLES, PROFILE_STATUSES
 from hoofline.store import Store
-from hoofline.validation import (
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_int,
-    require_money_cents,
-)
 
 _SELECT = ("SELECT p.*, " + labelled("h", "horse")
            + " FROM breeding_profiles p" + join_horse("h", "p.horse_id"))
