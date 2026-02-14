@@ -27,8 +27,12 @@ from hoofline.breeding_common import (
     labelled,
     meta,
     new_reference,
+    optional_text,
     paged_view,
+    parse_iso_date,
     ref_filter,
+    require_actor,
+    require_choice,
     utc_now_iso,
     view_of,
     where_of,
@@ -36,12 +40,6 @@ from hoofline.breeding_common import (
 from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import CHECK_METHODS, CHECK_RESULTS
 from hoofline.store import Store
-from hoofline.validation import (
-    optional_text,
-    parse_iso_date,
-    require_actor,
-    require_choice,
-)
 
 _SELECT = ("SELECT p.*, c.ref AS covering_ref, " + labelled("m", "mare")
            + " FROM pregnancy_checks p JOIN coverings c ON c.id = p.covering_id"
