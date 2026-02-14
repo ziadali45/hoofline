@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from conftest import make_horse, make_owner
-
 from hoofline import insurance
 from hoofline.store import Store
+
+
+def _call(fn: object, store: Store, args: dict[str, object],
+          over: dict[str, object]) -> dict[str, object]:
+    args.update(over)
+    return fn(store, **args)  # type: ignore[operator,arg-type]
 
 
 def make_policy(store: Store, **over: object) -> dict[str, object]:
@@ -16,8 +21,7 @@ def make_policy(store: Store, **over: object) -> dict[str, object]:
                                "starts_on": "2026-01-01", "ends_on": "2026-12-31",
                                "premium_cents": 120_000, "sum_insured_cents": 5_000_000,
                                "excess_cents": 25_000}
-    args.update(over)
-    return insurance.add_policy(store, **args)  # type: ignore[arg-type]
+    return _call(insurance.add_policy, store, args, over)
 
 
 def make_coverage(store: Store, policy_ref: str, **over: object) -> dict[str, object]:
@@ -25,8 +29,7 @@ def make_coverage(store: Store, policy_ref: str, **over: object) -> dict[str, ob
         "actor": "jo", "policy_ref": policy_ref, "kind": "vet_fees",
         "limit_cents": 1_000_000, "excess_cents": 25_000, "waiting_days": 14,
     }
-    args.update(over)
-    return insurance.add_coverage(store, **args)  # type: ignore[arg-type]
+    return _call(insurance.add_coverage, store, args, over)
 
 
 def insurance_setup(store: Store) -> dict[str, str]:
@@ -43,8 +46,7 @@ def make_claim(store: Store, coverage_ref: str, **over: object) -> dict[str, obj
         "reported_on": "2026-03-03", "description": "colic surgery",
         "claimed_cents": 200_000,
     }
-    args.update(over)
-    return insurance.file_claim(store, **args)  # type: ignore[arg-type]
+    return _call(insurance.file_claim, store, args, over)
 
 
 def approved_claim(store: Store, coverage_ref: str, **over: object) -> dict[str, object]:
