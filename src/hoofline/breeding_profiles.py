@@ -24,9 +24,7 @@ from hoofline.breeding_common import (
     join_horse,
     label_fields,
     labelled,
-    meta,
     new_reference,
-    note_rule,
     paged_view,
     parse_iso_date,
     profile_for_horse,
@@ -40,6 +38,8 @@ from hoofline.breeding_common import (
     view_of,
     where_of,
 )
+from hoofline.breeding_common import meta as _meta
+from hoofline.breeding_common import note_rule as _note_rule
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import PROFILE_ROLES, PROFILE_STATUSES
 from hoofline.store import Store
@@ -58,7 +58,7 @@ def profile_view(row: dict[str, object]) -> dict[str, object]:
         "season_cap": row["season_cap"],
         "available_from": row["available_from"],
         "available_to": row["available_to"],
-        "status_note": row["status_note"], **meta(row),
+        "status_note": row["status_note"], **_meta(row),
     }
 
 
@@ -170,7 +170,7 @@ def set_profile_status(store: Store, *, actor: str, ref: str, status: str,
     """
     who = require_actor(actor)
     target = require_choice(status, "status", PROFILE_STATUSES)
-    clean_note = note_rule(note, required=target != "active",
+    clean_note = _note_rule(note, required=target != "active",
                            label="resting/retired profile")
     stamp = utc_now_iso()
     with store.transaction() as conn:
