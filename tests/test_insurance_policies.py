@@ -7,6 +7,7 @@ from tests.insurance_fixtures import insurance_setup, make_coverage, make_policy
 
 from hoofline import insurance
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.records import Page
 from hoofline.store import Store
 
 
@@ -53,3 +54,38 @@ def test_activation_needs_coverage_and_unique_active(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="outside policy term"):
         insurance.activate_policy(yard_store, actor="jo", ref=refs["policy"],
                                   on="2027-01-01")
+
+
+def test_lapse_reinstate_expire(yard_store: Store) -> None:
+    refs = insurance_setup(yard_store)
+    lapsed = insurance.lapse_policy(yard_store, actor="jo", ref=refs["policy"],
+                                    note="premium unpaid")
+    assert lapsed["status"] == "lapsed" and lapsed["status_note"] == "premium unpaid"
+    back = insurance.reinstate_policy(yard_store, actor="jo", ref=refs["policy"],
+                                      on="2026-06-01")
+    assert back["status"] == "active" and back["status_note"] is None
+    with pytest.raises(ConflictError, match="term has not ended"):
+        insurance.expire_policy(yard_store, actor="jo", ref=refs["policy"],
+                                on="2026-12-31")
+    expired = insurance.expire_policy(yard_store, actor="jo", ref=refs["policy"],
+                                      on="2027-01-01")
+    assert expired["status"] == "expired"
+    with pytest.raises(ConflictError, match="cannot move from expired"):
+        insurance.lapse_policy(yard_store, actor="jo", ref=refs["policy"], note="late")
+
+
+def test_cancel_and_list_filters(yard_store: Store) -> None:
+    refs = insurance_setup(yard_store)
+    draft = make_policy(yard_store, policy_number="EQ-300", insurer="OtherCo")
+    cancelled = insurance.cancel_policy(yard_store, actor="jo", ref=str(draft["ref"]),
+                                        reason="owner declined")
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["cancel_reason"] == "owner declined"
+    active = insurance.list_policies(yard_store, page=Page(), status="active",
+                                     horse_ref=refs["horse"])
+    assert active["total"] == 1
+    expiring = insurance.list_policies(yard_store, page=Page(),
+                                       expiring_before="2026-12-31")
+    assert expiring["total"] == 2
+    with pytest.raises(ValidationError, match="sort must be one of"):
+        insurance.list_policies(yard_store, page=Page(), sort="bogus")
