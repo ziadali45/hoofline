@@ -28,7 +28,7 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
             "insurance_policies",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             + fk("horse_id", "horses") + fk("owner_id", "owners")
-            "insurer TEXT NOT NULL, policy_number TEXT NOT NULL, "
+            + "insurer TEXT NOT NULL, policy_number TEXT NOT NULL, "
             "status TEXT NOT NULL DEFAULT 'draft' "
             + enum_check("status", POLICY_STATUSES) + ", "
             "starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, "
@@ -78,9 +78,8 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "insurance_claims",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            + fk("policy_id", "insurance_policies")
-            + fk("coverage_id", "insurance_coverage")
-            "incident_on TEXT NOT NULL, reported_on TEXT NOT NULL, "
+            + fk("policy_id", "insurance_policies") + fk("coverage_id", "insurance_coverage")
+            + "incident_on TEXT NOT NULL, reported_on TEXT NOT NULL, "
             "description TEXT NOT NULL, "
             "claimed_cents INTEGER NOT NULL CHECK (claimed_cents > 0), "
             "status TEXT NOT NULL DEFAULT 'submitted' "
