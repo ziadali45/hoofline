@@ -85,12 +85,16 @@ def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
         return view(fetch_joined(conn, entity, ref, select, alias))
 
 
-def move_status(conn: sqlite3.Connection, *, entity: str, table: str,
-                row: dict[str, object], target: str,
-                transitions: dict[str, tuple[str, ...]],
-                fields: dict[str, object], actor: str, stamp: str,
-                action: str, detail: dict[str, object]) -> None:
+_MOVES = {"policy": ("insurance_policies", POLICY_TRANSITIONS),
+          "claim": ("insurance_claims", CLAIM_TRANSITIONS),
+          "renewal": ("insurance_renewals", RENEWAL_TRANSITIONS)}
+
+
+def move(conn: sqlite3.Connection, entity: str, row: dict[str, object], target: str,
+         fields: dict[str, object], actor: str, stamp: str, action: str,
+         detail: dict[str, object]) -> None:
     """Checked status move plus audit, in the caller's transaction."""
+    table, transitions = _MOVES[entity]
     check_transition(transitions, entity, str(row["status"]), target)
     update_row(conn, table, row["id"], {"status": target, **fields},
                stamp=stamp, actor=actor)
