@@ -106,9 +106,7 @@ def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
     decided = parse_iso_date(decided_on, "decided_on")
     with store.transaction() as conn:
         row = fetch_renewal(conn, ref)
-        if row["status"] != "offered":
-            fc.check_transition(ic.RENEWAL_TRANSITIONS, "renewal", str(row["status"]),
-                                "accepted")
+        ic.require_status(row, "renewal", "offered")
         old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
                                 (row["policy_id"],)).fetchone())
         starts = (parse_iso_date(starts_on, "starts_on") if starts_on is not None

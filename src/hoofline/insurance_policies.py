@@ -178,8 +178,7 @@ def reinstate_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str
     who, stamp, day = require_actor(actor), fc.utc_now_iso(), parse_iso_date(on, "on")
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
-        if row["status"] != "lapsed":
-            fc.check_transition(ic.POLICY_TRANSITIONS, "policy", str(row["status"]), "active")
+        ic.require_status(row, "policy", "lapsed")
         _check_activatable(conn, row, day)
         ic.move(conn, "policy", row, "active", {"status_note": None}, who, stamp,
                 "insurance.policy.reinstate", {"on": day})
