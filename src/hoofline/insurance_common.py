@@ -1,0 +1,55 @@
+"""Shared helpers for horse insurance & claims (migrations 115-119).
+
+USD cents, ``YYYY-MM-DD`` dates, UTC ``Z`` stamps; mutations are
+``BEGIN IMMEDIATE`` with audit and a named actor. Generic helpers
+come from ``facility_common``. See ``docs/insurance.md``.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from hoofline.errors import ValidationError
+from hoofline.records import fetch_by_ref, insert_meta_row
+from hoofline.store import domain_audit
+from hoofline.validation import require_money_cents
+
+# Explicit state machines: any pair not listed is a ConflictError.
+POLICY_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "draft": ("active", "cancelled"), "active": ("lapsed", "expired", "cancelled"),
+    "lapsed": ("active", "expired", "cancelled"), "expired": (), "cancelled": ()}
+CLAIM_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "submitted": ("under_review", "withdrawn"),
+    "under_review": ("approved", "partially_approved", "denied", "withdrawn"),
+    "approved": ("paid",), "partially_approved": ("paid",),
+    "denied": (), "paid": (), "withdrawn": ()}
+RENEWAL_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "pending": ("offered", "declined", "expired"),
+    "offered": ("accepted", "declined", "expired"), "accepted": ("completed",),
+    "declined": (), "expired": (), "completed": ()}
+OPEN_CLAIMS = ("submitted", "under_review", "approved", "partially_approved")
+EXPIRY_WARN_DAYS, CLAIM_AGE_DAYS, REPORT_GRACE_DAYS = 30, 14, 90
+
+audit = domain_audit("insurance")
+
+_TABLES = {"policy": "insurance_policies", "coverage": "insurance_coverage",
+           "claim": "insurance_claims", "payout": "insurance_payouts",
+           "renewal": "insurance_renewals", "horse": "horses", "owner": "owners"}
+
+
+def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
+    return fetch_by_ref(conn, _TABLES, entity, ref)
+
+
+def positive_cents(value: int, field: str) -> int:
+    """USD cents that must be strictly positive, never clamped."""
+    cents = require_money_cents(value, field)
+    if cents == 0:
+        raise ValidationError(f"{field} must be positive", detail="0")
+    return cents
+
+
+def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
+           actor: str, stamp: str) -> int:
+    """Insert one meta-stamped row; static table/columns, bound values."""
+    return insert_meta_row(conn, table, values, actor, at=stamp)
