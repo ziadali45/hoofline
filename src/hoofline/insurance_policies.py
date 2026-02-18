@@ -92,3 +92,33 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
                  {"horse_ref": horse_ref, "owner_ref": owner_ref, "insurer": clean_insurer,
                   "premium_cents": premium, "sum_insured_cents": total}, stamp)
         return policy_view(fetch_policy(conn, ref))
+
+
+def get_policy(store: Store, ref: str) -> dict[str, object]:
+    with store.transaction() as conn:
+        return policy_view(fetch_policy(conn, ref))
+
+
+_SORTS = {"ref": "p.ref", "insurer": "p.insurer", "status": "p.status",
+          "starts_on": "p.starts_on", "ends_on": "p.ends_on",
+          "premium_cents": "p.premium_cents", "sum_insured_cents": "p.sum_insured_cents"}
+
+
+def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
+                  status: str | None = None, horse_ref: str | None = None,
+                  owner_ref: str | None = None, insurer: str | None = None,
+                  expiring_before: str | None = None) -> dict[str, object]:
+    """Paged policies; exact filters, allow-list sort, bound params."""
+    clauses, params = fc.choice_filters((("p.status", status, POLICY_STATUSES),))
+    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    fc.ref_filter(clauses, params, "o.ref", owner_ref, "owner ref")
+    if insurer is not None:
+        clauses.append("p.insurer = ?")
+        params.append(require_text(insurer, "insurer", max_length=120))
+    if expiring_before is not None:
+        clauses.append("p.ends_on <= ?")
+        params.append(parse_iso_date(expiring_before, "expiring_before"))
+    where = fc.where_of(clauses)
+    return fc.paged_view(store, alias="p", from_where=_FROM + where, params=params,
+                         page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                         where=where, view=policy_view)
