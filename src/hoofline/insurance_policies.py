@@ -122,9 +122,9 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
         clauses.append("p.ends_on <= ?")
         params.append(parse_iso_date(expiring_before, "expiring_before"))
     where = fc.where_of(clauses)
-    return fc.paged_view(store, alias="p", from_where=_FROM + where, params=params,
-                         page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                         where=where, view=policy_view)
+    return ic.list_joined(store, alias="p", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=policy_view)
 
 
 def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str,
@@ -172,7 +172,7 @@ def activate_policy(store: Store, *, actor: str, ref: str,
 def lapse_policy(store: Store, *, actor: str, ref: str, note: str) -> dict[str, object]:
     """Active to lapsed with a reason; the term stays for reinstatement."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
-    clean = fc.note_rule(note, required=True, label="lapsed policy")
+    clean = ic.required_note(note, "lapsed policy")
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
         ic.move(conn, "policy", row, "lapsed", {"status_note": clean}, who, stamp,
@@ -208,7 +208,7 @@ def expire_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str, o
 def cancel_policy(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Cancel with a reason; open claims block cancellation."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
-    clean = fc.note_rule(reason, required=True, label="cancelled policy")
+    clean = ic.required_note(reason, "cancelled policy")
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
         if int(str(row["open_claim_count"])):
