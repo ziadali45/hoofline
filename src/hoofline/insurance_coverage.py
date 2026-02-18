@@ -144,3 +144,30 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
         ic.audit(conn, who, "insurance.coverage.status", ref,
                  {"from": row["status"], "to": target, "kind": row["kind"]}, stamp)
         return coverage_view(fetch_coverage(conn, ref))
+
+
+def set_coverage_terms(store: Store, *, actor: str, ref: str, limit_cents: int,
+                       excess_cents: int, waiting_days: int) -> dict[str, object]:
+    """Endorse limit/excess/waiting on a draft or active policy.
+
+    The limit never drops below what approved claims already used.
+    """
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    limit = ic.positive_cents(limit_cents, "limit_cents")
+    excess = require_money_cents(excess_cents, "excess_cents")
+    _check_terms(limit, excess)
+    waiting = require_int(waiting_days, "waiting_days", minimum=0, maximum=365)
+    with store.transaction() as conn:
+        row = fetch_coverage(conn, ref)
+        if row["policy_status"] not in ("draft", "active"):
+            raise ConflictError(f"{row['policy_status']} policy coverage is frozen",
+                                detail=ref)
+        if limit < int(str(row["used_cents"])):
+            raise ConflictError("limit below approved claims already used", detail=ref)
+        fc.update_row(conn, "insurance_coverage", row["id"],
+                      {"limit_cents": limit, "excess_cents": excess,
+                       "waiting_days": waiting}, stamp=stamp, actor=who)
+        ic.audit(conn, who, "insurance.coverage.terms", ref,
+                 {"limit_cents": limit, "excess_cents": excess,
+                  "waiting_days": waiting}, stamp)
+        return coverage_view(fetch_coverage(conn, ref))
