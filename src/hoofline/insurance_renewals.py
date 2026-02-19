@@ -9,8 +9,12 @@ from hoofline import insurance_common as ic
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.insurance_migrations import RENEWAL_STATUSES
 from hoofline.store import Store
-from hoofline.validation import optional_text, parse_iso_date, require_actor
-from hoofline.validation import require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_text,
+)
 
 _FROM = ("insurance_renewals r JOIN insurance_policies p ON p.id = r.policy_id"
          " JOIN horses h ON h.id = p.horse_id LEFT JOIN insurance_policies s"
@@ -114,10 +118,7 @@ def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
                 else fc.add_days(starts, term_days))
         if ends <= starts:
             raise ValidationError("ends_on must follow starts_on", detail=ends)
-        clash = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies WHERE insurer = ?"
-                               " AND policy_number = ?", (old["insurer"], number))
-        if clash:
-            raise ConflictError("insurer already uses this policy_number", detail=number)
+        ic.check_policy_number(conn, old["insurer"], number)
         successor_ref = fc.new_reference("POL")
         successor_id = ic.insert(
             conn, "insurance_policies",

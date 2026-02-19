@@ -81,11 +81,7 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
             raise ConflictError("deceased horse takes no new policy", detail=horse_ref)
         if owner["status"] == "archived":
             raise ConflictError("archived owner takes no new policy", detail=owner_ref)
-        clash = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies"
-                               " WHERE insurer = ? AND policy_number = ?",
-                         (clean_insurer, number))
-        if clash:
-            raise ConflictError("insurer already uses this policy_number", detail=number)
+        ic.check_policy_number(conn, clean_insurer, number)
         ic.insert(conn, "insurance_policies",
                   {"ref": ref, "horse_id": horse["id"], "owner_id": owner["id"],
                    "insurer": clean_insurer, "policy_number": number, "status": "draft",
