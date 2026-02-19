@@ -28,8 +28,8 @@ _FROM = ("insurance_coverage c JOIN insurance_policies p ON p.id = c.policy_id"
 _SELECT = ("SELECT c.*, p.ref AS policy_ref, p.status AS policy_status,"
            " h.ref AS horse_ref, h.name AS horse_name,"
            " (SELECT COALESCE(SUM(k.approved_cents), 0) FROM insurance_claims k"
-           " WHERE k.coverage_id = c.id AND k.status IN"
-           " ('approved', 'partially_approved', 'paid')) AS used_cents FROM " + _FROM)
+           " WHERE k.coverage_id = c.id AND k.status IN " + ic.APPROVED_CLAIMS_SQL
+           + ") AS used_cents FROM " + _FROM)
 
 
 def coverage_view(row: dict[str, object]) -> dict[str, object]:

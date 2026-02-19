@@ -17,7 +17,6 @@ from hoofline.validation import (
     optional_text,
     parse_iso_date,
     require_actor,
-    require_choice,
     require_text,
 )
 
@@ -164,8 +163,7 @@ def decide_claim(store: Store, *, actor: str, ref: str, approved_cents: int,
             raise ConflictError("approved exceeds claimed minus excess", detail=str(approved))
         used_row = conn.execute(
             "SELECT COALESCE(SUM(approved_cents), 0) FROM insurance_claims"
-            " WHERE coverage_id = ? AND id != ? AND status IN"
-            " ('approved', 'partially_approved', 'paid')",
+            " WHERE coverage_id = ? AND id != ? AND status IN " + ic.APPROVED_CLAIMS_SQL,
             (row["coverage_id"], row["id"])).fetchone()
         remaining = int(str(row["coverage_limit_cents"])) - int(used_row[0])
         if approved > remaining:
