@@ -110,16 +110,7 @@ def list_payouts(store: Store, *, page: fc.Page, sort: str = "paid_on",
         (("y.status", status, PAYOUT_STATUSES), ("y.method", method, PAYOUT_METHODS)))
     fc.ref_filter(clauses, params, "k.ref", claim_ref, "claim ref")
     fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
-    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
-    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
-    if start is not None and end is not None and end < start:
-        raise ValidationError("to_on must not precede from_on", detail=end)
-    if start is not None:
-        clauses.append("y.paid_on >= ?")
-        params.append(start)
-    if end is not None:
-        clauses.append("y.paid_on <= ?")
-        params.append(end)
+    ic.window_filter(clauses, params, "y.paid_on", from_on, to_on)
     where = fc.where_of(clauses)
     return ic.list_joined(store, alias="y", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,
