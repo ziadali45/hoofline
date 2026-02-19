@@ -85,9 +85,7 @@ def list_renewals(store: Store, *, page: fc.Page, sort: str = "due_on",
     clauses, params = fc.choice_filters((("r.status", status, RENEWAL_STATUSES),))
     fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
     fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    if due_before is not None:
-        clauses.append("r.due_on <= ?")
-        params.append(parse_iso_date(due_before, "due_before"))
+    ic.before_filter(clauses, params, "r.due_on", due_before, "due_before")
     where = fc.where_of(clauses)
     return ic.list_joined(store, alias="r", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,

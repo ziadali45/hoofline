@@ -117,9 +117,7 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
     if insurer is not None:
         clauses.append("p.insurer = ?")
         params.append(require_text(insurer, "insurer", max_length=120))
-    if expiring_before is not None:
-        clauses.append("p.ends_on <= ?")
-        params.append(parse_iso_date(expiring_before, "expiring_before"))
+    ic.before_filter(clauses, params, "p.ends_on", expiring_before, "expiring_before")
     where = fc.where_of(clauses)
     return ic.list_joined(store, alias="p", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,
