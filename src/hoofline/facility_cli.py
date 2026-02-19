@@ -13,14 +13,9 @@ import argparse
 from hoofline import facilities
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import listing_command as _listing
+from hoofline.cli_common import reason_command as _reason_command
 from hoofline.cli_common import ref_command as _ref
 from hoofline.cli_common import sub_commands as _sub
-
-
-def _reason_command(sub: argparse._SubParsersAction, name: str,  # type: ignore[type-arg]
-                    help_text: str) -> None:
-    """An actor+ref command carrying a required ``--reason``."""
-    _ref(sub, name, help_text, actor=True).add_argument("--reason", required=True)
 
 
 def _asset_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]

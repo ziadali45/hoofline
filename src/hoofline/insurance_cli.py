@@ -7,6 +7,7 @@ import argparse
 from hoofline import insurance
 from hoofline.cli_common import actor_arg as _actor
 from hoofline.cli_common import listing_command as _listing
+from hoofline.cli_common import reason_command as _reason
 from hoofline.cli_common import ref_command as _ref
 from hoofline.cli_common import sub_commands as _sub
 
@@ -37,8 +38,7 @@ def _policy_parser(commands: argparse._SubParsersAction) -> None:  # type: ignor
     reinstate.add_argument("--on", required=True, help="YYYY-MM-DD")
     expire = _ref(sub, "expire", "expire a policy past its term", actor=True)
     expire.add_argument("--on", required=True, help="YYYY-MM-DD")
-    cancel = _ref(sub, "cancel", "cancel a policy", actor=True)
-    cancel.add_argument("--reason", required=True)
+    _reason(sub, "cancel", "cancel a policy")
 
 
 def _coverage_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
@@ -88,8 +88,7 @@ def _claim_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
     deny = _ref(sub, "deny", "deny a claim under review", actor=True)
     deny.add_argument("--note", required=True)
     deny.add_argument("--decided-on", required=True, help="YYYY-MM-DD")
-    withdraw = _ref(sub, "withdraw", "withdraw a claim", actor=True)
-    withdraw.add_argument("--reason", required=True)
+    withdraw = _reason(sub, "withdraw", "withdraw a claim")
     withdraw.add_argument("--decided-on", required=True, help="YYYY-MM-DD")
 
 
@@ -110,8 +109,7 @@ def _payout_parser(commands: argparse._SubParsersAction) -> None:  # type: ignor
     for flag in ("--claim", "--policy", "--from", "--to"):
         listing.add_argument(flag, dest=flag[2:].replace("-", "_") + ("_on" if flag in
                              ("--from", "--to") else ""))
-    void = _ref(sub, "void", "void a recorded payout", actor=True)
-    void.add_argument("--reason", required=True)
+    _reason(sub, "void", "void a recorded payout")
 
 
 def _renewal_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
