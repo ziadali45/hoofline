@@ -52,3 +52,43 @@ def schedule_renewal(store: Store, *, actor: str, policy_ref: str,
         ic.audit(conn, who, "insurance.renewal.schedule", ref,
                  {"policy_ref": policy_ref, "due_on": due or policy["ends_on"]}, stamp)
         return renewal_view(fetch_renewal(conn, ref))
+
+
+def offer_renewal(store: Store, *, actor: str, ref: str, premium_cents: int,
+                  offered_on: str, note: str | None = None) -> dict[str, object]:
+    """Pending to offered at a quoted premium for the successor term."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    premium = ic.positive_cents(premium_cents, "premium_cents")
+    offered = parse_iso_date(offered_on, "offered_on")
+    clean_note = optional_text(note, "note", max_length=500)
+    with store.transaction() as conn:
+        row = fetch_renewal(conn, ref)
+        ic.move(conn, "renewal", row, "offered",
+                {"offered_premium_cents": premium, "offered_on": offered,
+                 "note": clean_note}, who, stamp, "insurance.renewal.offer",
+                {"premium_cents": premium, "offered_on": offered})
+        return renewal_view(fetch_renewal(conn, ref))
+
+
+def get_renewal(store: Store, ref: str) -> dict[str, object]:
+    return ic.get_joined(store, "renewal", ref, _SELECT, "r", renewal_view)
+
+
+_SORTS = {"ref": "r.ref", "due_on": "r.due_on", "status": "r.status"}
+
+
+def list_renewals(store: Store, *, page: fc.Page, sort: str = "due_on",
+                  status: str | None = None, policy_ref: str | None = None,
+                  horse_ref: str | None = None,
+                  due_before: str | None = None) -> dict[str, object]:
+    """Paged renewals; exact filters, allow-list sort, bound params."""
+    clauses, params = fc.choice_filters((("r.status", status, RENEWAL_STATUSES),))
+    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
+    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    if due_before is not None:
+        clauses.append("r.due_on <= ?")
+        params.append(parse_iso_date(due_before, "due_before"))
+    where = fc.where_of(clauses)
+    return ic.list_joined(store, alias="r", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=renewal_view)
