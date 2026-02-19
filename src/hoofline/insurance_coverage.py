@@ -50,9 +50,19 @@ def fetch_coverage(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return ic.fetch_joined(conn, "coverage", ref, _SELECT, "c")
 
 
-def _check_terms(limit: int, excess: int) -> None:
+def _terms(limit_cents: int, excess_cents: int, waiting_days: int) -> tuple[int, int, int]:
+    """Validated (limit, excess, waiting) shared by add and endorse."""
+    limit = ic.positive_cents(limit_cents, "limit_cents")
+    excess = require_money_cents(excess_cents, "excess_cents")
     if excess > limit:
         raise ValidationError("excess_cents must not exceed limit_cents", detail=str(excess))
+    waiting = require_int(waiting_days, "waiting_days", minimum=0, maximum=365)
+    return limit, excess, waiting
+
+
+def _check_editable(row: dict[str, object], ref: str) -> None:
+    if row["policy_status"] not in ("draft", "active"):
+        raise ConflictError(f"{row['policy_status']} policy coverage is frozen", detail=ref)
 
 
 def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
@@ -61,10 +71,7 @@ def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
     """Add one coverage kind to a draft or active policy."""
     who = require_actor(actor)
     clean_kind = require_choice(kind, "kind", COVERAGE_KINDS)
-    limit = ic.positive_cents(limit_cents, "limit_cents")
-    excess = require_money_cents(excess_cents, "excess_cents")
-    _check_terms(limit, excess)
-    waiting = require_int(waiting_days, "waiting_days", minimum=0, maximum=365)
+    limit, excess, waiting = _terms(limit_cents, excess_cents, waiting_days)
     clean_note = optional_text(note, "note", max_length=500)
     stamp, ref = fc.utc_now_iso(), fc.new_reference("COV")
     with store.transaction() as conn:
@@ -123,9 +130,7 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
         row = fetch_coverage(conn, ref)
         if row["status"] == target:
             raise ConflictError(f"coverage is already {target}", detail=ref)
-        if row["policy_status"] not in ("draft", "active"):
-            raise ConflictError(f"{row['policy_status']} policy coverage is frozen",
-                                detail=ref)
+        _check_editable(row, ref)
         if target == "excluded":
             open_claims = ic.count(
                 conn, "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
@@ -153,15 +158,10 @@ def set_coverage_terms(store: Store, *, actor: str, ref: str, limit_cents: int,
     The limit never drops below what approved claims already used.
     """
     who, stamp = require_actor(actor), fc.utc_now_iso()
-    limit = ic.positive_cents(limit_cents, "limit_cents")
-    excess = require_money_cents(excess_cents, "excess_cents")
-    _check_terms(limit, excess)
-    waiting = require_int(waiting_days, "waiting_days", minimum=0, maximum=365)
+    limit, excess, waiting = _terms(limit_cents, excess_cents, waiting_days)
     with store.transaction() as conn:
         row = fetch_coverage(conn, ref)
-        if row["policy_status"] not in ("draft", "active"):
-            raise ConflictError(f"{row['policy_status']} policy coverage is frozen",
-                                detail=ref)
+        _check_editable(row, ref)
         if limit < int(str(row["used_cents"])):
             raise ConflictError("limit below approved claims already used", detail=ref)
         fc.update_row(conn, "insurance_coverage", row["id"],
