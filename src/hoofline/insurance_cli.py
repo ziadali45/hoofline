@@ -6,23 +6,9 @@ import argparse
 
 from hoofline import insurance
 from hoofline.cli_common import actor_arg as _actor
-from hoofline.cli_common import page_args as _page_args
+from hoofline.cli_common import listing_command as _listing
 from hoofline.cli_common import ref_command as _ref
-
-
-def _sub(commands: argparse._SubParsersAction, name: str,  # type: ignore[type-arg]
-         help_text: str) -> argparse._SubParsersAction:  # type: ignore[type-arg]
-    parser = commands.add_parser(name, help=help_text)
-    sub: argparse._SubParsersAction = parser.add_subparsers(  # type: ignore[type-arg]
-        dest=f"{name}_command", required=True)
-    return sub
-
-
-def _listing(sub: argparse._SubParsersAction, help_text: str,  # type: ignore[type-arg]
-             sort: str) -> argparse.ArgumentParser:
-    parser: argparse.ArgumentParser = sub.add_parser("list", help=help_text)
-    _page_args(parser, sort)
-    return parser
+from hoofline.cli_common import sub_commands as _sub
 
 
 def _policy_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
