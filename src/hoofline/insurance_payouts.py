@@ -94,3 +94,56 @@ def record_payout(store: Store, *, actor: str, claim_ref: str, amount_cents: int
 
 def get_payout(store: Store, ref: str) -> dict[str, object]:
     return ic.get_joined(store, "payout", ref, _SELECT, "y", payout_view)
+
+
+_SORTS = {"ref": "y.ref", "paid_on": "y.paid_on", "amount_cents": "y.amount_cents",
+          "status": "y.status", "method": "y.method"}
+
+
+def list_payouts(store: Store, *, page: fc.Page, sort: str = "paid_on",
+                 status: str | None = None, method: str | None = None,
+                 claim_ref: str | None = None, policy_ref: str | None = None,
+                 from_on: str | None = None,
+                 to_on: str | None = None) -> dict[str, object]:
+    """Paged payouts; paid window inclusive both ends."""
+    clauses, params = fc.choice_filters(
+        (("y.status", status, PAYOUT_STATUSES), ("y.method", method, PAYOUT_METHODS)))
+    fc.ref_filter(clauses, params, "k.ref", claim_ref, "claim ref")
+    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    if start is not None:
+        clauses.append("y.paid_on >= ?")
+        params.append(start)
+    if end is not None:
+        clauses.append("y.paid_on <= ?")
+        params.append(end)
+    where = fc.where_of(clauses)
+    return ic.list_joined(store, alias="y", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=payout_view)
+
+
+def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    """Void a recorded payout; a paid claim reopens to approved/partial."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = ic.required_note(reason, "voided payout")
+    with store.transaction() as conn:
+        row = fetch_payout(conn, ref)
+        if row["status"] != "recorded":
+            raise ConflictError(f"payout is {row['status']}", detail=ref)
+        fc.update_row(conn, "insurance_payouts", row["id"],
+                      {"status": "voided", "void_reason": clean}, stamp=stamp, actor=who)
+        ic.audit(conn, who, "insurance.payout.void", ref,
+                 {"reason": clean, "amount_cents": row["amount_cents"]}, stamp)
+        if row["claim_status"] == "paid":
+            claim = claims.fetch_claim(conn, str(row["claim_ref"]))
+            target = ("approved" if claim["approved_cents"] == claim["claimed_cents"]
+                      else "partially_approved")
+            fc.update_row(conn, "insurance_claims", claim["id"], {"status": target},
+                          stamp=stamp, actor=who)
+            ic.audit(conn, who, "insurance.claim.reopen", str(claim["ref"]),
+                     {"from": "paid", "to": target}, stamp)
+        return payout_view(fetch_payout(conn, ref))
