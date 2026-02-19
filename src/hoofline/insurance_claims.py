@@ -175,3 +175,33 @@ def decide_claim(store: Store, *, actor: str, ref: str, approved_cents: int,
                  "decision_note": clean_note}, who, stamp, "insurance.claim.decide",
                 {"approved_cents": approved, "decided_on": decided})
         return claim_view(fetch_claim(conn, ref))
+
+
+def _close_claim(store: Store, actor: str, ref: str, target: str, note: str,
+                 on: str, action: str) -> dict[str, object]:
+    """Deny/withdraw: terminal, reason and decision day recorded."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = ic.required_note(note, f"{target} claim")
+    decided = parse_iso_date(on, "decided_on")
+    with store.transaction() as conn:
+        row = fetch_claim(conn, ref)
+        if decided < str(row["reported_on"]):
+            raise ValidationError("decided_on must not precede reported_on", detail=decided)
+        ic.move(conn, "claim", row, target,
+                {"approved_cents": None, "decided_on": decided, "decision_note": clean},
+                who, stamp, action, {"decided_on": decided, "note": clean})
+        return claim_view(fetch_claim(conn, ref))
+
+
+def deny_claim(store: Store, *, actor: str, ref: str, note: str,
+               decided_on: str) -> dict[str, object]:
+    """Under review to denied, with the reason on record."""
+    return _close_claim(store, actor, ref, "denied", note, decided_on,
+                        "insurance.claim.deny")
+
+
+def withdraw_claim(store: Store, *, actor: str, ref: str, reason: str,
+                   decided_on: str) -> dict[str, object]:
+    """Submitted/under review to withdrawn, with the reason recorded."""
+    return _close_claim(store, actor, ref, "withdrawn", reason, decided_on,
+                        "insurance.claim.withdraw")
