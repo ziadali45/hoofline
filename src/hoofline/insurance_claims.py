@@ -161,11 +161,11 @@ def decide_claim(store: Store, *, actor: str, ref: str, approved_cents: int,
         claimed, excess = int(str(row["claimed_cents"])), effective_excess(row)
         if approved > claimed - excess:
             raise ConflictError("approved exceeds claimed minus excess", detail=str(approved))
-        used_row = conn.execute(
-            "SELECT COALESCE(SUM(approved_cents), 0) FROM insurance_claims"
-            " WHERE coverage_id = ? AND id != ? AND status IN " + ic.APPROVED_CLAIMS_SQL,
-            (row["coverage_id"], row["id"])).fetchone()
-        remaining = int(str(row["coverage_limit_cents"])) - int(used_row[0])
+        used = ic.sum_cents(conn, "SELECT COALESCE(SUM(approved_cents), 0)"
+                                  " FROM insurance_claims WHERE coverage_id = ?"
+                                  " AND id != ? AND status IN " + ic.APPROVED_CLAIMS_SQL,
+                            (row["coverage_id"], row["id"]))
+        remaining = int(str(row["coverage_limit_cents"])) - used
         if approved > remaining:
             raise ConflictError("approved exceeds remaining coverage limit",
                                 detail=str(remaining))

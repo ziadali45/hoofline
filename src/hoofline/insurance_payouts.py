@@ -41,7 +41,6 @@ def fetch_payout(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 
 
 def _paid_total(conn: sqlite3.Connection, claim_id: object) -> int:
-    row = conn.execute("SELECT COALESCE(SUM(amount_cents), 0) FROM insurance_payouts"
-                       " WHERE claim_id = ? AND status = 'recorded'",
-                       (claim_id,)).fetchone()
-    return int(row[0])
+    return ic.sum_cents(conn, "SELECT COALESCE(SUM(amount_cents), 0)"
+                              " FROM insurance_payouts WHERE claim_id = ?"
+                              " AND status = 'recorded'", (claim_id,))
