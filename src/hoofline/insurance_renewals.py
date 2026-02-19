@@ -90,3 +90,58 @@ def list_renewals(store: Store, *, page: fc.Page, sort: str = "due_on",
     return ic.list_joined(store, alias="r", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,
                           view=renewal_view)
+
+
+def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
+                   decided_on: str, starts_on: str | None = None,
+                   ends_on: str | None = None) -> dict[str, object]:
+    """Accept an offer: successor draft at the offered premium,
+    coverage copied, term defaulting to the old length."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    number = require_text(policy_number, "policy_number", max_length=60)
+    decided = parse_iso_date(decided_on, "decided_on")
+    with store.transaction() as conn:
+        row = fetch_renewal(conn, ref)
+        if row["status"] != "offered":
+            fc.check_transition(ic.RENEWAL_TRANSITIONS, "renewal", str(row["status"]),
+                                "accepted")
+        old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
+                                (row["policy_id"],)).fetchone())
+        starts = (parse_iso_date(starts_on, "starts_on") if starts_on is not None
+                  else fc.add_days(str(old["ends_on"]), 1))
+        term_days = fc.days_between(str(old["starts_on"]), str(old["ends_on"]))
+        ends = (parse_iso_date(ends_on, "ends_on") if ends_on is not None
+                else fc.add_days(starts, term_days))
+        if ends <= starts:
+            raise ValidationError("ends_on must follow starts_on", detail=ends)
+        clash = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies WHERE insurer = ?"
+                               " AND policy_number = ?", (old["insurer"], number))
+        if clash:
+            raise ConflictError("insurer already uses this policy_number", detail=number)
+        successor_ref = fc.new_reference("POL")
+        successor_id = ic.insert(
+            conn, "insurance_policies",
+            {"ref": successor_ref, "horse_id": old["horse_id"], "owner_id": old["owner_id"],
+             "insurer": old["insurer"], "policy_number": number, "status": "draft",
+             "starts_on": starts, "ends_on": ends,
+             "premium_cents": row["offered_premium_cents"],
+             "sum_insured_cents": old["sum_insured_cents"],
+             "excess_cents": old["excess_cents"]}, who, stamp)
+        for line in conn.execute("SELECT * FROM insurance_coverage WHERE policy_id = ?"
+                                 " AND status = 'active' ORDER BY kind",
+                                 (old["id"],)).fetchall():
+            ic.insert(conn, "insurance_coverage",
+                      {"ref": fc.new_reference("COV"), "policy_id": successor_id,
+                       "kind": line["kind"], "status": "active",
+                       "limit_cents": line["limit_cents"],
+                       "excess_cents": line["excess_cents"],
+                       "waiting_days": line["waiting_days"], "note": line["note"]},
+                      who, stamp)
+        ic.move(conn, "renewal", row, "accepted",
+                {"successor_policy_id": successor_id, "decided_on": decided},
+                who, stamp, "insurance.renewal.accept",
+                {"successor_ref": successor_ref, "decided_on": decided})
+        ic.audit(conn, who, "insurance.policy.add", successor_ref,
+                 {"renewal_ref": ref, "policy_ref": old["ref"],
+                  "premium_cents": row["offered_premium_cents"]}, stamp)
+        return renewal_view(fetch_renewal(conn, ref))
