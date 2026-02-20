@@ -63,6 +63,13 @@ def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
     return insert_meta_row(conn, table, values, actor, at=stamp)
 
 
+def require_status(row: dict[str, object], entity: str, expected: str) -> None:
+    """Conflict unless the row is in exactly ``expected`` status."""
+    if row["status"] != expected:
+        raise ConflictError(f"{entity} is {row['status']}, not {expected}",
+                            detail=str(row["ref"]))
+
+
 def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) -> None:
     """One insurer never reuses a policy number."""
     clash = count(conn, "SELECT COUNT(*) FROM insurance_policies"
