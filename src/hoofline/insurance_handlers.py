@@ -43,3 +43,56 @@ def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
         return _result(moves[command]())
     raise ValidationError(f"unknown policy command: {command}")
 
+
+def _handle_coverage(store: Store, args: argparse.Namespace) -> Result:
+    command = args.coverage_command
+    if command == "add":
+        return _result(insurance.add_coverage(
+            store, actor=args.actor, policy_ref=args.policy, kind=args.kind,
+            limit_cents=args.limit_cents, excess_cents=args.excess_cents,
+            waiting_days=args.waiting_days, note=args.note))
+    if command == "show":
+        return _result(insurance.get_coverage(store, args.ref))
+    if command == "list":
+        return _result(insurance.list_coverage(
+            store, page=_page(args), sort=args.sort, status=args.status, kind=args.kind,
+            policy_ref=args.policy, horse_ref=args.horse))
+    if command == "status":
+        return _result(insurance.set_coverage_status(
+            store, actor=args.actor, ref=args.ref, status=args.status))
+    if command == "terms":
+        return _result(insurance.set_coverage_terms(
+            store, actor=args.actor, ref=args.ref, limit_cents=args.limit_cents,
+            excess_cents=args.excess_cents, waiting_days=args.waiting_days))
+    raise ValidationError(f"unknown coverage command: {command}")
+
+
+def _handle_claim(store: Store, args: argparse.Namespace) -> Result:
+    command = args.claim_command
+    if command == "file":
+        return _result(insurance.file_claim(
+            store, actor=args.actor, coverage_ref=args.coverage,
+            incident_on=args.incident_on, reported_on=args.reported_on,
+            description=args.description, claimed_cents=args.claimed_cents))
+    if command == "show":
+        return _result(insurance.get_claim(store, args.ref))
+    if command == "list":
+        return _result(insurance.list_claims(
+            store, page=_page(args), sort=args.sort, status=args.status, kind=args.kind,
+            policy_ref=args.policy, coverage_ref=args.coverage, horse_ref=args.horse))
+    moves = {"review": lambda: insurance.review_claim(
+                 store, actor=args.actor, ref=args.ref),
+             "decide": lambda: insurance.decide_claim(
+                 store, actor=args.actor, ref=args.ref,
+                 approved_cents=args.approved_cents, decided_on=args.decided_on,
+                 note=args.note),
+             "deny": lambda: insurance.deny_claim(
+                 store, actor=args.actor, ref=args.ref, note=args.note,
+                 decided_on=args.decided_on),
+             "withdraw": lambda: insurance.withdraw_claim(
+                 store, actor=args.actor, ref=args.ref, reason=args.reason,
+                 decided_on=args.decided_on)}
+    if command in moves:
+        return _result(moves[command]())
+    raise ValidationError(f"unknown claim command: {command}")
+
