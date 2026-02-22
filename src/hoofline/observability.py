@@ -28,6 +28,7 @@ from hoofline.facility_report import facility_health, facility_metrics
 from hoofline.feed import stock_metrics
 from hoofline.health_metrics import health_check, health_metrics
 from hoofline.horse_queries import horse_health
+from hoofline.insurance_report import insurance_health, insurance_metrics
 from hoofline.lesson_report import lesson_health, lesson_metrics
 from hoofline.livery_report import livery_health, livery_metrics, livery_tables_present
 from hoofline.metrics import Metrics, flatten_counters
@@ -253,6 +254,8 @@ def health_report(store: Store) -> dict[str, object]:
             "facilities", partial(facility_health, today=utc_today()))),
         ("breeding", _domain_check(
             "breeding", partial(breeding_health, today=utc_today()))),
+        ("insurance", _domain_check(
+            "insurance", partial(insurance_health, today=utc_today()))),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
@@ -277,6 +280,7 @@ def health_report(store: Store) -> dict[str, object]:
             ("portability", portability_metrics),
             ("facilities", facility_metrics),
             ("breeding", breeding_metrics),
+            ("insurance", insurance_metrics),
         )
     }
     billing = billing_health(store)["metrics"]
@@ -306,7 +310,8 @@ def metric_counters(store: Store) -> dict[str, int]:
 
     Horse/yard counters as-is; stock, lesson, arena, rota,
     transport, competition, notification, access, report, portal,
-    portability, facility, and breeding counters group-prefixed.
+    portability, facility, breeding, and insurance counters
+    group-prefixed.
     Non-numeric leaves are skipped.
     """
     metrics = health_report(store)["metrics"]

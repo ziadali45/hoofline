@@ -34,6 +34,8 @@ from hoofline.facility_handlers import handle_facility_command
 from hoofline.feed_cli import add_feed_commands, handle_feed_command
 from hoofline.health_cli import add_health_commands, add_health_subcommands
 from hoofline.health_handlers import handle_health_command
+from hoofline.insurance_cli import add_insurance_commands
+from hoofline.insurance_handlers import handle_insurance_command
 from hoofline.lessons_cli import add_lesson_commands
 from hoofline.lessons_handlers import handle_lesson_command
 from hoofline.livery_cli import add_contract_commands
@@ -96,6 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_portal_commands(sub)
     add_portability_commands(sub)
     add_facility_commands(sub)
+    add_insurance_commands(sub)
     return parser
 
 
@@ -287,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         "portal": lambda: handle_portal_command(args),
         "data": lambda: handle_portability_command(args),
         "facility": lambda: handle_facility_command(args),
+        "insurance": lambda: handle_insurance_command(args),
     }
     try:
         _enforce_permission(args)

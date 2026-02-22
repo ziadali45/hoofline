@@ -8,8 +8,8 @@ from hoofline import facilities
 from hoofline.cli_common import Result, migrated_store
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
+from hoofline.cli_common import today_from_args as _today
 from hoofline.errors import ValidationError
-from hoofline.health_metrics import utc_today
 from hoofline.store import Store
 
 
@@ -156,16 +156,14 @@ def _handle_facility(store: Store, args: argparse.Namespace) -> Result:
     if handler is not None:
         return handler(store, args)
     if command == "overdue":
-        return _result(facilities.overdue_report(
-            store, today=args.today or utc_today()))
+        return _result(facilities.overdue_report(store, today=_today(args)))
     if command == "spend":
         return _result(facilities.spend_report(
             store, from_on=args.from_on, to_on=args.to_on))
     if command == "metrics":
         return _result(facilities.facility_metrics(store))
     if command == "health":
-        return _result(facilities.facility_health(
-            store, today=args.today or utc_today()))
+        return _result(facilities.facility_health(store, today=_today(args)))
     raise ValidationError(f"unknown facility command: {command}")
 
 
