@@ -49,4 +49,31 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
                   "professional_id, status, next_due_on"),
         ),
     ),
+    Migration(
+        121,
+        "farrier_visits",
+        _table(
+            "farrier_visits",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "cycle_id INTEGER REFERENCES shoeing_cycles (id), "
+            + fk("horse_id", "horses") + fk("professional_id", "professionals")
+            + "work_kind TEXT NOT NULL " + enum_check("work_kind", WORK_KINDS) + ", "
+            "status TEXT NOT NULL DEFAULT 'scheduled' "
+            + enum_check("status", VISIT_STATUSES) + ", "
+            "scheduled_on TEXT NOT NULL, completed_on TEXT, "
+            "cost_cents INTEGER CHECK (cost_cents IS NULL OR cost_cents >= 0), "
+            "findings TEXT, cancel_reason TEXT, " + _META + ", "
+            "CHECK ((status = 'completed') = "
+            "(completed_on IS NOT NULL AND cost_cents IS NOT NULL)), "
+            "CHECK ((status IN ('cancelled', 'no_show')) = "
+            "(cancel_reason IS NOT NULL))",
+            index("idx_farrier_visits_horse", "farrier_visits",
+                  "horse_id, status, scheduled_on"),
+            index("idx_farrier_visits_pro", "farrier_visits",
+                  "professional_id, status, scheduled_on"),
+            index("idx_farrier_visits_cycle", "farrier_visits",
+                  "cycle_id, status, scheduled_on"),
+            index("idx_farrier_visits_due", "farrier_visits", "status, scheduled_on"),
+        ),
+    ),
 )
