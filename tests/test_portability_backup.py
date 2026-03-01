@@ -20,7 +20,7 @@ def test_backup_and_verify(yard_store: Store, tmp_path: Path) -> None:
     out = tmp_path / "yard-backup.db"
     record = portability.create_backup(yard_store, actor="jo", out_path=out)
     assert record["kind"] == "backup" and record["status"] == "verified"
-    assert record["schema_version"] == 114 and record["byte_count"] > 0
+    assert record["schema_version"] == 119 and record["byte_count"] > 0
     assert record["counts"] == {"owners": 2, "horses": 2,
                                 "audit_log": record["counts"]["audit_log"]}
     assert stat.S_IMODE(os.stat(out).st_mode) == 0o600
