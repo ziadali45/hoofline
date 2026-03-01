@@ -76,4 +76,31 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             index("idx_farrier_visits_due", "farrier_visits", "status, scheduled_on"),
         ),
     ),
+    Migration(
+        122,
+        "dental_charts",
+        _table(
+            "dental_charts",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            + fk("horse_id", "horses") + fk("professional_id", "professionals")
+            + "status TEXT NOT NULL DEFAULT 'draft' "
+            + enum_check("status", CHART_STATUSES) + ", "
+            "charted_on TEXT NOT NULL, "
+            "interval_days INTEGER NOT NULL "
+            "CHECK (interval_days BETWEEN 90 AND 730), "
+            "next_due_on TEXT, "
+            "sedation INTEGER NOT NULL DEFAULT 0 CHECK (sedation IN (0, 1)), "
+            "summary TEXT, void_reason TEXT, " + _META + ", "
+            "CHECK ((status = 'finalized') = (next_due_on IS NOT NULL)), "
+            "CHECK (next_due_on IS NULL OR next_due_on > charted_on), "
+            "CHECK ((status = 'voided') = (void_reason IS NOT NULL))",
+            index("idx_dental_charts_draft", "dental_charts", "horse_id",
+                  unique=True, where="status = 'draft'"),
+            index("idx_dental_charts_horse", "dental_charts",
+                  "horse_id, status, charted_on"),
+            index("idx_dental_charts_due", "dental_charts", "status, next_due_on"),
+            index("idx_dental_charts_pro", "dental_charts",
+                  "professional_id, status, charted_on"),
+        ),
+    ),
 )
