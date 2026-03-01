@@ -103,4 +103,27 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
                   "professional_id, status, charted_on"),
         ),
     ),
+    Migration(
+        123,
+        "dental_findings",
+        _table(
+            "dental_findings",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            + fk("chart_id", "dental_charts")
+            + "tooth TEXT NOT NULL CHECK (length(tooth) = 3), "
+            "kind TEXT NOT NULL " + enum_check("kind", FINDING_KINDS) + ", "
+            "severity TEXT NOT NULL " + enum_check("severity", SEVERITIES) + ", "
+            "action TEXT NOT NULL " + enum_check("action", FINDING_ACTIONS) + ", "
+            "status TEXT NOT NULL DEFAULT 'open' "
+            + enum_check("status", FINDING_STATUSES) + ", "
+            "resolved_on TEXT, note TEXT, " + _META + ", "
+            "CHECK ((status = 'resolved') = (resolved_on IS NOT NULL)), "
+            "UNIQUE (chart_id, tooth, kind)",
+            index("idx_dental_findings_chart", "dental_findings",
+                  "chart_id, status, tooth"),
+            index("idx_dental_findings_kind", "dental_findings",
+                  "kind, severity, status"),
+            index("idx_dental_findings_open", "dental_findings", "status, severity"),
+        ),
+    ),
 )
