@@ -126,4 +126,31 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             index("idx_dental_findings_open", "dental_findings", "status, severity"),
         ),
     ),
+    Migration(
+        124,
+        "care_costs",
+        _table(
+            "care_costs",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            "visit_id INTEGER REFERENCES farrier_visits (id), "
+            "chart_id INTEGER REFERENCES dental_charts (id), "
+            "kind TEXT NOT NULL " + enum_check("kind", COST_KINDS) + ", "
+            "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
+            "charged_on TEXT NOT NULL, "
+            "method TEXT NOT NULL " + enum_check("method", COST_METHODS) + ", "
+            "payee TEXT NOT NULL, external_ref TEXT, "
+            "status TEXT NOT NULL DEFAULT 'recorded' "
+            + enum_check("status", COST_STATUSES) + ", "
+            "void_reason TEXT, " + _META + ", "
+            "CHECK ((visit_id IS NULL) != (chart_id IS NULL)), "
+            "CHECK (kind != 'farrier' OR visit_id IS NOT NULL), "
+            "CHECK (kind != 'dental' OR chart_id IS NOT NULL), "
+            "CHECK ((status = 'voided') = (void_reason IS NOT NULL))",
+            index("idx_care_costs_visit", "care_costs", "visit_id, status, charged_on"),
+            index("idx_care_costs_chart", "care_costs", "chart_id, status, charged_on"),
+            index("idx_care_costs_kind", "care_costs", "kind, status, charged_on"),
+            index("idx_care_costs_external", "care_costs", "external_ref",
+                  unique=True, where="external_ref IS NOT NULL"),
+        ),
+    ),
 )
