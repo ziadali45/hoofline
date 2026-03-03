@@ -16,7 +16,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date
 
-from hoofline.errors import ConflictError, ValidationError
+from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     add_days,
     days_between,
@@ -35,6 +35,7 @@ from hoofline.records import (
     new_reference,
     utc_now_iso,
     where_of,
+    window_filter,
 )
 from hoofline.records import meta_view as meta
 from hoofline.store import Store, domain_audit
@@ -53,7 +54,7 @@ __all__ = [
     "label_fields", "meta", "new_reference", "note_rule", "optional_text",
     "paged_view", "parse_iso_date", "parse_today", "ref_filter",
     "require_actor", "require_choice", "require_int", "require_money_cents",
-    "require_text", "update_row", "utc_now_iso", "where_of",
+    "require_text", "update_row", "utc_now_iso", "where_of", "window_filter",
 ]
 
 # Explicit state machines: any pair not listed is a ConflictError.
@@ -203,16 +204,5 @@ def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
 
 
 
-def window_clauses(clauses: list[str], params: list[object], column: str,
-                   from_on: str | None, to_on: str | None) -> None:
-    """Append an inclusive date-window filter, validated once."""
-    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
-    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
-    if start is not None and end is not None and end < start:
-        raise ValidationError("to_on must not precede from_on", detail=end)
-    if start is not None:
-        clauses.append(f"{column} >= ?")
-        params.append(start)
-    if end is not None:
-        clauses.append(f"{column} <= ?")
-        params.append(end)
+# Breeding callers spell the shared records helper ``window_clauses``.
+window_clauses = window_filter

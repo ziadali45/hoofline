@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.validation import (
+    parse_iso_date,
     parse_iso_datetime,
     require_actor,
     require_choice,
@@ -176,6 +177,21 @@ def choice_filters(
 def where_of(clauses: list[str]) -> str:
     """`` WHERE a AND b`` for clauses, or empty when unfiltered."""
     return f" WHERE {' AND '.join(clauses)}" if clauses else ""
+
+
+def window_filter(clauses: list[str], params: list[object], column: str,
+                  from_on: str | None, to_on: str | None) -> None:
+    """Inclusive date-window clauses on one static column."""
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    if start is not None:
+        clauses.append(f"{column} >= ?")
+        params.append(start)
+    if end is not None:
+        clauses.append(f"{column} <= ?")
+        params.append(end)
 
 
 def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int:
