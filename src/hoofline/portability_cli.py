@@ -57,8 +57,7 @@ def _backup_parsers(commands: argparse._SubParsersAction) -> None:  # type: igno
     _actor(restore)
     restore.add_argument("path", help="backup file to restore")
     restore.add_argument("--to", required=True, help="target database path")
-    restore.add_argument("--force", action="store_true",
-                         help="overwrite an existing target")
+    restore.add_argument("--force", action="store_true", help="overwrite an existing target")
     restore.add_argument("--at", help="ISO datetime with timezone")
     backups = commands.add_parser("backups", help="list backup records")
     backups.add_argument("--kind", choices=portability.BACKUP_KINDS)
