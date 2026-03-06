@@ -201,6 +201,16 @@ def scalar_int(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
     return int(str(row["n"])) if row and row["n"] is not None else 0
 
 
+def sum_sql(store: Store, expr_from: str) -> int:
+    """``COALESCE(SUM(expr), 0)`` over a static ``expr FROM ...`` fragment."""
+    return scalar_int(store, f"SELECT COALESCE(SUM({expr_from}), 0) AS n")
+
+
+def invariant_counts(store: Store, sql_map: dict[str, str]) -> dict[str, int]:
+    """Named invariant counters from static COUNT SQL, spelled once."""
+    return {name: scalar_int(store, sql) for name, sql in sql_map.items()}
+
+
 def counts_by_status(store: Store, table: str, column: str = "status") -> dict[str, int]:
     """``{value: count}`` grouped by a static table/column from caller code."""
     rows = store.query(f"SELECT {column} AS v, COUNT(*) AS n FROM {table} GROUP BY {column}")
