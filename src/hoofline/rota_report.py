@@ -115,7 +115,8 @@ def rota_health(store: Store) -> dict[str, object]:
         return missing_health("rota", status="error")
     metrics = rota_metrics(store)
     broken = invariant_health(
-        "rota", metrics, ("overlapping_live_assignments", "assignments_on_approved_leave"))
+        "rota", metrics, ("overlapping_live_assignments", "assignments_on_approved_leave")
+    )
     if broken is not None:
         return broken
     return {
