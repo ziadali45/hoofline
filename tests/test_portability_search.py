@@ -67,7 +67,8 @@ def test_health_errors_on_stale_entry(yard_store: Store) -> None:
             "INSERT INTO search_index_entries (entity_type, entity_ref, title,"
             " body, created_at, created_by, updated_at, updated_by) VALUES"
             " ('owner', 'OWN-GHOST1', 'Ghost', 'ghost',"
-            " '2027-01-01T00:00:00Z', 'jo', '2027-01-01T00:00:00Z', 'jo')")
+            " '2027-01-01T00:00:00Z', 'jo', '2027-01-01T00:00:00Z', 'jo')"
+        )
     health = portability.portability_health(yard_store)
     assert health["status"] == "error"
     assert "invariant" in health["detail"]
