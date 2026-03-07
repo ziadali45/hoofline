@@ -112,7 +112,8 @@ def transport_health(store: Store) -> dict[str, object]:
         return missing_health("transport", status="error")
     metrics = transport_metrics(store)
     broken = invariant_health(
-        "transport", metrics, ("overlapping_live_bookings", "over_capacity_bookings"))
+        "transport", metrics, ("overlapping_live_bookings", "over_capacity_bookings")
+    )
     if broken is not None:
         return broken
     return {
