@@ -70,8 +70,10 @@ line arithmetic (qty x100, discount/tax bp, half-up rounding),
 idempotent monthly livery generation prorated per calendar month,
 payments with overpayment-to-credit and bounce reopening, credit
 notes with allocations, owner statements, overdue sweep, and late
-fees as their own invoices. See [docs/billing.md](docs/billing.md);
-`contract_id` there is a plain integer with no foreign key yet.
+fees as their own invoices. See [docs/billing.md](docs/billing.md).
+Invoices carry `contract_id` as a plain positive integer (the
+shipped billing migrations declare no foreign key to `contracts`);
+billing validates the id shape and never invents a contract row.
 
 Health: professionals (`PRO-` refs), visits (`VIS-` refs) with a
 scheduled/confirmed/completed lifecycle, half-open overlap checks
