@@ -20,7 +20,9 @@ from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     add_days,
     days_between,
+    join_horse,
     label_fields,
+    labelled,
     note_rule,
     paged_view,
     parse_today,
@@ -54,10 +56,11 @@ from hoofline.validation import (
 
 __all__ = [
     "Page", "add_days", "check_transition", "choice_filters", "days_between",
-    "label_fields", "meta", "new_reference", "note_rule", "optional_text",
-    "paged_view", "parse_iso_date", "parse_today", "ref_filter",
-    "require_actor", "require_choice", "require_int", "require_money_cents",
-    "require_text", "update_row", "utc_now_iso", "where_of", "window_clauses",
+    "join_horse", "label_fields", "labelled", "meta", "new_reference",
+    "note_rule", "optional_text", "paged_view", "parse_iso_date", "parse_today",
+    "ref_filter", "require_actor", "require_choice", "require_int",
+    "require_money_cents", "require_text", "update_row", "utc_now_iso",
+    "where_of", "window_clauses",
 ]
 
 # Explicit state machines: any pair not listed is a ConflictError.
@@ -168,16 +171,6 @@ def live_foals(outcome: str, foal_count: int) -> int:
     if outcome == "live":
         return foal_count
     return 1 if outcome == "mixed" else 0
-
-
-def labelled(alias: str, prefix: str) -> str:
-    """``alias.ref/name AS prefix_ref/prefix_name`` select columns."""
-    return f"{alias}.ref AS {prefix}_ref, {alias}.name AS {prefix}_name"
-
-
-def join_horse(alias: str, fk_column: str) -> str:
-    """Join horses under ``alias`` on a static FK column fragment."""
-    return f" JOIN horses {alias} ON {alias}.id = {fk_column}"
 
 
 fetch_joined = partial(_fetch_joined, tables=_TABLES)

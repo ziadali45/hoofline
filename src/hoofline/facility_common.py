@@ -243,6 +243,25 @@ def label_fields(row: dict[str, object], prefix: str) -> dict[str, object]:
             f"{prefix}_name": row.get(f"{prefix}_name")}
 
 
+def labelled(alias: str, prefix: str) -> str:
+    """``alias.ref/name AS prefix_ref/prefix_name`` select columns."""
+    return f"{alias}.ref AS {prefix}_ref, {alias}.name AS {prefix}_name"
+
+
+def join_horse(alias: str, fk_column: str) -> str:
+    """Join horses under ``alias`` on a static FK column fragment."""
+    return f" JOIN horses {alias} ON {alias}.id = {fk_column}"
+
+
+def joined_select(table: str, alias: str, extra: str = "") -> tuple[str, str]:
+    """(from_where, select) joining horse and professional labels."""
+    from_where = (f"{table} {alias}" + join_horse("h", f"{alias}.horse_id")
+                  + f" JOIN professionals p ON p.id = {alias}.professional_id")
+    select = (f"SELECT {alias}.*, " + labelled("h", "horse") + ", "
+              + labelled("p", "professional") + f"{extra} FROM {from_where}")
+    return from_where, select
+
+
 def positive_cents(value: int, field: str) -> int:
     """USD cents that must be strictly positive, never clamped."""
     cents = require_money_cents(value, field)
