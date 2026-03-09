@@ -26,12 +26,12 @@ or skipped: invalid input raises a typed error (validation 2,
 not found 3, conflict 4), and every mutation requires a non-blank
 actor and appends an audit entry in the same transaction.
 
-`contract_id` on invoices and lines is a plain positive integer
-with no foreign key yet: livery contracts (migrations 25-29) are
-built in parallel and no contracts table exists in this tree.
-Services validate the id shape only and never invent a contract
-row; a later migration can add the foreign key. `owner_id` does
-reference `owners(id)`, and archived owners cannot be billed.
+`contract_id` on invoices and lines is a plain positive integer:
+the shipped billing migrations (30-34) declare no foreign key to
+the livery `contracts` table (migrations 25-29), and no later
+migration adds one. Services validate the id shape only and never
+invent a contract row. `owner_id` does reference `owners(id)`, and
+archived owners cannot be billed.
 
 ## Arithmetic (exact, shown on every line)
 
