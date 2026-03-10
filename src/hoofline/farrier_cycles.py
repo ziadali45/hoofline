@@ -7,7 +7,7 @@ import sqlite3
 from hoofline import facility_common as fc
 from hoofline import farrier_common as fr
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.schema.farrier_migrations import SHOE_KINDS
+from hoofline.schema.farrier_migrations import CYCLE_STATUSES, SHOE_KINDS
 from hoofline.store import Store
 from hoofline.validation import (
     optional_text,
@@ -82,3 +82,28 @@ def add_cycle(store: Store, *, actor: str, horse_ref: str, professional_ref: str
                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
                   "shoe_kind": kind, "interval_days": days, "next_due_on": due}, stamp)
         return cycle_view(fetch_cycle(conn, ref))
+
+
+def get_cycle(store: Store, ref: str) -> dict[str, object]:
+    return fr.get_joined(store, "shoeing cycle", ref, _SELECT, "c", cycle_view)
+
+
+_SORTS = {"ref": "c.ref", "status": "c.status", "next_due_on": "c.next_due_on",
+          "starts_on": "c.starts_on", "interval_days": "c.interval_days",
+          "default_cost_cents": "c.default_cost_cents"}
+
+
+def list_cycles(store: Store, *, page: fc.Page, sort: str = "next_due_on",
+                status: str | None = None, shoe_kind: str | None = None,
+                horse_ref: str | None = None, professional_ref: str | None = None,
+                due_before: str | None = None) -> dict[str, object]:
+    """Paged cycles; exact filters, allow-list sort, bound params."""
+    clauses, params = fc.choice_filters(
+        (("c.status", status, CYCLE_STATUSES), ("c.shoe_kind", shoe_kind, SHOE_KINDS)))
+    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    fc.ref_filter(clauses, params, "p.ref", professional_ref, "professional ref")
+    fr.before_filter(clauses, params, "c.next_due_on", due_before, "due_before")
+    where = fc.where_of(clauses)
+    return fr.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=cycle_view)
