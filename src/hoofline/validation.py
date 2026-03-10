@@ -70,8 +70,7 @@ def require_code(value: str) -> str:
     """Normalize a domain code: upper case, letters/digits/dashes/underscores."""
     cleaned = require_text(value, "code", max_length=41).upper()
     if not _CODE.match(cleaned):
-        raise ValidationError("code must be letters, digits, dashes, underscores",
-                              detail=cleaned)
+        raise ValidationError("code must be letters, digits, dashes, underscores", detail=cleaned)
     return cleaned
 
 
@@ -174,7 +173,6 @@ def round_half_up_div(numerator: int, denominator: int) -> int:
     if numerator >= 0:
         return (2 * numerator + denominator) // (2 * denominator)
     return -round_half_up_div(-numerator, denominator)
-
 
 
 def hourly_pay_cents(minutes: int, hourly_cents: int) -> int:
