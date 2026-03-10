@@ -76,7 +76,8 @@ def test_lost_requires_note_and_note_only_for_lost(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="note is only for"):
         tack_items.set_status(yard_store, actor="jo", ref=ref, status="retired", note="x")
     lost = tack_items.set_status(
-        yard_store, actor="jo", ref=ref, status="lost", note="left at showground")
+        yard_store, actor="jo", ref=ref, status="lost", note="left at showground"
+    )
     assert lost["status_note"] == "left at showground"
 
 
