@@ -1,4 +1,5 @@
 """Scoped portal views: one owner's data, never another's."""
+
 from __future__ import annotations
 
 import pytest
@@ -46,5 +47,6 @@ def test_view_requires_its_scope(yard_store: Store) -> None:
     with pytest.raises(ValidationError):
         portal.portal_view(yard_store, str(limited["token"]), scope="admin", at=STAMP)
     denied_rows = yard_store.query(
-        "SELECT scope, reason FROM portal_access_log WHERE result = 'denied'")
+        "SELECT scope, reason FROM portal_access_log WHERE result = 'denied'"
+    )
     assert denied_rows == [{"scope": "invoices", "reason": "missing_scope"}]
