@@ -25,12 +25,13 @@ defaulted, or skipped: invalid input raises a typed error
 its actor and appends an audit entry in the same `BEGIN IMMEDIATE`
 transaction.
 
-`horse_id` and `bill_owner_id` are plain positive integers with no
-foreign key yet: the horses/owners blocks were built in parallel.
-Billing (group 5) has not merged either, so a billed visit records
+`horse_id` and `bill_owner_id` are plain positive integers: the
+shipped health migrations (40-44) declare no foreign keys to
+`horses` or `owners`, and no later migration adds them, so services
+validate the id shape only. A billed visit records
 `billing_status = pending_invoice` with the exact `billed_cents`
-and owner instead of inventing an invoice row; group 5 turns those
-into invoice lines when it lands.
+and owner; health never invents an invoice row, and the pending
+total surfaces in `health metrics`.
 
 ## Professionals and visits
 
