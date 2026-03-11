@@ -282,10 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         "transport": lambda: handle_transport_command(args),
         "notify": lambda: handle_notify_command(args),
         "digest": lambda: handle_notify_command(args),
-        **{
-            name: (lambda: handle_access_command(args))
-            for name in ("user", "perm", "dq", "audit")
-        },
+        **{name: (lambda: handle_access_command(args)) for name in ("user", "perm", "dq", "audit")},
         "report": lambda: handle_report_command(args),
         "portal": lambda: handle_portal_command(args),
         "data": lambda: handle_portability_command(args),
