@@ -7,10 +7,10 @@ line keeps the bp values used so reprints never drift. Nothing is
 clamped, defaulted, or skipped: invalid input raises a typed error
 (validation 2, not found 3, conflict 4).
 
-``contract_id`` is a plain positive integer with no foreign key:
-livery contracts (migrations 25-29) are built in parallel and no
-contracts table exists in this tree yet. Services validate the id
-shape only and never invent a contract row. See ``docs/billing.md``.
+``contract_id`` is a plain positive integer: the shipped billing
+migrations declare no foreign key to the livery ``contracts``
+table (migrations 25-29). Services validate the id shape only and
+never invent a contract row. See ``docs/billing.md``.
 """
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ def clean_code(value: str, field: str = "code") -> str:
 
 
 def clean_contract_id(value: int | None) -> int | None:
-    """Plain positive contract reference; no FK exists yet (see header)."""
+    """Plain positive contract reference; no FK is declared (see header)."""
     if value is None:
         return None
     return require_int(value, "contract_id", minimum=1)
