@@ -107,8 +107,9 @@ def _payout_parser(commands: argparse._SubParsersAction) -> None:  # type: ignor
     listing.add_argument("--status", choices=insurance.PAYOUT_STATUSES)
     listing.add_argument("--method", choices=insurance.PAYOUT_METHODS)
     for flag in ("--claim", "--policy", "--from", "--to"):
-        listing.add_argument(flag, dest=flag[2:].replace("-", "_") + ("_on" if flag in
-                             ("--from", "--to") else ""))
+        listing.add_argument(
+            flag, dest=flag[2:].replace("-", "_") + ("_on" if flag in ("--from", "--to") else "")
+        )
     _reason(sub, "void", "void a recorded payout")
 
 
