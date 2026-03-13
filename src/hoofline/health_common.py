@@ -6,8 +6,9 @@ skips: invalid input raises a typed error naming the field, state
 transitions outside the explicit tables raise :class:`ConflictError`
 naming from/to, and every mutation runs in a ``BEGIN IMMEDIATE``
 transaction with its audit entry in the same commit. ``horse_id``
-and ``bill_owner_id`` are plain positive integers (no foreign key
-yet; see ``docs/visits-health.md``).
+and ``bill_owner_id`` are plain positive integers (the shipped
+health migrations declare no foreign keys; see
+``docs/visits-health.md``).
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ PRO_TRANSITIONS: dict[str, tuple[str, ...]] = {
 
 
 def horse_id(value: int) -> int:
-    """Plain positive horse reference; no FK exists yet (see docs)."""
+    """Plain positive horse reference; no FK is declared (see docs)."""
     return require_int(value, "horse_id", minimum=1)
 
 
