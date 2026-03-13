@@ -1,4 +1,5 @@
 """Report health invariants and metrics counters."""
+
 from hoofline import report_definitions as definitions
 from hoofline.observability import health_report, metric_counters
 from hoofline.report_execute import run_definition
@@ -9,8 +10,9 @@ from report_fixtures import JAN, seed_boxes
 
 def _run_occupancy(store: Store) -> dict[str, object]:
     seed_boxes(store)
-    definitions.set_definition(store, actor="jo", code="OCC", name="OCC",
-                               kind="occupancy", params={"group_by": "barn"})
+    definitions.set_definition(
+        store, actor="jo", code="OCC", name="OCC", kind="occupancy", params={"group_by": "barn"}
+    )
     return run_definition(store, actor="jo", code="OCC", **JAN, as_of="2027-01-31")
 
 
