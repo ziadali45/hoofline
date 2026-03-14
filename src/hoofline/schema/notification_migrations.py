@@ -35,8 +35,7 @@ NOTIFICATION_MIGRATIONS: tuple[Migration, ...] = (
             "lead_days INTEGER NOT NULL CHECK (lead_days BETWEEN 0 AND 365), "
             "enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)), "
             "description TEXT, " + _META,
-            "CREATE INDEX idx_notify_rules_event ON notification_rules "
-            "(event, enabled, code)",
+            "CREATE INDEX idx_notify_rules_event ON notification_rules (event, enabled, code)",
         ),
     ),
     Migration(
@@ -76,8 +75,7 @@ NOTIFICATION_MIGRATIONS: tuple[Migration, ...] = (
             "detail TEXT NOT NULL, " + _META,
             "CREATE INDEX idx_deliveries_notification ON "
             "notification_deliveries (notification_id, attempted_at)",
-            "CREATE INDEX idx_deliveries_result ON "
-            "notification_deliveries (result, attempted_at)",
+            "CREATE INDEX idx_deliveries_result ON notification_deliveries (result, attempted_at)",
         ),
     ),
     Migration(
@@ -106,8 +104,7 @@ NOTIFICATION_MIGRATIONS: tuple[Migration, ...] = (
             "failed_count INTEGER NOT NULL CHECK (failed_count >= 0), "
             "dead_count INTEGER NOT NULL CHECK (dead_count >= 0), "
             "suppressed_count INTEGER NOT NULL CHECK (suppressed_count >= 0), "
-            "body TEXT NOT NULL, " + _META
-            + ", CHECK (period_end >= period_start), "
+            "body TEXT NOT NULL, " + _META + ", CHECK (period_end >= period_start), "
             "CHECK (total_count = queued_count + sent_count + failed_count "
             "+ dead_count + suppressed_count)",
             "CREATE INDEX idx_digests_period ON digests (period_start, period_end)",
