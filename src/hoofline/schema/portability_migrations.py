@@ -48,8 +48,7 @@ PORTABILITY_MIGRATIONS: tuple[Migration, ...] = (
             "row_count INTEGER NOT NULL CHECK (row_count >= 0), "
             "checksum TEXT NOT NULL " + _SHA + ", " + _META + ", "
             "UNIQUE (bundle_id, section)",
-            "CREATE INDEX idx_bundle_sections ON export_bundle_sections "
-            "(section, bundle_id)",
+            "CREATE INDEX idx_bundle_sections ON export_bundle_sections (section, bundle_id)",
         ),
     ),
     Migration(
@@ -86,8 +85,7 @@ PORTABILITY_MIGRATIONS: tuple[Migration, ...] = (
             "byte_count INTEGER NOT NULL CHECK (byte_count > 0), "
             "schema_version INTEGER NOT NULL CHECK (schema_version > 0), "
             "verified_at TEXT NOT NULL, detail TEXT, " + _META,
-            "CREATE INDEX idx_backup_records_kind ON backup_records "
-            "(kind, status, verified_at)",
+            "CREATE INDEX idx_backup_records_kind ON backup_records (kind, status, verified_at)",
             "CREATE INDEX idx_backup_records_checksum ON backup_records (checksum)",
         ),
     ),
@@ -101,8 +99,7 @@ PORTABILITY_MIGRATIONS: tuple[Migration, ...] = (
             "entity_ref TEXT NOT NULL, title TEXT NOT NULL, "
             "body TEXT NOT NULL, " + _META + ", "
             "UNIQUE (entity_type, entity_ref)",
-            "CREATE INDEX idx_search_entries_type ON search_index_entries "
-            "(entity_type, title)",
+            "CREATE INDEX idx_search_entries_type ON search_index_entries (entity_type, title)",
             "CREATE INDEX idx_search_entries_ref ON search_index_entries (entity_ref)",
         ),
     ),
