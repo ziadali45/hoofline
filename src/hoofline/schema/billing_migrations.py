@@ -12,11 +12,10 @@ from hoofline.schema.base import Migration
 from hoofline.schema.base import table_ddl as _table
 
 BILLING_MIGRATIONS: tuple[Migration, ...] = (
-    # Billing block 30-34. contract_id columns are plain integers
-    # with no foreign key: livery contracts (25-29) are built in
-    # parallel, so no contracts table exists here yet. Services
-    # validate contract_id > 0 and never invent a contract row; a
-    # later migration can add the FK. See docs/billing.md.
+    # Billing block 30-34. contract_id columns are plain integers:
+    # these shipped migrations declare no foreign key to the livery
+    # contracts table (25-29). Services validate contract_id > 0
+    # and never invent a contract row. See docs/billing.md.
     Migration(
         30,
         "price_list",
