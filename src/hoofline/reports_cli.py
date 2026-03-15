@@ -27,7 +27,8 @@ def _period_args(parser: argparse.ArgumentParser) -> None:
 
 def _definition_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     sub = commands.add_parser("definition", help="saved report definitions").add_subparsers(
-        dest="definition_command", required=True)
+        dest="definition_command", required=True
+    )
     set_def = sub.add_parser("set", help="create or replace a definition")
     _actor(set_def)
     set_def.add_argument("--code", required=True)
@@ -74,7 +75,8 @@ def _run_parsers(commands: argparse._SubParsersAction) -> None:  # type: ignore[
     run.add_argument("code")
     _period_args(run)
     runs = commands.add_parser("runs", help="stored report runs").add_subparsers(
-        dest="runs_command", required=True)
+        dest="runs_command", required=True
+    )
     listing = runs.add_parser("list", help="list runs")
     listing.add_argument("--kind", choices=reports.KINDS)
     listing.add_argument("--status", choices=reports.RUN_STATUSES)
@@ -85,7 +87,8 @@ def _run_parsers(commands: argparse._SubParsersAction) -> None:  # type: ignore[
 
 def _kpi_parsers(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     kpi = commands.add_parser("kpi", help="KPI snapshots").add_subparsers(
-        dest="kpi_command", required=True)
+        dest="kpi_command", required=True
+    )
     listing = kpi.add_parser("list", help="list KPI snapshots")
     listing.add_argument("--metric")
     listing.add_argument("--run", help="run ref filter")
