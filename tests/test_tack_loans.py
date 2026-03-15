@@ -19,8 +19,9 @@ def loan(store: Store, ref: str, **over: str) -> dict[str, object]:
 def test_loan_return_round_trip_and_late_flag(yard_store: Store) -> None:
     ref = str(make_item(yard_store)["ref"])
     assert loan(yard_store, ref, borrower="Riverdale PC")["overdue"] is False
-    back = tack_loans.return_loan(yard_store, actor="jo", ref=ref,
-                                  returned_at="2026-02-03T10:00:00Z")
+    back = tack_loans.return_loan(
+        yard_store, actor="jo", ref=ref, returned_at="2026-02-03T10:00:00Z"
+    )
     assert back["active"] is False and back["overdue"] is True
     again = loan(yard_store, ref, due_on="2026-03-01", out_at="2026-02-10T09:00:00Z")
     assert again["active"] is True
@@ -38,8 +39,9 @@ def test_assigned_cannot_loan_and_return_errors(yard_store: Store) -> None:
     refs, ref = tack_setup(yard_store), str(make_item(yard_store)["ref"])
     with pytest.raises(ConflictError, match="no active loan"):
         tack_loans.return_loan(yard_store, actor="jo", ref=ref)
-    tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
-                                 horse_ref=refs["horse"], from_date="2026-01-01")
+    tack_assignments.assign_item(
+        yard_store, actor="jo", ref=ref, horse_ref=refs["horse"], from_date="2026-01-01"
+    )
     with pytest.raises(ConflictError, match="in_use item cannot be loaned"):
         loan(yard_store, ref)
     with pytest.raises(ValidationError, match="must not precede"):
