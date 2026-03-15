@@ -3,8 +3,8 @@
 Completion records findings and explicit USD-cent cost, computes
 ``next_due_on`` from the completion date plus an explicit interval
 (or validates an explicit date against it), and with ``bill`` plus
-an explicit owner records a ``pending_invoice`` amount: billing
-(group 5) has not merged, so no invoice row is invented here.
+an explicit owner records a ``pending_invoice`` amount on the
+visit; no invoice row is invented here.
 """
 
 from __future__ import annotations
