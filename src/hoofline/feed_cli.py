@@ -23,8 +23,16 @@ from hoofline.store import Store
 
 # Rendering/paging/actor helpers live in cli_common; aliases keep
 # existing imports from this module working.
-__all__ = ["Result", "_actor", "_page", "_page_args", "_render", "_result",
-           "add_feed_commands", "handle_feed_command"]
+__all__ = [
+    "Result",
+    "_actor",
+    "_page",
+    "_page_args",
+    "_render",
+    "_result",
+    "add_feed_commands",
+    "handle_feed_command",
+]
 
 
 def _add_stock_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
