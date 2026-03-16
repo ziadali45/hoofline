@@ -41,8 +41,7 @@ def _asset_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
     status.add_argument("--status", required=True, choices=facilities.ASSET_STATUSES)
     status.add_argument("--note", help="required for out_of_service")
     condition = _ref(sub, "condition", "grade asset condition", actor=True)
-    condition.add_argument("--condition", required=True,
-                           choices=facilities.ASSET_CONDITIONS)
+    condition.add_argument("--condition", required=True, choices=facilities.ASSET_CONDITIONS)
     condition.add_argument("--note", help="required when unsafe")
 
 
@@ -117,12 +116,12 @@ def _inspection_parser(commands: argparse._SubParsersAction) -> None:  # type: i
     listing.add_argument("--asset", help="asset ref filter")
     listing.add_argument("--overdue-on", help="YYYY-MM-DD")
     complete = _ref(sub, "complete", "complete an inspection", actor=True)
-    complete.add_argument("--result", required=True,
-                          choices=facilities.INSPECTION_RESULTS)
+    complete.add_argument("--result", required=True, choices=facilities.INSPECTION_RESULTS)
     complete.add_argument("--completed-on", required=True, help="YYYY-MM-DD")
     complete.add_argument("--findings", help="required for fail/advisory")
-    complete.add_argument("--raise-work", action="store_true",
-                          help="failed inspection raises follow-up work")
+    complete.add_argument(
+        "--raise-work", action="store_true", help="failed inspection raises follow-up work"
+    )
     complete.add_argument("--estimated-cents", type=int, default=0)
     _reason_command(sub, "cancel", "cancel an inspection")
 
