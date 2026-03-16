@@ -308,6 +308,15 @@ def before_filter(clauses: list[str], params: list[object], column: str,
         params.append(parse_iso_date(value, field))
 
 
+def audited_update(conn: sqlite3.Connection, table: str, row_id: object,
+                   fields: dict[str, object], actor: str, stamp: str,
+                   audit: Callable[..., None], action: str, ref: str,
+                   detail: dict[str, object] | None = None) -> None:
+    """Update plus its audit entry, in the caller's transaction."""
+    update_row(conn, table, row_id, fields, stamp=stamp, actor=actor)
+    audit(conn, actor, action, ref, detail if detail is not None else dict(fields), stamp)
+
+
 Moves = dict[str, tuple[str, dict[str, tuple[str, ...]]]]
 
 

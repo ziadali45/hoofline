@@ -123,10 +123,10 @@ def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str,
         row = fetch_payout(conn, ref)
         if row["status"] != "recorded":
             raise ConflictError(f"payout is {row['status']}", detail=ref)
-        fc.update_row(conn, "insurance_payouts", row["id"],
-                      {"status": "voided", "void_reason": clean}, stamp=stamp, actor=who)
-        ic.audit(conn, who, "insurance.payout.void", ref,
-                 {"reason": clean, "amount_cents": row["amount_cents"]}, stamp)
+        fc.audited_update(conn, "insurance_payouts", row["id"],
+                          {"status": "voided", "void_reason": clean}, who, stamp,
+                          ic.audit, "insurance.payout.void", ref,
+                          {"reason": clean, "amount_cents": row["amount_cents"]})
         if row["claim_status"] == "paid":
             claim = claims.fetch_claim(conn, str(row["claim_ref"]))
             target = ("approved" if claim["approved_cents"] == claim["claimed_cents"]
