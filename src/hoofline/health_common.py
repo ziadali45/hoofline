@@ -111,7 +111,14 @@ def paged(
         parts.append(fragment)
         params += values
     clause = where_of(parts)
-    rows = records_paged(store, select="SELECT *", from_where=table + clause,
-                         params=params, order="id DESC", page=page, sort=sort,
-                         sorts=columns)
+    rows = records_paged(
+        store,
+        select="SELECT *",
+        from_where=table + clause,
+        params=params,
+        order="id DESC",
+        page=page,
+        sort=sort,
+        sorts=columns,
+    )
     return page_of([view(row) for row in rows], total(store, table + clause, params), page)
