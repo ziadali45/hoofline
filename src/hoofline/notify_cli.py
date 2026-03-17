@@ -23,7 +23,8 @@ def _toggle_parsers(sub: argparse._SubParsersAction, noun: str) -> None:  # type
 
 def _rule_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     sub = commands.add_parser("rule", help="notification rules").add_subparsers(
-        dest="rule_command", required=True)
+        dest="rule_command", required=True
+    )
     set_rule = sub.add_parser("set", help="create or replace a rule")
     _actor(set_rule)
     set_rule.add_argument("--code", required=True)
@@ -43,7 +44,8 @@ def _rule_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[
 
 def _schedule_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     sub = commands.add_parser("schedule", help="reminder schedules").add_subparsers(
-        dest="schedule_command", required=True)
+        dest="schedule_command", required=True
+    )
     set_schedule = sub.add_parser("set", help="create or replace a schedule")
     _actor(set_schedule)
     set_schedule.add_argument("--code", required=True)
@@ -109,10 +111,8 @@ def _digest_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[typ
     commands = parser.add_subparsers(dest="digest_command", required=True)
     generate = commands.add_parser("generate", help="generate a period digest")
     _actor(generate)
-    generate.add_argument("--period", required=True,
-                          help="YYYY-MM-DD, YYYY-MM, or YYYY-Www")
-    generate.add_argument("--replace", action="store_true",
-                          help="regenerate an existing period")
+    generate.add_argument("--period", required=True, help="YYYY-MM-DD, YYYY-MM, or YYYY-Www")
+    generate.add_argument("--replace", action="store_true", help="regenerate an existing period")
     generate.add_argument("--at", help="ISO datetime with timezone")
     commands.add_parser("show", help="show one digest").add_argument("period")
     listing = commands.add_parser("list", help="list digests")
