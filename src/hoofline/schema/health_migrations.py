@@ -3,10 +3,10 @@
 Kept beside :mod:`hoofline.schema.migrations` so that module stays
 within the file-size budget; the registry there wraps these specs in
 ``Migration`` objects, in order. ``horse_id`` and ``bill_owner_id``
-are plain positive integers with no foreign key: the horses/owners
-blocks were built in parallel and billing (group 5) has not merged,
-so a billed visit records a ``pending_invoice`` amount instead of
-inventing an invoice row.
+are plain positive integers: these shipped migrations declare no
+foreign keys to ``horses`` or ``owners``, and a billed visit
+records a ``pending_invoice`` amount instead of inventing an
+invoice row.
 """
 
 from __future__ import annotations
