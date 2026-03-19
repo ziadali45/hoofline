@@ -25,6 +25,7 @@ from hoofline.lesson_common import (
     stamp,
     total,
 )
+from hoofline.records import fetch_by_ref
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, parse_iso_datetime, round_half_up_div
 from hoofline.validation import require_actor as require_actor
@@ -100,11 +101,7 @@ _TABLES = {
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"SELECT * FROM {_TABLES[entity]} WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def active_arena(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
