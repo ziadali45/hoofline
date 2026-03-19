@@ -66,7 +66,7 @@ def schedule_visit(store: Store, *, actor: str, horse_ref: str, professional_ref
                                     detail=cycle_ref)
             fr.require_status(cycle, "shoeing cycle", "active")
             cycle_id = cycle["id"]
-        clash = fr.count(conn, "SELECT COUNT(*) FROM farrier_visits WHERE horse_id = ?"
+        clash = fr.exists(conn, "SELECT COUNT(*) FROM farrier_visits WHERE horse_id = ?"
                                " AND scheduled_on = ? AND status = 'scheduled'",
                          (horse["id"], day))
         if clash:

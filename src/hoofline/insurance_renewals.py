@@ -47,7 +47,7 @@ def schedule_renewal(store: Store, *, actor: str, policy_ref: str,
         policy = ic.fetch_ref(conn, "policy", policy_ref)
         if policy["status"] not in ("active", "lapsed"):
             raise ConflictError(f"{policy['status']} policy takes no renewal", detail=policy_ref)
-        live = ic.count(conn, "SELECT COUNT(*) FROM insurance_renewals WHERE policy_id = ?"
+        live = ic.exists(conn, "SELECT COUNT(*) FROM insurance_renewals WHERE policy_id = ?"
                               " AND status IN ('pending', 'offered')", (policy["id"],))
         if live:
             raise ConflictError("policy already has a live renewal", detail=policy_ref)

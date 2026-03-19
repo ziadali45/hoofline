@@ -68,7 +68,7 @@ def add_cycle(store: Store, *, actor: str, horse_ref: str, professional_ref: str
     with store.transaction() as conn:
         horse = fr.check_horse(conn, horse_ref)
         pro = fr.check_pro(conn, professional_ref, "farrier")
-        live = fr.count(conn, "SELECT COUNT(*) FROM shoeing_cycles WHERE horse_id = ?"
+        live = fr.exists(conn, "SELECT COUNT(*) FROM shoeing_cycles WHERE horse_id = ?"
                               " AND status IN ('active', 'paused')", (horse["id"],))
         if live:
             raise ConflictError("horse already has a live shoeing cycle",

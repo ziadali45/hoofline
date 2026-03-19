@@ -9,6 +9,7 @@ from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import (
     before_filter,
     count,
+    exists,
     insert,
     joined_select,
     list_joined,
@@ -25,8 +26,9 @@ from hoofline.records import fetch_by_ref
 from hoofline.store import domain_audit
 from hoofline.validation import require_int
 
-__all__ = ["before_filter", "count", "insert", "joined_select", "list_joined", "positive_cents",
-           "require_status", "required_note", "sum_cents", "window_filter"]
+__all__ = ["before_filter", "count", "exists", "insert", "joined_select",
+           "list_joined", "positive_cents", "require_status", "required_note",
+           "sum_cents", "window_filter"]
 
 CYCLE_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
