@@ -1,4 +1,5 @@
 """Notification metrics and health invariants."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,12 +33,17 @@ def test_health_warns_on_dead_and_errors_on_broken(yard_store: Store) -> None:
     make_rule(yard_store)
     queued = queue_one(yard_store)
     with yard_store.transaction() as conn:
-        conn.execute("UPDATE notifications SET status = 'dead', attempt_count = 4"
-                     " WHERE ref = ?", (queued["ref"],))
+        conn.execute(
+            "UPDATE notifications SET status = 'dead', attempt_count = 4 WHERE ref = ?",
+            (queued["ref"],),
+        )
     assert notifications.notification_health(yard_store)["status"] == "warn"
     with yard_store.transaction() as conn:
-        conn.execute("UPDATE notifications SET status = 'failed', attempt_count = 1,"
-                     " next_attempt_at = NULL WHERE ref = ?", (queued["ref"],))
+        conn.execute(
+            "UPDATE notifications SET status = 'failed', attempt_count = 1,"
+            " next_attempt_at = NULL WHERE ref = ?",
+            (queued["ref"],),
+        )
     health = notifications.notification_health(yard_store)
     assert health["status"] == "error" and "invariant" in str(health["detail"])
     assert notifications.notification_metrics(yard_store)["broken_invariants"] == 1
