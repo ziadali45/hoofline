@@ -176,8 +176,9 @@ def _check_from(name: str, result: dict[str, object]) -> Check:
     return Check(name, str(result["status"]), str(result["detail"]))
 
 
-def _domain_check(name: str, health: Callable[[Store], dict[str, object]]
-                  ) -> Callable[[Store], Check]:
+def _domain_check(
+    name: str, health: Callable[[Store], dict[str, object]]
+) -> Callable[[Store], Check]:
     """Adapt a domain ``*_health`` payload to a named Check."""
     return lambda store: _check_from(name, health(store))
 
@@ -250,12 +251,9 @@ def health_report(store: Store) -> dict[str, object]:
         ("reports", _domain_check("reports", report_health)),
         ("portal", _domain_check("portal", portal_health)),
         ("portability", _domain_check("portability", portability_health)),
-        ("facilities", _domain_check(
-            "facilities", partial(facility_health, today=utc_today()))),
-        ("breeding", _domain_check(
-            "breeding", partial(breeding_health, today=utc_today()))),
-        ("insurance", _domain_check(
-            "insurance", partial(insurance_health, today=utc_today()))),
+        ("facilities", _domain_check("facilities", partial(facility_health, today=utc_today()))),
+        ("breeding", _domain_check("breeding", partial(breeding_health, today=utc_today()))),
+        ("insurance", _domain_check("insurance", partial(insurance_health, today=utc_today()))),
     )
     checks = [_run_check(name, partial(fn, store)) for name, fn in named_checks]
     yard = yard_health(store)
