@@ -35,8 +35,7 @@ def _profile_parser(commands: argparse._SubParsersAction) -> None:  # type: igno
     listing.add_argument("--horse", help="horse ref filter")
     listing.add_argument("--available-on", help="YYYY-MM-DD active window")
     status = _ref(sub, "status", "move profile status", actor=True)
-    status.add_argument("--status", required=True,
-                        choices=breeding.PROFILE_STATUSES)
+    status.add_argument("--status", required=True, choices=breeding.PROFILE_STATUSES)
     status.add_argument("--note", help="required unless active")
     terms = _ref(sub, "terms", "replace fee/cap/window", actor=True)
     terms.add_argument("--stud-fee-cents", type=int, required=True)
@@ -52,10 +51,8 @@ def _covering_parser(commands: argparse._SubParsersAction) -> None:  # type: ign
     book.add_argument("--mare", required=True, help="mare horse ref")
     book.add_argument("--stallion", required=True, help="stallion horse ref")
     book.add_argument("--covering-on", required=True, help="YYYY-MM-DD")
-    book.add_argument("--method", default="natural",
-                      choices=breeding.COVERING_METHODS)
-    book.add_argument("--fee-cents", type=int,
-                      help="default: snapshot the stud fee")
+    book.add_argument("--method", default="natural", choices=breeding.COVERING_METHODS)
+    book.add_argument("--fee-cents", type=int, help="default: snapshot the stud fee")
     book.add_argument("--notes")
     _ref(sub, "show", "show one covering")
     listing = _listing(sub, "list coverings", "covering_on")
@@ -76,10 +73,8 @@ def _check_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
     _actor(record)
     record.add_argument("--covering", required=True, help="covering ref")
     record.add_argument("--checked-on", required=True, help="YYYY-MM-DD")
-    record.add_argument("--method", required=True,
-                        choices=breeding.CHECK_METHODS)
-    record.add_argument("--result", required=True,
-                        choices=breeding.CHECK_RESULTS)
+    record.add_argument("--method", required=True, choices=breeding.CHECK_METHODS)
+    record.add_argument("--result", required=True, choices=breeding.CHECK_RESULTS)
     record.add_argument("--next-check-on", help="YYYY-MM-DD")
     record.add_argument("--note")
     _ref(sub, "show", "show one pregnancy check")
