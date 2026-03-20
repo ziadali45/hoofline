@@ -13,9 +13,9 @@ import sqlite3
 from datetime import date
 
 from hoofline import contract_common as cc
+from hoofline.billing_common import prorate_monthly as prorate_monthly
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page, utc_now_iso
-from hoofline.stock import round_half_up_div
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
@@ -27,16 +27,6 @@ from hoofline.validation import (
 )
 
 FIELDS = ("package", "monthly_cents", "notice_days", "ends_on")
-
-
-def prorate_monthly(monthly_cents: int, days_used: int, days_in_month: int) -> int:
-    """Half-up proration: ``monthly * days_used / days_in_month``."""
-    monthly = require_money_cents(monthly_cents, "monthly_cents")
-    used = require_int(days_used, "days_used", minimum=0, maximum=31)
-    dim = require_int(days_in_month, "days_in_month", minimum=28, maximum=31)
-    if used > dim:
-        raise ValidationError("days_used exceeds days_in_month", detail=f"{used}>{dim}")
-    return round_half_up_div(monthly * used, dim)
 
 
 def _as_int(value: str | None, field: str) -> int:
