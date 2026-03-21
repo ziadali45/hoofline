@@ -246,9 +246,8 @@ def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
 def open_obligations(conn: sqlite3.Connection, owner_id: object) -> list[str]:
     """Active contracts / unpaid invoices blocking suspend or archive.
 
-    Contracts and billing land in later groups; when their tables do
-    not exist yet there is nothing to block on, and once they exist
-    this guard starts enforcing without an owners change.
+    The column checks keep the guard inert on databases that predate
+    the livery and billing migrations.
     """
     blockers: list[str] = []
     if {"owner_id", "status"} <= _table_columns(conn, "contracts"):
