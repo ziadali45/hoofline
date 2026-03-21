@@ -26,11 +26,9 @@ def notification_metrics(store: Store) -> dict[str, object]:
         "by_event": counts_by_status(store, "notifications", "event"),
         "queued": total(store, "notifications WHERE status = 'queued'"),
         "dead": total(store, "notifications WHERE status = 'dead'"),
-        "attempts_total": scalar_sum(
-            store, "SELECT SUM(attempt_count) AS n FROM notifications"),
+        "attempts_total": scalar_sum(store, "SELECT SUM(attempt_count) AS n FROM notifications"),
         "deliveries_total": total(store, "notification_deliveries"),
-        "deliveries_by_result": counts_by_status(
-            store, "notification_deliveries", "result"),
+        "deliveries_by_result": counts_by_status(store, "notification_deliveries", "result"),
         "schedules_total": total(store, "reminder_schedules"),
         "schedules_enabled": total(store, "reminder_schedules WHERE enabled = 1"),
         "digests_total": total(store, "digests"),
@@ -41,7 +39,8 @@ def notification_metrics(store: Store) -> dict[str, object]:
             "   AND next_attempt_at IS NULL)"
             " OR (status = 'dead' AND next_attempt_at IS NOT NULL)"
             " OR (status = 'sent' AND sent_at IS NULL)"
-            " OR rule_code NOT IN (SELECT code FROM notification_rules)"),
+            " OR rule_code NOT IN (SELECT code FROM notification_rules)",
+        ),
     }
 
 
@@ -58,6 +57,8 @@ def notification_health(store: Store) -> dict[str, object]:
     if broken is not None:
         return broken
     dead = int(str(metrics["dead"]))
-    detail = (f"{metrics['rules_enabled']} rules enabled, {metrics['queued']} queued,"
-              f" {metrics['notifications_total']} notifications, {dead} dead")
+    detail = (
+        f"{metrics['rules_enabled']} rules enabled, {metrics['queued']} queued,"
+        f" {metrics['notifications_total']} notifications, {dead} dead"
+    )
     return {"status": "warn" if dead else "ok", "detail": detail}
