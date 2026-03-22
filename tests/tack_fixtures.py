@@ -34,11 +34,15 @@ def tack_setup(store: Store) -> dict[str, str]:
     """Owner Sam with horse Amber (100%), plus a second owner/horse."""
     owner = make_owner(store)
     horse = make_horse(store)
-    set_shares(store, str(horse["ref"]), actor="jo",
-               shares=[(int(str(owner["id"])), 10_000, True)])
+    set_shares(store, str(horse["ref"]), actor="jo", shares=[(int(str(owner["id"])), 10_000, True)])
     other = make_owner(store, name="Ana Ruiz", email="ana@example.com")
     other_horse = make_horse(store, name="Brio")
-    set_shares(store, str(other_horse["ref"]), actor="jo",
-               shares=[(int(str(other["id"])), 10_000, True)])
-    return {"owner": str(owner["ref"]), "horse": str(horse["ref"]),
-            "other_owner": str(other["ref"]), "other_horse": str(other_horse["ref"])}
+    set_shares(
+        store, str(other_horse["ref"]), actor="jo", shares=[(int(str(other["id"])), 10_000, True)]
+    )
+    return {
+        "owner": str(owner["ref"]),
+        "horse": str(horse["ref"]),
+        "other_owner": str(other["ref"]),
+        "other_horse": str(other_horse["ref"]),
+    }
