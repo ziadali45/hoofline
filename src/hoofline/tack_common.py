@@ -34,7 +34,9 @@ TERMINAL_STATUSES = ("retired", "lost")
 TRANSITIONS: dict[str, tuple[str, ...]] = {
     "stored": ("in_use", "repair", "retired", "lost"),
     "in_use": ("stored", "repair", "retired", "lost"),
-    "repair": ("stored", "retired", "lost"), "retired": (), "lost": (),
+    "repair": ("stored", "retired", "lost"),
+    "retired": (),
+    "lost": (),
 }
 FIT_CHECK_DAYS, DEPRECIATION_MONTHS = 180, 60
 
@@ -52,11 +54,17 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 def item_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     owner_ref = ref_of(conn, "owners", row["owner_id"]) if row["owner_id"] is not None else None
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]), "kind": str(row["kind"]),
-        "name": str(row["name"]), "size": row["size"], "owner_ref": owner_ref,
-        "condition": str(row["condition"]), "status": str(row["status"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "kind": str(row["kind"]),
+        "name": str(row["name"]),
+        "size": row["size"],
+        "owner_ref": owner_ref,
+        "condition": str(row["condition"]),
+        "status": str(row["status"]),
         "purchase_cents": int(str(row["purchase_cents"])),
-        "purchased_on": str(row["purchased_on"]), "status_note": row["status_note"],
+        "purchased_on": str(row["purchased_on"]),
+        "status_note": row["status_note"],
         **meta(row),
     }
 
@@ -96,6 +104,6 @@ def item_label(conn: sqlite3.Connection, item_id: object) -> tuple[str | None, s
 def active_loan(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
     """The item's unreturned loan row, or None."""
     row = conn.execute(
-        "SELECT * FROM tack_loans WHERE item_id = ? AND returned_at IS NULL",
-        (item_id,)).fetchone()
+        "SELECT * FROM tack_loans WHERE item_id = ? AND returned_at IS NULL", (item_id,)
+    ).fetchone()
     return dict(row) if row is not None else None
