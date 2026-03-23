@@ -41,7 +41,7 @@ def require_id(value: int, field: str) -> int:
 
 
 def require_horse_id(value: int) -> int:
-    """Plain-integer horse reference (see module docstring)."""
+    """Positive horse id; the FK is declared in the schema (see header)."""
     return require_int(value, "horse_id", minimum=1)
 
 
