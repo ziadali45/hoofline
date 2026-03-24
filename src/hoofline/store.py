@@ -203,10 +203,25 @@ def domain_audit(entity_type: str) -> Callable[..., None]:
     that wrapper with the same ``(conn, actor, action, entity_id,
     detail, at)`` call shape.
     """
-    def audit(conn: sqlite3.Connection, actor: str, action: str, entity_id: str,
-              detail: dict[str, object], at: str) -> None:
-        append_audit(conn, actor=actor, action=action, entity_type=entity_type,
-                     entity_id=entity_id, detail=detail, at=at)
+
+    def audit(
+        conn: sqlite3.Connection,
+        actor: str,
+        action: str,
+        entity_id: str,
+        detail: dict[str, object],
+        at: str,
+    ) -> None:
+        append_audit(
+            conn,
+            actor=actor,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            detail=detail,
+            at=at,
+        )
+
     return audit
 
 
