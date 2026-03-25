@@ -16,7 +16,7 @@ from datetime import date
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.horses import resolve_today as resolve_today
-from hoofline.records import Page, new_reference, page_of, require_sort
+from hoofline.records import Page, fetch_by_ref, new_reference, page_of, require_sort
 from hoofline.store import Store, append_audit
 from hoofline.validation import require_actor, require_text
 
@@ -49,11 +49,7 @@ def yard_today(today: date | None = None) -> str:
 
 def fetch_contract(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """One contract row by ``CON-`` reference, or NotFoundError."""
-    cleaned = require_text(ref, "contract ref", max_length=20)
-    row = conn.execute("SELECT * FROM contracts WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("contract not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {"contract": "contracts"}, "contract", ref)
 
 
 def audit_contract(
