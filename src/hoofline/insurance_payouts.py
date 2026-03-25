@@ -106,8 +106,8 @@ def list_payouts(store: Store, *, page: fc.Page, sort: str = "paid_on",
     """Paged payouts; paid window inclusive both ends."""
     clauses, params = fc.choice_filters(
         (("y.status", status, PAYOUT_STATUSES), ("y.method", method, PAYOUT_METHODS)))
-    fc.ref_filter(clauses, params, "k.ref", claim_ref, "claim ref")
-    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
+    fc.ref_filters(clauses, params, (("k.ref", claim_ref, "claim ref"),
+                                     ("p.ref", policy_ref, "policy ref")))
     ic.window_filter(clauses, params, "y.paid_on", from_on, to_on)
     where = fc.where_of(clauses)
     return ic.list_joined(store, alias="y", from_where=_FROM, where=where, params=params,

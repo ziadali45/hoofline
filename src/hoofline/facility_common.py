@@ -231,6 +231,13 @@ def ref_filter(clauses: list[str], params: list[object], column: str,
         params.append(require_text(value, field, max_length=20))
 
 
+def ref_filters(clauses: list[str], params: list[object],
+                specs: tuple[tuple[str, str | None, str], ...]) -> None:
+    """Several exact ref filters, spelled once per listing."""
+    for column, value, field in specs:
+        ref_filter(clauses, params, column, value, field)
+
+
 def parse_today(today: str | None) -> str | None:
     """Validated explicit today, or None when not supplied."""
     return parse_iso_date(today, "today") if today is not None else None
