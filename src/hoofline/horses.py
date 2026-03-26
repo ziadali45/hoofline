@@ -12,8 +12,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import new_reference, utc_now_iso
+from hoofline.errors import ConflictError, ValidationError
+from hoofline.records import fetch_by_ref, new_reference, utc_now_iso
 from hoofline.store import Store, append_audit
 from hoofline.validation import (
     MAX_NAME,
@@ -71,11 +71,7 @@ def validate_identity(
 
 def fetch_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """One horse row by reference inside a transaction, or NotFound."""
-    cleaned = require_text(ref, "horse ref", max_length=20)
-    row = conn.execute("SELECT * FROM horses WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("horse not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {"horse": "horses"}, "horse", ref)
 
 
 def get_horse(store: Store, ref: str) -> dict[str, object]:
