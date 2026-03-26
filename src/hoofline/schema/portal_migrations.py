@@ -8,6 +8,7 @@ lands in the access log. Owner requests carry an optional amount
 in integer USD cents and move pending -> approved/rejected/
 cancelled with an append-only event trail. See docs/portal.md.
 """
+
 from __future__ import annotations
 
 from hoofline.schema import base
@@ -31,7 +32,8 @@ PORTAL_MIGRATIONS: tuple[base.Migration, ...] = (
             + _in("status", ("active", "revoked", "expired"))
             + ", expires_at TEXT NOT NULL, last_used_at TEXT, "
             "use_count INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0), "
-            "revoked_at TEXT, revoked_by TEXT, revoke_reason TEXT, " + _META
+            "revoked_at TEXT, revoked_by TEXT, revoke_reason TEXT, "
+            + _META
             + ", CHECK (expires_at > created_at), "
             "CHECK ((status = 'revoked') = (revoked_at IS NOT NULL)), "
             "CHECK ((revoked_at IS NULL) = (revoked_by IS NULL))",
@@ -64,7 +66,8 @@ PORTAL_MIGRATIONS: tuple[base.Migration, ...] = (
             "amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0), "
             "status TEXT NOT NULL DEFAULT 'pending' "
             + _in("status", ("pending", "approved", "rejected", "cancelled"))
-            + ", decided_at TEXT, decided_by TEXT, decision_note TEXT, " + _META
+            + ", decided_at TEXT, decided_by TEXT, decision_note TEXT, "
+            + _META
             + ", CHECK ((status = 'pending') = (decided_at IS NULL)), "
             "CHECK ((decided_at IS NULL) = (decided_by IS NULL))",
             _index("idx_portal_requests_owner", "portal_requests", "owner_id, status, id"),
@@ -93,10 +96,21 @@ PORTAL_MIGRATIONS: tuple[base.Migration, ...] = (
             "portal_access_log",
             "id INTEGER PRIMARY KEY, token_id INTEGER REFERENCES portal_tokens (id), "
             "owner_id INTEGER REFERENCES owners (id), action TEXT NOT NULL "
-            + _in("action", ("authenticate", "view", "request_create",
-                             "request_cancel", "request_list", "request_comment"))
-            + ", scope TEXT " + _in("scope", SCOPES)
-            + ", result TEXT NOT NULL " + _in("result", ("allowed", "denied"))
+            + _in(
+                "action",
+                (
+                    "authenticate",
+                    "view",
+                    "request_create",
+                    "request_cancel",
+                    "request_list",
+                    "request_comment",
+                ),
+            )
+            + ", scope TEXT "
+            + _in("scope", SCOPES)
+            + ", result TEXT NOT NULL "
+            + _in("result", ("allowed", "denied"))
             + ", reason TEXT, actor TEXT NOT NULL, at TEXT NOT NULL, "
             "CHECK ((result = 'denied') = (reason IS NOT NULL))",
             _index("idx_portal_access_token", "portal_access_log", "token_id, at"),
