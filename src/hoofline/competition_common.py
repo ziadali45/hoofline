@@ -15,7 +15,7 @@ import sqlite3
 
 from hoofline.errors import ValidationError
 from hoofline.health_common import meta_view, paged, row_by_ref, total
-from hoofline.records import check_transition
+from hoofline.records import check_transition, fetch_by_ref
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_text, round_half_up_div
 
@@ -179,7 +179,7 @@ _TABLES = {
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
     """One ref lookup for every entity; NotFound names the entity."""
-    return row_by_ref(conn, _TABLES[entity], ref, entity)
+    return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
 def validate_dates(starts_on: str, ends_on: str, entries_close_on: str) -> tuple[str, str, str]:
