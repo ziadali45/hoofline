@@ -45,3 +45,35 @@ def chart_view(row: dict[str, object]) -> dict[str, object]:
 def fetch_chart(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined chart row by ref; NotFoundError when absent."""
     return fr.fetch_joined(conn, "dental chart", ref, _SELECT, "d")
+
+
+def add_chart(store: Store, *, actor: str, horse_ref: str, professional_ref: str,
+              charted_on: str, interval_days: int = 365, sedation: bool = False,
+              summary: str | None = None) -> dict[str, object]:
+    """Open a draft dental chart with an active dentist.
+
+    One draft per horse; findings attach while draft, finalizing
+    stamps the next due date from the interval.
+    """
+    who = require_actor(actor)
+    day = parse_iso_date(charted_on, "charted_on")
+    days = fr.interval(interval_days, "interval_days", 90, 730)
+    sedated = require_bool(sedation, "sedation")
+    clean = optional_text(summary, "summary", max_length=1000)
+    stamp, ref = fc.utc_now_iso(), fc.new_reference("DEN")
+    with store.transaction() as conn:
+        horse = fr.check_horse(conn, horse_ref)
+        pro = fr.check_pro(conn, professional_ref, "dentist")
+        if fr.exists(conn, "SELECT COUNT(*) FROM dental_charts WHERE horse_id = ?"
+                            " AND status = 'draft'", (horse["id"],)):
+            raise ConflictError("horse already has a draft dental chart",
+                                detail=horse_ref)
+        fr.insert(conn, "dental_charts",
+                  {"ref": ref, "horse_id": horse["id"], "professional_id": pro["id"],
+                   "status": "draft", "charted_on": day, "interval_days": days,
+                   "sedation": int(sedated), "summary": clean}, who, stamp)
+        fr.audit(conn, who, "farrier.dental.add", ref,
+                 {"horse_ref": horse_ref, "professional_ref": professional_ref,
+                  "charted_on": day, "interval_days": days,
+                  "sedation": sedated}, stamp)
+        return chart_view(fetch_chart(conn, ref))
