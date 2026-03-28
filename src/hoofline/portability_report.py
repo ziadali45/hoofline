@@ -19,8 +19,13 @@ from hoofline.records import (
 )
 from hoofline.store import Store
 
-_TABLES = ("export_bundles", "export_bundle_sections", "import_runs",
-           "backup_records", "search_index_entries")
+_TABLES = (
+    "export_bundles",
+    "export_bundle_sections",
+    "import_runs",
+    "backup_records",
+    "search_index_entries",
+)
 
 
 def portability_tables_present(store: Store) -> bool:
@@ -32,13 +37,11 @@ def portability_metrics(store: Store) -> dict[str, object]:
     return {
         "bundles_total": total(store, "export_bundles"),
         "bundles_by_kind": counts_by_status(store, "export_bundles", "kind"),
-        "bundle_rows_total": scalar_int(
-            store, "SELECT SUM(row_count) AS n FROM export_bundles"),
+        "bundle_rows_total": scalar_int(store, "SELECT SUM(row_count) AS n FROM export_bundles"),
         "imports_total": total(store, "import_runs"),
         "imports_by_source": counts_by_status(store, "import_runs", "source"),
         "imports_by_status": counts_by_status(store, "import_runs"),
-        "imported_rows_total": scalar_int(
-            store, "SELECT SUM(rows_created) AS n FROM import_runs"),
+        "imported_rows_total": scalar_int(store, "SELECT SUM(rows_created) AS n FROM import_runs"),
         "backups_total": total(store, "backup_records WHERE kind = 'backup'"),
         "restores_total": total(store, "backup_records WHERE kind = 'restore'"),
         "search_entries": total(store, "search_index_entries"),
@@ -83,11 +86,12 @@ def portability_health(store: Store) -> dict[str, object]:
     if broken is not None:
         return broken
     missing = int(str(metrics["search_missing"]))
-    detail = (f"{metrics['bundles_total']} bundles,"
-              f" {metrics['imports_total']} imports,"
-              f" {metrics['backups_total']} backups,"
-              f" {metrics['search_entries']} search entries")
+    detail = (
+        f"{metrics['bundles_total']} bundles,"
+        f" {metrics['imports_total']} imports,"
+        f" {metrics['backups_total']} backups,"
+        f" {metrics['search_entries']} search entries"
+    )
     if missing:
-        return {"status": "warn",
-                "detail": f"{detail}; {missing} rows not indexed, rebuild search"}
+        return {"status": "warn", "detail": f"{detail}; {missing} rows not indexed, rebuild search"}
     return {"status": "ok", "detail": detail}
