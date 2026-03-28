@@ -1,4 +1,5 @@
 """Portal metrics, health invariants, and top-level wiring."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,13 +14,25 @@ from hoofline.store import Store
 def test_metrics_count_tokens_requests_access(yard_store: Store) -> None:
     setup = portal_setup(yard_store)
     raw = str(setup["raw"])
-    portal.create_request(yard_store, raw, kind="visit", subject="Farrier",
-                          body="Book next week", amount_cents=8000, at=STAMP)
+    portal.create_request(
+        yard_store,
+        raw,
+        kind="visit",
+        subject="Farrier",
+        body="Book next week",
+        amount_cents=8000,
+        at=STAMP,
+    )
     portal.portal_view(yard_store, raw, scope="horses", at=STAMP)
     metrics = portal.portal_metrics(yard_store, at=STAMP)
     assert metrics["tokens_total"] == 1
-    assert metrics["tokens_by_scope"] == {"profile": 1, "horses": 1, "invoices": 1,
-                                          "contracts": 1, "requests": 1}
+    assert metrics["tokens_by_scope"] == {
+        "profile": 1,
+        "horses": 1,
+        "invoices": 1,
+        "contracts": 1,
+        "requests": 1,
+    }
     assert metrics["tokens_expiring_7d"] == 0
     assert metrics["requests_pending"] == 1
     assert metrics["pending_amount_cents"] == 8000
@@ -31,15 +44,13 @@ def test_metrics_count_tokens_requests_access(yard_store: Store) -> None:
 def test_health_errors_on_broken_invariants(yard_store: Store) -> None:
     setup = portal_setup(yard_store)
     with yard_store.transaction() as conn:
-        conn.execute("DELETE FROM portal_token_scopes WHERE token_id = ?",
-                     (setup["token"]["id"],))  # type: ignore[index]
+        conn.execute("DELETE FROM portal_token_scopes WHERE token_id = ?", (setup["token"]["id"],))  # type: ignore[index]
     health = portal.portal_health(yard_store, at=STAMP)
     assert health["status"] == "error"
     assert "1 portal invariant violations" in str(health["detail"])
 
 
-def test_health_unmigrated_and_top_level_wiring(yard_store: Store,
-                                                tmp_path: Path) -> None:
+def test_health_unmigrated_and_top_level_wiring(yard_store: Store, tmp_path: Path) -> None:
     with Store(tmp_path / "fresh.db") as fresh:
         assert portal.portal_health(fresh)["status"] == "error"
         assert "not migrated" in str(portal.portal_health(fresh)["detail"])
