@@ -320,6 +320,16 @@ def before_filter(clauses: list[str], params: list[object], column: str,
         params.append(parse_iso_date(value, field))
 
 
+def create_row(conn: sqlite3.Connection, table: str, values: dict[str, object],
+               actor: str, stamp: str, action: str, ref: str,
+               detail: dict[str, object], *,
+               audit: Callable[..., None]) -> int:
+    """Insert plus its audit entry, in the caller's transaction."""
+    row_id = insert(conn, table, values, actor, stamp)
+    audit(conn, actor, action, ref, detail, stamp)
+    return row_id
+
+
 def audited_update(conn: sqlite3.Connection, table: str, row_id: object,
                    fields: dict[str, object], actor: str, stamp: str,
                    audit: Callable[..., None], action: str, ref: str,

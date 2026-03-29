@@ -68,12 +68,11 @@ def add_chart(store: Store, *, actor: str, horse_ref: str, professional_ref: str
                             " AND status = 'draft'", (horse["id"],)):
             raise ConflictError("horse already has a draft dental chart",
                                 detail=horse_ref)
-        fr.insert(conn, "dental_charts",
+        fr.create(conn, "dental_charts",
                   {"ref": ref, "horse_id": horse["id"], "professional_id": pro["id"],
                    "status": "draft", "charted_on": day, "interval_days": days,
-                   "sedation": int(sedated), "summary": clean}, who, stamp)
-        fr.audit(conn, who, "farrier.dental.add", ref,
-                 {"horse_ref": horse_ref, "professional_ref": professional_ref,
-                  "charted_on": day, "interval_days": days,
-                  "sedation": sedated}, stamp)
+                   "sedation": int(sedated), "summary": clean}, who, stamp,
+                  "farrier.dental.add", ref,
+                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
+                   "charted_on": day, "interval_days": days, "sedation": sedated})
         return chart_view(fetch_chart(conn, ref))

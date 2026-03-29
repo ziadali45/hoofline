@@ -72,13 +72,13 @@ def schedule_visit(store: Store, *, actor: str, horse_ref: str, professional_ref
         if clash:
             raise ConflictError("horse already has a visit scheduled that day",
                                 detail=day)
-        fr.insert(conn, "farrier_visits",
+        fr.create(conn, "farrier_visits",
                   {"ref": ref, "cycle_id": cycle_id, "horse_id": horse["id"],
                    "professional_id": pro["id"], "work_kind": kind,
-                   "status": "scheduled", "scheduled_on": day}, who, stamp)
-        fr.audit(conn, who, "farrier.visit.schedule", ref,
-                 {"horse_ref": horse_ref, "professional_ref": professional_ref,
-                  "cycle_ref": cycle_ref, "work_kind": kind, "scheduled_on": day}, stamp)
+                   "status": "scheduled", "scheduled_on": day}, who, stamp,
+                  "farrier.visit.schedule", ref,
+                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
+                   "cycle_ref": cycle_ref, "work_kind": kind, "scheduled_on": day})
         return visit_view(fetch_visit(conn, ref))
 
 
