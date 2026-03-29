@@ -19,7 +19,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import check_transition, utc_now_iso
+from hoofline.records import check_transition, fetch_by_ref, utc_now_iso
 from hoofline.store import audit_entry
 from hoofline.validation import (
     parse_iso_date,
@@ -201,11 +201,7 @@ def status_for_balance(row: dict[str, object], as_of: date) -> str:
 
 def invoice_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Fetch one invoice by reference inside a transaction."""
-    cleaned = require_text(ref, "invoice ref", max_length=20)
-    row = conn.execute("SELECT * FROM invoices WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("invoice not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {"invoice": "invoices"}, "invoice", ref)
 
 
 def due_date(issued_on: str, terms_days: int) -> str:
