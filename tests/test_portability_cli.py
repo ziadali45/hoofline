@@ -21,16 +21,17 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
 
 
 def test_cli_export_verify_import_search(
-        capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
     db = _seeded(capsys, tmp_path)
     bundle = str(tmp_path / "yard.json")
-    exported = run_cli(capsys, db, "data", "export", "--actor", "jo",
-                       "--kind", "yard", "--out", bundle)
+    exported = run_cli(
+        capsys, db, "data", "export", "--actor", "jo", "--kind", "yard", "--out", bundle
+    )
     assert exported["row_count"] == 2 and exported["kind"] == "yard"
     verified = run_cli(capsys, db, "data", "verify-bundle", bundle)
     assert verified["ok"] is True
-    preview = run_cli(capsys, db, "data", "import-bundle", bundle,
-                      "--actor", "jo", "--dry-run")
+    preview = run_cli(capsys, db, "data", "import-bundle", bundle, "--actor", "jo", "--dry-run")
     assert preview["status"] == "preview" and preview["rows_skipped"] == 2
     bundles = run_cli(capsys, db, "data", "bundles")
     assert bundles["total"] == 1
@@ -44,24 +45,20 @@ def test_cli_export_verify_import_search(
     assert metrics["bundles_total"] == 1 and metrics["search_entries"] == 2
 
 
-def test_cli_csv_backup_restore_health(
-        capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+def test_cli_csv_backup_restore_health(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     csv_path = write_csv(tmp_path / "owners.csv", OWNERS_CSV)
-    imported = run_cli(capsys, db, "data", "import-owners", str(csv_path),
-                       "--actor", "jo")
+    imported = run_cli(capsys, db, "data", "import-owners", str(csv_path), "--actor", "jo")
     assert imported["rows_created"] == 2
     imports = run_cli(capsys, db, "data", "imports", "--source", "csv_owners")
     assert imports["total"] == 1
     backup = str(tmp_path / "backup.db")
-    record = run_cli(capsys, db, "data", "backup", "--actor", "jo",
-                     "--out", backup)
+    record = run_cli(capsys, db, "data", "backup", "--actor", "jo", "--out", backup)
     assert record["status"] == "verified"
     verified = run_cli(capsys, db, "data", "verify-backup", backup)
     assert verified["counts"]["owners"] == 3
     target = str(tmp_path / "restored.db")
-    restored = run_cli(capsys, db, "data", "restore", backup, "--actor", "jo",
-                       "--to", target)
+    restored = run_cli(capsys, db, "data", "restore", backup, "--actor", "jo", "--to", target)
     assert restored["status"] == "restored"
     backups = run_cli(capsys, db, "data", "backups")
     assert backups["total"] == 2
@@ -74,11 +71,11 @@ def test_cli_csv_backup_restore_health(
     assert "hoofline_portability_search_entries 4" in capsys.readouterr().out
 
 
-def test_cli_errors_and_text(capsys: pytest.CaptureFixture[str],
-                             tmp_path: Path) -> None:
+def test_cli_errors_and_text(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
-    assert main(["--db", db, "--json", "data", "verify-bundle",
-                 str(tmp_path / "missing.json")]) == 3
+    assert (
+        main(["--db", db, "--json", "data", "verify-bundle", str(tmp_path / "missing.json")]) == 3
+    )
     err = json.loads(capsys.readouterr().err)
     assert err["error"] == "not_found"
     assert main(["--db", db, "data", "search", "amber"]) == 0
