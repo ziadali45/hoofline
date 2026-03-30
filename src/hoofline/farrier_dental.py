@@ -76,3 +76,54 @@ def add_chart(store: Store, *, actor: str, horse_ref: str, professional_ref: str
                   {"horse_ref": horse_ref, "professional_ref": professional_ref,
                    "charted_on": day, "interval_days": days, "sedation": sedated})
         return chart_view(fetch_chart(conn, ref))
+
+
+def finalize_chart(store: Store, *, actor: str, ref: str,
+                   summary: str | None = None) -> dict[str, object]:
+    """Draft to finalized; next due is charted_on plus the interval."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = optional_text(summary, "summary", max_length=1000)
+    with store.transaction() as conn:
+        row = fetch_chart(conn, ref)
+        due = fc.add_days(str(row["charted_on"]), int(str(row["interval_days"])))
+        fields: dict[str, object] = {"next_due_on": due}
+        if clean is not None:
+            fields["summary"] = clean
+        fr.move(conn, "dental chart", row, "finalized", fields, who, stamp,
+                "farrier.dental.finalize", {"next_due_on": due})
+        return chart_view(fetch_chart(conn, ref))
+
+
+def void_chart(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    """Void a draft/finalized chart with a reason; it leaves the sweep."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = fr.required_note(reason, "voided dental chart")
+    with store.transaction() as conn:
+        row = fetch_chart(conn, ref)
+        fr.move(conn, "dental chart", row, "voided",
+                {"void_reason": clean, "next_due_on": None}, who, stamp,
+                "farrier.dental.void", {"reason": clean})
+        return chart_view(fetch_chart(conn, ref))
+
+
+def get_chart(store: Store, ref: str) -> dict[str, object]:
+    return fr.get_joined(store, "dental chart", ref, _SELECT, "d", chart_view)
+
+
+_SORTS = {"ref": "d.ref", "status": "d.status", "charted_on": "d.charted_on",
+          "next_due_on": "d.next_due_on"}
+
+
+def list_charts(store: Store, *, page: fc.Page, sort: str = "next_due_on",
+                status: str | None = None, horse_ref: str | None = None,
+                professional_ref: str | None = None,
+                due_before: str | None = None) -> dict[str, object]:
+    """Paged charts; exact filters, allow-list sort, bound params."""
+    clauses, params = fc.choice_filters((("d.status", status, CHART_STATUSES),))
+    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
+                                     ("p.ref", professional_ref, "professional ref")))
+    fr.before_filter(clauses, params, "d.next_due_on", due_before, "due_before")
+    where = fc.where_of(clauses)
+    return fr.list_joined(store, alias="d", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=chart_view)
