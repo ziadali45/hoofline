@@ -23,7 +23,15 @@ from hoofline.billing_common import (
     refresh_invoice_status,
 )
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, page_of, require_sort, utc_now_iso, where_of
+from hoofline.records import (
+    Page,
+    fetch_by_ref,
+    new_reference,
+    page_of,
+    require_sort,
+    utc_now_iso,
+    where_of,
+)
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor, require_int, require_text
 
@@ -52,11 +60,7 @@ def credit_view(row: dict[str, object]) -> dict[str, object]:
 
 def credit_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Fetch one credit note by reference inside a transaction."""
-    cleaned = require_text(ref, "credit ref", max_length=20)
-    row = conn.execute("SELECT * FROM credit_notes WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("credit note not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {"credit note": "credit_notes"}, "credit note", ref)
 
 
 def insert_credit_conn(
