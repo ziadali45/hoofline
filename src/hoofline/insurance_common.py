@@ -23,6 +23,7 @@ from hoofline.facility_common import (
     sum_cents,
     window_filter,
 )
+from hoofline.facility_common import create_row as _create_row
 from hoofline.facility_common import fetch_joined as _fetch_joined
 from hoofline.facility_common import get_joined as _get_joined
 from hoofline.facility_common import move as _move
@@ -77,3 +78,4 @@ _MOVES = {"policy": ("insurance_policies", POLICY_TRANSITIONS),
           "claim": ("insurance_claims", CLAIM_TRANSITIONS),
           "renewal": ("insurance_renewals", RENEWAL_TRANSITIONS)}
 move = partial(_move, moves=_MOVES, audit=audit)
+create = partial(_create_row, audit=audit)
