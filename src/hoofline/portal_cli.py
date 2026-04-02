@@ -6,6 +6,7 @@ issue/rotation. Text mirrors JSON; staff mutations require
 ``--actor``, owner actions authenticate with ``--token``.
 Handlers: :mod:`hoofline.portal_handlers`.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,13 +23,20 @@ def _token_arg(parser: argparse.ArgumentParser) -> None:
 
 def _token_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     sub = commands.add_parser("token", help="portal access tokens").add_subparsers(
-        dest="token_command", required=True)
+        dest="token_command", required=True
+    )
     issue = sub.add_parser("issue", help="issue a scoped, expiring token (shown once)")
     _actor(issue)
     issue.add_argument("--owner", required=True, help="owner ref")
     issue.add_argument("--label", required=True)
-    issue.add_argument("--scope", action="append", required=True, choices=portal.SCOPES,
-                       dest="scopes", help="repeat per scope")
+    issue.add_argument(
+        "--scope",
+        action="append",
+        required=True,
+        choices=portal.SCOPES,
+        dest="scopes",
+        help="repeat per scope",
+    )
     issue.add_argument("--ttl-days", type=int, default=30, help="1..365")
     issue.add_argument("--at", help="ISO datetime with timezone")
     listing = sub.add_parser("list", help="list tokens (never hashes)")
@@ -57,7 +65,8 @@ def _token_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore
 
 def _request_parser(commands: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     sub = commands.add_parser("request", help="owner requests").add_subparsers(
-        dest="request_command", required=True)
+        dest="request_command", required=True
+    )
     create = sub.add_parser("create", help="submit a request as the token owner")
     _token_arg(create)
     create.add_argument("--kind", required=True, choices=portal.REQUEST_KINDS)
@@ -81,15 +90,19 @@ def _request_parser(commands: argparse._SubParsersAction) -> None:  # type: igno
     decide.add_argument("--decision", required=True, choices=("approved", "rejected"))
     decide.add_argument("--note", required=True)
     decide.add_argument("--at", help="ISO datetime with timezone")
-    for name, help_text in (("cancel", "staff-cancel a pending request"),
-                            ("comment", "staff comment on a request")):
+    for name, help_text in (
+        ("cancel", "staff-cancel a pending request"),
+        ("comment", "staff comment on a request"),
+    ):
         parser = sub.add_parser(name, help=help_text)
         _actor(parser)
         parser.add_argument("ref")
         parser.add_argument("--reason" if name == "cancel" else "--note", required=True)
         parser.add_argument("--at", help="ISO datetime with timezone")
-    for name, help_text in (("cancel-own", "cancel your own pending request"),
-                            ("comment-own", "comment on your own request")):
+    for name, help_text in (
+        ("cancel-own", "cancel your own pending request"),
+        ("comment-own", "comment on your own request"),
+    ):
         parser = sub.add_parser(name, help=help_text)
         _token_arg(parser)
         parser.add_argument("ref")
@@ -109,7 +122,8 @@ def add_portal_commands(sub: argparse._SubParsersAction) -> None:  # type: ignor
     _token_arg(view)
     view.add_argument("--scope", required=True, choices=portal.SCOPES)
     access = commands.add_parser("access", help="access log").add_subparsers(
-        dest="access_command", required=True)
+        dest="access_command", required=True
+    )
     listing = access.add_parser("list", help="allowed and denied attempts")
     listing.add_argument("--result", choices=("allowed", "denied"))
     listing.add_argument("--owner", help="owner ref filter")
