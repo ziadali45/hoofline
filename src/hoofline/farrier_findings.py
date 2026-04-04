@@ -15,7 +15,12 @@ from hoofline.schema.farrier_migrations import (
     SEVERITIES,
 )
 from hoofline.store import Store
-from hoofline.validation import optional_text, require_actor, require_choice
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_actor,
+    require_choice,
+)
 
 _FROM = ("dental_findings f JOIN dental_charts d ON d.id = f.chart_id"
          " JOIN horses h ON h.id = d.horse_id")
@@ -77,3 +82,42 @@ def add_finding(store: Store, *, actor: str, chart_ref: str, tooth: str, kind: s
                    "kind": clean_kind, "severity": clean_severity,
                    "action": clean_action})
         return finding_view(fetch_finding(conn, ref))
+
+
+def resolve_finding(store: Store, *, actor: str, ref: str,
+                    resolved_on: str) -> dict[str, object]:
+    """Open to resolved on a date not before the chart date."""
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    day = parse_iso_date(resolved_on, "resolved_on")
+    with store.transaction() as conn:
+        row = fetch_finding(conn, ref)
+        chart = fr.fetch_ref(conn, "dental chart", str(row["chart_ref"]))
+        if day < str(chart["charted_on"]):
+            raise ValidationError("resolved_on must not precede charted_on", detail=day)
+        fr.move(conn, "dental finding", row, "resolved", {"resolved_on": day},
+                who, stamp, "farrier.dental.finding.resolve", {"resolved_on": day})
+        return finding_view(fetch_finding(conn, ref))
+
+
+def get_finding(store: Store, ref: str) -> dict[str, object]:
+    return fr.get_joined(store, "dental finding", ref, _SELECT, "f", finding_view)
+
+
+_SORTS = {"ref": "f.ref", "tooth": "f.tooth", "severity": "f.severity",
+          "status": "f.status", "kind": "f.kind"}
+
+
+def list_findings(store: Store, *, page: fc.Page, sort: str = "tooth",
+                  status: str | None = None, kind: str | None = None,
+                  severity: str | None = None, chart_ref: str | None = None,
+                  horse_ref: str | None = None) -> dict[str, object]:
+    """Paged findings; exact filters, allow-list sort, bound params."""
+    clauses, params = fc.choice_filters(
+        (("f.status", status, FINDING_STATUSES), ("f.kind", kind, FINDING_KINDS),
+         ("f.severity", severity, SEVERITIES)))
+    fc.ref_filters(clauses, params, (("d.ref", chart_ref, "chart ref"),
+                                     ("h.ref", horse_ref, "horse ref")))
+    where = fc.where_of(clauses)
+    return fr.list_joined(store, alias="f", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=finding_view)
