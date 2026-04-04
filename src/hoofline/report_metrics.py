@@ -26,11 +26,16 @@ from hoofline.store import Store
 def _bucket_mismatches(store: Store) -> int:
     rows = store.query(
         "SELECT e.bucket, e.due_on, r.as_of FROM report_ageing_entries e"
-        " JOIN report_runs r ON r.id = e.run_id")
-    return sum(1 for row in rows
-               if bucket_for((date.fromisoformat(str(row["as_of"]))
-                              - date.fromisoformat(str(row["due_on"]))).days)
-               != row["bucket"])
+        " JOIN report_runs r ON r.id = e.run_id"
+    )
+    return sum(
+        1
+        for row in rows
+        if bucket_for(
+            (date.fromisoformat(str(row["as_of"])) - date.fromisoformat(str(row["due_on"]))).days
+        )
+        != row["bucket"]
+    )
 
 
 def report_metrics(store: Store) -> dict[str, object]:
@@ -48,17 +53,21 @@ def report_metrics(store: Store) -> dict[str, object]:
         "kpi_by_unit": counts_by_status(store, "kpi_snapshots", "unit"),
         "ageing_entries_total": total(store, "report_ageing_entries"),
         "ageing_balance_cents": scalar_int(
-            store, "SELECT SUM(balance_cents) AS n FROM report_ageing_entries"),
+            store, "SELECT SUM(balance_cents) AS n FROM report_ageing_entries"
+        ),
         "broken_invariants": scalar_int(
             store,
             "SELECT COUNT(*) AS n FROM report_runs r WHERE r.status = 'completed'"
             " AND r.row_count != (SELECT COUNT(*) FROM report_run_rows"
-            "                     WHERE run_id = r.id)")
-        + scalar_int(store, "SELECT COUNT(*) AS n FROM kpi_snapshots"
-                      " WHERE denominator = 0 AND value_bp IS NOT NULL")
+            "                     WHERE run_id = r.id)",
+        )
+        + scalar_int(
+            store,
+            "SELECT COUNT(*) AS n FROM kpi_snapshots"
+            " WHERE denominator = 0 AND value_bp IS NOT NULL",
+        )
         + _bucket_mismatches(store),
     }
-
 
 
 def report_tables_present(store: Store) -> bool:
@@ -74,6 +83,8 @@ def report_health(store: Store) -> dict[str, object]:
     if broken is not None:
         return broken
     failed = int(str(metrics["runs_failed"]))
-    detail = (f"{metrics['definitions_total']} definitions, {metrics['runs_total']} runs,"
-              f" {metrics['kpi_snapshots_total']} KPI snapshots, {failed} failed")
+    detail = (
+        f"{metrics['definitions_total']} definitions, {metrics['runs_total']} runs,"
+        f" {metrics['kpi_snapshots_total']} KPI snapshots, {failed} failed"
+    )
     return {"status": "warn" if failed else "ok", "detail": detail}
