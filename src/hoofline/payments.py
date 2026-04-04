@@ -24,11 +24,12 @@ from hoofline.billing_common import (
     refresh_invoice_status,
 )
 from hoofline.credits import credit_view, insert_credit_conn
-from hoofline.errors import ConflictError, NotFoundError
+from hoofline.errors import ConflictError
 from hoofline.invoices import view_conn
 from hoofline.records import (
     Page,
     check_transition,
+    fetch_by_ref,
     new_reference,
     page_of,
     require_sort,
@@ -66,11 +67,7 @@ def payment_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def _payment_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, "payment ref", max_length=20)
-    row = conn.execute("SELECT * FROM payments WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("payment not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {"payment": "payments"}, "payment", ref)
 
 
 def _insert_payment_conn(
