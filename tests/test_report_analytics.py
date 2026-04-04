@@ -32,14 +32,27 @@ def test_occupancy_empty_yard_has_no_fabricated_percent(yard_store: Store) -> No
 
 def test_revenue_by_month_excludes_drafts_and_outside_period(yard_store: Store) -> None:
     owner_id, _ = seed_owner_horse(yard_store)
-    seed_invoice(yard_store, owner_id, "INV-A", issued="2027-01-05", due="2027-01-19",
-                 total=100000)
-    seed_invoice(yard_store, owner_id, "INV-B", issued="2027-01-20", due="2027-02-03",
-                 total=25000, paid=25000, status="paid")
-    seed_invoice(yard_store, owner_id, "INV-C", issued="2027-02-02", due="2027-02-16",
-                 total=50000)
-    seed_invoice(yard_store, owner_id, "INV-D", issued="2027-01-10", due="2027-01-24",
-                 total=99900, status="draft")
+    seed_invoice(yard_store, owner_id, "INV-A", issued="2027-01-05", due="2027-01-19", total=100000)
+    seed_invoice(
+        yard_store,
+        owner_id,
+        "INV-B",
+        issued="2027-01-20",
+        due="2027-02-03",
+        total=25000,
+        paid=25000,
+        status="paid",
+    )
+    seed_invoice(yard_store, owner_id, "INV-C", issued="2027-02-02", due="2027-02-16", total=50000)
+    seed_invoice(
+        yard_store,
+        owner_id,
+        "INV-D",
+        issued="2027-01-10",
+        due="2027-01-24",
+        total=99900,
+        status="draft",
+    )
     result = revenue(yard_store, **JAN, params={"group_by": "month"})
     assert result["total_cents"] == 125000
     rows = result["rows"]
@@ -47,6 +60,7 @@ def test_revenue_by_month_excludes_drafts_and_outside_period(yard_store: Store) 
     assert rows[0]["group_key"] == "2027-01" and rows[0]["count"] == 2
     detail = rows[0]["detail"]
     assert isinstance(detail, dict) and detail["invoices"] == 2
-    by_code = revenue(yard_store, period_start="2027-01-01", period_end="2027-03-01",
-                      params={"group_by": "code"})
+    by_code = revenue(
+        yard_store, period_start="2027-01-01", period_end="2027-03-01", params={"group_by": "code"}
+    )
     assert by_code["total_cents"] == 175000
