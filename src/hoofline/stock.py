@@ -14,6 +14,7 @@ import sqlite3
 from hoofline.errors import ConflictError, NotFoundError
 from hoofline.records import (
     Page,
+    fetch_by_ref,
     new_reference,
     page_of,
     require_sort,
@@ -64,11 +65,7 @@ def _on_hand_conn(conn: sqlite3.Connection, item_id: int) -> int:
 
 
 def _item_row_conn(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, "item ref", max_length=20)
-    row = conn.execute("SELECT * FROM stock_items WHERE ref = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("stock item not found", detail=cleaned)
-    return dict(row)
+    return fetch_by_ref(conn, {"stock item": "stock_items"}, "stock item", ref)
 
 
 def _item_view(row: dict[str, object], on_hand_x100: int) -> dict[str, object]:
