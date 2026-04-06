@@ -147,15 +147,14 @@ def list_visits(store: Store, *, page: fc.Page, sort: str = "scheduled_on",
                 cycle_ref: str | None = None, from_on: str | None = None,
                 to_on: str | None = None) -> dict[str, object]:
     """Paged visits; exact filters plus a scheduled-date window."""
-    clauses, params = fc.choice_filters(
-        (("v.status", status, VISIT_STATUSES), ("v.work_kind", work_kind, WORK_KINDS)))
-    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
-                                     ("p.ref", professional_ref, "professional ref")))
-    if cycle_ref is not None:
-        clauses.append("v.cycle_id = (SELECT id FROM shoeing_cycles WHERE ref = ?)")
-        params.append(cycle_ref.strip())
-    fr.window_filter(clauses, params, "v.scheduled_on", from_on, to_on)
-    where = fc.where_of(clauses)
-    return fr.list_joined(store, alias="v", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=visit_view)
+    extra: tuple[list[str], list[object]] | None = (
+        ["v.cycle_id = (SELECT id FROM shoeing_cycles WHERE ref = ?)"],
+        [cycle_ref.strip()]) if cycle_ref is not None else None
+    return fc.listing(
+        store, alias="v", from_where=_FROM, select=_SELECT, view=visit_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("v.status", status, VISIT_STATUSES),
+                 ("v.work_kind", work_kind, WORK_KINDS)),
+        refs=(("h.ref", horse_ref, "horse ref"),
+              ("p.ref", professional_ref, "professional ref")),
+        window=("v.scheduled_on", from_on, to_on), extra=extra)

@@ -238,6 +238,28 @@ def ref_filters(clauses: list[str], params: list[object],
         ref_filter(clauses, params, column, value, field)
 
 
+def listing(store: Store, *, alias: str, from_where: str, select: str, view: View,
+            page: Page, sort: str, sorts: dict[str, str],
+            choices: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (),
+            refs: tuple[tuple[str, str | None, str], ...] = (),
+            window: tuple[str, str | None, str | None] | None = None,
+            before: tuple[str, str | None, str] | None = None,
+            extra: tuple[list[str], list[object]] | None = None) -> dict[str, object]:
+    """One joined listing: choice/ref/date filters, then the page."""
+    clauses, params = choice_filters(choices)
+    ref_filters(clauses, params, refs)
+    if window is not None:
+        window_filter(clauses, params, *window)
+    if before is not None:
+        before_filter(clauses, params, *before)
+    if extra is not None:
+        clauses += extra[0]
+        params += extra[1]
+    return list_joined(store, alias=alias, from_where=from_where,
+                       where=where_of(clauses), params=params, page=page,
+                       sort=sort, sorts=sorts, select=select, view=view)
+
+
 def parse_today(today: str | None) -> str | None:
     """Validated explicit today, or None when not supplied."""
     return parse_iso_date(today, "today") if today is not None else None

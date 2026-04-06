@@ -98,15 +98,14 @@ def list_cycles(store: Store, *, page: fc.Page, sort: str = "next_due_on",
                 horse_ref: str | None = None, professional_ref: str | None = None,
                 due_before: str | None = None) -> dict[str, object]:
     """Paged cycles; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters(
-        (("c.status", status, CYCLE_STATUSES), ("c.shoe_kind", shoe_kind, SHOE_KINDS)))
-    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
-                                     ("p.ref", professional_ref, "professional ref")))
-    fr.before_filter(clauses, params, "c.next_due_on", due_before, "due_before")
-    where = fc.where_of(clauses)
-    return fr.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=cycle_view)
+    return fc.listing(
+        store, alias="c", from_where=_FROM, select=_SELECT, view=cycle_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("c.status", status, CYCLE_STATUSES),
+                 ("c.shoe_kind", shoe_kind, SHOE_KINDS)),
+        refs=(("h.ref", horse_ref, "horse ref"),
+              ("p.ref", professional_ref, "professional ref")),
+        before=("c.next_due_on", due_before, "due_before"))
 
 
 def _move_cycle(store: Store, actor: str, ref: str, target: str,

@@ -112,12 +112,9 @@ def list_findings(store: Store, *, page: fc.Page, sort: str = "tooth",
                   severity: str | None = None, chart_ref: str | None = None,
                   horse_ref: str | None = None) -> dict[str, object]:
     """Paged findings; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters(
-        (("f.status", status, FINDING_STATUSES), ("f.kind", kind, FINDING_KINDS),
-         ("f.severity", severity, SEVERITIES)))
-    fc.ref_filters(clauses, params, (("d.ref", chart_ref, "chart ref"),
-                                     ("h.ref", horse_ref, "horse ref")))
-    where = fc.where_of(clauses)
-    return fr.list_joined(store, alias="f", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=finding_view)
+    return fc.listing(
+        store, alias="f", from_where=_FROM, select=_SELECT, view=finding_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("f.status", status, FINDING_STATUSES), ("f.kind", kind, FINDING_KINDS),
+                 ("f.severity", severity, SEVERITIES)),
+        refs=(("d.ref", chart_ref, "chart ref"), ("h.ref", horse_ref, "horse ref")))
