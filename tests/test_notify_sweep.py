@@ -1,4 +1,5 @@
 """Sweep generation: lead windows, idempotence, recipients."""
+
 from __future__ import annotations
 
 import pytest
@@ -29,14 +30,17 @@ def test_invoice_due_lead_boundary_and_idempotence(yard_store: Store) -> None:
     owner_id = int(str(owner_with_email(yard_store)["id"]))
     for ref, due in (("INV-EDGE01", "2027-01-08"), ("INV-LATE01", "2027-01-09")):
         seed_invoice(yard_store, owner_id, ref=ref, due_on=due)
-    seed_invoice(yard_store, owner_id, ref="INV-PAID01", due_on="2027-01-06", status="paid",
-                 paid_cents=12000)
+    seed_invoice(
+        yard_store, owner_id, ref="INV-PAID01", due_on="2027-01-06", status="paid", paid_cents=12000
+    )
     make_rule(yard_store, channel="email", lead_days=3)
     first = notifications.sweep(yard_store, actor="jo", today=TODAY)
     assert (first["created"], first["skipped"]) == (1, 0)
     listed = _listed(yard_store)
-    assert ([item["entity_id"] for item in listed], listed[0]["recipient"]) == \
-        (["INV-EDGE01"], "sam@example.com")
+    assert ([item["entity_id"] for item in listed], listed[0]["recipient"]) == (
+        ["INV-EDGE01"],
+        "sam@example.com",
+    )
     assert "12000 USD cents" in str(listed[0]["body"])
     second = notifications.sweep(yard_store, actor="jo", today=TODAY)
     assert (second["created"], second["skipped"], len(_listed(yard_store))) == (0, 1, 1)
@@ -44,8 +48,15 @@ def test_invoice_due_lead_boundary_and_idempotence(yard_store: Store) -> None:
 
 def test_invoice_overdue_balance_and_sms_recipient(yard_store: Store) -> None:
     owner_id = int(str(owner_with_email(yard_store)["id"]))
-    seed_invoice(yard_store, owner_id, ref="INV-OVER01", due_on="2027-01-01", status="part_paid",
-                 paid_cents=2000, credited_cents=1000)
+    seed_invoice(
+        yard_store,
+        owner_id,
+        ref="INV-OVER01",
+        due_on="2027-01-01",
+        status="part_paid",
+        paid_cents=2000,
+        credited_cents=1000,
+    )
     seed_invoice(yard_store, owner_id, ref="INV-DUE001", due_on=TODAY)
     make_rule(yard_store, "INV-OVER", event="invoice_overdue", channel="sms", lead_days=0)
     assert notifications.sweep(yard_store, actor="jo", today=TODAY)["created"] == 1
@@ -70,7 +81,10 @@ def test_programme_visit_lesson_sources(yard_store: Store) -> None:
     assert result["created"] == 3
     listed = _listed(yard_store)
     assert [item["event"] for item in listed] == [
-        "lesson_tomorrow", "visit_tomorrow", "vaccination_due"]
+        "lesson_tomorrow",
+        "visit_tomorrow",
+        "vaccination_due",
+    ]
     assert {item["recipient"] for item in listed} == {"sam@example.com", str(owner["ref"])}
 
 
@@ -78,8 +92,9 @@ def test_sweep_disabled_rule_and_schedule_stamp(yard_store: Store) -> None:
     seed_invoice(yard_store, int(str(owner_with_email(yard_store)["id"])))
     make_rule(yard_store, enabled=False)
     notifications.set_schedule(yard_store, actor="jo", code="DAILY", cron="0 7 * * *")
-    result = notifications.sweep(yard_store, actor="jo", today=TODAY, schedule="DAILY",
-                                 at="2027-01-05T07:00:00Z")
+    result = notifications.sweep(
+        yard_store, actor="jo", today=TODAY, schedule="DAILY", at="2027-01-05T07:00:00Z"
+    )
     assert (result["created"], result["rules"]) == (0, [])
     assert notifications.get_schedule(yard_store, "DAILY")["last_run_at"] == "2027-01-05T07:00:00Z"
     notifications.set_schedule_enabled(yard_store, actor="jo", code="DAILY", enabled=False)
@@ -99,8 +114,7 @@ def test_passport_stock_contract_sources(yard_store: Store) -> None:
     result = notifications.sweep(yard_store, actor="jo", today=TODAY)
     assert result["created"] == 3
     listed = _listed(yard_store)
-    assert [item["entity_type"] for item in listed] == [
-        "stock_item", "contract", "passport"]
+    assert [item["entity_type"] for item in listed] == ["stock_item", "contract", "passport"]
     stock = listed[0]
     assert stock["recipient"] == "yard" and "1000 x100" in str(stock["body"])
     again = notifications.sweep(yard_store, actor="jo", today=TODAY)
