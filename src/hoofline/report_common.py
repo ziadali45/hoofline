@@ -15,8 +15,8 @@ import json
 import sqlite3
 from datetime import date
 
-from hoofline.errors import NotFoundError, ValidationError
-from hoofline.records import meta_view
+from hoofline.errors import ValidationError
+from hoofline.records import fetch_by, meta_view
 from hoofline.store import domain_audit
 from hoofline.validation import (
     parse_iso_date,
@@ -107,12 +107,7 @@ def params_json(params: dict[str, object] | None) -> str:
 
 
 def fetch_definition(conn: sqlite3.Connection, code: str) -> dict[str, object]:
-    cleaned = report_code(code)
-    row = conn.execute("SELECT * FROM report_definitions WHERE code = ?",
-                       (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError("report definition not found", detail=cleaned)
-    return dict(row)
+    return fetch_by(conn, "report_definitions", "code", "report definition", report_code(code))
 
 
 def definition_view(row: dict[str, object]) -> dict[str, object]:
