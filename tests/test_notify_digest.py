@@ -1,4 +1,5 @@
 """Digests: period bounds, totals matching sources, replace."""
+
 from __future__ import annotations
 
 import pytest
@@ -10,13 +11,16 @@ from hoofline.records import Page
 from hoofline.store import Store
 
 
-@pytest.mark.parametrize(("period", "start", "end"), [
-    ("2027-01-05", "2027-01-05", "2027-01-05"),
-    ("2027-02", "2027-02-01", "2027-02-28"),
-    ("2028-02", "2028-02-01", "2028-02-29"),
-    ("2027-W01", "2027-01-04", "2027-01-10"),
-    ("2026-W52", "2026-12-21", "2026-12-27"),
-])
+@pytest.mark.parametrize(
+    ("period", "start", "end"),
+    [
+        ("2027-01-05", "2027-01-05", "2027-01-05"),
+        ("2027-02", "2027-02-01", "2027-02-28"),
+        ("2028-02", "2028-02-01", "2028-02-29"),
+        ("2027-W01", "2027-01-04", "2027-01-10"),
+        ("2026-W52", "2026-12-21", "2026-12-27"),
+    ],
+)
 def test_period_bounds(period: str, start: str, end: str) -> None:
     assert notifications.period_bounds(period) == (period, start, end)
 
@@ -31,12 +35,18 @@ def test_digest_totals_match_source_queries(yard_store: Store) -> None:
     make_rule(yard_store)
     make_rule(yard_store, "MAIL", channel="email")
     queue_one(yard_store, entity_id="INV-1", at="2027-01-05T09:00:00Z")
-    queue_one(yard_store, rule="MAIL", entity_id="INV-2", recipient="sam@example.com",
-              at="2027-01-05T10:00:00Z")
+    queue_one(
+        yard_store,
+        rule="MAIL",
+        entity_id="INV-2",
+        recipient="sam@example.com",
+        at="2027-01-05T10:00:00Z",
+    )
     queue_one(yard_store, entity_id="INV-3", at="2027-01-06T09:00:00Z")
     notifications.send_pending(yard_store, actor="jo", at="2027-01-05T11:00:00Z")
-    digest = notifications.generate_digest(yard_store, actor="jo", period="2027-01-05",
-                                           at="2027-01-05T23:00:00Z")
+    digest = notifications.generate_digest(
+        yard_store, actor="jo", period="2027-01-05", at="2027-01-05T23:00:00Z"
+    )
     assert (digest["total_count"], digest["sent_count"], digest["queued_count"]) == (2, 1, 1)
     assert digest["failed_count"] == digest["dead_count"] == 0
     body = str(digest["body"])
@@ -54,8 +64,9 @@ def test_digest_replace_conflict_and_listing(yard_store: Store) -> None:
     with pytest.raises(ConflictError, match="already generated"):
         notifications.generate_digest(yard_store, actor="jo", period="2027-W01", at=STAMP)
     queue_one(yard_store, entity_id="INV-2", at="2027-01-06T09:00:00Z")
-    replaced = notifications.generate_digest(yard_store, actor="jo", period="2027-W01",
-                                             replace=True, at=STAMP)
+    replaced = notifications.generate_digest(
+        yard_store, actor="jo", period="2027-W01", replace=True, at=STAMP
+    )
     assert replaced["id"] == first["id"] and replaced["total_count"] == 2
     assert notifications.get_digest(yard_store, "2027-W01")["total_count"] == 2
     empty = notifications.generate_digest(yard_store, actor="jo", period="2026-12", at=STAMP)
