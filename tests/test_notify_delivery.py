@@ -1,4 +1,5 @@
 """Delivery: log sends, no fake-sent, suppression, retries."""
+
 from __future__ import annotations
 
 import pytest
@@ -67,28 +68,33 @@ def test_retry_schedule_then_dead(yard_store: Store) -> None:
     failed = notifications.get_notification(yard_store, ref)
     assert (failed["status"], failed["attempt_count"]) == ("failed", 1)
     assert failed["next_attempt_at"] == "2027-01-01T10:00:00Z"  # +1h
-    early = notifications.send_pending(yard_store, actor="jo", at="2027-01-01T09:30:00Z",
-                                       transport=_boom)
+    early = notifications.send_pending(
+        yard_store, actor="jo", at="2027-01-01T09:30:00Z", transport=_boom
+    )
     assert early["attempted"] == 0 and early["requeued"] == 0
-    second = notifications.send_pending(yard_store, actor="jo", at="2027-01-01T10:00:00Z",
-                                        transport=_boom)
+    second = notifications.send_pending(
+        yard_store, actor="jo", at="2027-01-01T10:00:00Z", transport=_boom
+    )
     assert (second["requeued"], second["failed"]) == (1, 1)
-    assert notifications.get_notification(yard_store, ref)["next_attempt_at"] == \
-        "2027-01-01T16:00:00Z"  # +6h
-    notifications.send_pending(yard_store, actor="jo", at="2027-01-01T16:00:00Z",
-                               transport=_boom)
-    assert notifications.get_notification(yard_store, ref)["next_attempt_at"] == \
-        "2027-01-02T16:00:00Z"  # +24h
-    fourth = notifications.send_pending(yard_store, actor="jo", at="2027-01-02T16:00:00Z",
-                                        transport=_boom)
+    assert (
+        notifications.get_notification(yard_store, ref)["next_attempt_at"] == "2027-01-01T16:00:00Z"
+    )  # +6h
+    notifications.send_pending(yard_store, actor="jo", at="2027-01-01T16:00:00Z", transport=_boom)
+    assert (
+        notifications.get_notification(yard_store, ref)["next_attempt_at"] == "2027-01-02T16:00:00Z"
+    )  # +24h
+    fourth = notifications.send_pending(
+        yard_store, actor="jo", at="2027-01-02T16:00:00Z", transport=_boom
+    )
     assert fourth["dead"] == 1
     dead = notifications.get_notification(yard_store, ref)
     assert (dead["status"], dead["attempt_count"], dead["next_attempt_at"]) == ("dead", 4, None)
     assert [row["result"] for row in _deliveries(yard_store, ref)] == ["failed"] * 4
     revived = notifications.retry_notification(yard_store, actor="jo", ref=ref, at=STAMP)
     assert (revived["status"], revived["attempt_count"]) == ("queued", 0)
-    sent = notifications.send_pending(yard_store, actor="jo", at=STAMP,
-                                      transport=lambda _view: "smtp accepted")
+    sent = notifications.send_pending(
+        yard_store, actor="jo", at=STAMP, transport=lambda _view: "smtp accepted"
+    )
     assert sent["sent"] == 1
     assert notifications.get_notification(yard_store, ref)["last_detail"] == "smtp accepted"
 
@@ -98,7 +104,8 @@ def test_manual_suppress_and_terminal_conflicts(yard_store: Store) -> None:
     queued = queue_one(yard_store)
     ref = str(queued["ref"])
     suppressed = notifications.suppress_notification(
-        yard_store, actor="jo", ref=ref, reason="owner asked", at=STAMP)
+        yard_store, actor="jo", ref=ref, reason="owner asked", at=STAMP
+    )
     assert suppressed["status"] == "suppressed"
     assert [row["result"] for row in _deliveries(yard_store, ref)] == ["suppressed"]
     with pytest.raises(ConflictError, match="suppressed to queued"):
