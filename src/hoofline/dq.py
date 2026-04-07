@@ -13,7 +13,7 @@ from __future__ import annotations
 from hoofline.access_common import audit, check_transition, meta_view, paged
 from hoofline.dq_checks import run_checks
 from hoofline.errors import NotFoundError, ValidationError
-from hoofline.records import Page, new_reference, utc_now_iso
+from hoofline.records import Page, fetch_by_ref, new_reference, utc_now_iso
 from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_choice, require_text
 
@@ -89,11 +89,8 @@ def run_dq(store: Store, *, actor: str, today: str) -> dict[str, object]:
 
 
 def get_issue(store: Store, ref: str) -> dict[str, object]:
-    cleaned = require_text(ref, "issue ref", max_length=20)
-    row = store.query_one("SELECT * FROM data_quality_issues WHERE ref = ?", (cleaned,))
-    if row is None:
-        raise NotFoundError("data quality issue not found", detail=cleaned)
-    return issue_view(row)
+    tables = {"data quality issue": "data_quality_issues"}
+    return issue_view(fetch_by_ref(store.conn, tables, "data quality issue", ref))
 
 
 def list_issues(
