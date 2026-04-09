@@ -1,4 +1,5 @@
 """Facility contractors: creation, email uniqueness, lifecycle."""
+
 from __future__ import annotations
 
 import pytest
@@ -33,33 +34,42 @@ def test_contractor_status_insurance_and_archive_guard(yard_store: Store) -> Non
     refs = facility_setup(yard_store)
     assign_work(yard_store, refs)
     with pytest.raises(ConflictError, match="live assigned work"):
-        facilities.set_contractor_status(yard_store, actor="jo",
-                                         ref=refs["contractor"], status="archived")
+        facilities.set_contractor_status(
+            yard_store, actor="jo", ref=refs["contractor"], status="archived"
+        )
     suspended = facilities.set_contractor_status(
-        yard_store, actor="jo", ref=refs["contractor"], status="suspended")
+        yard_store, actor="jo", ref=refs["contractor"], status="suspended"
+    )
     assert suspended["status"] == "suspended"
     renewed = facilities.set_contractor_insurance(
-        yard_store, actor="jo", ref=refs["contractor"],
-        insurance_expires_on="2028-06-30", license_no="LIC-2")
+        yard_store,
+        actor="jo",
+        ref=refs["contractor"],
+        insurance_expires_on="2028-06-30",
+        license_no="LIC-2",
+    )
     assert renewed["insurance_expires_on"] == "2028-06-30"
-    facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"],
-                                 reason="deferred")
+    facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"], reason="deferred")
     archived = facilities.set_contractor_status(
-        yard_store, actor="jo", ref=refs["contractor"], status="archived")
+        yard_store, actor="jo", ref=refs["contractor"], status="archived"
+    )
     assert archived["status"] == "archived"
     with pytest.raises(ConflictError, match="archived contractor is frozen"):
         facilities.set_contractor_insurance(
-            yard_store, actor="jo", ref=refs["contractor"],
-            insurance_expires_on="2029-01-01", license_no=None)
-
+            yard_store,
+            actor="jo",
+            ref=refs["contractor"],
+            insurance_expires_on="2029-01-01",
+            license_no=None,
+        )
 
 
 def test_list_contractors_insured_on(yard_store: Store) -> None:
     make_contractor(yard_store)
-    make_contractor(yard_store, name="Lapsed Co", email="lapsed@example.com",
-                    insurance_expires_on="2025-01-01")
-    insured = facilities.list_contractors(yard_store, page=Page(),
-                                          insured_on="2026-01-01")
+    make_contractor(
+        yard_store, name="Lapsed Co", email="lapsed@example.com", insurance_expires_on="2025-01-01"
+    )
+    insured = facilities.list_contractors(yard_store, page=Page(), insured_on="2026-01-01")
     assert insured["total"] == 1
     all_rows = facilities.list_contractors(yard_store, page=Page(), trade="fencing")
     assert all_rows["total"] == 2
