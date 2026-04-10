@@ -86,14 +86,12 @@ def list_renewals(store: Store, *, page: fc.Page, sort: str = "due_on",
                   horse_ref: str | None = None,
                   due_before: str | None = None) -> dict[str, object]:
     """Paged renewals; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters((("r.status", status, RENEWAL_STATUSES),))
-    fc.ref_filters(clauses, params, (("p.ref", policy_ref, "policy ref"),
-                                     ("h.ref", horse_ref, "horse ref")))
-    ic.before_filter(clauses, params, "r.due_on", due_before, "due_before")
-    where = fc.where_of(clauses)
-    return ic.list_joined(store, alias="r", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=renewal_view)
+    return fc.listing(
+        store, alias="r", from_where=_FROM, select=_SELECT, view=renewal_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("r.status", status, RENEWAL_STATUSES),),
+        refs=(("p.ref", policy_ref, "policy ref"), ("h.ref", horse_ref, "horse ref")),
+        before=("r.due_on", due_before, "due_before"))
 
 
 def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
