@@ -40,3 +40,57 @@ def cost_view(row: dict[str, object]) -> dict[str, object]:
 def fetch_cost(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined cost row by ref; NotFoundError when absent."""
     return fr.fetch_joined(conn, "care cost", ref, _SELECT, "k")
+
+
+def record_cost(store: Store, *, actor: str, kind: str, amount_cents: int,
+                charged_on: str, method: str, payee: str,
+                visit_ref: str | None = None, chart_ref: str | None = None,
+                external_ref: str | None = None) -> dict[str, object]:
+    """Ledger one cost against a completed visit or finalized chart.
+
+    Exactly one parent; farrier kind needs a visit, dental kind a
+    chart; the charge cannot predate the work; external refs unique.
+    """
+    who = require_actor(actor)
+    clean_kind = require_choice(kind, "kind", COST_KINDS)
+    amount = fr.positive_cents(amount_cents, "amount_cents")
+    day = parse_iso_date(charged_on, "charged_on")
+    clean_method = require_choice(method, "method", COST_METHODS)
+    clean_payee = require_text(payee, "payee", max_length=120)
+    external = optional_text(external_ref, "external_ref", max_length=80)
+    if (visit_ref is None) == (chart_ref is None):
+        raise ValidationError("exactly one of visit_ref/chart_ref is required")
+    if clean_kind == "farrier" and visit_ref is None:
+        raise ValidationError("farrier cost needs a visit_ref", detail=clean_kind)
+    if clean_kind == "dental" and chart_ref is None:
+        raise ValidationError("dental cost needs a chart_ref", detail=clean_kind)
+    stamp, ref = fc.utc_now_iso(), fc.new_reference("CST")
+    with store.transaction() as conn:
+        visit_id = chart_id = None
+        if visit_ref is not None:
+            visit = fr.fetch_ref(conn, "farrier visit", visit_ref)
+            fr.require_status(visit, "farrier visit", "completed")
+            if day < str(visit["completed_on"]):
+                raise ValidationError("charged_on must not precede completed_on",
+                                      detail=day)
+            visit_id = visit["id"]
+        if chart_ref is not None:
+            chart = fr.fetch_ref(conn, "dental chart", chart_ref)
+            fr.require_status(chart, "dental chart", "finalized")
+            if day < str(chart["charted_on"]):
+                raise ValidationError("charged_on must not precede charted_on",
+                                      detail=day)
+            chart_id = chart["id"]
+        if external is not None and fr.exists(
+                conn, "SELECT COUNT(*) FROM care_costs WHERE external_ref = ?",
+                (external,)):
+            raise ConflictError("external_ref already recorded", detail=external)
+        fr.create(conn, "care_costs",
+                  {"ref": ref, "visit_id": visit_id, "chart_id": chart_id,
+                   "kind": clean_kind, "amount_cents": amount, "charged_on": day,
+                   "method": clean_method, "payee": clean_payee,
+                   "external_ref": external, "status": "recorded"}, who, stamp,
+                  "farrier.cost.record", ref,
+                  {"visit_ref": visit_ref, "chart_ref": chart_ref,
+                   "kind": clean_kind, "amount_cents": amount})
+        return cost_view(fetch_cost(conn, ref))
