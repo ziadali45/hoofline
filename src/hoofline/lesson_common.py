@@ -28,6 +28,7 @@ from hoofline.records import (
     total,
 )
 from hoofline.records import meta_view as meta
+from hoofline.records import usable_owner as _usable_owner
 from hoofline.stock import round_half_up_div
 from hoofline.store import domain_audit
 from hoofline.validation import require_text
@@ -88,10 +89,7 @@ def fetch_type(conn: sqlite3.Connection, code: str) -> dict[str, object]:
 
 
 def usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
-    owner = fetch_ref(conn, "owner", ref)
-    if owner["status"] == "archived":
-        raise ConflictError("archived owner cannot book lessons", detail=str(owner["ref"]))
-    return owner
+    return _usable_owner(conn, ref, "lessons")
 
 
 def usable_horse(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
