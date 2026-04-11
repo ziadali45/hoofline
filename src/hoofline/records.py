@@ -143,6 +143,14 @@ def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
     return fetch_by(conn, tables[entity], "ref", entity, cleaned)
 
 
+def usable_owner(conn: sqlite3.Connection, ref: str, activity: str) -> dict[str, object]:
+    """Owner row by ref; archived owners cannot book ``activity``."""
+    owner = fetch_by_ref(conn, {"owner": "owners"}, "owner", ref)
+    if owner["status"] == "archived":
+        raise ConflictError(f"archived owner cannot book {activity}", detail=str(owner["ref"]))
+    return owner
+
+
 def meta_view(row: dict[str, object]) -> dict[str, object]:
     """The created/updated attribution fields every view carries."""
     return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
