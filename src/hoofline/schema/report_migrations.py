@@ -14,10 +14,7 @@ from __future__ import annotations
 
 from hoofline.schema.base import _META, Migration, _table
 
-_KINDS = (
-    "'occupancy', 'revenue', 'ageing', 'lessons', 'feed_cost', "
-    "'health', 'staff', 'summary'"
-)
+_KINDS = "'occupancy', 'revenue', 'ageing', 'lessons', 'feed_cost', 'health', 'staff', 'summary'"
 
 REPORT_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -33,10 +30,8 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (json_valid(params_json)), "
             "status TEXT NOT NULL DEFAULT 'active' "
             "CHECK (status IN ('active', 'archived')), " + _META,
-            "CREATE INDEX idx_report_defs_kind ON report_definitions "
-            "(kind, status, code)",
-            "CREATE INDEX idx_report_defs_status ON report_definitions "
-            "(status, code)",
+            "CREATE INDEX idx_report_defs_kind ON report_definitions (kind, status, code)",
+            "CREATE INDEX idx_report_defs_status ON report_definitions (status, code)",
         ),
     ),
     Migration(
@@ -58,16 +53,12 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "total_cents INTEGER NOT NULL DEFAULT 0, "
             "result_json TEXT NOT NULL DEFAULT '{}' "
             "CHECK (json_valid(result_json)), "
-            "error_detail TEXT, " + _META
-            + ", CHECK (period_end > period_start), "
+            "error_detail TEXT, " + _META + ", CHECK (period_end > period_start), "
             "CHECK (finished_at >= started_at), "
             "CHECK ((status = 'failed') = (error_detail IS NOT NULL))",
-            "CREATE INDEX idx_report_runs_definition ON report_runs "
-            "(definition_id, started_at)",
-            "CREATE INDEX idx_report_runs_kind ON report_runs "
-            "(kind, as_of, status)",
-            "CREATE INDEX idx_report_runs_status ON report_runs "
-            "(status, started_at)",
+            "CREATE INDEX idx_report_runs_definition ON report_runs (definition_id, started_at)",
+            "CREATE INDEX idx_report_runs_kind ON report_runs (kind, as_of, status)",
+            "CREATE INDEX idx_report_runs_status ON report_runs (status, started_at)",
         ),
     ),
     Migration(
@@ -91,8 +82,7 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "OR denominator = 0)",
             "CREATE UNIQUE INDEX idx_kpi_run_metric ON kpi_snapshots "
             "(run_id, metric) WHERE run_id IS NOT NULL",
-            "CREATE INDEX idx_kpi_metric_asof ON kpi_snapshots "
-            "(metric, as_of, id)",
+            "CREATE INDEX idx_kpi_metric_asof ON kpi_snapshots (metric, as_of, id)",
             "CREATE INDEX idx_kpi_run ON kpi_snapshots (run_id, metric)",
         ),
     ),
@@ -113,12 +103,11 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "OR denominator >= 0), "
             "value_bp INTEGER, "
             "detail_json TEXT NOT NULL DEFAULT '{}' "
-            "CHECK (json_valid(detail_json)), " + _META
+            "CHECK (json_valid(detail_json)), "
+            + _META
             + ", UNIQUE (run_id, seq), UNIQUE (run_id, group_key)",
-            "CREATE INDEX idx_report_rows_run ON report_run_rows "
-            "(run_id, seq)",
-            "CREATE INDEX idx_report_rows_group ON report_run_rows "
-            "(group_key, run_id)",
+            "CREATE INDEX idx_report_rows_run ON report_run_rows (run_id, seq)",
+            "CREATE INDEX idx_report_rows_group ON report_run_rows (group_key, run_id)",
         ),
     ),
     Migration(
@@ -137,12 +126,10 @@ REPORT_MIGRATIONS: tuple[Migration, ...] = (
             "balance_cents INTEGER NOT NULL CHECK (balance_cents > 0), "
             + _META
             + ", UNIQUE (run_id, invoice_id)",
-            "CREATE INDEX idx_ageing_run_bucket "
-            "ON report_ageing_entries (run_id, bucket)",
+            "CREATE INDEX idx_ageing_run_bucket ON report_ageing_entries (run_id, bucket)",
             "CREATE INDEX idx_ageing_owner_bucket "
             "ON report_ageing_entries (owner_id, bucket, run_id)",
-            "CREATE INDEX idx_ageing_invoice "
-            "ON report_ageing_entries (invoice_id, run_id)",
+            "CREATE INDEX idx_ageing_invoice ON report_ageing_entries (invoice_id, run_id)",
         ),
     ),
 )
