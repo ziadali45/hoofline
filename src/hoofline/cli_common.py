@@ -43,8 +43,13 @@ def actor_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--actor", required=True, help="who is performing this")
 
 
-def ref_command(sub: argparse._SubParsersAction, name: str, help_text: str,  # type: ignore[type-arg]
-                *, actor: bool = False) -> argparse.ArgumentParser:
+def ref_command(
+    sub: argparse._SubParsersAction,
+    name: str,
+    help_text: str,  # type: ignore[type-arg]
+    *,
+    actor: bool = False,
+) -> argparse.ArgumentParser:
     """One subcommand taking a positional ``ref`` (and maybe actor)."""
     parser: argparse.ArgumentParser = sub.add_parser(name, help=help_text)
     if actor:
@@ -53,25 +58,35 @@ def ref_command(sub: argparse._SubParsersAction, name: str, help_text: str,  # t
     return parser
 
 
-def sub_commands(commands: argparse._SubParsersAction, name: str,  # type: ignore[type-arg]
-                 help_text: str) -> argparse._SubParsersAction:  # type: ignore[type-arg]
+def sub_commands(
+    commands: argparse._SubParsersAction,
+    name: str,  # type: ignore[type-arg]
+    help_text: str,
+) -> argparse._SubParsersAction:  # type: ignore[type-arg]
     """A named command group with its own required subcommands."""
     parser = commands.add_parser(name, help=help_text)
     sub: argparse._SubParsersAction = parser.add_subparsers(  # type: ignore[type-arg]
-        dest=f"{name}_command", required=True)
+        dest=f"{name}_command", required=True
+    )
     return sub
 
 
-def reason_command(sub: argparse._SubParsersAction, name: str,  # type: ignore[type-arg]
-                   help_text: str) -> argparse.ArgumentParser:
+def reason_command(
+    sub: argparse._SubParsersAction,
+    name: str,  # type: ignore[type-arg]
+    help_text: str,
+) -> argparse.ArgumentParser:
     """An actor+ref command carrying a required ``--reason``."""
     parser = ref_command(sub, name, help_text, actor=True)
     parser.add_argument("--reason", required=True)
     return parser
 
 
-def listing_command(sub: argparse._SubParsersAction, help_text: str,  # type: ignore[type-arg]
-                    sort: str) -> argparse.ArgumentParser:
+def listing_command(
+    sub: argparse._SubParsersAction,
+    help_text: str,  # type: ignore[type-arg]
+    sort: str,
+) -> argparse.ArgumentParser:
     """A list subcommand with bounded paging, spelled once."""
     parser: argparse.ArgumentParser = sub.add_parser("list", help=help_text)
     page_args(parser, sort)
@@ -85,8 +100,9 @@ def page_args(parser: argparse.ArgumentParser, default_sort: str) -> None:
     parser.add_argument("--sort", default=default_sort)
 
 
-def period_args(parser: argparse.ArgumentParser, start: str = "period_start",
-                end: str = "period_end") -> None:
+def period_args(
+    parser: argparse.ArgumentParser, start: str = "period_start", end: str = "period_end"
+) -> None:
     """Required ``--from``/``--to`` yard dates (end exclusive where noted)."""
     parser.add_argument("--from", dest=start, required=True, help="YYYY-MM-DD")
     parser.add_argument("--to", dest=end, required=True, help="YYYY-MM-DD")
@@ -147,7 +163,8 @@ def render_compact(payload: dict[str, object]) -> str:
     if isinstance(items, list):
         lines = [
             " ".join(f"{key}={_compact_value(value)}" for key, value in item.items())
-            if isinstance(item, dict) else str(item)
+            if isinstance(item, dict)
+            else str(item)
             for item in items
         ]
         lines.append(
