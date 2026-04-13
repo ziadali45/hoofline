@@ -17,10 +17,10 @@ import re
 import sqlite3
 from datetime import date, datetime, time, timedelta
 
-from hoofline.errors import ConflictError, NotFoundError, ValidationError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.lesson_common import type_code as type_code
 from hoofline.records import check_transition as check_transition
-from hoofline.records import fetch_by, fetch_by_ref
+from hoofline.records import fetch_by, fetch_by_ref, fetch_joined_row
 from hoofline.records import meta_view as meta
 from hoofline.records import paged as paged
 from hoofline.records import total as total
@@ -204,11 +204,7 @@ def fetch_joined(
     conn: sqlite3.Connection, select: str, from_where: str, ref_column: str, entity: str, ref: str
 ) -> dict[str, object]:
     """One joined row by reference, or a typed NotFoundError."""
-    cleaned = require_text(ref, f"{entity} ref", max_length=20)
-    row = conn.execute(f"{select} FROM {from_where} WHERE {ref_column} = ?", (cleaned,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"{entity} not found", detail=cleaned)
-    return dict(row)
+    return fetch_joined_row(conn, select, from_where, ref_column, entity, ref)
 
 
 def where_clauses(
