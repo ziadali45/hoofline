@@ -143,6 +143,16 @@ def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
     return fetch_by(conn, tables[entity], "ref", entity, cleaned)
 
 
+def fetch_joined_row(conn: sqlite3.Connection, select: str, from_where: str,
+                     ref_column: str, entity: str, ref: str) -> dict[str, object]:
+    """One joined row by reference; fragments are static caller code."""
+    cleaned = require_text(ref, f"{entity} ref", max_length=20)
+    row = conn.execute(f"{select} FROM {from_where} WHERE {ref_column} = ?", (cleaned,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"{entity} not found", detail=cleaned)
+    return dict(row)
+
+
 def usable_owner(conn: sqlite3.Connection, ref: str, activity: str) -> dict[str, object]:
     """Owner row by ref; archived owners cannot book ``activity``."""
     owner = fetch_by_ref(conn, {"owner": "owners"}, "owner", ref)
