@@ -17,7 +17,7 @@ import sqlite3
 from hoofline import validation as v
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.lesson_common import paged, total
-from hoofline.records import Page, new_reference, page_of, utc_now_iso, where_of
+from hoofline.records import Page, new_reference, page_of, usable_owner, utc_now_iso, where_of
 from hoofline.store import Store
 from hoofline.transport_common import (
     BOOKING_STATUSES,
@@ -55,10 +55,7 @@ def _driver_id(
 
 
 def _usable_owner(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
-    owner = fetch_ref(conn, "owner", ref)
-    if owner["status"] == "archived":
-        raise ConflictError("archived owner cannot book transport", detail=str(owner["ref"]))
-    return owner
+    return usable_owner(conn, ref, "transport")
 
 
 def _usable_horses(conn: sqlite3.Connection, refs: list[str]) -> list[dict[str, object]]:
