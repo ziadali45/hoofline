@@ -17,7 +17,6 @@ from hoofline.breeding_common import (
     audit,
     check_breeding_age,
     check_transition,
-    choice_filters,
     expected_foaling_on,
     fetch_horse,
     fetch_ref,
@@ -25,12 +24,11 @@ from hoofline.breeding_common import (
     join_horse,
     label_fields,
     labelled,
+    listing,
     meta,
     new_reference,
     note_rule,
-    paged_view,
     parse_iso_date,
-    ref_filter,
     require_active_profile,
     require_actor,
     require_choice,
@@ -39,8 +37,6 @@ from hoofline.breeding_common import (
     update_row,
     utc_now_iso,
     view_of,
-    where_of,
-    window_clauses,
 )
 from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import COVERING_METHODS, COVERING_STATUSES
@@ -232,13 +228,11 @@ def list_coverings(store: Store, *, page: Page, sort: str = "covering_on",
                    from_on: str | None = None,
                    to_on: str | None = None) -> dict[str, object]:
     """Paged coverings; exact filters and an inclusive date window."""
-    clauses, params = choice_filters(
-        (("c.status", status, COVERING_STATUSES),
-         ("c.method", method, COVERING_METHODS)))
-    ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
-    ref_filter(clauses, params, "s.ref", stallion_ref, "stallion ref")
-    window_clauses(clauses, params, "c.covering_on", from_on, to_on)
-    where = where_of(clauses)
-    return paged_view(store, alias="c", from_where=_FROM + where, params=params,
-                      page=page, sort=sort, sorts=_SORTS, view=covering_view,
-                      select=_SELECT, where=where)
+    return listing(
+        store, alias="c", from_where=_FROM, select=_SELECT, view=covering_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("c.status", status, COVERING_STATUSES),
+                 ("c.method", method, COVERING_METHODS)),
+        refs=(("m.ref", mare_ref, "mare ref"),
+              ("s.ref", stallion_ref, "stallion ref")),
+        window=("c.covering_on", from_on, to_on))

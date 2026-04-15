@@ -23,6 +23,7 @@ from hoofline.facility_common import (
     join_horse,
     label_fields,
     labelled,
+    listing,
     note_rule,
     paged_view,
     parse_today,
@@ -56,7 +57,7 @@ from hoofline.validation import (
 
 __all__ = [
     "Page", "add_days", "check_transition", "choice_filters", "days_between",
-    "join_horse", "label_fields", "labelled", "meta", "new_reference",
+    "join_horse", "label_fields", "labelled", "listing", "meta", "new_reference",
     "note_rule", "optional_text", "paged_view", "parse_iso_date", "parse_today",
     "ref_filter", "require_actor", "require_choice", "require_int",
     "require_money_cents", "require_text", "update_row", "utc_now_iso",

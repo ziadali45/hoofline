@@ -108,17 +108,15 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
                   owner_ref: str | None = None, insurer: str | None = None,
                   expiring_before: str | None = None) -> dict[str, object]:
     """Paged policies; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters((("p.status", status, POLICY_STATUSES),))
-    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
-                                     ("o.ref", owner_ref, "owner ref")))
-    if insurer is not None:
-        clauses.append("p.insurer = ?")
-        params.append(require_text(insurer, "insurer", max_length=120))
-    ic.before_filter(clauses, params, "p.ends_on", expiring_before, "expiring_before")
-    where = fc.where_of(clauses)
-    return ic.list_joined(store, alias="p", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=policy_view)
+    extra: tuple[list[str], list[object]] | None = (
+        ["p.insurer = ?"], [require_text(insurer, "insurer", max_length=120)]
+    ) if insurer is not None else None
+    return fc.listing(
+        store, alias="p", from_where=_FROM, select=_SELECT, view=policy_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("p.status", status, POLICY_STATUSES),),
+        refs=(("h.ref", horse_ref, "horse ref"), ("o.ref", owner_ref, "owner ref")),
+        before=("p.ends_on", expiring_before, "expiring_before"), extra=extra)
 
 
 def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str,
