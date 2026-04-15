@@ -1,4 +1,5 @@
 """Facility work orders: assignment gates and lifecycle."""
+
 from __future__ import annotations
 
 import pytest
@@ -19,21 +20,21 @@ def test_raise_work_defaults_open(yard_store: Store) -> None:
 
 def test_assign_requires_insured_active_contractor(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
-    lapsed = make_contractor(yard_store, name="Lapsed", email="lapsed@example.com",
-                             insurance_expires_on="2026-01-10")
+    lapsed = make_contractor(
+        yard_store, name="Lapsed", email="lapsed@example.com", insurance_expires_on="2026-01-10"
+    )
     with pytest.raises(ConflictError, match="insurance does not cover"):
         assign_work(yard_store, refs, contractor_ref=str(lapsed["ref"]))
-    uninsured = make_contractor(yard_store, name="No Cover", email=None,
-                                insurance_expires_on=None)
+    uninsured = make_contractor(yard_store, name="No Cover", email=None, insurance_expires_on=None)
     with pytest.raises(ConflictError, match="insurance does not cover"):
         assign_work(yard_store, refs, contractor_ref=str(uninsured["ref"]))
-    facilities.set_contractor_status(yard_store, actor="jo", ref=refs["contractor"],
-                                     status="suspended")
+    facilities.set_contractor_status(
+        yard_store, actor="jo", ref=refs["contractor"], status="suspended"
+    )
     with pytest.raises(ConflictError, match="suspended contractor cannot take work"):
         assign_work(yard_store, refs)
     with pytest.raises(ValidationError, match="scheduled_on must not follow due_on"):
-        assign_work(yard_store, refs, contractor_ref=str(lapsed["ref"]),
-                    scheduled_on="2026-02-02")
+        assign_work(yard_store, refs, contractor_ref=str(lapsed["ref"]), scheduled_on="2026-02-02")
 
 
 def test_work_lifecycle_parks_and_releases_asset(yard_store: Store) -> None:
@@ -41,27 +42,28 @@ def test_work_lifecycle_parks_and_releases_asset(yard_store: Store) -> None:
     assigned = assign_work(yard_store, refs)
     assert assigned["status"] == "scheduled"
     assert assigned["insurance_covers_due"] is True
-    started = facilities.start_work_order(yard_store, actor="jo", ref=refs["work"],
-                                          at="2026-01-20T09:00:00Z")
+    started = facilities.start_work_order(
+        yard_store, actor="jo", ref=refs["work"], at="2026-01-20T09:00:00Z"
+    )
     assert started["started_at"] == "2026-01-20T09:00:00Z"
     assert facilities.get_asset(yard_store, refs["asset"])["status"] == "maintenance"
-    held = facilities.hold_work_order(yard_store, actor="jo", ref=refs["work"],
-                                      reason="waiting on rails")
+    held = facilities.hold_work_order(
+        yard_store, actor="jo", ref=refs["work"], reason="waiting on rails"
+    )
     assert held["status"] == "on_hold"
     with pytest.raises(ConflictError, match="cannot move from on_hold to completed"):
-        facilities.complete_work_order(yard_store, actor="jo", ref=refs["work"],
-                                       note="done")
-    resumed = facilities.start_work_order(yard_store, actor="jo", ref=refs["work"],
-                                          at="2026-01-22T09:00:00Z")
+        facilities.complete_work_order(yard_store, actor="jo", ref=refs["work"], note="done")
+    resumed = facilities.start_work_order(
+        yard_store, actor="jo", ref=refs["work"], at="2026-01-22T09:00:00Z"
+    )
     assert resumed["started_at"] == "2026-01-20T09:00:00Z"
-    done = facilities.complete_work_order(yard_store, actor="jo", ref=refs["work"],
-                                          note="rails replaced",
-                                          at="2026-01-22T15:00:00Z")
+    done = facilities.complete_work_order(
+        yard_store, actor="jo", ref=refs["work"], note="rails replaced", at="2026-01-22T15:00:00Z"
+    )
     assert done["status"] == "completed" and done["completion_note"] == "rails replaced"
     assert facilities.get_asset(yard_store, refs["asset"])["status"] == "active"
     with pytest.raises(ConflictError, match="cannot move from completed"):
-        facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"],
-                                     reason="too late")
+        facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"], reason="too late")
 
 
 def test_unassign_and_cancel_release(yard_store: Store) -> None:
@@ -70,7 +72,8 @@ def test_unassign_and_cancel_release(yard_store: Store) -> None:
     opened = facilities.unassign_work_order(yard_store, actor="jo", ref=refs["work"])
     assert opened["status"] == "open" and opened["contractor_ref"] is None
     assert opened["scheduled_on"] is None
-    cancelled = facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"],
-                                             reason="no longer needed")
+    cancelled = facilities.cancel_work_order(
+        yard_store, actor="jo", ref=refs["work"], reason="no longer needed"
+    )
     assert cancelled["status"] == "cancelled"
     assert cancelled["cancel_reason"] == "no longer needed"
