@@ -153,6 +153,14 @@ def fetch_joined_row(conn: sqlite3.Connection, select: str, from_where: str,
     return dict(row)
 
 
+def fetch_joined(conn: sqlite3.Connection, tables: dict[str, str], entity: str,
+                 ref: str, select: str, alias: str) -> dict[str, object]:
+    """Joined row by ref; the plain fetch raises NotFound first."""
+    fetch_by_ref(conn, tables, entity, ref)
+    row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
+    return dict(row)
+
+
 def usable_owner(conn: sqlite3.Connection, ref: str, activity: str) -> dict[str, object]:
     """Owner row by ref; archived owners cannot book ``activity``."""
     owner = fetch_by_ref(conn, {"owner": "owners"}, "owner", ref)
