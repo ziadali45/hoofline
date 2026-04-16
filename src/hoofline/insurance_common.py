@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.facility_common import check_transition, note_rule, paged_view, update_row
 from hoofline.records import Page, fetch_by_ref, insert_meta_row, window_filter
+from hoofline.records import fetch_joined as _fetch_joined
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_money_cents
 
@@ -83,9 +84,7 @@ def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) 
 def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
                  alias: str) -> dict[str, object]:
     """Joined row by ref; the plain fetch raises NotFound first."""
-    fetch_ref(conn, entity, ref)
-    row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
-    return dict(row)
+    return _fetch_joined(conn, _TABLES, entity, ref, select, alias)
 
 
 def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
