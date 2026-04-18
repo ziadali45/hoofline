@@ -1,0 +1,52 @@
+"""Farrier, shoeing & dental migrations 120-124 (G22); docs/farrier.md."""
+
+from __future__ import annotations
+
+from hoofline.schema.base import _META, Migration, _table, enum_check, fk, index
+
+# Enum tuples feed both the DDL CHECKs and service validation.
+SHOE_KINDS = ("barefoot", "front_only", "full_set", "corrective")
+CYCLE_STATUSES = ("active", "paused", "ended")
+WORK_KINDS = ("trim", "full_set", "half_set", "reset", "lost_shoe",
+              "corrective", "other")
+VISIT_STATUSES = ("scheduled", "completed", "cancelled", "no_show")
+CHART_STATUSES = ("draft", "finalized", "voided")
+FINDING_KINDS = ("sharp_points", "hooks", "waves", "ramp", "missing",
+                 "fracture", "diastema", "other")
+SEVERITIES = ("mild", "moderate", "severe")
+FINDING_ACTIONS = ("floated", "extracted", "monitor", "referral", "none")
+FINDING_STATUSES = ("open", "resolved")
+COST_KINDS = ("farrier", "dental", "travel", "materials", "other")
+COST_METHODS = ("cash", "card", "bank_transfer", "cheque", "other")
+COST_STATUSES = ("recorded", "voided")
+
+FARRIER_MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        120,
+        "shoeing_cycles",
+        _table(
+            "shoeing_cycles",
+            "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
+            + fk("horse_id", "horses") + fk("professional_id", "professionals")
+            + "shoe_kind TEXT NOT NULL " + enum_check("shoe_kind", SHOE_KINDS) + ", "
+            "status TEXT NOT NULL DEFAULT 'active' "
+            + enum_check("status", CYCLE_STATUSES) + ", "
+            "interval_days INTEGER NOT NULL "
+            "CHECK (interval_days BETWEEN 7 AND 120), "
+            "starts_on TEXT NOT NULL, last_shod_on TEXT, "
+            "next_due_on TEXT NOT NULL, "
+            "default_cost_cents INTEGER NOT NULL "
+            "CHECK (default_cost_cents >= 0), "
+            "note TEXT, end_reason TEXT, " + _META + ", "
+            "CHECK (next_due_on > starts_on), "
+            "CHECK (last_shod_on IS NULL OR (last_shod_on >= starts_on "
+            "AND next_due_on > last_shod_on)), "
+            "CHECK ((status = 'ended') = (end_reason IS NOT NULL))",
+            index("idx_shoeing_cycles_live", "shoeing_cycles", "horse_id",
+                  unique=True, where="status IN ('active', 'paused')"),
+            index("idx_shoeing_cycles_due", "shoeing_cycles", "status, next_due_on"),
+            index("idx_shoeing_cycles_pro", "shoeing_cycles",
+                  "professional_id, status, next_due_on"),
+        ),
+    ),
+)
