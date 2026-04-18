@@ -10,16 +10,26 @@ from __future__ import annotations
 import sqlite3
 from functools import partial
 
-from hoofline.errors import ConflictError, ValidationError
-from hoofline.facility_common import check_transition, list_joined, note_rule, update_row
+from hoofline.errors import ConflictError
+from hoofline.facility_common import (
+    before_filter,
+    count,
+    insert,
+    list_joined,
+    positive_cents,
+    require_status,
+    required_note,
+    sum_cents,
+    window_filter,
+)
 from hoofline.facility_common import fetch_joined as _fetch_joined
 from hoofline.facility_common import get_joined as _get_joined
-from hoofline.facility_common import window_filter as window_filter
-from hoofline.records import fetch_by_ref, insert_meta_row
+from hoofline.facility_common import move as _move
+from hoofline.records import fetch_by_ref
 from hoofline.store import domain_audit
-from hoofline.validation import parse_iso_date, require_money_cents
 
-__all__ = ["list_joined", "window_filter"]
+__all__ = ["before_filter", "count", "insert", "list_joined", "positive_cents",
+           "require_status", "required_note", "sum_cents", "window_filter"]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 POLICY_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -50,27 +60,6 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
     return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
-def positive_cents(value: int, field: str) -> int:
-    """USD cents that must be strictly positive, never clamped."""
-    cents = require_money_cents(value, field)
-    if cents == 0:
-        raise ValidationError(f"{field} must be positive", detail="0")
-    return cents
-
-
-def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
-           actor: str, stamp: str) -> int:
-    """Insert one meta-stamped row; static table/columns, bound values."""
-    return insert_meta_row(conn, table, values, actor, at=stamp)
-
-
-def require_status(row: dict[str, object], entity: str, expected: str) -> None:
-    """Conflict unless the row is in exactly ``expected`` status."""
-    if row["status"] != expected:
-        raise ConflictError(f"{entity} is {row['status']}, not {expected}",
-                            detail=str(row["ref"]))
-
-
 def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) -> None:
     """One insurer never reuses a policy number."""
     clash = count(conn, "SELECT COUNT(*) FROM insurance_policies"
@@ -83,43 +72,7 @@ fetch_joined = partial(_fetch_joined, tables=_TABLES)
 get_joined = partial(_get_joined, tables=_TABLES)
 
 
-def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
-    """One COUNT(*) with bound params, as int."""
-    row = conn.execute(sql, params).fetchone()
-    return int(row[0]) if row else 0
-
-
-def sum_cents(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
-    """One COALESCE(SUM(...), 0) cent total with bound params."""
-    row = conn.execute(sql, params).fetchone()
-    return int(row[0]) if row and row[0] is not None else 0
-
-
-def required_note(note: str | None, label: str) -> str | None:
-    """A mandatory note/reason, spelled once for every lifecycle."""
-    return note_rule(note, required=True, label=label)
-
-
-def before_filter(clauses: list[str], params: list[object], column: str,
-                  value: str | None, field: str) -> None:
-    """``column <= value`` clause when a cutoff date is present."""
-    if value is not None:
-        clauses.append(f"{column} <= ?")
-        params.append(parse_iso_date(value, field))
-
-
 _MOVES = {"policy": ("insurance_policies", POLICY_TRANSITIONS),
           "claim": ("insurance_claims", CLAIM_TRANSITIONS),
           "renewal": ("insurance_renewals", RENEWAL_TRANSITIONS)}
-
-
-def move(conn: sqlite3.Connection, entity: str, row: dict[str, object], target: str,
-         fields: dict[str, object], actor: str, stamp: str, action: str,
-         detail: dict[str, object]) -> None:
-    """Checked status move plus audit, in the caller's transaction."""
-    table, transitions = _MOVES[entity]
-    check_transition(transitions, entity, str(row["status"]), target)
-    update_row(conn, table, row["id"], {"status": target, **fields},
-               stamp=stamp, actor=actor)
-    audit(conn, actor, action, str(row["ref"]),
-          {"from": row["status"], "to": target, **detail}, stamp)
+move = partial(_move, moves=_MOVES, audit=audit)

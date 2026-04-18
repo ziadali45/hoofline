@@ -21,6 +21,7 @@ from hoofline.records import (
     check_transition,
     choice_filters,
     fetch_by_ref,
+    insert_meta_row,
     new_reference,
     page_of,
     paged,
@@ -32,7 +33,12 @@ from hoofline.records import (
 from hoofline.records import meta_view as meta
 from hoofline.records import total as row_total
 from hoofline.store import Store, domain_audit
-from hoofline.validation import optional_text, parse_iso_date, require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_money_cents,
+    require_text,
+)
 
 __all__ = [
     "Page", "check_transition", "choice_filters", "meta",
@@ -235,3 +241,65 @@ def label_fields(row: dict[str, object], prefix: str) -> dict[str, object]:
     """``{prefix_ref, prefix_name}`` from a joined row's columns."""
     return {f"{prefix}_ref": row.get(f"{prefix}_ref"),
             f"{prefix}_name": row.get(f"{prefix}_name")}
+
+
+def positive_cents(value: int, field: str) -> int:
+    """USD cents that must be strictly positive, never clamped."""
+    cents = require_money_cents(value, field)
+    if cents == 0:
+        raise ValidationError(f"{field} must be positive", detail="0")
+    return cents
+
+
+def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
+           actor: str, stamp: str) -> int:
+    """Insert one meta-stamped row; static table/columns, bound values."""
+    return insert_meta_row(conn, table, values, actor, at=stamp)
+
+
+def require_status(row: dict[str, object], entity: str, expected: str) -> None:
+    """Conflict unless the row is in exactly ``expected`` status."""
+    if row["status"] != expected:
+        raise ConflictError(f"{entity} is {row['status']}, not {expected}",
+                            detail=str(row["ref"]))
+
+
+def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
+    """One COUNT(*) with bound params, as int."""
+    row = conn.execute(sql, params).fetchone()
+    return int(row[0]) if row else 0
+
+
+def sum_cents(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
+    """One COALESCE(SUM(...), 0) cent total with bound params."""
+    row = conn.execute(sql, params).fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+
+def required_note(note: str | None, label: str) -> str | None:
+    """A mandatory note/reason, spelled once for every lifecycle."""
+    return note_rule(note, required=True, label=label)
+
+
+def before_filter(clauses: list[str], params: list[object], column: str,
+                  value: str | None, field: str) -> None:
+    """``column <= value`` clause when a cutoff date is present."""
+    if value is not None:
+        clauses.append(f"{column} <= ?")
+        params.append(parse_iso_date(value, field))
+
+
+Moves = dict[str, tuple[str, dict[str, tuple[str, ...]]]]
+
+
+def move(conn: sqlite3.Connection, entity: str, row: dict[str, object], target: str,
+         fields: dict[str, object], actor: str, stamp: str, action: str,
+         detail: dict[str, object], *, moves: Moves,
+         audit: Callable[..., None]) -> None:
+    """Checked status move plus audit, in the caller's transaction."""
+    table, transitions = moves[entity]
+    check_transition(transitions, entity, str(row["status"]), target)
+    update_row(conn, table, row["id"], {"status": target, **fields},
+               stamp=stamp, actor=actor)
+    audit(conn, actor, action, str(row["ref"]),
+          {"from": row["status"], "to": target, **detail}, stamp)
