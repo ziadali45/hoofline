@@ -7,7 +7,14 @@ from hoofline import farrier_common as fr
 from hoofline import farrier_cycles as cycles
 from hoofline import farrier_dental as dental
 from hoofline.errors import ValidationError
-from hoofline.records import Page
+from hoofline.records import (
+    Page,
+    counts_by_status,
+    invariant_counts,
+    table_present,
+    total,
+)
+from hoofline.records import sum_sql as _sum
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_int
 
@@ -78,3 +85,51 @@ def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]
     return {"from_on": start, "to_on": end, "by_kind_cents": by_kind,
             "total_cents": sum(by_kind.values()), "by_horse": by_horse,
             "completed_visit_cost_cents": visit_cents}
+
+
+def farrier_tables_present(store: Store) -> bool:
+    return table_present(store, "shoeing_cycles")
+
+
+_COUNT = "SELECT COUNT(*) AS n FROM "
+_INVARIANT_SQL = {
+    "double_live_cycles": _COUNT + "(SELECT horse_id FROM shoeing_cycles"
+    " WHERE status IN ('active', 'paused') GROUP BY horse_id HAVING COUNT(*) > 1)",
+    "cycle_pro_not_farrier": _COUNT + "shoeing_cycles c"
+    " JOIN professionals p ON p.id = c.professional_id WHERE p.kind != 'farrier'",
+    "visit_cycle_mismatch": _COUNT + "farrier_visits v"
+    " JOIN shoeing_cycles c ON c.id = v.cycle_id"
+    " WHERE c.horse_id != v.horse_id OR c.professional_id != v.professional_id",
+    "chart_pro_not_dentist": _COUNT + "dental_charts d"
+    " JOIN professionals p ON p.id = d.professional_id WHERE p.kind != 'dentist'",
+    "double_draft_charts": _COUNT + "(SELECT horse_id FROM dental_charts"
+    " WHERE status = 'draft' GROUP BY horse_id HAVING COUNT(*) > 1)",
+    "cost_parent_mismatch": _COUNT + "care_costs k"
+    " LEFT JOIN farrier_visits v ON v.id = k.visit_id"
+    " LEFT JOIN dental_charts d ON d.id = k.chart_id"
+    " WHERE (k.kind = 'farrier' AND v.id IS NULL)"
+    " OR (k.kind = 'dental' AND d.id IS NULL)"
+    " OR (v.id IS NOT NULL AND v.status != 'completed')"
+    " OR (d.id IS NOT NULL AND d.status != 'finalized')",
+    "finalized_without_due": _COUNT + "dental_charts"
+    " WHERE status = 'finalized' AND next_due_on IS NULL",
+}
+
+
+def farrier_metrics(store: Store) -> dict[str, object]:
+    tables = (("cycles", "shoeing_cycles"), ("visits", "farrier_visits"),
+              ("charts", "dental_charts"), ("findings", "dental_findings"),
+              ("costs", "care_costs"))
+    return {
+        **{f"{name}_total": total(store, table) for name, table in tables},
+        **{f"{name}_by_status": counts_by_status(store, table)
+           for name, table in tables},
+        "findings_by_severity": counts_by_status(store, "dental_findings", column="severity"),
+        "costs_by_kind": counts_by_status(store, "care_costs", column="kind"),
+        **{f"{s}_cost_cents": _sum(store, "amount_cents FROM care_costs"
+                                          f" WHERE status = '{s}'")
+           for s in ("recorded", "voided")},
+        "completed_visit_cost_cents": _sum(
+            store, "cost_cents FROM farrier_visits WHERE status = 'completed'"),
+        **invariant_counts(store, _INVARIANT_SQL)}
+
