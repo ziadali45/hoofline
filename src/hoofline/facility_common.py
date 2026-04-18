@@ -15,7 +15,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import (
     Page,
     check_transition,
@@ -173,11 +173,47 @@ def update_row(conn: sqlite3.Connection, table: str, row_id: object,
 
 
 def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
-                 alias: str) -> dict[str, object]:
+                 alias: str, tables: dict[str, str] | None = None) -> dict[str, object]:
     """Joined row by ref; the plain fetch raises NotFound first."""
-    fetch_ref(conn, entity, ref)
+    fetch_by_ref(conn, tables or _TABLES, entity, ref)
     row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
     return dict(row)
+
+
+def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
+               view: View, tables: dict[str, str] | None = None) -> dict[str, object]:
+    """One joined record by ref, rendered by its domain view."""
+    with store.transaction() as conn:
+        return view(fetch_joined(conn, entity, ref, select, alias, tables))
+
+
+def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
+            alias: str, view: View,
+            tables: dict[str, str] | None = None) -> dict[str, object]:
+    """Joined view by ref inside a transaction, spelled once."""
+    return view(fetch_joined(conn, entity, ref, select, alias, tables))
+
+
+def window_filter(clauses: list[str], params: list[object], column: str,
+                  from_on: str | None, to_on: str | None) -> None:
+    """Inclusive date-window clauses on one static column."""
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    for op, value in ((">=", start), ("<=", end)):
+        if value is not None:
+            clauses.append(f"{column} {op} ?")
+            params.append(value)
+
+
+def list_joined(store: Store, *, alias: str, from_where: str, where: str,
+                params: list[object], page: Page, sort: str,
+                sorts: dict[str, str], select: str, view: View) -> dict[str, object]:
+    """One joined page; the paged_view call spelled once."""
+    return paged_view(store, alias=alias, from_where=from_where + where, params=params,
+                      page=page, sort=sort, sorts=sorts, select=select, where=where,
+                      view=view)
 
 
 

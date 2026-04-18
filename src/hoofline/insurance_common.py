@@ -8,17 +8,18 @@ come from ``facility_common``. See ``docs/insurance.md``.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from functools import partial
 
 from hoofline.errors import ConflictError, ValidationError
-from hoofline.facility_common import check_transition, note_rule, paged_view, update_row
-from hoofline.records import Page, fetch_by_ref, insert_meta_row
+from hoofline.facility_common import check_transition, list_joined, note_rule, update_row
+from hoofline.facility_common import fetch_joined as _fetch_joined
+from hoofline.facility_common import get_joined as _get_joined
+from hoofline.facility_common import window_filter as window_filter
+from hoofline.records import fetch_by_ref, insert_meta_row
 from hoofline.store import domain_audit
 from hoofline.validation import parse_iso_date, require_money_cents
 
-if TYPE_CHECKING:
-    from hoofline.store import Store
+__all__ = ["list_joined", "window_filter"]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 POLICY_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -78,12 +79,8 @@ def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) 
         raise ConflictError("insurer already uses this policy_number", detail=number)
 
 
-def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
-                 alias: str) -> dict[str, object]:
-    """Joined row by ref; the plain fetch raises NotFound first."""
-    fetch_ref(conn, entity, ref)
-    row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
-    return dict(row)
+fetch_joined = partial(_fetch_joined, tables=_TABLES)
+get_joined = partial(_get_joined, tables=_TABLES)
 
 
 def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
@@ -98,16 +95,6 @@ def sum_cents(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) ->
     return int(row[0]) if row and row[0] is not None else 0
 
 
-View = Callable[[dict[str, object]], dict[str, object]]
-
-
-def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
-               view: View) -> dict[str, object]:
-    """One joined record by ref, rendered by its domain view."""
-    with store.transaction() as conn:
-        return view(fetch_joined(conn, entity, ref, select, alias))
-
-
 def required_note(note: str | None, label: str) -> str | None:
     """A mandatory note/reason, spelled once for every lifecycle."""
     return note_rule(note, required=True, label=label)
@@ -119,30 +106,6 @@ def before_filter(clauses: list[str], params: list[object], column: str,
     if value is not None:
         clauses.append(f"{column} <= ?")
         params.append(parse_iso_date(value, field))
-
-
-def window_filter(clauses: list[str], params: list[object], column: str,
-                  from_on: str | None, to_on: str | None) -> None:
-    """Inclusive date-window clauses on one static column."""
-    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
-    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
-    if start is not None and end is not None and end < start:
-        raise ValidationError("to_on must not precede from_on", detail=end)
-    if start is not None:
-        clauses.append(f"{column} >= ?")
-        params.append(start)
-    if end is not None:
-        clauses.append(f"{column} <= ?")
-        params.append(end)
-
-
-def list_joined(store: Store, *, alias: str, from_where: str, where: str,
-                params: list[object], page: Page, sort: str,
-                sorts: dict[str, str], select: str, view: View) -> dict[str, object]:
-    """One joined page; the paged_view call spelled once."""
-    return paged_view(store, alias=alias, from_where=from_where + where, params=params,
-                      page=page, sort=sort, sorts=sorts, select=select, where=where,
-                      view=view)
 
 
 _MOVES = {"policy": ("insurance_policies", POLICY_TRANSITIONS),
