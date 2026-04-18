@@ -37,6 +37,7 @@ from hoofline.records import (
     where_of,
     window_filter,
 )
+from hoofline.records import fetch_joined as _fetch_joined
 from hoofline.records import meta_view as meta
 from hoofline.store import Store, domain_audit
 from hoofline.validation import (
@@ -180,10 +181,7 @@ def join_horse(alias: str, fk_column: str) -> str:
 def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str,
                  select: str, alias: str) -> dict[str, object]:
     """Joined row by ref; the plain fetch raises NotFound first."""
-    fetch_ref(conn, entity, ref)
-    row = conn.execute(select + f" WHERE {alias}.ref = ?",
-                       (ref.strip(),)).fetchone()
-    return dict(row)
+    return _fetch_joined(conn, _TABLES, entity, ref, select, alias)
 
 
 View = Callable[[dict[str, object]], dict[str, object]]
