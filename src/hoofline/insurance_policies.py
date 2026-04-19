@@ -82,14 +82,15 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
         if owner["status"] == "archived":
             raise ConflictError("archived owner takes no new policy", detail=owner_ref)
         ic.check_policy_number(conn, clean_insurer, number)
-        ic.insert(conn, "insurance_policies",
+        ic.create(conn, "insurance_policies",
                   {"ref": ref, "horse_id": horse["id"], "owner_id": owner["id"],
                    "insurer": clean_insurer, "policy_number": number, "status": "draft",
                    "starts_on": starts, "ends_on": ends, "premium_cents": premium,
-                   "sum_insured_cents": total, "excess_cents": excess}, who, stamp)
-        ic.audit(conn, who, "insurance.policy.add", ref,
-                 {"horse_ref": horse_ref, "owner_ref": owner_ref, "insurer": clean_insurer,
-                  "premium_cents": premium, "sum_insured_cents": total}, stamp)
+                   "sum_insured_cents": total, "excess_cents": excess}, who, stamp,
+                  "insurance.policy.add", ref,
+                  {"horse_ref": horse_ref, "owner_ref": owner_ref,
+                   "insurer": clean_insurer, "premium_cents": premium,
+                   "sum_insured_cents": total})
         return policy_view(fetch_policy(conn, ref))
 
 

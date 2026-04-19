@@ -77,13 +77,13 @@ def record_payout(store: Store, *, actor: str, claim_ref: str, amount_cents: int
         if already + amount > approved:
             raise ConflictError("payout exceeds approved amount still outstanding",
                                 detail=str(approved - already))
-        ic.insert(conn, "insurance_payouts",
+        ic.create(conn, "insurance_payouts",
                   {"ref": ref, "claim_id": claim["id"], "amount_cents": amount,
                    "paid_on": paid, "method": clean_method, "payee": clean_payee,
-                   "external_ref": clean_external, "status": "recorded"}, who, stamp)
-        ic.audit(conn, who, "insurance.payout.record", ref,
-                 {"claim_ref": claim_ref, "amount_cents": amount, "method": clean_method},
-                 stamp)
+                   "external_ref": clean_external, "status": "recorded"}, who, stamp,
+                  "insurance.payout.record", ref,
+                  {"claim_ref": claim_ref, "amount_cents": amount,
+                   "method": clean_method})
         if already + amount == approved:
             ic.move(conn, "claim", claim, "paid", {}, who, stamp,
                     "insurance.claim.paid", {"paid_cents": approved})

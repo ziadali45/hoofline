@@ -98,14 +98,13 @@ def file_claim(store: Store, *, actor: str, coverage_ref: str, incident_on: str,
                              (coverage["id"], incident, claimed))
         if duplicate:
             raise ConflictError("identical open claim already filed", detail=coverage_ref)
-        ic.insert(conn, "insurance_claims",
+        ic.create(conn, "insurance_claims",
                   {"ref": ref, "policy_id": policy["id"], "coverage_id": coverage["id"],
                    "incident_on": incident, "reported_on": reported,
                    "description": clean_description, "claimed_cents": claimed,
-                   "status": "submitted"}, who, stamp)
-        ic.audit(conn, who, "insurance.claim.file", ref,
-                 {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
-                  "claimed_cents": claimed, "incident_on": incident}, stamp)
+                   "status": "submitted"}, who, stamp, "insurance.claim.file", ref,
+                  {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
+                   "claimed_cents": claimed, "incident_on": incident})
         return claim_view(fetch_claim(conn, ref))
 
 

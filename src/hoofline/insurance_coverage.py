@@ -84,13 +84,14 @@ def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
                          (policy["id"], clean_kind))
         if clash:
             raise ConflictError("policy already covers this kind", detail=clean_kind)
-        ic.insert(conn, "insurance_coverage",
+        ic.create(conn, "insurance_coverage",
                   {"ref": ref, "policy_id": policy["id"], "kind": clean_kind,
                    "status": "active", "limit_cents": limit, "excess_cents": excess,
-                   "waiting_days": waiting, "note": clean_note}, who, stamp)
-        ic.audit(conn, who, "insurance.coverage.add", ref,
-                 {"policy_ref": policy_ref, "kind": clean_kind, "limit_cents": limit,
-                  "excess_cents": excess, "waiting_days": waiting}, stamp)
+                   "waiting_days": waiting, "note": clean_note}, who, stamp,
+                  "insurance.coverage.add", ref,
+                  {"policy_ref": policy_ref, "kind": clean_kind,
+                   "limit_cents": limit, "excess_cents": excess,
+                   "waiting_days": waiting})
         return coverage_view(fetch_coverage(conn, ref))
 
 

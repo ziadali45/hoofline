@@ -51,10 +51,10 @@ def schedule_renewal(store: Store, *, actor: str, policy_ref: str,
                               " AND status IN ('pending', 'offered')", (policy["id"],))
         if live:
             raise ConflictError("policy already has a live renewal", detail=policy_ref)
-        ic.insert(conn, "insurance_renewals", {"ref": ref, "policy_id": policy["id"],
-                  "status": "pending", "due_on": due or str(policy["ends_on"])}, who, stamp)
-        ic.audit(conn, who, "insurance.renewal.schedule", ref,
-                 {"policy_ref": policy_ref, "due_on": due or policy["ends_on"]}, stamp)
+        ic.create(conn, "insurance_renewals", {"ref": ref, "policy_id": policy["id"],
+                  "status": "pending", "due_on": due or str(policy["ends_on"])},
+                  who, stamp, "insurance.renewal.schedule", ref,
+                  {"policy_ref": policy_ref, "due_on": due or policy["ends_on"]})
         return renewal_view(fetch_renewal(conn, ref))
 
 
