@@ -154,11 +154,8 @@ def set_cycle_terms(store: Store, *, actor: str, ref: str, shoe_kind: str,
             raise ConflictError("ended cycle is frozen", detail=ref)
         if due <= str(row["starts_on"]):
             raise ValidationError("next_due_on must follow starts_on", detail=due)
-        fc.update_row(conn, "shoeing_cycles", row["id"],
-                      {"shoe_kind": kind, "interval_days": days,
-                       "default_cost_cents": cost, "next_due_on": due},
-                      stamp=stamp, actor=who)
-        fr.audit(conn, who, "farrier.cycle.terms", ref,
-                 {"shoe_kind": kind, "interval_days": days,
-                  "default_cost_cents": cost, "next_due_on": due}, stamp)
+        fc.audited_update(conn, "shoeing_cycles", row["id"],
+                          {"shoe_kind": kind, "interval_days": days,
+                           "default_cost_cents": cost, "next_due_on": due},
+                          who, stamp, fr.audit, "farrier.cycle.terms", ref)
         return cycle_view(fetch_cycle(conn, ref))

@@ -143,10 +143,9 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
                                         " AND id != ?", (row["policy_id"], row["id"]))
                 if not others:
                     raise ConflictError("active policy needs active coverage", detail=ref)
-        fc.update_row(conn, "insurance_coverage", row["id"], {"status": target},
-                      stamp=stamp, actor=who)
-        ic.audit(conn, who, "insurance.coverage.status", ref,
-                 {"from": row["status"], "to": target, "kind": row["kind"]}, stamp)
+        fc.audited_update(conn, "insurance_coverage", row["id"], {"status": target},
+                          who, stamp, ic.audit, "insurance.coverage.status", ref,
+                          {"from": row["status"], "to": target, "kind": row["kind"]})
         return coverage_view(fetch_coverage(conn, ref))
 
 
@@ -163,10 +162,8 @@ def set_coverage_terms(store: Store, *, actor: str, ref: str, limit_cents: int,
         _check_editable(row, ref)
         if limit < int(str(row["used_cents"])):
             raise ConflictError("limit below approved claims already used", detail=ref)
-        fc.update_row(conn, "insurance_coverage", row["id"],
-                      {"limit_cents": limit, "excess_cents": excess,
-                       "waiting_days": waiting}, stamp=stamp, actor=who)
-        ic.audit(conn, who, "insurance.coverage.terms", ref,
-                 {"limit_cents": limit, "excess_cents": excess,
-                  "waiting_days": waiting}, stamp)
+        fc.audited_update(conn, "insurance_coverage", row["id"],
+                          {"limit_cents": limit, "excess_cents": excess,
+                           "waiting_days": waiting}, who, stamp, ic.audit,
+                          "insurance.coverage.terms", ref)
         return coverage_view(fetch_coverage(conn, ref))
