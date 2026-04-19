@@ -112,3 +112,50 @@ def complete_visit(store: Store, *, actor: str, ref: str, completed_on: str,
                 who, stamp, "farrier.visit.complete",
                 {"completed_on": day, "cost_cents": cost, "cycle_advanced": advanced})
         return visit_view(fetch_visit(conn, ref))
+
+
+def _close_visit(store: Store, actor: str, ref: str, target: str,
+                 reason: str) -> dict[str, object]:
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    clean = fr.required_note(reason, f"{target} visit")
+    with store.transaction() as conn:
+        row = fetch_visit(conn, ref)
+        fr.move(conn, "farrier visit", row, target, {"cancel_reason": clean},
+                who, stamp, f"farrier.visit.{target}", {"reason": clean})
+        return visit_view(fetch_visit(conn, ref))
+
+
+def cancel_visit(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    return _close_visit(store, actor, ref, "cancelled", reason)
+
+
+def no_show_visit(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    return _close_visit(store, actor, ref, "no_show", reason)
+
+
+def get_visit(store: Store, ref: str) -> dict[str, object]:
+    return fr.get_joined(store, "farrier visit", ref, _SELECT, "v", visit_view)
+
+
+_SORTS = {"ref": "v.ref", "status": "v.status", "scheduled_on": "v.scheduled_on",
+          "completed_on": "v.completed_on", "cost_cents": "v.cost_cents"}
+
+
+def list_visits(store: Store, *, page: fc.Page, sort: str = "scheduled_on",
+                status: str | None = None, work_kind: str | None = None,
+                horse_ref: str | None = None, professional_ref: str | None = None,
+                cycle_ref: str | None = None, from_on: str | None = None,
+                to_on: str | None = None) -> dict[str, object]:
+    """Paged visits; exact filters plus a scheduled-date window."""
+    clauses, params = fc.choice_filters(
+        (("v.status", status, VISIT_STATUSES), ("v.work_kind", work_kind, WORK_KINDS)))
+    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    fc.ref_filter(clauses, params, "p.ref", professional_ref, "professional ref")
+    if cycle_ref is not None:
+        clauses.append("v.cycle_id = (SELECT id FROM shoeing_cycles WHERE ref = ?)")
+        params.append(cycle_ref.strip())
+    fr.window_filter(clauses, params, "v.scheduled_on", from_on, to_on)
+    where = fc.where_of(clauses)
+    return fr.list_joined(store, alias="v", from_where=_FROM, where=where, params=params,
+                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
+                          view=visit_view)
