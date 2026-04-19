@@ -80,3 +80,35 @@ def schedule_visit(store: Store, *, actor: str, horse_ref: str, professional_ref
                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
                   "cycle_ref": cycle_ref, "work_kind": kind, "scheduled_on": day}, stamp)
         return visit_view(fetch_visit(conn, ref))
+
+
+def complete_visit(store: Store, *, actor: str, ref: str, completed_on: str,
+                   cost_cents: int, findings: str | None = None) -> dict[str, object]:
+    """Complete a visit; an active linked cycle rolls to its next due.
+
+    ``last_shod_on`` becomes the completion day and ``next_due_on``
+    that day plus the cycle interval, in the same transaction.
+    """
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    day = parse_iso_date(completed_on, "completed_on")
+    cost = require_money_cents(cost_cents, "cost_cents")
+    clean = optional_text(findings, "findings", max_length=1000)
+    with store.transaction() as conn:
+        row = fetch_visit(conn, ref)
+        advanced = False
+        if row["cycle_id"] is not None:
+            cycle = dict(conn.execute("SELECT * FROM shoeing_cycles WHERE id = ?",
+                                      (row["cycle_id"],)).fetchone())
+            if cycle["status"] == "active":
+                if day < str(cycle["starts_on"]):
+                    raise ConflictError("completion before cycle starts_on", detail=day)
+                due = fc.add_days(day, int(str(cycle["interval_days"])))
+                fc.update_row(conn, "shoeing_cycles", cycle["id"],
+                              {"last_shod_on": day, "next_due_on": due},
+                              stamp=stamp, actor=who)
+                advanced = True
+        fr.move(conn, "farrier visit", row, "completed",
+                {"completed_on": day, "cost_cents": cost, "findings": clean},
+                who, stamp, "farrier.visit.complete",
+                {"completed_on": day, "cost_cents": cost, "cycle_advanced": advanced})
+        return visit_view(fetch_visit(conn, ref))
