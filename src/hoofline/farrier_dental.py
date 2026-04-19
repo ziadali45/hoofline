@@ -119,11 +119,10 @@ def list_charts(store: Store, *, page: fc.Page, sort: str = "next_due_on",
                 professional_ref: str | None = None,
                 due_before: str | None = None) -> dict[str, object]:
     """Paged charts; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters((("d.status", status, CHART_STATUSES),))
-    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
-                                     ("p.ref", professional_ref, "professional ref")))
-    fr.before_filter(clauses, params, "d.next_due_on", due_before, "due_before")
-    where = fc.where_of(clauses)
-    return fr.list_joined(store, alias="d", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=chart_view)
+    return fc.listing(
+        store, alias="d", from_where=_FROM, select=_SELECT, view=chart_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("d.status", status, CHART_STATUSES),),
+        refs=(("h.ref", horse_ref, "horse ref"),
+              ("p.ref", professional_ref, "professional ref")),
+        before=("d.next_due_on", due_before, "due_before"))
