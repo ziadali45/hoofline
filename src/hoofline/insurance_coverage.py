@@ -79,7 +79,7 @@ def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
         if policy["status"] not in ("draft", "active"):
             raise ConflictError(f"{policy['status']} policy takes no new coverage",
                                 detail=policy_ref)
-        clash = ic.count(conn, "SELECT COUNT(*) FROM insurance_coverage"
+        clash = ic.exists(conn, "SELECT COUNT(*) FROM insurance_coverage"
                                " WHERE policy_id = ? AND kind = ?",
                          (policy["id"], clean_kind))
         if clash:
@@ -132,13 +132,13 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
             raise ConflictError(f"coverage is already {target}", detail=ref)
         _check_editable(row, ref)
         if target == "excluded":
-            open_claims = ic.count(
+            open_claims = ic.exists(
                 conn, "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
                       " AND status IN " + ic.OPEN_CLAIMS_SQL, (row["id"],))
             if open_claims:
                 raise ConflictError("coverage has open claims", detail=ref)
             if row["policy_status"] == "active":
-                others = ic.count(conn, "SELECT COUNT(*) FROM insurance_coverage"
+                others = ic.exists(conn, "SELECT COUNT(*) FROM insurance_coverage"
                                         " WHERE policy_id = ? AND status = 'active'"
                                         " AND id != ?", (row["policy_id"], row["id"]))
                 if not others:

@@ -128,7 +128,7 @@ def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str
     if not int(str(row["active_coverage_count"])):
         raise ConflictError("policy needs active coverage to activate",
                             detail=str(row["ref"]))
-    others = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
+    others = ic.exists(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
                             " AND status = 'active' AND id != ? AND id != ?",
                       (row["horse_id"], row["id"], exclude_id or -1))
     if others:

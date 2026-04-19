@@ -289,6 +289,11 @@ def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int
     return int(row[0]) if row else 0
 
 
+def exists(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> bool:
+    """True when a COUNT(*) query finds at least one row."""
+    return count(conn, sql, params) > 0
+
+
 def sum_cents(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
     """One COALESCE(SUM(...), 0) cent total with bound params."""
     row = conn.execute(sql, params).fetchone()

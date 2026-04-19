@@ -14,6 +14,7 @@ from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     before_filter,
     count,
+    exists,
     insert,
     list_joined,
     positive_cents,
@@ -28,7 +29,7 @@ from hoofline.facility_common import move as _move
 from hoofline.records import fetch_by_ref
 from hoofline.store import domain_audit
 
-__all__ = ["before_filter", "count", "insert", "list_joined", "positive_cents",
+__all__ = ["before_filter", "count", "exists", "insert", "list_joined", "positive_cents",
            "require_status", "required_note", "sum_cents", "window_filter"]
 
 # Explicit state machines: any pair not listed is a ConflictError.
@@ -62,7 +63,7 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 
 def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) -> None:
     """One insurer never reuses a policy number."""
-    clash = count(conn, "SELECT COUNT(*) FROM insurance_policies"
+    clash = exists(conn, "SELECT COUNT(*) FROM insurance_policies"
                         " WHERE insurer = ? AND policy_number = ?", (insurer, number))
     if clash:
         raise ConflictError("insurer already uses this policy_number", detail=number)
