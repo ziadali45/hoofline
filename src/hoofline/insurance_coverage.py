@@ -109,8 +109,8 @@ def list_coverage(store: Store, *, page: fc.Page, sort: str = "kind",
     """Paged coverage lines; exact filters, allow-list sort."""
     clauses, params = fc.choice_filters(
         (("c.status", status, COVERAGE_STATUSES), ("c.kind", kind, COVERAGE_KINDS)))
-    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    fc.ref_filters(clauses, params, (("p.ref", policy_ref, "policy ref"),
+                                     ("h.ref", horse_ref, "horse ref")))
     where = fc.where_of(clauses)
     return ic.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,

@@ -100,8 +100,8 @@ def list_cycles(store: Store, *, page: fc.Page, sort: str = "next_due_on",
     """Paged cycles; exact filters, allow-list sort, bound params."""
     clauses, params = fc.choice_filters(
         (("c.status", status, CYCLE_STATUSES), ("c.shoe_kind", shoe_kind, SHOE_KINDS)))
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    fc.ref_filter(clauses, params, "p.ref", professional_ref, "professional ref")
+    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
+                                     ("p.ref", professional_ref, "professional ref")))
     fr.before_filter(clauses, params, "c.next_due_on", due_before, "due_before")
     where = fc.where_of(clauses)
     return fr.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,

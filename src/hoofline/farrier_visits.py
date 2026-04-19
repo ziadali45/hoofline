@@ -149,8 +149,8 @@ def list_visits(store: Store, *, page: fc.Page, sort: str = "scheduled_on",
     """Paged visits; exact filters plus a scheduled-date window."""
     clauses, params = fc.choice_filters(
         (("v.status", status, VISIT_STATUSES), ("v.work_kind", work_kind, WORK_KINDS)))
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    fc.ref_filter(clauses, params, "p.ref", professional_ref, "professional ref")
+    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
+                                     ("p.ref", professional_ref, "professional ref")))
     if cycle_ref is not None:
         clauses.append("v.cycle_id = (SELECT id FROM shoeing_cycles WHERE ref = ?)")
         params.append(cycle_ref.strip())

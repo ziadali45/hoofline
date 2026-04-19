@@ -124,9 +124,9 @@ def list_claims(store: Store, *, page: fc.Page, sort: str = "reported_on",
     """Paged claims; exact filters, allow-list sort, bound params."""
     clauses, params = fc.choice_filters(
         (("k.status", status, CLAIM_STATUSES), ("c.kind", kind, COVERAGE_KINDS)))
-    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
-    fc.ref_filter(clauses, params, "c.ref", coverage_ref, "coverage ref")
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
+    fc.ref_filters(clauses, params, (("p.ref", policy_ref, "policy ref"),
+                                     ("c.ref", coverage_ref, "coverage ref"),
+                                     ("h.ref", horse_ref, "horse ref")))
     where = fc.where_of(clauses)
     return ic.list_joined(store, alias="k", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,

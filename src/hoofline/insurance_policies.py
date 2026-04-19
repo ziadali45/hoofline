@@ -108,8 +108,8 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
                   expiring_before: str | None = None) -> dict[str, object]:
     """Paged policies; exact filters, allow-list sort, bound params."""
     clauses, params = fc.choice_filters((("p.status", status, POLICY_STATUSES),))
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    fc.ref_filter(clauses, params, "o.ref", owner_ref, "owner ref")
+    fc.ref_filters(clauses, params, (("h.ref", horse_ref, "horse ref"),
+                                     ("o.ref", owner_ref, "owner ref")))
     if insurer is not None:
         clauses.append("p.insurer = ?")
         params.append(require_text(insurer, "insurer", max_length=120))
