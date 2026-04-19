@@ -19,6 +19,7 @@ from hoofline.facility_common import (
     sum_cents,
     window_filter,
 )
+from hoofline.facility_common import create_row as _create_row
 from hoofline.facility_common import fetch_joined as _fetch_joined
 from hoofline.facility_common import get_joined as _get_joined
 from hoofline.facility_common import move as _move
@@ -54,6 +55,7 @@ _MOVES = {"shoeing cycle": ("shoeing_cycles", CYCLE_TRANSITIONS),
 fetch_joined = partial(_fetch_joined, tables=_TABLES)
 get_joined = partial(_get_joined, tables=_TABLES)
 move = partial(_move, moves=_MOVES, audit=audit)
+create = partial(_create_row, audit=audit)
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:

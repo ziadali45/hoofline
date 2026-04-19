@@ -73,14 +73,14 @@ def add_cycle(store: Store, *, actor: str, horse_ref: str, professional_ref: str
         if live:
             raise ConflictError("horse already has a live shoeing cycle",
                                 detail=horse_ref)
-        fr.insert(conn, "shoeing_cycles",
+        fr.create(conn, "shoeing_cycles",
                   {"ref": ref, "horse_id": horse["id"], "professional_id": pro["id"],
                    "shoe_kind": kind, "status": "active", "interval_days": days,
                    "starts_on": starts, "next_due_on": due,
-                   "default_cost_cents": cost, "note": clean_note}, who, stamp)
-        fr.audit(conn, who, "farrier.cycle.add", ref,
-                 {"horse_ref": horse_ref, "professional_ref": professional_ref,
-                  "shoe_kind": kind, "interval_days": days, "next_due_on": due}, stamp)
+                   "default_cost_cents": cost, "note": clean_note}, who, stamp,
+                  "farrier.cycle.add", ref,
+                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
+                   "shoe_kind": kind, "interval_days": days, "next_due_on": due})
         return cycle_view(fetch_cycle(conn, ref))
 
 
