@@ -107,3 +107,58 @@ def list_cycles(store: Store, *, page: fc.Page, sort: str = "next_due_on",
     return fr.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,
                           page=page, sort=sort, sorts=_SORTS, select=_SELECT,
                           view=cycle_view)
+
+
+def _move_cycle(store: Store, actor: str, ref: str, target: str,
+                fields: dict[str, object], action: str) -> dict[str, object]:
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    with store.transaction() as conn:
+        row = fetch_cycle(conn, ref)
+        due = fields.get("next_due_on")
+        floor = str(row["last_shod_on"] or row["starts_on"])
+        if due is not None and str(due) <= floor:
+            raise ValidationError("next_due_on must follow last shoeing", detail=str(due))
+        if target == "ended" and int(str(row["scheduled_visit_count"])):
+            raise ConflictError("cycle has scheduled visits", detail=ref)
+        fr.move(conn, "shoeing cycle", row, target, fields, who, stamp,
+                f"farrier.cycle.{action}", dict(fields))
+        return cycle_view(fetch_cycle(conn, ref))
+
+
+def pause_cycle(store: Store, *, actor: str, ref: str) -> dict[str, object]:
+    return _move_cycle(store, actor, ref, "paused", {}, "pause")
+
+
+def resume_cycle(store: Store, *, actor: str, ref: str,
+                 next_due_on: str) -> dict[str, object]:
+    due = parse_iso_date(next_due_on, "next_due_on")
+    return _move_cycle(store, actor, ref, "active", {"next_due_on": due}, "resume")
+
+
+def end_cycle(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
+    clean = fr.required_note(reason, "ended cycle")
+    return _move_cycle(store, actor, ref, "ended", {"end_reason": clean}, "end")
+
+
+def set_cycle_terms(store: Store, *, actor: str, ref: str, shoe_kind: str,
+                    interval_days: int, default_cost_cents: int,
+                    next_due_on: str) -> dict[str, object]:
+    who, stamp = require_actor(actor), fc.utc_now_iso()
+    kind = require_choice(shoe_kind, "shoe_kind", SHOE_KINDS)
+    days = fr.interval(interval_days, "interval_days", 7, 120)
+    cost = require_money_cents(default_cost_cents, "default_cost_cents")
+    due = parse_iso_date(next_due_on, "next_due_on")
+    with store.transaction() as conn:
+        row = fetch_cycle(conn, ref)
+        if row["status"] == "ended":
+            raise ConflictError("ended cycle is frozen", detail=ref)
+        if due <= str(row["starts_on"]):
+            raise ValidationError("next_due_on must follow starts_on", detail=due)
+        fc.update_row(conn, "shoeing_cycles", row["id"],
+                      {"shoe_kind": kind, "interval_days": days,
+                       "default_cost_cents": cost, "next_due_on": due},
+                      stamp=stamp, actor=who)
+        fr.audit(conn, who, "farrier.cycle.terms", ref,
+                 {"shoe_kind": kind, "interval_days": days,
+                  "default_cost_cents": cost, "next_due_on": due}, stamp)
+        return cycle_view(fetch_cycle(conn, ref))
