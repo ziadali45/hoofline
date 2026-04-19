@@ -41,3 +41,42 @@ def visit_view(row: dict[str, object]) -> dict[str, object]:
 def fetch_visit(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     """Joined visit row by ref; NotFoundError when absent."""
     return fr.fetch_joined(conn, "farrier visit", ref, _SELECT, "v")
+
+
+def schedule_visit(store: Store, *, actor: str, horse_ref: str, professional_ref: str,
+                   scheduled_on: str, work_kind: str,
+                   cycle_ref: str | None = None) -> dict[str, object]:
+    """Book a farrier attendance, optionally against the live cycle.
+
+    A linked cycle must be the horse's active cycle with the same
+    farrier; one scheduled visit per horse per day.
+    """
+    who = require_actor(actor)
+    kind = require_choice(work_kind, "work_kind", WORK_KINDS)
+    day = parse_iso_date(scheduled_on, "scheduled_on")
+    stamp, ref = fc.utc_now_iso(), fc.new_reference("FAR")
+    with store.transaction() as conn:
+        horse = fr.check_horse(conn, horse_ref)
+        pro = fr.check_pro(conn, professional_ref, "farrier")
+        cycle_id = None
+        if cycle_ref is not None:
+            cycle = fr.fetch_ref(conn, "shoeing cycle", cycle_ref)
+            if cycle["horse_id"] != horse["id"] or cycle["professional_id"] != pro["id"]:
+                raise ConflictError("cycle belongs to another horse or farrier",
+                                    detail=cycle_ref)
+            fr.require_status(cycle, "shoeing cycle", "active")
+            cycle_id = cycle["id"]
+        clash = fr.count(conn, "SELECT COUNT(*) FROM farrier_visits WHERE horse_id = ?"
+                               " AND scheduled_on = ? AND status = 'scheduled'",
+                         (horse["id"], day))
+        if clash:
+            raise ConflictError("horse already has a visit scheduled that day",
+                                detail=day)
+        fr.insert(conn, "farrier_visits",
+                  {"ref": ref, "cycle_id": cycle_id, "horse_id": horse["id"],
+                   "professional_id": pro["id"], "work_kind": kind,
+                   "status": "scheduled", "scheduled_on": day}, who, stamp)
+        fr.audit(conn, who, "farrier.visit.schedule", ref,
+                 {"horse_ref": horse_ref, "professional_ref": professional_ref,
+                  "cycle_ref": cycle_ref, "work_kind": kind, "scheduled_on": day}, stamp)
+        return visit_view(fetch_visit(conn, ref))
