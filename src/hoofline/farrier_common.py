@@ -10,6 +10,7 @@ from hoofline.facility_common import (
     before_filter,
     count,
     insert,
+    joined_select,
     list_joined,
     positive_cents,
     require_status,
@@ -24,7 +25,7 @@ from hoofline.records import fetch_by_ref
 from hoofline.store import domain_audit
 from hoofline.validation import require_int
 
-__all__ = ["before_filter", "count", "insert", "list_joined", "positive_cents",
+__all__ = ["before_filter", "count", "insert", "joined_select", "list_joined", "positive_cents",
            "require_status", "required_note", "sum_cents", "window_filter"]
 
 CYCLE_TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -85,12 +86,3 @@ def interval(value: int, field: str, low: int, high: int) -> int:
                               detail=str(days))
     return days
 
-
-def joined_select(table: str, alias: str, extra: str = "") -> tuple[str, str]:
-    """(from_where, select) joining horse and professional labels."""
-    from_where = (f"{table} {alias} JOIN horses h ON h.id = {alias}.horse_id"
-                  f" JOIN professionals p ON p.id = {alias}.professional_id")
-    select = (f"SELECT {alias}.*, h.ref AS horse_ref, h.name AS horse_name,"
-              f" p.ref AS professional_ref, p.name AS professional_name{extra}"
-              f" FROM {from_where}")
-    return from_where, select
