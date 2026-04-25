@@ -17,7 +17,6 @@ from hoofline.breeding_common import (
     CHECK_MIN_DAYS,
     Page,
     audit,
-    choice_filters,
     days_between,
     expected_foaling_on,
     fetch_ref,
@@ -25,17 +24,15 @@ from hoofline.breeding_common import (
     join_horse,
     label_fields,
     labelled,
+    listing,
     meta,
     new_reference,
     optional_text,
-    paged_view,
     parse_iso_date,
-    ref_filter,
     require_actor,
     require_choice,
     utc_now_iso,
     view_of,
-    where_of,
 )
 from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import CHECK_METHODS, CHECK_RESULTS
@@ -149,11 +146,10 @@ def list_checks(store: Store, *, page: Page, sort: str = "checked_on",
                 covering_ref: str | None = None,
                 mare_ref: str | None = None) -> dict[str, object]:
     """Paged pregnancy checks; exact filters, allow-list sort."""
-    clauses, params = choice_filters(
-        (("p.result", result, CHECK_RESULTS), ("p.method", method, CHECK_METHODS)))
-    ref_filter(clauses, params, "c.ref", covering_ref, "covering ref")
-    ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
-    where = where_of(clauses)
-    return paged_view(store, alias="p", from_where=_FROM + where, params=params,
-                      page=page, sort=sort, sorts=_SORTS, view=check_view,
-                      select=_SELECT, where=where)
+    return listing(
+        store, alias="p", from_where=_FROM, select=_SELECT, view=check_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("p.result", result, CHECK_RESULTS),
+                 ("p.method", method, CHECK_METHODS)),
+        refs=(("c.ref", covering_ref, "covering ref"),
+              ("m.ref", mare_ref, "mare ref")))

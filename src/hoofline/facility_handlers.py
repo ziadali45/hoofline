@@ -5,11 +5,10 @@ from __future__ import annotations
 import argparse
 
 from hoofline import facilities
-from hoofline.cli_common import Result, migrated_store
+from hoofline.cli_common import Result, migrated_store, unknown_command
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
 from hoofline.cli_common import today_from_args as _today
-from hoofline.errors import ValidationError
 from hoofline.store import Store
 
 
@@ -36,7 +35,7 @@ def _handle_asset(store: Store, args: argparse.Namespace) -> Result:
         return _result(facilities.set_asset_condition(
             store, actor=args.actor, ref=args.ref, condition=args.condition,
             note=args.note))
-    raise ValidationError(f"unknown asset command: {command}")
+    raise unknown_command("asset", command)
 
 
 def _handle_contractor(store: Store, args: argparse.Namespace) -> Result:
@@ -61,7 +60,7 @@ def _handle_contractor(store: Store, args: argparse.Namespace) -> Result:
             store, actor=args.actor, ref=args.ref,
             insurance_expires_on=args.insurance_expires_on,
             license_no=args.license_no))
-    raise ValidationError(f"unknown contractor command: {command}")
+    raise unknown_command("contractor", command)
 
 
 def _handle_work(store: Store, args: argparse.Namespace) -> Result:
@@ -97,7 +96,7 @@ def _handle_work(store: Store, args: argparse.Namespace) -> Result:
     if command == "cancel":
         return _result(facilities.cancel_work_order(
             store, actor=args.actor, ref=args.ref, reason=args.reason))
-    raise ValidationError(f"unknown work command: {command}")
+    raise unknown_command("work", command)
 
 
 def _handle_inspection(store: Store, args: argparse.Namespace) -> Result:
@@ -121,7 +120,7 @@ def _handle_inspection(store: Store, args: argparse.Namespace) -> Result:
     if command == "cancel":
         return _result(facilities.cancel_inspection(
             store, actor=args.actor, ref=args.ref, reason=args.reason))
-    raise ValidationError(f"unknown inspection command: {command}")
+    raise unknown_command("inspection", command)
 
 
 def _handle_cost(store: Store, args: argparse.Namespace) -> Result:
@@ -142,7 +141,7 @@ def _handle_cost(store: Store, args: argparse.Namespace) -> Result:
     if command == "void":
         return _result(facilities.void_cost(
             store, actor=args.actor, ref=args.ref, reason=args.reason))
-    raise ValidationError(f"unknown cost command: {command}")
+    raise unknown_command("cost", command)
 
 
 _HANDLERS = {"asset": _handle_asset, "contractor": _handle_contractor,
@@ -164,7 +163,7 @@ def _handle_facility(store: Store, args: argparse.Namespace) -> Result:
         return _result(facilities.facility_metrics(store))
     if command == "health":
         return _result(facilities.facility_health(store, today=_today(args)))
-    raise ValidationError(f"unknown facility command: {command}")
+    raise unknown_command("facility", command)
 
 
 def handle_facility_command(args: argparse.Namespace) -> Result:

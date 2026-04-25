@@ -13,8 +13,9 @@ reports/analytics are 90-94 (in ``report_migrations``), the owner
 portal is 95-99 (in ``portal_migrations``), portability is
 100-104 (in ``portability_migrations``), facilities are
 105-109 (in ``facility_migrations``), breeding/foaling are
-110-114 (in ``breeding_migrations``), and horse insurance is
-115-119 (in ``insurance_migrations``), the highest block.
+110-114 (in ``breeding_migrations``), horse insurance is
+115-119 (in ``insurance_migrations``), and farrier/shoeing/dental
+are 120-124 (in ``farrier_migrations``), the highest block.
 ``SCHEMA_VERSION`` is the latest migration. A
 shipped migration is immutable: its checksum is stored when applied
 and verified on every later run.
