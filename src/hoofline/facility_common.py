@@ -15,12 +15,13 @@ import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from hoofline.errors import ConflictError
+from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import (
     Page,
     check_transition,
     choice_filters,
     fetch_by_ref,
+    insert_meta_row,
     new_reference,
     page_of,
     paged,
@@ -33,7 +34,12 @@ from hoofline.records import fetch_joined as _fetch_joined
 from hoofline.records import meta_view as meta
 from hoofline.records import total as row_total
 from hoofline.store import Store, domain_audit
-from hoofline.validation import optional_text, parse_iso_date, require_text
+from hoofline.validation import (
+    optional_text,
+    parse_iso_date,
+    require_money_cents,
+    require_text,
+)
 
 __all__ = [
     "Page", "check_transition", "choice_filters", "meta",
@@ -174,9 +180,45 @@ def update_row(conn: sqlite3.Connection, table: str, row_id: object,
 
 
 def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
-                 alias: str) -> dict[str, object]:
+                 alias: str, tables: dict[str, str] | None = None) -> dict[str, object]:
     """Joined row by ref; the plain fetch raises NotFound first."""
-    return _fetch_joined(conn, _TABLES, entity, ref, select, alias)
+    return _fetch_joined(conn, tables or _TABLES, entity, ref, select, alias)
+
+
+def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
+               view: View, tables: dict[str, str] | None = None) -> dict[str, object]:
+    """One joined record by ref, rendered by its domain view."""
+    with store.transaction() as conn:
+        return view(fetch_joined(conn, entity, ref, select, alias, tables))
+
+
+def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
+            alias: str, view: View,
+            tables: dict[str, str] | None = None) -> dict[str, object]:
+    """Joined view by ref inside a transaction, spelled once."""
+    return view(fetch_joined(conn, entity, ref, select, alias, tables))
+
+
+def window_filter(clauses: list[str], params: list[object], column: str,
+                  from_on: str | None, to_on: str | None) -> None:
+    """Inclusive date-window clauses on one static column."""
+    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
+    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
+    if start is not None and end is not None and end < start:
+        raise ValidationError("to_on must not precede from_on", detail=end)
+    for op, value in ((">=", start), ("<=", end)):
+        if value is not None:
+            clauses.append(f"{column} {op} ?")
+            params.append(value)
+
+
+def list_joined(store: Store, *, alias: str, from_where: str, where: str,
+                params: list[object], page: Page, sort: str,
+                sorts: dict[str, str], select: str, view: View) -> dict[str, object]:
+    """One joined page; the paged_view call spelled once."""
+    return paged_view(store, alias=alias, from_where=from_where + where, params=params,
+                      page=page, sort=sort, sorts=sorts, select=select, where=where,
+                      view=view)
 
 
 
@@ -186,6 +228,35 @@ def ref_filter(clauses: list[str], params: list[object], column: str,
     if value is not None:
         clauses.append(f"{column} = ?")
         params.append(require_text(value, field, max_length=20))
+
+
+def ref_filters(clauses: list[str], params: list[object],
+                specs: tuple[tuple[str, str | None, str], ...]) -> None:
+    """Several exact ref filters, spelled once per listing."""
+    for column, value, field in specs:
+        ref_filter(clauses, params, column, value, field)
+
+
+def listing(store: Store, *, alias: str, from_where: str, select: str, view: View,
+            page: Page, sort: str, sorts: dict[str, str],
+            choices: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (),
+            refs: tuple[tuple[str, str | None, str], ...] = (),
+            window: tuple[str, str | None, str | None] | None = None,
+            before: tuple[str, str | None, str] | None = None,
+            extra: tuple[list[str], list[object]] | None = None) -> dict[str, object]:
+    """One joined listing: choice/ref/date filters, then the page."""
+    clauses, params = choice_filters(choices)
+    ref_filters(clauses, params, refs)
+    if window is not None:
+        window_filter(clauses, params, *window)
+    if before is not None:
+        before_filter(clauses, params, *before)
+    if extra is not None:
+        clauses += extra[0]
+        params += extra[1]
+    return list_joined(store, alias=alias, from_where=from_where,
+                       where=where_of(clauses), params=params, page=page,
+                       sort=sort, sorts=sorts, select=select, view=view)
 
 
 def parse_today(today: str | None) -> str | None:
@@ -198,3 +269,108 @@ def label_fields(row: dict[str, object], prefix: str) -> dict[str, object]:
     """``{prefix_ref, prefix_name}`` from a joined row's columns."""
     return {f"{prefix}_ref": row.get(f"{prefix}_ref"),
             f"{prefix}_name": row.get(f"{prefix}_name")}
+
+
+def labelled(alias: str, prefix: str) -> str:
+    """``alias.ref/name AS prefix_ref/prefix_name`` select columns."""
+    return f"{alias}.ref AS {prefix}_ref, {alias}.name AS {prefix}_name"
+
+
+def join_horse(alias: str, fk_column: str) -> str:
+    """Join horses under ``alias`` on a static FK column fragment."""
+    return f" JOIN horses {alias} ON {alias}.id = {fk_column}"
+
+
+def joined_select(table: str, alias: str, extra: str = "") -> tuple[str, str]:
+    """(from_where, select) joining horse and professional labels."""
+    from_where = (f"{table} {alias}" + join_horse("h", f"{alias}.horse_id")
+                  + f" JOIN professionals p ON p.id = {alias}.professional_id")
+    select = (f"SELECT {alias}.*, " + labelled("h", "horse") + ", "
+              + labelled("p", "professional") + f"{extra} FROM {from_where}")
+    return from_where, select
+
+
+def positive_cents(value: int, field: str) -> int:
+    """USD cents that must be strictly positive, never clamped."""
+    cents = require_money_cents(value, field)
+    if cents == 0:
+        raise ValidationError(f"{field} must be positive", detail="0")
+    return cents
+
+
+def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
+           actor: str, stamp: str) -> int:
+    """Insert one meta-stamped row; static table/columns, bound values."""
+    return insert_meta_row(conn, table, values, actor, at=stamp)
+
+
+def require_status(row: dict[str, object], entity: str, expected: str) -> None:
+    """Conflict unless the row is in exactly ``expected`` status."""
+    if row["status"] != expected:
+        raise ConflictError(f"{entity} is {row['status']}, not {expected}",
+                            detail=str(row["ref"]))
+
+
+def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
+    """One COUNT(*) with bound params, as int."""
+    row = conn.execute(sql, params).fetchone()
+    return int(row[0]) if row else 0
+
+
+def exists(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> bool:
+    """True when a COUNT(*) query finds at least one row."""
+    return count(conn, sql, params) > 0
+
+
+def sum_cents(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
+    """One COALESCE(SUM(...), 0) cent total with bound params."""
+    row = conn.execute(sql, params).fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+
+def required_note(note: str | None, label: str) -> str | None:
+    """A mandatory note/reason, spelled once for every lifecycle."""
+    return note_rule(note, required=True, label=label)
+
+
+def before_filter(clauses: list[str], params: list[object], column: str,
+                  value: str | None, field: str) -> None:
+    """``column <= value`` clause when a cutoff date is present."""
+    if value is not None:
+        clauses.append(f"{column} <= ?")
+        params.append(parse_iso_date(value, field))
+
+
+def create_row(conn: sqlite3.Connection, table: str, values: dict[str, object],
+               actor: str, stamp: str, action: str, ref: str,
+               detail: dict[str, object], *,
+               audit: Callable[..., None]) -> int:
+    """Insert plus its audit entry, in the caller's transaction."""
+    row_id = insert(conn, table, values, actor, stamp)
+    audit(conn, actor, action, ref, detail, stamp)
+    return row_id
+
+
+def audited_update(conn: sqlite3.Connection, table: str, row_id: object,
+                   fields: dict[str, object], actor: str, stamp: str,
+                   audit: Callable[..., None], action: str, ref: str,
+                   detail: dict[str, object] | None = None) -> None:
+    """Update plus its audit entry, in the caller's transaction."""
+    update_row(conn, table, row_id, fields, stamp=stamp, actor=actor)
+    audit(conn, actor, action, ref, detail if detail is not None else dict(fields), stamp)
+
+
+Moves = dict[str, tuple[str, dict[str, tuple[str, ...]]]]
+
+
+def move(conn: sqlite3.Connection, entity: str, row: dict[str, object], target: str,
+         fields: dict[str, object], actor: str, stamp: str, action: str,
+         detail: dict[str, object], *, moves: Moves,
+         audit: Callable[..., None]) -> None:
+    """Checked status move plus audit, in the caller's transaction."""
+    table, transitions = moves[entity]
+    check_transition(transitions, entity, str(row["status"]), target)
+    update_row(conn, table, row["id"], {"status": target, **fields},
+               stamp=stamp, actor=actor)
+    audit(conn, actor, action, str(row["ref"]),
+          {"from": row["status"], "to": target, **detail}, stamp)

@@ -3,25 +3,14 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
 
 from hoofline import insurance
-from hoofline.cli_common import Result, migrated_store
+from hoofline.cli_common import Result, migrated_store, unknown_command
+from hoofline.cli_common import dispatch_moves as _dispatch
 from hoofline.cli_common import page_of as _page
 from hoofline.cli_common import result as _result
 from hoofline.cli_common import today_from_args as _today
-from hoofline.errors import ValidationError
 from hoofline.store import Store
-
-Moves = dict[str, Callable[[], dict[str, object]]]
-
-
-def _dispatch(command: str, moves: Moves, entity: str) -> Result:
-    """Run one mapped mutation command or raise a typed error."""
-    action = moves.get(command)
-    if action is None:
-        raise ValidationError(f"unknown {entity} command: {command}")
-    return _result(action())
 
 
 def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
@@ -73,7 +62,7 @@ def _handle_coverage(store: Store, args: argparse.Namespace) -> Result:
         return _result(insurance.set_coverage_terms(
             store, actor=args.actor, ref=args.ref, limit_cents=args.limit_cents,
             excess_cents=args.excess_cents, waiting_days=args.waiting_days))
-    raise ValidationError(f"unknown coverage command: {command}")
+    raise unknown_command("coverage", command)
 
 
 def _handle_claim(store: Store, args: argparse.Namespace) -> Result:
@@ -121,7 +110,7 @@ def _handle_payout(store: Store, args: argparse.Namespace) -> Result:
     if command == "void":
         return _result(insurance.void_payout(store, actor=args.actor, ref=args.ref,
                                              reason=args.reason))
-    raise ValidationError(f"unknown payout command: {command}")
+    raise unknown_command("payout", command)
 
 
 def _handle_renewal(store: Store, args: argparse.Namespace) -> Result:
@@ -169,5 +158,5 @@ def handle_insurance_command(args: argparse.Namespace) -> Result:
             return _result(insurance.insurance_metrics(store))
         if command == "health":
             return _result(insurance.insurance_health(store, today=_today(args)))
-        raise ValidationError(f"unknown insurance command: {command}")
+        raise unknown_command("insurance", command)
 

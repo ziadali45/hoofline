@@ -13,20 +13,27 @@ never drift. See ``docs/breeding.md``.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable
 from datetime import date
+from functools import partial
 
 from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     add_days,
     days_between,
+    join_horse,
     label_fields,
+    labelled,
+    listing,
     note_rule,
     paged_view,
     parse_today,
     ref_filter,
     update_row,
 )
+from hoofline.facility_common import fetch_joined as _fetch_joined
+from hoofline.facility_common import get_joined as _get_joined
+from hoofline.facility_common import view_of as _view_of
+from hoofline.facility_common import window_filter
 from hoofline.records import (
     Page,
     check_transition,
@@ -35,11 +42,9 @@ from hoofline.records import (
     new_reference,
     utc_now_iso,
     where_of,
-    window_filter,
 )
-from hoofline.records import fetch_joined as _fetch_joined
 from hoofline.records import meta_view as meta
-from hoofline.store import Store, domain_audit
+from hoofline.store import domain_audit
 from hoofline.validation import (
     optional_text,
     parse_iso_date,
@@ -52,10 +57,11 @@ from hoofline.validation import (
 
 __all__ = [
     "Page", "add_days", "check_transition", "choice_filters", "days_between",
-    "label_fields", "meta", "new_reference", "note_rule", "optional_text",
-    "paged_view", "parse_iso_date", "parse_today", "ref_filter",
-    "require_actor", "require_choice", "require_int", "require_money_cents",
-    "require_text", "update_row", "utc_now_iso", "where_of", "window_filter",
+    "join_horse", "label_fields", "labelled", "listing", "meta", "new_reference",
+    "note_rule", "optional_text", "paged_view", "parse_iso_date", "parse_today",
+    "ref_filter", "require_actor", "require_choice", "require_int",
+    "require_money_cents", "require_text", "update_row", "utc_now_iso",
+    "where_of", "window_clauses", "window_filter",
 ]
 
 # Explicit state machines: any pair not listed is a ConflictError.
@@ -168,39 +174,9 @@ def live_foals(outcome: str, foal_count: int) -> int:
     return 1 if outcome == "mixed" else 0
 
 
-def labelled(alias: str, prefix: str) -> str:
-    """``alias.ref/name AS prefix_ref/prefix_name`` select columns."""
-    return f"{alias}.ref AS {prefix}_ref, {alias}.name AS {prefix}_name"
+fetch_joined = partial(_fetch_joined, tables=_TABLES)
+get_joined = partial(_get_joined, tables=_TABLES)
+view_of = partial(_view_of, tables=_TABLES)
 
-
-def join_horse(alias: str, fk_column: str) -> str:
-    """Join horses under ``alias`` on a static FK column fragment."""
-    return f" JOIN horses {alias} ON {alias}.id = {fk_column}"
-
-
-def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str,
-                 select: str, alias: str) -> dict[str, object]:
-    """Joined row by ref; the plain fetch raises NotFound first."""
-    return _fetch_joined(conn, _TABLES, entity, ref, select, alias)
-
-
-View = Callable[[dict[str, object]], dict[str, object]]
-
-
-def get_joined(store: Store, entity: str, ref: str, select: str,
-               alias: str, view: View) -> dict[str, object]:
-    """One joined record by ref, rendered by its domain view."""
-    with store.transaction() as conn:
-        return view(fetch_joined(conn, entity, ref, select, alias))
-
-
-
-def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
-            alias: str, view: View) -> dict[str, object]:
-    """Joined view by ref inside a transaction, spelled once."""
-    return view(fetch_joined(conn, entity, ref, select, alias))
-
-
-
-# Breeding callers spell the shared records helper ``window_clauses``.
+# Breeding callers spell the shared window helper ``window_clauses``.
 window_clauses = window_filter

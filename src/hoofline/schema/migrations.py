@@ -18,6 +18,7 @@ from hoofline.schema.billing_migrations import BILLING_MIGRATIONS
 from hoofline.schema.breeding_migrations import BREEDING_MIGRATIONS
 from hoofline.schema.competition_migrations import COMPETITION_MIGRATIONS
 from hoofline.schema.facility_migrations import FACILITY_MIGRATIONS
+from hoofline.schema.farrier_migrations import FARRIER_MIGRATIONS
 from hoofline.schema.health_migrations import HEALTH_MIGRATION_SPECS
 from hoofline.schema.insurance_migrations import INSURANCE_MIGRATIONS
 from hoofline.schema.integrity_migrations import INTEGRITY_MIGRATIONS
@@ -398,7 +399,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     # tack 70-74, notifications 75-79, access/reports/DQ/audit 80-84,
     # integrity 85-89, reports/analytics 90-94, owner portal 95-99,
     # portability 100-104, facilities 105-109, breeding 110-114,
-    # then insurance 115-119 last, ascending.
+    # insurance 115-119, then farrier/dental 120-124 last, ascending.
     *ARENA_MIGRATIONS,
     *ROTA_MIGRATIONS,
     *TRANSPORT_MIGRATIONS,
@@ -413,6 +414,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     *FACILITY_MIGRATIONS,
     *BREEDING_MIGRATIONS,
     *INSURANCE_MIGRATIONS,
+    *FARRIER_MIGRATIONS,
 )
 
 SCHEMA_VERSION = MIGRATIONS[-1].version

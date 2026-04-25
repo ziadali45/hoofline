@@ -10,12 +10,13 @@ from hoofline import insurance_renewals as renewals
 from hoofline.records import (
     Page,
     counts_by_status,
+    invariant_counts,
     invariant_health,
     missing_health,
-    scalar_int,
     table_present,
     total,
 )
+from hoofline.records import sum_sql as _sum
 from hoofline.store import Store
 from hoofline.validation import parse_iso_date
 
@@ -59,12 +60,8 @@ def insurance_tables_present(store: Store) -> bool:
     return table_present(store, "insurance_policies")
 
 
-def _sum(store: Store, column: str, tail: str) -> int:
-    return scalar_int(store, f"SELECT COALESCE(SUM({column}), 0) AS n {tail}")
-
-
 def insurance_metrics(store: Store) -> dict[str, object]:
-    active = "FROM insurance_policies WHERE status = 'active'"
+    active = " FROM insurance_policies WHERE status = 'active'"
     names = ("policies", "coverage", "claims", "renewals")
     tables = tuple((name, f"insurance_{name}") for name in names)
     return {
@@ -73,16 +70,15 @@ def insurance_metrics(store: Store) -> dict[str, object]:
            for name, table in tables if name != "coverage"},
         "coverage_by_kind": counts_by_status(store, "insurance_coverage", column="kind"),
         "claims_open": total(store, "insurance_claims WHERE status IN " + ic.OPEN_CLAIMS_SQL),
-        **{f"active_{name}_cents": _sum(store, f"{name}_cents", active)
+        **{f"active_{name}_cents": _sum(store, f"{name}_cents" + active)
            for name in ("premium", "sum_insured")},
-        "claimed_cents": _sum(store, "claimed_cents", "FROM insurance_claims"),
-        "approved_cents": _sum(store, "approved_cents", "FROM insurance_claims"
-                               " WHERE status IN " + ic.APPROVED_CLAIMS_SQL),
-        "paid_cents": _sum(store, "amount_cents",
-                           "FROM insurance_payouts WHERE status = 'recorded'"),
-        "voided_payout_cents": _sum(store, "amount_cents",
-                                    "FROM insurance_payouts WHERE status = 'voided'"),
-        **{name: scalar_int(store, sql) for name, sql in _INVARIANT_SQL.items()}}
+        "claimed_cents": _sum(store, "claimed_cents FROM insurance_claims"),
+        "approved_cents": _sum(store, "approved_cents FROM insurance_claims"
+                                      " WHERE status IN " + ic.APPROVED_CLAIMS_SQL),
+        "paid_cents": _sum(store, "amount_cents FROM insurance_payouts WHERE status = 'recorded'"),
+        "voided_payout_cents": _sum(store, "amount_cents FROM insurance_payouts"
+                                           " WHERE status = 'voided'"),
+        **invariant_counts(store, _INVARIANT_SQL)}
 
 
 _COUNT = "SELECT COUNT(*) AS n FROM "

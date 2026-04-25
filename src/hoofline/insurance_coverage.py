@@ -79,18 +79,19 @@ def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
         if policy["status"] not in ("draft", "active"):
             raise ConflictError(f"{policy['status']} policy takes no new coverage",
                                 detail=policy_ref)
-        clash = ic.count(conn, "SELECT COUNT(*) FROM insurance_coverage"
+        clash = ic.exists(conn, "SELECT COUNT(*) FROM insurance_coverage"
                                " WHERE policy_id = ? AND kind = ?",
                          (policy["id"], clean_kind))
         if clash:
             raise ConflictError("policy already covers this kind", detail=clean_kind)
-        ic.insert(conn, "insurance_coverage",
+        ic.create(conn, "insurance_coverage",
                   {"ref": ref, "policy_id": policy["id"], "kind": clean_kind,
                    "status": "active", "limit_cents": limit, "excess_cents": excess,
-                   "waiting_days": waiting, "note": clean_note}, who, stamp)
-        ic.audit(conn, who, "insurance.coverage.add", ref,
-                 {"policy_ref": policy_ref, "kind": clean_kind, "limit_cents": limit,
-                  "excess_cents": excess, "waiting_days": waiting}, stamp)
+                   "waiting_days": waiting, "note": clean_note}, who, stamp,
+                  "insurance.coverage.add", ref,
+                  {"policy_ref": policy_ref, "kind": clean_kind,
+                   "limit_cents": limit, "excess_cents": excess,
+                   "waiting_days": waiting})
         return coverage_view(fetch_coverage(conn, ref))
 
 
@@ -107,14 +108,12 @@ def list_coverage(store: Store, *, page: fc.Page, sort: str = "kind",
                   policy_ref: str | None = None,
                   horse_ref: str | None = None) -> dict[str, object]:
     """Paged coverage lines; exact filters, allow-list sort."""
-    clauses, params = fc.choice_filters(
-        (("c.status", status, COVERAGE_STATUSES), ("c.kind", kind, COVERAGE_KINDS)))
-    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    where = fc.where_of(clauses)
-    return ic.list_joined(store, alias="c", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=coverage_view)
+    return fc.listing(
+        store, alias="c", from_where=_FROM, select=_SELECT, view=coverage_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("c.status", status, COVERAGE_STATUSES),
+                 ("c.kind", kind, COVERAGE_KINDS)),
+        refs=(("p.ref", policy_ref, "policy ref"), ("h.ref", horse_ref, "horse ref")))
 
 
 def set_coverage_status(store: Store, *, actor: str, ref: str,
@@ -132,21 +131,20 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
             raise ConflictError(f"coverage is already {target}", detail=ref)
         _check_editable(row, ref)
         if target == "excluded":
-            open_claims = ic.count(
+            open_claims = ic.exists(
                 conn, "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
                       " AND status IN " + ic.OPEN_CLAIMS_SQL, (row["id"],))
             if open_claims:
                 raise ConflictError("coverage has open claims", detail=ref)
             if row["policy_status"] == "active":
-                others = ic.count(conn, "SELECT COUNT(*) FROM insurance_coverage"
+                others = ic.exists(conn, "SELECT COUNT(*) FROM insurance_coverage"
                                         " WHERE policy_id = ? AND status = 'active'"
                                         " AND id != ?", (row["policy_id"], row["id"]))
                 if not others:
                     raise ConflictError("active policy needs active coverage", detail=ref)
-        fc.update_row(conn, "insurance_coverage", row["id"], {"status": target},
-                      stamp=stamp, actor=who)
-        ic.audit(conn, who, "insurance.coverage.status", ref,
-                 {"from": row["status"], "to": target, "kind": row["kind"]}, stamp)
+        fc.audited_update(conn, "insurance_coverage", row["id"], {"status": target},
+                          who, stamp, ic.audit, "insurance.coverage.status", ref,
+                          {"from": row["status"], "to": target, "kind": row["kind"]})
         return coverage_view(fetch_coverage(conn, ref))
 
 
@@ -163,10 +161,8 @@ def set_coverage_terms(store: Store, *, actor: str, ref: str, limit_cents: int,
         _check_editable(row, ref)
         if limit < int(str(row["used_cents"])):
             raise ConflictError("limit below approved claims already used", detail=ref)
-        fc.update_row(conn, "insurance_coverage", row["id"],
-                      {"limit_cents": limit, "excess_cents": excess,
-                       "waiting_days": waiting}, stamp=stamp, actor=who)
-        ic.audit(conn, who, "insurance.coverage.terms", ref,
-                 {"limit_cents": limit, "excess_cents": excess,
-                  "waiting_days": waiting}, stamp)
+        fc.audited_update(conn, "insurance_coverage", row["id"],
+                          {"limit_cents": limit, "excess_cents": excess,
+                           "waiting_days": waiting}, who, stamp, ic.audit,
+                          "insurance.coverage.terms", ref)
         return coverage_view(fetch_coverage(conn, ref))

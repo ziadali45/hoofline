@@ -82,14 +82,15 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
         if owner["status"] == "archived":
             raise ConflictError("archived owner takes no new policy", detail=owner_ref)
         ic.check_policy_number(conn, clean_insurer, number)
-        ic.insert(conn, "insurance_policies",
+        ic.create(conn, "insurance_policies",
                   {"ref": ref, "horse_id": horse["id"], "owner_id": owner["id"],
                    "insurer": clean_insurer, "policy_number": number, "status": "draft",
                    "starts_on": starts, "ends_on": ends, "premium_cents": premium,
-                   "sum_insured_cents": total, "excess_cents": excess}, who, stamp)
-        ic.audit(conn, who, "insurance.policy.add", ref,
-                 {"horse_ref": horse_ref, "owner_ref": owner_ref, "insurer": clean_insurer,
-                  "premium_cents": premium, "sum_insured_cents": total}, stamp)
+                   "sum_insured_cents": total, "excess_cents": excess}, who, stamp,
+                  "insurance.policy.add", ref,
+                  {"horse_ref": horse_ref, "owner_ref": owner_ref,
+                   "insurer": clean_insurer, "premium_cents": premium,
+                   "sum_insured_cents": total})
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -107,17 +108,15 @@ def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
                   owner_ref: str | None = None, insurer: str | None = None,
                   expiring_before: str | None = None) -> dict[str, object]:
     """Paged policies; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters((("p.status", status, POLICY_STATUSES),))
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    fc.ref_filter(clauses, params, "o.ref", owner_ref, "owner ref")
-    if insurer is not None:
-        clauses.append("p.insurer = ?")
-        params.append(require_text(insurer, "insurer", max_length=120))
-    ic.before_filter(clauses, params, "p.ends_on", expiring_before, "expiring_before")
-    where = fc.where_of(clauses)
-    return ic.list_joined(store, alias="p", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=policy_view)
+    extra: tuple[list[str], list[object]] | None = (
+        ["p.insurer = ?"], [require_text(insurer, "insurer", max_length=120)]
+    ) if insurer is not None else None
+    return fc.listing(
+        store, alias="p", from_where=_FROM, select=_SELECT, view=policy_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("p.status", status, POLICY_STATUSES),),
+        refs=(("h.ref", horse_ref, "horse ref"), ("o.ref", owner_ref, "owner ref")),
+        before=("p.ends_on", expiring_before, "expiring_before"), extra=extra)
 
 
 def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str,
@@ -128,7 +127,7 @@ def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str
     if not int(str(row["active_coverage_count"])):
         raise ConflictError("policy needs active coverage to activate",
                             detail=str(row["ref"]))
-    others = ic.count(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
+    others = ic.exists(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
                             " AND status = 'active' AND id != ? AND id != ?",
                       (row["horse_id"], row["id"], exclude_id or -1))
     if others:

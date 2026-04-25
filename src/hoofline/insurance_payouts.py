@@ -77,13 +77,13 @@ def record_payout(store: Store, *, actor: str, claim_ref: str, amount_cents: int
         if already + amount > approved:
             raise ConflictError("payout exceeds approved amount still outstanding",
                                 detail=str(approved - already))
-        ic.insert(conn, "insurance_payouts",
+        ic.create(conn, "insurance_payouts",
                   {"ref": ref, "claim_id": claim["id"], "amount_cents": amount,
                    "paid_on": paid, "method": clean_method, "payee": clean_payee,
-                   "external_ref": clean_external, "status": "recorded"}, who, stamp)
-        ic.audit(conn, who, "insurance.payout.record", ref,
-                 {"claim_ref": claim_ref, "amount_cents": amount, "method": clean_method},
-                 stamp)
+                   "external_ref": clean_external, "status": "recorded"}, who, stamp,
+                  "insurance.payout.record", ref,
+                  {"claim_ref": claim_ref, "amount_cents": amount,
+                   "method": clean_method})
         if already + amount == approved:
             ic.move(conn, "claim", claim, "paid", {}, who, stamp,
                     "insurance.claim.paid", {"paid_cents": approved})
@@ -104,15 +104,13 @@ def list_payouts(store: Store, *, page: fc.Page, sort: str = "paid_on",
                  from_on: str | None = None,
                  to_on: str | None = None) -> dict[str, object]:
     """Paged payouts; paid window inclusive both ends."""
-    clauses, params = fc.choice_filters(
-        (("y.status", status, PAYOUT_STATUSES), ("y.method", method, PAYOUT_METHODS)))
-    fc.ref_filter(clauses, params, "k.ref", claim_ref, "claim ref")
-    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
-    ic.window_filter(clauses, params, "y.paid_on", from_on, to_on)
-    where = fc.where_of(clauses)
-    return ic.list_joined(store, alias="y", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=payout_view)
+    return fc.listing(
+        store, alias="y", from_where=_FROM, select=_SELECT, view=payout_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("y.status", status, PAYOUT_STATUSES),
+                 ("y.method", method, PAYOUT_METHODS)),
+        refs=(("k.ref", claim_ref, "claim ref"), ("p.ref", policy_ref, "policy ref")),
+        window=("y.paid_on", from_on, to_on))
 
 
 def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
@@ -123,10 +121,10 @@ def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str,
         row = fetch_payout(conn, ref)
         if row["status"] != "recorded":
             raise ConflictError(f"payout is {row['status']}", detail=ref)
-        fc.update_row(conn, "insurance_payouts", row["id"],
-                      {"status": "voided", "void_reason": clean}, stamp=stamp, actor=who)
-        ic.audit(conn, who, "insurance.payout.void", ref,
-                 {"reason": clean, "amount_cents": row["amount_cents"]}, stamp)
+        fc.audited_update(conn, "insurance_payouts", row["id"],
+                          {"status": "voided", "void_reason": clean}, who, stamp,
+                          ic.audit, "insurance.payout.void", ref,
+                          {"reason": clean, "amount_cents": row["amount_cents"]})
         if row["claim_status"] == "paid":
             claim = claims.fetch_claim(conn, str(row["claim_ref"]))
             target = ("approved" if claim["approved_cents"] == claim["claimed_cents"]

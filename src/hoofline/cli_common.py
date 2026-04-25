@@ -10,11 +10,12 @@ stay x100 integers and money stays USD cents in both renderings.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from hoofline.config import from_env
+from hoofline.errors import ValidationError
 from hoofline.observability import configure_runtime
 from hoofline.records import Page
 from hoofline.schema import apply_migrations
@@ -145,6 +146,22 @@ def render(payload: dict[str, object], indent: int = 0) -> str:
 def result(payload: dict[str, object]) -> Result:
     """A successful handler result: payload, its text mirror, exit 0."""
     return payload, render(payload), 0
+
+
+def unknown_command(entity: str, command: str) -> ValidationError:
+    """The typed error every handler raises for an unmapped verb."""
+    return ValidationError(f"unknown {entity} command: {command}")
+
+
+Moves = dict[str, Callable[[], dict[str, object]]]
+
+
+def dispatch_moves(command: str, moves: Moves, entity: str) -> Result:
+    """Run one mapped mutation command or raise a typed error."""
+    action = moves.get(command)
+    if action is None:
+        raise unknown_command(entity, command)
+    return result(action())
 
 
 def _compact_value(value: object) -> str:

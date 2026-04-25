@@ -17,7 +17,6 @@ from hoofline.breeding_common import (
     Page,
     audit,
     check_breeding_age,
-    choice_filters,
     days_between,
     fetch_horse,
     fetch_ref,
@@ -25,21 +24,18 @@ from hoofline.breeding_common import (
     join_horse,
     label_fields,
     labelled,
+    listing,
     live_foals,
     meta,
     new_reference,
     note_rule,
-    paged_view,
     parse_iso_date,
-    ref_filter,
     require_actor,
     require_choice,
     require_int,
     require_text,
     utc_now_iso,
     view_of,
-    where_of,
-    window_clauses,
 )
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import ASSISTANCE_KINDS, FOALING_OUTCOMES
@@ -168,13 +164,11 @@ def list_foalings(store: Store, *, page: Page, sort: str = "foaled_on",
                   from_on: str | None = None,
                   to_on: str | None = None) -> dict[str, object]:
     """Paged foalings; exact filters and an inclusive date window."""
-    clauses, params = choice_filters(
-        (("f.outcome", outcome, FOALING_OUTCOMES),
-         ("f.assistance", assistance, ASSISTANCE_KINDS)))
-    ref_filter(clauses, params, "m.ref", mare_ref, "mare ref")
-    ref_filter(clauses, params, "c.ref", covering_ref, "covering ref")
-    window_clauses(clauses, params, "f.foaled_on", from_on, to_on)
-    where = where_of(clauses)
-    return paged_view(store, alias="f", from_where=_FROM + where, params=params,
-                      page=page, sort=sort, sorts=_SORTS, view=foaling_view,
-                      select=_SELECT, where=where)
+    return listing(
+        store, alias="f", from_where=_FROM, select=_SELECT, view=foaling_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("f.outcome", outcome, FOALING_OUTCOMES),
+                 ("f.assistance", assistance, ASSISTANCE_KINDS)),
+        refs=(("m.ref", mare_ref, "mare ref"),
+              ("c.ref", covering_ref, "covering ref")),
+        window=("f.foaled_on", from_on, to_on))

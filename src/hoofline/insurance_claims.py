@@ -91,21 +91,20 @@ def file_claim(store: Store, *, actor: str, coverage_ref: str, incident_on: str,
                                 detail=incident)
         if reported > fc.add_days(str(policy["ends_on"]), ic.REPORT_GRACE_DAYS):
             raise ConflictError("reported after the reporting grace period", detail=reported)
-        duplicate = ic.count(conn, "SELECT COUNT(*) FROM insurance_claims"
+        duplicate = ic.exists(conn, "SELECT COUNT(*) FROM insurance_claims"
                                    " WHERE coverage_id = ? AND incident_on = ?"
                                    " AND claimed_cents = ? AND status IN "
                                    + ic.OPEN_CLAIMS_SQL,
                              (coverage["id"], incident, claimed))
         if duplicate:
             raise ConflictError("identical open claim already filed", detail=coverage_ref)
-        ic.insert(conn, "insurance_claims",
+        ic.create(conn, "insurance_claims",
                   {"ref": ref, "policy_id": policy["id"], "coverage_id": coverage["id"],
                    "incident_on": incident, "reported_on": reported,
                    "description": clean_description, "claimed_cents": claimed,
-                   "status": "submitted"}, who, stamp)
-        ic.audit(conn, who, "insurance.claim.file", ref,
-                 {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
-                  "claimed_cents": claimed, "incident_on": incident}, stamp)
+                   "status": "submitted"}, who, stamp, "insurance.claim.file", ref,
+                  {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
+                   "claimed_cents": claimed, "incident_on": incident})
         return claim_view(fetch_claim(conn, ref))
 
 
@@ -122,15 +121,13 @@ def list_claims(store: Store, *, page: fc.Page, sort: str = "reported_on",
                 policy_ref: str | None = None, coverage_ref: str | None = None,
                 horse_ref: str | None = None) -> dict[str, object]:
     """Paged claims; exact filters, allow-list sort, bound params."""
-    clauses, params = fc.choice_filters(
-        (("k.status", status, CLAIM_STATUSES), ("c.kind", kind, COVERAGE_KINDS)))
-    fc.ref_filter(clauses, params, "p.ref", policy_ref, "policy ref")
-    fc.ref_filter(clauses, params, "c.ref", coverage_ref, "coverage ref")
-    fc.ref_filter(clauses, params, "h.ref", horse_ref, "horse ref")
-    where = fc.where_of(clauses)
-    return ic.list_joined(store, alias="k", from_where=_FROM, where=where, params=params,
-                          page=page, sort=sort, sorts=_SORTS, select=_SELECT,
-                          view=claim_view)
+    return fc.listing(
+        store, alias="k", from_where=_FROM, select=_SELECT, view=claim_view,
+        page=page, sort=sort, sorts=_SORTS,
+        choices=(("k.status", status, CLAIM_STATUSES), ("c.kind", kind, COVERAGE_KINDS)),
+        refs=(("p.ref", policy_ref, "policy ref"),
+              ("c.ref", coverage_ref, "coverage ref"),
+              ("h.ref", horse_ref, "horse ref")))
 
 
 def review_claim(store: Store, *, actor: str, ref: str) -> dict[str, object]:
