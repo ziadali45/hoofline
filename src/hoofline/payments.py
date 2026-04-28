@@ -29,13 +29,13 @@ from hoofline.invoices import view_conn
 from hoofline.records import (
     Page,
     check_transition,
-    fetch_by_ref,
     new_reference,
     page_of,
     require_sort,
     utc_now_iso,
     where_of,
 )
+from hoofline.records import fetch_by_ref as _fetch_by_ref
 from hoofline.store import Store
 from hoofline.validation import (
     parse_iso_date,
@@ -67,7 +67,7 @@ def payment_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def _payment_row(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
-    return fetch_by_ref(conn, {"payment": "payments"}, "payment", ref)
+    return _fetch_by_ref(conn, {"payment": "payments"}, "payment", ref)
 
 
 def _insert_payment_conn(
