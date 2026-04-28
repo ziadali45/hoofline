@@ -45,9 +45,9 @@ def actor_arg(parser: argparse.ArgumentParser) -> None:
 
 
 def ref_command(
-    sub: argparse._SubParsersAction,
+    sub: argparse._SubParsersAction,  # type: ignore[type-arg]
     name: str,
-    help_text: str,  # type: ignore[type-arg]
+    help_text: str,
     *,
     actor: bool = False,
 ) -> argparse.ArgumentParser:
@@ -60,8 +60,8 @@ def ref_command(
 
 
 def sub_commands(
-    commands: argparse._SubParsersAction,
-    name: str,  # type: ignore[type-arg]
+    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
+    name: str,
     help_text: str,
 ) -> argparse._SubParsersAction:  # type: ignore[type-arg]
     """A named command group with its own required subcommands."""
@@ -73,8 +73,8 @@ def sub_commands(
 
 
 def reason_command(
-    sub: argparse._SubParsersAction,
-    name: str,  # type: ignore[type-arg]
+    sub: argparse._SubParsersAction,  # type: ignore[type-arg]
+    name: str,
     help_text: str,
 ) -> argparse.ArgumentParser:
     """An actor+ref command carrying a required ``--reason``."""
@@ -84,8 +84,8 @@ def reason_command(
 
 
 def listing_command(
-    sub: argparse._SubParsersAction,
-    help_text: str,  # type: ignore[type-arg]
+    sub: argparse._SubParsersAction,  # type: ignore[type-arg]
+    help_text: str,
     sort: str,
 ) -> argparse.ArgumentParser:
     """A list subcommand with bounded paging, spelled once."""
