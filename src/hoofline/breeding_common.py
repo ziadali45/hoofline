@@ -29,11 +29,11 @@ from hoofline.facility_common import (
     parse_today,
     ref_filter,
     update_row,
+    window_filter,
 )
 from hoofline.facility_common import fetch_joined as _fetch_joined
 from hoofline.facility_common import get_joined as _get_joined
 from hoofline.facility_common import view_of as _view_of
-from hoofline.facility_common import window_filter
 from hoofline.records import (
     Page,
     check_transition,
