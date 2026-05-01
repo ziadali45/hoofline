@@ -16,9 +16,9 @@ def _init(db: str, actor: str = "sam") -> None:
 
 def test_version_text_and_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["version"]) == 0
-    assert capsys.readouterr().out.strip() == "hoofline 0.1.0"
+    assert capsys.readouterr().out.strip() == "hoofline 0.2.0"
     assert main(["--json", "version"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"version": "0.1.0"}
+    assert json.loads(capsys.readouterr().out) == {"version": "0.2.0"}
 
 
 def test_init_then_health_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

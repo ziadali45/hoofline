@@ -5,6 +5,8 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2024-12-28
+
 ### Added
 
 - Data portability (migrations 100-104): canonical-JSON export
