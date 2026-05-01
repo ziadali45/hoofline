@@ -10,7 +10,7 @@ from hoofline.store import Store
 def test_health_ok_after_init(yard_store: Store) -> None:
     report = health_report(yard_store)
     assert report["ok"] is True
-    assert report["version"] == "0.1.0"
+    assert report["version"] == "0.2.0"
     checks = report["checks"]
     assert isinstance(checks, list)
     assert {check["name"] for check in checks} == {

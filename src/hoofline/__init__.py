@@ -7,6 +7,6 @@ and the CLI (``cli``, ``cli_owners``) on top. Nothing in a lower
 layer imports from a higher one.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = ["__version__"]

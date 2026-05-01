@@ -22,7 +22,7 @@ named actor and written to an append-only audit chain.
 
 ## Status
 
-Foundation release `v0.1.0` plus owners and contacts (migrations
+Release `v0.2.0`: foundation plus owners and contacts (migrations
 10-14), horses and passports (migrations 15-19), stables, paddocks,
 and turnout (migrations 20-24), livery contracts (migrations
 25-29), pricing and billing (migrations 30-34), feed stock
