@@ -6,16 +6,14 @@ import sqlite3
 
 from hoofline import facility_common as fc
 from hoofline import farrier_common as fr
+from hoofline import validation as _v
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.farrier_migrations import CYCLE_STATUSES, SHOE_KINDS
 from hoofline.store import Store
-from hoofline.validation import (
-    optional_text,
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    require_money_cents,
-)
+
+optional_text, parse_iso_date = _v.optional_text, _v.parse_iso_date
+require_actor, require_choice = _v.require_actor, _v.require_choice
+require_money_cents = _v.require_money_cents
 
 _FROM, _SELECT = fr.joined_select(
     "shoeing_cycles", "c",
