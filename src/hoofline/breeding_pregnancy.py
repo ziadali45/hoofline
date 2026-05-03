@@ -13,30 +13,18 @@ from __future__ import annotations
 
 import sqlite3
 
-from hoofline.breeding_common import (
-    CHECK_MIN_DAYS,
-    Page,
-    audit,
-    days_between,
-    expected_foaling_on,
-    fetch_ref,
-    get_joined,
-    join_horse,
-    label_fields,
-    labelled,
-    listing,
-    meta,
-    new_reference,
-    optional_text,
-    parse_iso_date,
-    require_actor,
-    require_choice,
-    utc_now_iso,
-    view_of,
-)
+from hoofline import breeding_common as _bc
 from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import CHECK_METHODS, CHECK_RESULTS
 from hoofline.store import Store
+
+CHECK_MIN_DAYS, Page, audit = _bc.CHECK_MIN_DAYS, _bc.Page, _bc.audit
+days_between, expected_foaling_on = _bc.days_between, _bc.expected_foaling_on
+fetch_ref, get_joined, join_horse = _bc.fetch_ref, _bc.get_joined, _bc.join_horse
+label_fields, labelled, listing, meta = _bc.label_fields, _bc.labelled, _bc.listing, _bc.meta
+new_reference, optional_text = _bc.new_reference, _bc.optional_text
+parse_iso_date, require_actor = _bc.parse_iso_date, _bc.require_actor
+require_choice, utc_now_iso, view_of = _bc.require_choice, _bc.utc_now_iso, _bc.view_of
 
 _SELECT = ("SELECT p.*, c.ref AS covering_ref, " + labelled("m", "mare")
            + " FROM pregnancy_checks p JOIN coverings c ON c.id = p.covering_id"
