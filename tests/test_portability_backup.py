@@ -20,7 +20,7 @@ def test_backup_and_verify(yard_store: Store, tmp_path: Path) -> None:
     out = tmp_path / "yard-backup.db"
     record = portability.create_backup(yard_store, actor="jo", out_path=out)
     assert record["kind"] == "backup" and record["status"] == "verified"
-    assert record["schema_version"] == 119 and record["byte_count"] > 0
+    assert record["schema_version"] == 124 and record["byte_count"] > 0
     assert record["counts"] == {
         "owners": 2,
         "horses": 2,
