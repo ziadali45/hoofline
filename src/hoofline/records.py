@@ -245,7 +245,8 @@ def scalar_int(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
 
 def sum_sql(store: Store, expr_from: str) -> int:
     """``COALESCE(SUM(expr), 0)`` over a static ``expr FROM ...`` fragment."""
-    return scalar_int(store, f"SELECT COALESCE(SUM({expr_from}), 0) AS n")
+    expr, _, rest = expr_from.partition(" FROM ")
+    return scalar_int(store, f"SELECT COALESCE(SUM({expr}), 0) AS n FROM {rest}")
 
 
 def invariant_counts(store: Store, sql_map: dict[str, str]) -> dict[str, int]:
