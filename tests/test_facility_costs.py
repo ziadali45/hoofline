@@ -92,5 +92,4 @@ def test_list_costs_window_and_filters(yard_store: Store) -> None:
     by_kind = facilities.list_costs(yard_store, page=Page(), kind="hire")
     assert by_kind["total"] == 1
     with pytest.raises(ValidationError, match="to_on must not precede from_on"):
-        facilities.list_costs(yard_store, page=Page(),
-                              from_on="2026-02-01", to_on="2026-01-01")
+        facilities.list_costs(yard_store, page=Page(), from_on="2026-02-01", to_on="2026-01-01")
