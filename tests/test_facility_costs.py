@@ -1,4 +1,5 @@
 """Facility costs: recording, link agreement, voiding, listing."""
+
 from __future__ import annotations
 
 import pytest
@@ -24,21 +25,26 @@ def test_record_cost_inherits_work_contractor(yard_store: Store) -> None:
 
 def test_cost_link_mismatches_refused(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
-    other_asset = make_asset(yard_store, name="Arena", kind="surface",
-                             location="Arena")
+    other_asset = make_asset(yard_store, name="Arena", kind="surface", location="Arena")
     with pytest.raises(ConflictError, match="different asset"):
         _cost(yard_store, refs, asset_ref=str(other_asset["ref"]))
     assign_work(yard_store, refs)
     other_contractor = facilities.add_contractor(
-        yard_store, actor="jo", name="Other Co", trade="general", email=None,
-        phone=None, hourly_cents=5000, insurance_expires_on="2027-01-01",
-        license_no=None)
+        yard_store,
+        actor="jo",
+        name="Other Co",
+        trade="general",
+        email=None,
+        phone=None,
+        hourly_cents=5000,
+        insurance_expires_on="2027-01-01",
+        license_no=None,
+    )
     with pytest.raises(ConflictError, match="contractor does not match"):
         _cost(yard_store, refs, contractor_ref=str(other_contractor["ref"]))
     with pytest.raises(ValidationError, match="amount_cents must be positive"):
         _cost(yard_store, refs, amount_cents=0)
-    facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"],
-                                 reason="deferred")
+    facilities.cancel_work_order(yard_store, actor="jo", ref=refs["work"], reason="deferred")
     with pytest.raises(ConflictError, match="cancelled work order takes no costs"):
         _cost(yard_store, refs)
 
@@ -47,28 +53,41 @@ def test_void_cost_excluded_from_actuals(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
     assign_work(yard_store, refs)
     cost = _cost(yard_store, refs)
-    _cost(yard_store, refs, kind="labour", amount_cents=50_000,
-          description="crew day", invoice_ref="INV-10")
+    _cost(
+        yard_store,
+        refs,
+        kind="labour",
+        amount_cents=50_000,
+        description="crew day",
+        invoice_ref="INV-10",
+    )
     work = facilities.get_work_order(yard_store, refs["work"])
     assert work["actual_cents"] == 62_500 and work["over_estimate"] is True
-    voided = facilities.void_cost(yard_store, actor="jo", ref=str(cost["ref"]),
-                                   reason="duplicate invoice")
+    voided = facilities.void_cost(
+        yard_store, actor="jo", ref=str(cost["ref"]), reason="duplicate invoice"
+    )
     assert voided["status"] == "voided"
     assert voided["void_reason"] == "duplicate invoice"
     work = facilities.get_work_order(yard_store, refs["work"])
     assert work["actual_cents"] == 50_000
     with pytest.raises(ConflictError, match="cost is voided"):
-        facilities.void_cost(yard_store, actor="jo", ref=str(cost["ref"]),
-                             reason="again")
+        facilities.void_cost(yard_store, actor="jo", ref=str(cost["ref"]), reason="again")
 
 
 def test_list_costs_window_and_filters(yard_store: Store) -> None:
     refs = facility_setup(yard_store)
     _cost(yard_store, refs, work_ref=None)
-    _cost(yard_store, refs, work_ref=None, incurred_on="2026-03-01",
-          description="later hire", kind="hire")
-    window = facilities.list_costs(yard_store, page=Page(),
-                                   from_on="2026-01-01", to_on="2026-01-31")
+    _cost(
+        yard_store,
+        refs,
+        work_ref=None,
+        incurred_on="2026-03-01",
+        description="later hire",
+        kind="hire",
+    )
+    window = facilities.list_costs(
+        yard_store, page=Page(), from_on="2026-01-01", to_on="2026-01-31"
+    )
     assert window["total"] == 1
     by_kind = facilities.list_costs(yard_store, page=Page(), kind="hire")
     assert by_kind["total"] == 1
