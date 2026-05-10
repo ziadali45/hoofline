@@ -101,6 +101,7 @@ def set_schedule_enabled(
     """Enable/disable one schedule; a disabled schedule cannot sweep."""
     who, clean, moment = require_actor(actor), rule_code(code), stamp(at)
     with store.transaction() as conn:
-        updated = toggle_enabled(conn, entity="schedule", code=clean, enabled=enabled,
-                                 actor=who, at=moment)
+        updated = toggle_enabled(
+            conn, entity="schedule", code=clean, enabled=enabled, actor=who, at=moment
+        )
     return schedule_view(updated)
