@@ -23,28 +23,38 @@ from hoofline.store import Store
 from hoofline.validation import optional_text, require_actor, require_bool
 
 
-def set_schedule(store: Store, *, actor: str, code: str, cron: str,
-                 enabled: bool = True, description: str | None = None,
-                 at: str | None = None) -> dict[str, object]:
+def set_schedule(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    cron: str,
+    enabled: bool = True,
+    description: str | None = None,
+    at: str | None = None,
+) -> dict[str, object]:
     """Create or replace schedule ``code``; last_run_at is preserved."""
     who, clean = require_actor(actor), rule_code(code)
     clean_cron, flag = cron_like(cron), require_bool(enabled, "enabled")
     note, moment = optional_text(description, "description", max_length=300), stamp(at)
     with store.transaction() as conn:
         exists = conn.execute(
-            "SELECT id FROM reminder_schedules WHERE code = ?", (clean,)).fetchone()
+            "SELECT id FROM reminder_schedules WHERE code = ?", (clean,)
+        ).fetchone()
         if exists is None:
             conn.execute(
                 "INSERT INTO reminder_schedules (code, cron_like, enabled, description,"
                 " created_at, created_by, updated_at, updated_by)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (clean, clean_cron, int(flag), note, moment, who, moment, who))
+                (clean, clean_cron, int(flag), note, moment, who, moment, who),
+            )
             action = "notify.schedule.create"
         else:
             conn.execute(
                 "UPDATE reminder_schedules SET cron_like = ?, enabled = ?,"
                 " description = ?, updated_at = ?, updated_by = ? WHERE code = ?",
-                (clean_cron, int(flag), note, moment, who, clean))
+                (clean_cron, int(flag), note, moment, who, clean),
+            )
             action = "notify.schedule.update"
         audit(conn, who, action, clean, {"cron_like": clean_cron, "enabled": flag}, moment)
         row = fetch(conn, "schedule", clean)
@@ -56,25 +66,38 @@ def get_schedule(store: Store, code: str) -> dict[str, object]:
         return schedule_view(fetch(conn, "schedule", rule_code(code)))
 
 
-_SORTS = {"code": "code", "cron_like": "cron_like", "last_run_at": "last_run_at",
-          "created_at": "created_at"}
+_SORTS = {
+    "code": "code",
+    "cron_like": "cron_like",
+    "last_run_at": "last_run_at",
+    "created_at": "created_at",
+}
 
 
-def list_schedules(store: Store, *, page: Page, sort: str = "code",
-                   enabled: bool | None = None) -> dict[str, object]:
+def list_schedules(
+    store: Store, *, page: Page, sort: str = "code", enabled: bool | None = None
+) -> dict[str, object]:
     """Paged schedules; exact enabled filter, allow-list sort."""
     clauses: list[str] = []
     params: list[object] = []
     if enabled is not None:
         clauses.append("enabled = ?")
         params.append(int(require_bool(enabled, "enabled")))
-    return filtered_page(store, table="reminder_schedules", clauses=clauses,
-                         params=params, page=page, sort=sort, sorts=_SORTS,
-                         view=schedule_view)
+    return filtered_page(
+        store,
+        table="reminder_schedules",
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=schedule_view,
+    )
 
 
-def set_schedule_enabled(store: Store, *, actor: str, code: str, enabled: bool,
-                         at: str | None = None) -> dict[str, object]:
+def set_schedule_enabled(
+    store: Store, *, actor: str, code: str, enabled: bool, at: str | None = None
+) -> dict[str, object]:
     """Enable/disable one schedule; a disabled schedule cannot sweep."""
     who, clean, moment = require_actor(actor), rule_code(code), stamp(at)
     with store.transaction() as conn:
