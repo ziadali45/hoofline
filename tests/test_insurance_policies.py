@@ -85,8 +85,7 @@ def test_cancel_and_list_filters(yard_store: Store) -> None:
         yard_store, page=Page(), status="active", horse_ref=refs["horse"]
     )
     assert active["total"] == 1
-    expiring = insurance.list_policies(yard_store, page=Page(),
-                                       expiring_before="2026-12-31")
+    expiring = insurance.list_policies(yard_store, page=Page(), expiring_before="2026-12-31")
     assert expiring["total"] == 2
     with pytest.raises(ValidationError, match="sort must be one of"):
         insurance.list_policies(yard_store, page=Page(), sort="bogus")
