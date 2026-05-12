@@ -66,8 +66,16 @@ def ageing(
     ]
     total_balance = sum(int(str(e["balance_cents"])) for e in entries)
     overdue = sum(int(str(e["balance_cents"])) for e in entries if int(str(e["days_overdue"])) > 0)
-    return {"kind": "ageing", "period_start": period_start, "period_end": period_end,
-            "as_of": as_of, "rows": rows, "entries": entries, "total_cents": total_balance,
-            "kpis": [kpi("arrears_cents", total_balance, 1, unit="cents",
-                         value_cents=total_balance),
-                     kpi("overdue_share_bp", overdue, total_balance)]}
+    return {
+        "kind": "ageing",
+        "period_start": period_start,
+        "period_end": period_end,
+        "as_of": as_of,
+        "rows": rows,
+        "entries": entries,
+        "total_cents": total_balance,
+        "kpis": [
+            kpi("arrears_cents", total_balance, 1, unit="cents", value_cents=total_balance),
+            kpi("overdue_share_bp", overdue, total_balance),
+        ],
+    }
