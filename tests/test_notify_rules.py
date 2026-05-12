@@ -97,9 +97,21 @@ def test_schedule_crud_and_cron_validation(yard_store: Store) -> None:
         notifications.set_schedule_enabled(yard_store, actor="jo", code="DAILY", enabled=True)
 
 
-@pytest.mark.parametrize("cron", ["0 7 * *", "60 7 * * *", "0 24 * * *", "0 7 0 * *",
-                                  "0 7 * 13 *", "0 7 * * 8", "*/0 7 * * *", "a b c d e",
-                                  "0 7 * * 5-1", ""])
+@pytest.mark.parametrize(
+    "cron",
+    [
+        "0 7 * *",
+        "60 7 * * *",
+        "0 24 * * *",
+        "0 7 0 * *",
+        "0 7 * 13 *",
+        "0 7 * * 8",
+        "*/0 7 * * *",
+        "a b c d e",
+        "0 7 * * 5-1",
+        "",
+    ],
+)
 def test_cron_like_rejected(yard_store: Store, cron: str) -> None:
     with pytest.raises(ValidationError):
         notifications.set_schedule(yard_store, actor="jo", code="BAD", cron=cron)
