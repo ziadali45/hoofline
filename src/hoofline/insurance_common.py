@@ -30,22 +30,44 @@ from hoofline.facility_common import move as _move
 from hoofline.records import fetch_by_ref
 from hoofline.store import domain_audit
 
-__all__ = ["before_filter", "count", "exists", "insert", "list_joined", "positive_cents",
-           "require_status", "required_note", "sum_cents", "window_filter"]
+__all__ = [
+    "before_filter",
+    "count",
+    "exists",
+    "insert",
+    "list_joined",
+    "positive_cents",
+    "require_status",
+    "required_note",
+    "sum_cents",
+    "window_filter",
+]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 POLICY_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "draft": ("active", "cancelled"), "active": ("lapsed", "expired", "cancelled"),
-    "lapsed": ("active", "expired", "cancelled"), "expired": (), "cancelled": ()}
+    "draft": ("active", "cancelled"),
+    "active": ("lapsed", "expired", "cancelled"),
+    "lapsed": ("active", "expired", "cancelled"),
+    "expired": (),
+    "cancelled": (),
+}
 CLAIM_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "submitted": ("under_review", "withdrawn"),
     "under_review": ("approved", "partially_approved", "denied", "withdrawn"),
-    "approved": ("paid",), "partially_approved": ("paid",),
-    "denied": (), "paid": (), "withdrawn": ()}
+    "approved": ("paid",),
+    "partially_approved": ("paid",),
+    "denied": (),
+    "paid": (),
+    "withdrawn": (),
+}
 RENEWAL_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "pending": ("offered", "declined", "expired"),
-    "offered": ("accepted", "declined", "expired"), "accepted": ("completed",),
-    "declined": (), "expired": (), "completed": ()}
+    "offered": ("accepted", "declined", "expired"),
+    "accepted": ("completed",),
+    "declined": (),
+    "expired": (),
+    "completed": (),
+}
 OPEN_CLAIMS = ("submitted", "under_review", "approved", "partially_approved")
 OPEN_CLAIMS_SQL = "('submitted', 'under_review', 'approved', 'partially_approved')"
 APPROVED_CLAIMS_SQL = "('approved', 'partially_approved', 'paid')"
@@ -53,9 +75,15 @@ EXPIRY_WARN_DAYS, CLAIM_AGE_DAYS, REPORT_GRACE_DAYS = 30, 14, 90
 
 audit = domain_audit("insurance")
 
-_TABLES = {"policy": "insurance_policies", "coverage": "insurance_coverage",
-           "claim": "insurance_claims", "payout": "insurance_payouts",
-           "renewal": "insurance_renewals", "horse": "horses", "owner": "owners"}
+_TABLES = {
+    "policy": "insurance_policies",
+    "coverage": "insurance_coverage",
+    "claim": "insurance_claims",
+    "payout": "insurance_payouts",
+    "renewal": "insurance_renewals",
+    "horse": "horses",
+    "owner": "owners",
+}
 
 
 def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
