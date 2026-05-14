@@ -92,8 +92,11 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
 
 def check_policy_number(conn: sqlite3.Connection, insurer: object, number: str) -> None:
     """One insurer never reuses a policy number."""
-    clash = exists(conn, "SELECT COUNT(*) FROM insurance_policies"
-                        " WHERE insurer = ? AND policy_number = ?", (insurer, number))
+    clash = exists(
+        conn,
+        "SELECT COUNT(*) FROM insurance_policies WHERE insurer = ? AND policy_number = ?",
+        (insurer, number),
+    )
     if clash:
         raise ConflictError("insurer already uses this policy_number", detail=number)
 
@@ -102,8 +105,10 @@ fetch_joined = partial(_fetch_joined, tables=_TABLES)
 get_joined = partial(_get_joined, tables=_TABLES)
 
 
-_MOVES = {"policy": ("insurance_policies", POLICY_TRANSITIONS),
-          "claim": ("insurance_claims", CLAIM_TRANSITIONS),
-          "renewal": ("insurance_renewals", RENEWAL_TRANSITIONS)}
+_MOVES = {
+    "policy": ("insurance_policies", POLICY_TRANSITIONS),
+    "claim": ("insurance_claims", CLAIM_TRANSITIONS),
+    "renewal": ("insurance_renewals", RENEWAL_TRANSITIONS),
+}
 move = partial(_move, moves=_MOVES, audit=audit)
 create = partial(_create_row, audit=audit)
