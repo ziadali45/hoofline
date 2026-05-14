@@ -57,8 +57,13 @@ def test_ageing_buckets_balances_and_entries(yard_store: Store) -> None:
     rows = result["rows"]
     assert isinstance(rows, list)
     by_bucket = {str(r["group_key"]): r["amount_cents"] for r in rows}  # all buckets present
-    assert by_bucket == {"not_due": 10000, "days_0_30": 0, "days_31_60": 15000,
-                         "days_61_90": 0, "days_90_plus": 30000}
+    assert by_bucket == {
+        "not_due": 10000,
+        "days_0_30": 0,
+        "days_31_60": 15000,
+        "days_61_90": 0,
+        "days_90_plus": 30000,
+    }
     assert result["total_cents"] == 55000  # paid invoice excluded
     entries, kpis = result["entries"], result["kpis"]
     assert isinstance(entries, list) and len(entries) == 3
@@ -70,9 +75,13 @@ def test_lesson_utilization_completed_over_settled(yard_store: Store) -> None:
     setup, refs = lesson_setup(yard_store), []
     for day in ("10", "11", "12", "13"):
         booked = lesson.book_lesson(
-            yard_store, actor="jo", type_code=setup["type"],
-            instructor_ref=setup["instructor"], starts_at=f"2027-01-{day}T10:00:00Z",
-            riders=[(setup["owner"], "Sam Reed", setup["horse"])])
+            yard_store,
+            actor="jo",
+            type_code=setup["type"],
+            instructor_ref=setup["instructor"],
+            starts_at=f"2027-01-{day}T10:00:00Z",
+            riders=[(setup["owner"], "Sam Reed", setup["horse"])],
+        )
         refs.append(str(booked["ref"]))
     for ref in refs[:2]:
         lesson.complete_lesson(yard_store, actor="jo", ref=ref)
