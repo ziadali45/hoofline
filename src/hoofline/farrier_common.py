@@ -18,19 +18,37 @@ required_note, sum_cents, window_filter = _fc.required_note, _fc.sum_cents, _fc.
 _create_row, _fetch_joined = _fc.create_row, _fc.fetch_joined
 _get_joined, _move = _fc.get_joined, _fc.move
 
-__all__ = ["before_filter", "count", "exists", "insert", "joined_select",
-           "list_joined", "positive_cents", "require_status", "required_note",
-           "sum_cents", "window_filter"]
+__all__ = [
+    "before_filter",
+    "count",
+    "exists",
+    "insert",
+    "joined_select",
+    "list_joined",
+    "positive_cents",
+    "require_status",
+    "required_note",
+    "sum_cents",
+    "window_filter",
+]
 
 CYCLE_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
+    "active": ("paused", "ended"),
+    "paused": ("active", "ended"),
+    "ended": (),
+}
 VISIT_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "scheduled": ("completed", "cancelled", "no_show"),
-    "completed": (), "cancelled": (), "no_show": ()}
+    "completed": (),
+    "cancelled": (),
+    "no_show": (),
+}
 CHART_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "draft": ("finalized", "voided"), "finalized": ("voided",), "voided": ()}
-FINDING_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "open": ("resolved",), "resolved": ()}
+    "draft": ("finalized", "voided"),
+    "finalized": ("voided",),
+    "voided": (),
+}
+FINDING_TRANSITIONS: dict[str, tuple[str, ...]] = {"open": ("resolved",), "resolved": ()}
 DUE_WARN_DAYS, OVERDUE_GRACE_DAYS = 7, 0
 
 audit = domain_audit("farrier")
