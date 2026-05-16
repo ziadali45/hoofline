@@ -1,4 +1,5 @@
 """Portal tokens: hashed storage, scopes, expiry, revoke, rotate."""
+
 from __future__ import annotations
 
 import pytest
@@ -30,9 +31,15 @@ def test_issue_returns_raw_once_and_stores_only_hash(yard_store: Store) -> None:
 
 def test_issue_validation_and_owner_state(yard_store: Store) -> None:
     owner = make_owner(yard_store)
-    for over in ({"scopes": ()}, {"scopes": ("profile", "profile")},
-                 {"scopes": ("admin",)}, {"ttl_days": 0}, {"ttl_days": 366},
-                 {"label": "  "}, {"actor": ""}):
+    for over in (
+        {"scopes": ()},
+        {"scopes": ("profile", "profile")},
+        {"scopes": ("admin",)},
+        {"ttl_days": 0},
+        {"ttl_days": 366},
+        {"label": "  "},
+        {"actor": ""},
+    ):
         with pytest.raises(ValidationError):
             make_token(yard_store, owner, **over)
     with pytest.raises(NotFoundError):
@@ -48,8 +55,7 @@ def test_authenticate_scopes_and_use_counting(yard_store: Store) -> None:
     issued = make_token(yard_store, owner, scopes=("horses",))
     raw = str(issued["token"])
     who = portal.authenticate(yard_store, raw, scope="horses", at=STAMP)
-    assert who == {"owner_ref": owner["ref"], "token_ref": issued["ref"],
-                   "scopes": ["horses"]}
+    assert who == {"owner_ref": owner["ref"], "token_ref": issued["ref"], "scopes": ["horses"]}
     with pytest.raises(PermissionDeniedError) as denied:
         portal.authenticate(yard_store, raw, scope="invoices", at=STAMP)
     assert denied.value.detail == "missing_scope"
@@ -60,7 +66,10 @@ def test_authenticate_scopes_and_use_counting(yard_store: Store) -> None:
     assert (shown["use_count"], shown["last_used_at"]) == (1, STAMP)
     access = portal.list_access(yard_store, page=first_page(), sort="at")
     assert [item["result"] for item in access["items"]] == [  # type: ignore[union-attr]
-        "allowed", "denied", "denied"]
+        "allowed",
+        "denied",
+        "denied",
+    ]
     assert all("hpt_" not in str(item) for item in access["items"])  # type: ignore[union-attr]
 
 
@@ -75,19 +84,20 @@ def test_expiry_boundary_and_sweep(yard_store: Store) -> None:
     assert portal.portal_health(yard_store, at="2027-01-02T09:00:00Z")["status"] == "warn"
     swept = portal.expire_tokens(yard_store, actor="jo", at="2027-01-02T09:00:00Z")
     assert swept == {"expired": 1, "refs": [issued["ref"]], "at": "2027-01-02T09:00:00Z"}
-    assert portal.expire_tokens(yard_store, actor="jo",
-                                at="2027-01-03T09:00:00Z")["expired"] == 0
+    assert portal.expire_tokens(yard_store, actor="jo", at="2027-01-03T09:00:00Z")["expired"] == 0
     assert portal.get_token(yard_store, str(issued["ref"]))["status"] == "expired"
     with pytest.raises(ConflictError, match="already expired"):
-        portal.revoke_token(yard_store, actor="jo", ref=str(issued["ref"]),
-                            reason="late", at="2027-01-03T09:00:00Z")
+        portal.revoke_token(
+            yard_store, actor="jo", ref=str(issued["ref"]), reason="late", at="2027-01-03T09:00:00Z"
+        )
 
 
 def test_revoke_and_rotate(yard_store: Store) -> None:
     owner = make_owner(yard_store)
     issued = make_token(yard_store, owner, scopes=("profile", "requests"))
-    rotated = portal.rotate_token(yard_store, actor="jo", ref=str(issued["ref"]),
-                                  ttl_days=7, at="2027-01-05T09:00:00Z")
+    rotated = portal.rotate_token(
+        yard_store, actor="jo", ref=str(issued["ref"]), ttl_days=7, at="2027-01-05T09:00:00Z"
+    )
     assert rotated["rotated_from"] == issued["ref"]
     assert rotated["scopes"] == ["profile", "requests"]
     assert rotated["token"] != issued["token"]
@@ -96,10 +106,18 @@ def test_revoke_and_rotate(yard_store: Store) -> None:
         portal.authenticate(yard_store, str(issued["token"]), at="2027-01-05T10:00:00Z")
     assert denied.value.detail == "revoked"
     portal.authenticate(yard_store, str(rotated["token"]), at="2027-01-05T10:00:00Z")
-    revoked = portal.revoke_token(yard_store, actor="jo", ref=str(rotated["ref"]),
-                                  reason="lost phone", at="2027-01-06T09:00:00Z")
+    revoked = portal.revoke_token(
+        yard_store,
+        actor="jo",
+        ref=str(rotated["ref"]),
+        reason="lost phone",
+        at="2027-01-06T09:00:00Z",
+    )
     assert (revoked["status"], revoked["revoked_by"], revoked["revoke_reason"]) == (
-        "revoked", "jo", "lost phone")
+        "revoked",
+        "jo",
+        "lost phone",
+    )
     with pytest.raises(ConflictError, match="already revoked"):
         portal.rotate_token(yard_store, actor="jo", ref=str(rotated["ref"]),
                             at="2027-01-06T10:00:00Z")
