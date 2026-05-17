@@ -119,9 +119,18 @@ def test_revoke_and_rotate(yard_store: Store) -> None:
         "lost phone",
     )
     with pytest.raises(ConflictError, match="already revoked"):
-        portal.rotate_token(yard_store, actor="jo", ref=str(rotated["ref"]),
-                            at="2027-01-06T10:00:00Z")
-    actions = [row["action"] for row in yard_store.query(
-        "SELECT action FROM audit_log WHERE entity_type = 'portal' ORDER BY id")]
-    assert actions == ["portal.token.issue", "portal.token.revoke",
-                       "portal.token.rotate", "portal.token.revoke"]
+        portal.rotate_token(
+            yard_store, actor="jo", ref=str(rotated["ref"]), at="2027-01-06T10:00:00Z"
+        )
+    actions = [
+        row["action"]
+        for row in yard_store.query(
+            "SELECT action FROM audit_log WHERE entity_type = 'portal' ORDER BY id"
+        )
+    ]
+    assert actions == [
+        "portal.token.issue",
+        "portal.token.revoke",
+        "portal.token.rotate",
+        "portal.token.revoke",
+    ]
