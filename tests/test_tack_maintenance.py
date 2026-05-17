@@ -15,8 +15,9 @@ maintain = tack_maintenance.record_maintenance
 
 def test_fit_check_schedules_180_days(yard_store: Store) -> None:
     ref = str(make_item(yard_store)["ref"])
-    record = maintain(yard_store, actor="jo", ref=ref, kind="fit_check",
-                      on="2026-01-01", cost_cents=7500)
+    record = maintain(
+        yard_store, actor="jo", ref=ref, kind="fit_check", on="2026-01-01", cost_cents=7500
+    )
     assert record["next_due_on"] == "2026-06-30"
     assert record["cost_cents"] == 7500
     with yard_store.transaction() as conn:
@@ -27,17 +28,32 @@ def test_fit_check_schedules_180_days(yard_store: Store) -> None:
 def test_fit_check_saddle_only_and_clean_has_no_due(yard_store: Store) -> None:
     bridle = str(make_item(yard_store, kind="bridle", name="Flash bridle")["ref"])
     with pytest.raises(ConflictError, match="fit checks are for saddles"):
-        maintain(yard_store, actor="jo", ref=bridle, kind="fit_check",
-                 on="2026-01-01", cost_cents=0)
-    clean = maintain(yard_store, actor="jo", ref=bridle, kind="clean",
-                     on="2026-01-02", cost_cents=500, note="soap and oil")
+        maintain(
+            yard_store, actor="jo", ref=bridle, kind="fit_check", on="2026-01-01", cost_cents=0
+        )
+    clean = maintain(
+        yard_store,
+        actor="jo",
+        ref=bridle,
+        kind="clean",
+        on="2026-01-02",
+        cost_cents=500,
+        note="soap and oil",
+    )
     assert clean["next_due_on"] is None and clean["note"] == "soap and oil"
 
 
 def test_repair_maintenance_completes_repair(yard_store: Store) -> None:
     ref = str(make_item(yard_store, condition="repair")["ref"])
-    maintain(yard_store, actor="jo", ref=ref, kind="repair", on="2026-01-05",
-             cost_cents=12000, note="new girth straps")
+    maintain(
+        yard_store,
+        actor="jo",
+        ref=ref,
+        kind="repair",
+        on="2026-01-05",
+        cost_cents=12000,
+        note="new girth straps",
+    )
     item = tack_items.get_item(yard_store, ref)
     assert item["status"] == "stored" and item["condition"] == "worn"
 
@@ -56,8 +72,13 @@ def test_maintenance_validation_and_terminal(yard_store: Store) -> None:
 def test_check_pass_changes_no_state(yard_store: Store) -> None:
     ref = str(make_item(yard_store)["ref"])
     check = tack_maintenance.record_check(
-        yard_store, actor="jo", ref=ref, result="pass", at="2026-01-10T09:00:00Z",
-        notes="stitching sound")
+        yard_store,
+        actor="jo",
+        ref=ref,
+        result="pass",
+        at="2026-01-10T09:00:00Z",
+        notes="stitching sound",
+    )
     assert check["result"] == "pass" and check["actor"] == "jo"
     item = tack_items.get_item(yard_store, ref)
     assert item["status"] == "stored" and item["condition"] == "good"
