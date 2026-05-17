@@ -15,31 +15,46 @@ def test_block_versions_and_tables(yard_store: Store) -> None:
     versions = [migration.version for migration in MIGRATIONS]
     assert [v for v in versions if 100 <= v <= 104] == [100, 101, 102, 103, 104]
     assert current_version(yard_store) == versions[-1] == 124
-    tables = {row["name"] for row in yard_store.query(
-        "SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert {"export_bundles", "export_bundle_sections", "import_runs",
-            "backup_records", "search_index_entries"} <= tables
+    tables = {
+        row["name"]
+        for row in yard_store.query("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
+    assert {
+        "export_bundles",
+        "export_bundle_sections",
+        "import_runs",
+        "backup_records",
+        "search_index_entries",
+    } <= tables
 
 
 def test_import_counts_check(yard_store: Store) -> None:
-    with (pytest.raises(StorageError, match="integrity constraint failed"),
-          yard_store.transaction() as conn):
+    with (
+        pytest.raises(StorageError, match="integrity constraint failed"),
+        yard_store.transaction() as conn,
+    ):
         conn.execute(
             "INSERT INTO import_runs (ref, source, status, file_name, checksum,"
             " rows_total, rows_created, rows_skipped, rows_failed,"
             " created_at, created_by, updated_at, updated_by) VALUES"
             " ('IMP-AAAAAA', 'bundle', 'applied', 'x.json', ?, 5, 1, 1, 1,"
-            " ?, ?, ?, ?)", ("a" * 64, *META))
+            " ?, ?, ?, ?)",
+            ("a" * 64, *META),
+        )
 
 
 def test_search_entry_unique_per_entity(yard_store: Store) -> None:
-    insert = ("INSERT INTO search_index_entries (entity_type, entity_ref, title,"
-              " body, created_at, created_by, updated_at, updated_by)"
-              " VALUES ('owner', 'OWN-AAAAAA', 'A', 'a', ?, ?, ?, ?)")
+    insert = (
+        "INSERT INTO search_index_entries (entity_type, entity_ref, title,"
+        " body, created_at, created_by, updated_at, updated_by)"
+        " VALUES ('owner', 'OWN-AAAAAA', 'A', 'a', ?, ?, ?, ?)"
+    )
     with yard_store.transaction() as conn:
         conn.execute(insert, META)
-    with (pytest.raises(StorageError, match="integrity constraint failed"),
-          yard_store.transaction() as conn):
+    with (
+        pytest.raises(StorageError, match="integrity constraint failed"),
+        yard_store.transaction() as conn,
+    ):
         conn.execute(insert, META)
 
 
