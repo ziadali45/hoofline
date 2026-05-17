@@ -65,10 +65,32 @@ def test_upgrade_from_99(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     apply_migrations(store)
     monkeypatch.undo()
     assert current_version(store) == 99
-    assert apply_migrations(store) == [100, 101, 102, 103, 104,
-                                       105, 106, 107, 108, 109,
-                                       110, 111, 112, 113, 114,
-                                       115, 116, 117, 118, 119,
-                                       120, 121, 122, 123, 124]
+    assert apply_migrations(store) == [
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+    ]
     assert apply_migrations(store) == [] and current_version(store) == 124
     store.close()
