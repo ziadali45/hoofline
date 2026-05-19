@@ -32,18 +32,30 @@ def _params(args: argparse.Namespace) -> dict[str, object] | None:
 def _handle_definition(store: Store, args: argparse.Namespace) -> Result:
     command = args.definition_command
     if command == "set":
-        return _result(reports.set_definition(
-            store, actor=args.actor, code=args.code, name=args.name, kind=args.kind,
-            description=args.description, params=_params(args)))
+        return _result(
+            reports.set_definition(
+                store,
+                actor=args.actor,
+                code=args.code,
+                name=args.name,
+                kind=args.kind,
+                description=args.description,
+                params=_params(args),
+            )
+        )
     if command == "list":
-        return _result(reports.list_definitions(
-            store, page=_page(args), sort=args.sort, kind=args.kind, status=args.status))
+        return _result(
+            reports.list_definitions(
+                store, page=_page(args), sort=args.sort, kind=args.kind, status=args.status
+            )
+        )
     if command == "show":
         return _result(reports.get_definition(store, args.code))
     if command in ("archive", "reactivate"):
         status = "archived" if command == "archive" else "active"
-        return _result(reports.set_definition_status(
-            store, actor=args.actor, code=args.code, status=status))
+        return _result(
+            reports.set_definition_status(store, actor=args.actor, code=args.code, status=status)
+        )
     raise ValidationError(f"unknown definition command: {command}")
 
 
@@ -55,8 +67,13 @@ def _handle_analytics(store: Store, args: argparse.Namespace) -> Result:
         return handle_legacy_report(store, args)  # as-of health KPI
     kind = command.replace("-", "_")
     payload = reports.compute(
-        store, kind=kind, period_start=args.period_start, period_end=args.period_end,
-        as_of=_as_of(args), params=_params(args))
+        store,
+        kind=kind,
+        period_start=args.period_start,
+        period_end=args.period_end,
+        as_of=_as_of(args),
+        params=_params(args),
+    )
     if command in LEGACY_KPI:
         # Same flags, inclusive access-block KPI beside the analytics.
         args.from_date, args.to_date = args.period_start, args.period_end
@@ -71,8 +88,16 @@ def _handle_analytics(store: Store, args: argparse.Namespace) -> Result:
 
 def _handle_runs(store: Store, args: argparse.Namespace) -> Result:
     if args.runs_command == "list":
-        return _result(reports.list_runs(store, page=_page(args), sort=args.sort, kind=args.kind,
-                                         status=args.status, definition=args.definition))
+        return _result(
+            reports.list_runs(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                kind=args.kind,
+                status=args.status,
+                definition=args.definition,
+            )
+        )
     if args.runs_command == "show":
         return _result(reports.get_run(store, args.ref))
     raise ValidationError(f"unknown runs command: {args.runs_command}")  # argparse guards
@@ -80,8 +105,11 @@ def _handle_runs(store: Store, args: argparse.Namespace) -> Result:
 
 def _handle_kpi(store: Store, args: argparse.Namespace) -> Result:
     if args.kpi_command == "list":
-        return _result(reports.list_kpis(store, page=_page(args), sort=args.sort,
-                                         metric=args.metric, run_ref=args.run))
+        return _result(
+            reports.list_kpis(
+                store, page=_page(args), sort=args.sort, metric=args.metric, run_ref=args.run
+            )
+        )
     if args.kpi_command == "show":
         return _result(reports.get_kpi(store, args.ref))
     if args.kpi_command == "snapshot":
