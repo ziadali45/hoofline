@@ -83,15 +83,31 @@ def rebuild_search_index(store: Store, *, actor: str, at: str | None = None) -> 
             for row in rows:
                 index_row(conn, entity_type, dict(row), who, when)
             counts[entity_type] = len(rows)
-        audit(conn, who, "data.search.rebuild", "search_index",
-              {"owners": counts["owner"], "horses": counts["horse"]}, when)
-    return {"owners": counts["owner"], "horses": counts["horse"],
-            "entries": sum(counts.values()), "rebuilt_at": when,
-            "rebuilt_by": who}
+        audit(
+            conn,
+            who,
+            "data.search.rebuild",
+            "search_index",
+            {"owners": counts["owner"], "horses": counts["horse"]},
+            when,
+        )
+    return {
+        "owners": counts["owner"],
+        "horses": counts["horse"],
+        "entries": sum(counts.values()),
+        "rebuilt_at": when,
+        "rebuilt_by": who,
+    }
 
 
-def search_index(store: Store, query: str, *, entity_type: str | None = None,
-                 page: Page | None = None, sort: str = "title") -> dict[str, object]:
+def search_index(
+    store: Store,
+    query: str,
+    *,
+    entity_type: str | None = None,
+    page: Page | None = None,
+    sort: str = "title",
+) -> dict[str, object]:
     """Token-AND search; exact ref matches rank first."""
     tokens = normalize_tokens(require_text(query, "query", max_length=200)).split()
     if not tokens:
@@ -109,7 +125,10 @@ def search_index(store: Store, query: str, *, entity_type: str | None = None,
         " ORDER BY CASE WHEN lower(entity_ref) = ? THEN 0 ELSE 1 END,"
         f" {_SORTS[field]} {'DESC' if descending else 'ASC'},"
         " entity_ref LIMIT ? OFFSET ?",
-        (*params, query.strip().lower(), chosen.limit, chosen.offset))
-    return {"query": query, "tokens": tokens,
-            **page_of([search_view(row) for row in rows],
-                      total(store, where, tuple(params)), chosen)}
+        (*params, query.strip().lower(), chosen.limit, chosen.offset),
+    )
+    return {
+        "query": query,
+        "tokens": tokens,
+        **page_of([search_view(row) for row in rows], total(store, where, tuple(params)), chosen),
+    }
