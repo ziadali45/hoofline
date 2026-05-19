@@ -86,22 +86,31 @@ def test_check_pass_changes_no_state(yard_store: Store) -> None:
 
 def test_check_fail_while_assigned_ends_assignment(yard_store: Store) -> None:
     refs, ref = tack_setup(yard_store), str(make_item(yard_store)["ref"])
-    tack_assignments.assign_item(yard_store, actor="jo", ref=ref,
-                                 horse_ref=refs["horse"], from_date="2026-01-01")
-    tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result="fail",
-                                  at="2026-01-12T09:00:00Z", notes="cracked tree")
+    tack_assignments.assign_item(
+        yard_store, actor="jo", ref=ref, horse_ref=refs["horse"], from_date="2026-01-01"
+    )
+    tack_maintenance.record_check(
+        yard_store,
+        actor="jo",
+        ref=ref,
+        result="fail",
+        at="2026-01-12T09:00:00Z",
+        notes="cracked tree",
+    )
     item = tack_items.get_item(yard_store, ref)
     assert item["status"] == "repair" and item["condition"] == "repair"
     assert tack_assignments.current_assignment(yard_store, ref) is None
-    history = tack_assignments.list_assignments(yard_store, page=Page(limit=5, offset=0),
-                                                item_ref=ref)
+    history = tack_assignments.list_assignments(
+        yard_store, page=Page(limit=5, offset=0), item_ref=ref
+    )
     assert history["items"][0]["to_date"] == "2026-01-12"  # type: ignore[index]
 
 
 def test_check_fail_stored_and_terminal_block(yard_store: Store) -> None:
     ref = str(make_item(yard_store)["ref"])
-    tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result="fail",
-                                  at="2026-01-12T09:00:00Z")
+    tack_maintenance.record_check(
+        yard_store, actor="jo", ref=ref, result="fail", at="2026-01-12T09:00:00Z"
+    )
     assert tack_items.get_item(yard_store, ref)["status"] == "repair"
     lost = str(make_item(yard_store, name="Lost rug", kind="rug")["ref"])
     tack_items.set_status(yard_store, actor="jo", ref=lost, status="lost", note="gone")
@@ -115,8 +124,9 @@ def test_list_checks_filters_and_last(yard_store: Store) -> None:
     ref = str(make_item(yard_store)["ref"])
     for result, at in (("pass", "2026-01-01T09:00:00Z"), ("pass", "2026-02-01T09:00:00Z")):
         tack_maintenance.record_check(yard_store, actor="jo", ref=ref, result=result, at=at)
-    page = tack_maintenance.list_checks(yard_store, page=Page(limit=5, offset=0),
-                                        item_ref=ref, result="pass")
+    page = tack_maintenance.list_checks(
+        yard_store, page=Page(limit=5, offset=0), item_ref=ref, result="pass"
+    )
     assert page["total"] == 2
     with yard_store.transaction() as conn:
         item = tack_maintenance.fetch_ref(conn, "tack item", ref)
