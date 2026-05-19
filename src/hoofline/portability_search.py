@@ -25,8 +25,12 @@ from hoofline.records import Page, page_of, require_sort, stamp, total
 from hoofline.store import Store
 from hoofline.validation import require_actor, require_choice, require_text
 
-_SORTS = {"title": "title", "entity_ref": "entity_ref",
-          "entity_type": "entity_type", "indexed_at": "updated_at"}
+_SORTS = {
+    "title": "title",
+    "entity_ref": "entity_ref",
+    "entity_type": "entity_type",
+    "indexed_at": "updated_at",
+}
 
 
 def _entry(entity_type: str, row: dict[str, object]) -> tuple[str, str, str]:
@@ -34,18 +38,26 @@ def _entry(entity_type: str, row: dict[str, object]) -> tuple[str, str, str]:
     ref = str(row["ref"])
     if entity_type == "owner":
         title = str(row["display_name"])
-        body = normalize_tokens(ref, title, row.get("legal_name"),
-                                row.get("email"), row.get("phone"),
-                                row["kind"], row["status"])
+        body = normalize_tokens(
+            ref,
+            title,
+            row.get("legal_name"),
+            row.get("email"),
+            row.get("phone"),
+            row["kind"],
+            row["status"],
+        )
     else:
         title = str(row["name"])
-        body = normalize_tokens(ref, title, row["breed"], row["colour"],
-                                row["sex"], row["status"], row["birth_date"])
+        body = normalize_tokens(
+            ref, title, row["breed"], row["colour"], row["sex"], row["status"], row["birth_date"]
+        )
     return ref, title, body
 
 
-def index_row(conn: sqlite3.Connection, entity_type: str,
-              row: dict[str, object], actor: str, at: str) -> None:
+def index_row(
+    conn: sqlite3.Connection, entity_type: str, row: dict[str, object], actor: str, at: str
+) -> None:
     """Upsert one source row into the index inside ``conn``."""
     require_choice(entity_type, "entity_type", ENTITY_TYPES)
     ref, title, body = _entry(entity_type, row)
@@ -56,11 +68,11 @@ def index_row(conn: sqlite3.Connection, entity_type: str,
         " ON CONFLICT (entity_type, entity_ref) DO UPDATE SET"
         " title = excluded.title, body = excluded.body,"
         " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
-        (entity_type, ref, title, body, at, actor, at, actor))
+        (entity_type, ref, title, body, at, actor, at, actor),
+    )
 
 
-def rebuild_search_index(store: Store, *, actor: str,
-                         at: str | None = None) -> dict[str, object]:
+def rebuild_search_index(store: Store, *, actor: str, at: str | None = None) -> dict[str, object]:
     """Replace the whole index from owners/horses, audited."""
     who, when = require_actor(actor), stamp(at)
     counts: dict[str, int] = {}
