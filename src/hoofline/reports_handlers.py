@@ -113,9 +113,15 @@ def _handle_kpi(store: Store, args: argparse.Namespace) -> Result:
     if args.kpi_command == "show":
         return _result(reports.get_kpi(store, args.ref))
     if args.kpi_command == "snapshot":
-        return _result(reports.snapshot_kpis(store, actor=args.actor,
-                                             period_start=args.period_start,
-                                             period_end=args.period_end, as_of=_as_of(args)))
+        return _result(
+            reports.snapshot_kpis(
+                store,
+                actor=args.actor,
+                period_start=args.period_start,
+                period_end=args.period_end,
+                as_of=_as_of(args),
+            )
+        )
     raise ValidationError(f"unknown kpi command: {args.kpi_command}")
 
 
@@ -129,9 +135,16 @@ def handle_report_command(args: argparse.Namespace) -> Result:
         if command in ("arrears", "snapshots", "snapshot"):
             return handle_legacy_report(store, args)
         if command == "run":
-            return _result(reports.run_definition(
-                store, actor=args.actor, code=args.code, period_start=args.period_start,
-                period_end=args.period_end, as_of=_as_of(args)))
+            return _result(
+                reports.run_definition(
+                    store,
+                    actor=args.actor,
+                    code=args.code,
+                    period_start=args.period_start,
+                    period_end=args.period_end,
+                    as_of=_as_of(args),
+                )
+            )
         if command == "runs":
             return _handle_runs(store, args)
         if command == "kpi":
