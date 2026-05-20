@@ -9,31 +9,48 @@ from hoofline.report_ops import feed_cost, health_compliance, staff_hours
 from hoofline.store import Store
 
 
-def compute(store: Store, *, kind: str, period_start: str, period_end: str,
-            as_of: str, params: dict[str, object] | None = None) -> dict[str, object]:
+def compute(
+    store: Store,
+    *,
+    kind: str,
+    period_start: str,
+    period_end: str,
+    as_of: str,
+    params: dict[str, object] | None = None,
+) -> dict[str, object]:
     """Run one kind live; ``summary`` aggregates every headline KPI."""
     clean_kind = kind_of(kind)
     period(period_start, period_end)
     if clean_kind == "summary":
         return _summary(store, period_start, period_end, as_of, params)
     if clean_kind == "ageing":
-        return ageing(store, period_start=period_start, period_end=period_end,
-                      as_of=as_of, params=params)
+        return ageing(
+            store, period_start=period_start, period_end=period_end, as_of=as_of, params=params
+        )
     if clean_kind == "health":
-        return health_compliance(store, period_start=period_start,
-                                 period_end=period_end, as_of=as_of, params=params)
-    functions = {"occupancy": occupancy, "revenue": revenue, "lessons": lessons,
-                 "feed_cost": feed_cost, "staff": staff_hours}
-    return functions[clean_kind](store, period_start=period_start,
-                                 period_end=period_end, params=params)
+        return health_compliance(
+            store, period_start=period_start, period_end=period_end, as_of=as_of, params=params
+        )
+    functions = {
+        "occupancy": occupancy,
+        "revenue": revenue,
+        "lessons": lessons,
+        "feed_cost": feed_cost,
+        "staff": staff_hours,
+    }
+    return functions[clean_kind](
+        store, period_start=period_start, period_end=period_end, params=params
+    )
 
 
-def _summary(store: Store, start: str, end: str, as_of: str,
-             params: dict[str, object] | None) -> dict[str, object]:
+def _summary(
+    store: Store, start: str, end: str, as_of: str, params: dict[str, object] | None
+) -> dict[str, object]:
     group_by(params, ("none",))
-    parts = [compute(store, kind=kind, period_start=start, period_end=end,
-                     as_of=as_of) for kind in
-             ("occupancy", "revenue", "ageing", "lessons", "feed_cost", "health", "staff")]
+    parts = [
+        compute(store, kind=kind, period_start=start, period_end=end, as_of=as_of)
+        for kind in ("occupancy", "revenue", "ageing", "lessons", "feed_cost", "health", "staff")
+    ]
     rows: list[dict[str, object]] = []
     kpis: list[dict[str, object]] = []
     for part in parts:
