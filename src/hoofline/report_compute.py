@@ -58,14 +58,28 @@ def _summary(
         assert isinstance(part_kpis, list)
         kpis.extend(part_kpis)
         headline = part_kpis[0]
-        rows.append(row(str(part["kind"]), str(part["kind"]),
-                        amount_cents=int(str(part["total_cents"])),
-                        numerator=int(str(headline["numerator"])),
-                        denominator=int(str(headline["denominator"])),
-                        detail={"metric": headline["metric"],
-                                "value_bp": headline["value_bp"],
-                                "value_cents": headline["value_cents"],
-                                "unit": headline["unit"]}))
+        rows.append(
+            row(
+                str(part["kind"]),
+                str(part["kind"]),
+                amount_cents=int(str(part["total_cents"])),
+                numerator=int(str(headline["numerator"])),
+                denominator=int(str(headline["denominator"])),
+                detail={
+                    "metric": headline["metric"],
+                    "value_bp": headline["value_bp"],
+                    "value_cents": headline["value_cents"],
+                    "unit": headline["unit"],
+                },
+            )
+        )
     revenue_total = int(str(parts[1]["total_cents"]))
-    return {"kind": "summary", "period_start": start, "period_end": end, "as_of": as_of,
-            "rows": rows, "kpis": kpis, "total_cents": revenue_total}
+    return {
+        "kind": "summary",
+        "period_start": start,
+        "period_end": end,
+        "as_of": as_of,
+        "rows": rows,
+        "kpis": kpis,
+        "total_cents": revenue_total,
+    }
