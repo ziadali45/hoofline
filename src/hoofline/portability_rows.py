@@ -29,10 +29,19 @@ from hoofline.validation import (
 )
 
 Row = dict[str, object]
-OWNER_FIELDS = ("ref", "kind", "display_name", "legal_name", "email",
-                "phone", "status")
-HORSE_FIELDS = ("ref", "name", "breed", "sex", "birth_date", "colour",
-                "height_cm", "status", "deceased_on", "deceased_note")
+OWNER_FIELDS = ("ref", "kind", "display_name", "legal_name", "email", "phone", "status")
+HORSE_FIELDS = (
+    "ref",
+    "name",
+    "breed",
+    "sex",
+    "birth_date",
+    "colour",
+    "height_cm",
+    "status",
+    "deceased_on",
+    "deceased_note",
+)
 
 
 def _ref(row: Row, prefix: str, *, required: bool) -> str | None:
@@ -50,18 +59,20 @@ def _ref(row: Row, prefix: str, *, required: bool) -> str | None:
     return cleaned
 
 
-
-def validate_owner_row(row: Row, *, statuses: tuple[str, ...] = OWNER_STATUSES,
-                       ref_required: bool = True) -> Row:
+def validate_owner_row(
+    row: Row, *, statuses: tuple[str, ...] = OWNER_STATUSES, ref_required: bool = True
+) -> Row:
     """Clean owner fields from one bundle/CSV row, or raise."""
     kind, legal = validate_kind_legal(
-        str(row.get("kind") or ""),
-        str(row["legal_name"]) if row.get("legal_name") else None)
+        str(row.get("kind") or ""), str(row["legal_name"]) if row.get("legal_name") else None
+    )
     email, phone = row.get("email"), row.get("phone")
     return {
-        "ref": _ref(row, "OWN", required=ref_required), "kind": kind,
-        "display_name": require_text(str(row.get("display_name") or ""),
-                                     "display name", max_length=MAX_NAME),
+        "ref": _ref(row, "OWN", required=ref_required),
+        "kind": kind,
+        "display_name": require_text(
+            str(row.get("display_name") or ""), "display name", max_length=MAX_NAME
+        ),
         "legal_name": legal,
         "email": require_email(str(email)) if email else None,
         "phone": require_phone(str(phone)) if phone else None,
@@ -69,17 +80,24 @@ def validate_owner_row(row: Row, *, statuses: tuple[str, ...] = OWNER_STATUSES,
     }
 
 
-def validate_horse_row(row: Row, *, statuses: tuple[str, ...] = HORSE_STATUSES,
-                       ref_required: bool = True,
-                       today: date | None = None) -> Row:
+def validate_horse_row(
+    row: Row,
+    *,
+    statuses: tuple[str, ...] = HORSE_STATUSES,
+    ref_required: bool = True,
+    today: date | None = None,
+) -> Row:
     """Clean horse fields; deceased rows need date and note."""
     height = row.get("height_cm")
     fields = validate_identity(
-        name=str(row.get("name") or ""), breed=str(row.get("breed") or ""),
-        sex=str(row.get("sex") or ""), birth_date=str(row.get("birth_date") or ""),
+        name=str(row.get("name") or ""),
+        breed=str(row.get("breed") or ""),
+        sex=str(row.get("sex") or ""),
+        birth_date=str(row.get("birth_date") or ""),
         colour=str(row.get("colour") or ""),
         height_cm=height if isinstance(height, int) else -1,
-        today=resolve_today(today))
+        today=resolve_today(today),
+    )
     status = require_choice(str(row.get("status") or ""), "status", statuses)
     deceased_on, deceased_note = row.get("deceased_on"), row.get("deceased_note")
     died: str | None
