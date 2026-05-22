@@ -113,8 +113,13 @@ def validate_horse_row(
         raise ValidationError("deceased fields only apply to deceased horses")
     else:
         died, note = None, None
-    return {"ref": _ref(row, "HRS", required=ref_required), **fields,
-            "status": status, "deceased_on": died, "deceased_note": note}
+    return {
+        "ref": _ref(row, "HRS", required=ref_required),
+        **fields,
+        "status": status,
+        "deceased_on": died,
+        "deceased_note": note,
+    }
 
 
 def same_fields(existing: Row, fields: Row, names: tuple[str, ...]) -> bool:
@@ -122,8 +127,14 @@ def same_fields(existing: Row, fields: Row, names: tuple[str, ...]) -> bool:
     return all(existing.get(name) == fields.get(name) for name in names)
 
 
-def insert_imported(conn: sqlite3.Connection, table: str, fields: Row,
-                    actor: str, at: str, source: Row | None = None) -> Row:
+def insert_imported(
+    conn: sqlite3.Connection,
+    table: str,
+    fields: Row,
+    actor: str,
+    at: str,
+    source: Row | None = None,
+) -> Row:
     """Insert one validated row, allocating a ref when absent.
 
     Bundle rows keep their original attribution when present and
@@ -142,14 +153,13 @@ def insert_imported(conn: sqlite3.Connection, table: str, fields: Row,
     marks = ", ".join("?" for _ in columns)
     conn.execute(
         f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
-        (*values.values(), created_at, created_by, updated_at, updated_by))
-    row = conn.execute(
-        f"SELECT * FROM {table} WHERE ref = ?", (values["ref"],)).fetchone()
+        (*values.values(), created_at, created_by, updated_at, updated_by),
+    )
+    row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (values["ref"],)).fetchone()
     return dict(row)
 
 
-def existing_by_ref(conn: sqlite3.Connection, table: str,
-                    ref: object) -> Row | None:
+def existing_by_ref(conn: sqlite3.Connection, table: str, ref: object) -> Row | None:
     if not ref:
         return None
     row = conn.execute(f"SELECT * FROM {table} WHERE ref = ?", (ref,)).fetchone()
