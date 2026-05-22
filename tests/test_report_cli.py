@@ -1,4 +1,5 @@
 """Report CLI: definitions, analytics, runs, KPIs, metrics, text mirror."""
+
 from pathlib import Path
 
 import pytest
@@ -12,15 +13,39 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
     return db
 
 
-def test_definition_run_and_kpi_flow(capsys: pytest.CaptureFixture[str],
-                                     tmp_path: Path) -> None:
+def test_definition_run_and_kpi_flow(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
-    created = run_cli(capsys, db, "report", "definition", "set", "--actor", "jo",
-                      "--code", "OCC", "--name", "Occupancy", "--kind", "occupancy",
-                      "--group-by", "barn")
+    created = run_cli(
+        capsys,
+        db,
+        "report",
+        "definition",
+        "set",
+        "--actor",
+        "jo",
+        "--code",
+        "OCC",
+        "--name",
+        "Occupancy",
+        "--kind",
+        "occupancy",
+        "--group-by",
+        "barn",
+    )
     assert created["code"] == "OCC" and created["params"] == {"group_by": "barn"}
-    run = run_cli(capsys, db, "report", "run", "OCC", "--actor", "jo",
-                  "--from", "2027-01-01", "--to", "2027-02-01")
+    run = run_cli(
+        capsys,
+        db,
+        "report",
+        "run",
+        "OCC",
+        "--actor",
+        "jo",
+        "--from",
+        "2027-01-01",
+        "--to",
+        "2027-02-01",
+    )
     assert run["status"] == "completed" and run["as_of"] == "2027-01-31"
     runs = run_cli(capsys, db, "report", "runs", "list", "--definition", "OCC")
     assert runs["total"] == 1
@@ -28,8 +53,19 @@ def test_definition_run_and_kpi_flow(capsys: pytest.CaptureFixture[str],
     assert shown["ref"] == run["ref"]
     kpis = run_cli(capsys, db, "report", "kpi", "list", "--run", run["ref"])
     assert kpis["total"] == 1 and kpis["items"][0]["metric"] == "occupancy_bp"
-    snapshot = run_cli(capsys, db, "report", "kpi", "snapshot", "--actor", "jo",
-                       "--from", "2027-01-01", "--to", "2027-02-01")
+    snapshot = run_cli(
+        capsys,
+        db,
+        "report",
+        "kpi",
+        "snapshot",
+        "--actor",
+        "jo",
+        "--from",
+        "2027-01-01",
+        "--to",
+        "2027-02-01",
+    )
     assert len(snapshot["kpi_refs"]) >= 7
     metrics = run_cli(capsys, db, "report", "metrics")
     assert metrics["definitions_total"] == 1 and metrics["runs_total"] == 1
