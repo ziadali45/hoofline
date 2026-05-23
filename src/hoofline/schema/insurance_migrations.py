@@ -110,10 +110,10 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (status != 'partially_approved' OR approved_cents < claimed_cents), "
             "CHECK (status != 'approved' OR approved_cents = claimed_cents), "
             "CHECK (status NOT IN ('denied', 'withdrawn') OR approved_cents IS NULL)",
-            index("idx_insurance_claims_policy", "insurance_claims",
-                  "policy_id, status, reported_on"),
-            index("idx_insurance_claims_coverage", "insurance_claims",
-                  "coverage_id, status"),
+            index(
+                "idx_insurance_claims_policy", "insurance_claims", "policy_id, status, reported_on"
+            ),
+            index("idx_insurance_claims_coverage", "insurance_claims", "coverage_id, status"),
             index("idx_insurance_claims_status", "insurance_claims", "status, reported_on"),
         ),
     ),
@@ -129,11 +129,11 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
             "method TEXT NOT NULL " + enum_check("method", PAYOUT_METHODS) + ", "
             "payee TEXT NOT NULL, external_ref TEXT, "
             "status TEXT NOT NULL DEFAULT 'recorded' "
-            + enum_check("status", PAYOUT_STATUSES) + ", "
+            + enum_check("status", PAYOUT_STATUSES)
+            + ", "
             "void_reason TEXT, " + _META + ", "
             "CHECK ((status = 'voided') = (void_reason IS NOT NULL))",
-            index("idx_insurance_payouts_claim", "insurance_payouts",
-                  "claim_id, status, paid_on"),
+            index("idx_insurance_payouts_claim", "insurance_payouts", "claim_id, status, paid_on"),
             index("idx_insurance_payouts_status", "insurance_payouts", "status, paid_on"),
             index("idx_insurance_payouts_method", "insurance_payouts", "method, status"),
         ),
@@ -148,7 +148,8 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
             + "successor_policy_id INTEGER UNIQUE REFERENCES insurance_policies (id), "
             "due_on TEXT NOT NULL, "
             "status TEXT NOT NULL DEFAULT 'pending' "
-            + enum_check("status", RENEWAL_STATUSES) + ", "
+            + enum_check("status", RENEWAL_STATUSES)
+            + ", "
             "offered_premium_cents INTEGER "
             "CHECK (offered_premium_cents IS NULL OR offered_premium_cents > 0), "
             "offered_on TEXT, decided_on TEXT, note TEXT, " + _META + ", "
@@ -159,11 +160,15 @@ INSURANCE_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (status NOT IN ('pending', 'offered', 'declined', 'expired') "
             "OR successor_policy_id IS NULL), "
             "CHECK (successor_policy_id IS NULL OR successor_policy_id != policy_id)",
-            index("idx_insurance_renewals_live", "insurance_renewals", "policy_id",
-                  unique=True, where="status IN ('pending', 'offered')"),
+            index(
+                "idx_insurance_renewals_live",
+                "insurance_renewals",
+                "policy_id",
+                unique=True,
+                where="status IN ('pending', 'offered')",
+            ),
             index("idx_insurance_renewals_due", "insurance_renewals", "status, due_on"),
-            index("idx_insurance_renewals_policy", "insurance_renewals",
-                  "policy_id, status"),
+            index("idx_insurance_renewals_policy", "insurance_renewals", "policy_id, status"),
         ),
     ),
 )
