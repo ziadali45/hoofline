@@ -71,18 +71,30 @@ def test_definition_run_and_kpi_flow(capsys: pytest.CaptureFixture[str], tmp_pat
     assert metrics["definitions_total"] == 1 and metrics["runs_total"] == 1
 
 
-def test_analytics_commands_and_text_output(capsys: pytest.CaptureFixture[str],
-                                            tmp_path: Path) -> None:
+def test_analytics_commands_and_text_output(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
     db = _seeded(capsys, tmp_path)
-    for command in ("occupancy", "revenue", "ageing", "lessons", "feed-cost",
-                    "health", "staff", "summary"):
-        payload = run_cli(capsys, db, "report", command,
-                          "--from", "2027-01-01", "--to", "2027-02-01")
+    for command in (
+        "occupancy",
+        "revenue",
+        "ageing",
+        "lessons",
+        "feed-cost",
+        "health",
+        "staff",
+        "summary",
+    ):
+        payload = run_cli(
+            capsys, db, "report", command, "--from", "2027-01-01", "--to", "2027-02-01"
+        )
         assert payload["kind"] == command.replace("-", "_")
         assert payload["kpis"]
     from hoofline.cli import main
-    assert main(["--db", db, "report", "occupancy",
-                 "--from", "2027-01-01", "--to", "2027-02-01"]) == 0
+
+    assert (
+        main(["--db", db, "report", "occupancy", "--from", "2027-01-01", "--to", "2027-02-01"]) == 0
+    )
     text = capsys.readouterr().out
     assert "kind: occupancy" in text and "occupancy_bp" in text
     health = run_cli(capsys, db, "health")
