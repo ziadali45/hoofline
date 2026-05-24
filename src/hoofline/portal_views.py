@@ -96,19 +96,32 @@ def _requests(store: Store, principal: pc.Principal) -> dict[str, object]:
         (principal.owner_id,),
     )
     views = [pc.request_view(store.conn, row) for row in rows]
-    return {"requests": views, "request_count": len(views),
-            "pending_count": sum(1 for v in views if v["status"] == "pending")}
+    return {
+        "requests": views,
+        "request_count": len(views),
+        "pending_count": sum(1 for v in views if v["status"] == "pending"),
+    }
 
 
-_VIEWS = {"profile": _profile, "horses": _horses, "invoices": _invoices,
-          "contracts": _contracts, "requests": _requests}
+_VIEWS = {
+    "profile": _profile,
+    "horses": _horses,
+    "invoices": _invoices,
+    "contracts": _contracts,
+    "requests": _requests,
+}
 
 
-def portal_view(store: Store, raw_token: str, *, scope: str,
-                at: str | None = None) -> dict[str, object]:
+def portal_view(
+    store: Store, raw_token: str, *, scope: str, at: str | None = None
+) -> dict[str, object]:
     """One scoped view for the token's owner; scope is mandatory."""
     clean_scope = pc.validate_scopes((scope,))[0]
-    principal = pc.authenticated(store, raw_token, action="view",
-                                 scope=clean_scope, at=pc.stamp(at))
-    return {"scope": clean_scope, "owner_ref": principal.owner_ref,
-            **_VIEWS[clean_scope](store, principal)}
+    principal = pc.authenticated(
+        store, raw_token, action="view", scope=clean_scope, at=pc.stamp(at)
+    )
+    return {
+        "scope": clean_scope,
+        "owner_ref": principal.owner_ref,
+        **_VIEWS[clean_scope](store, principal),
+    }
