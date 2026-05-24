@@ -56,25 +56,51 @@ from hoofline.validation import (
 )
 
 __all__ = [
-    "Page", "add_days", "check_transition", "choice_filters", "days_between",
-    "join_horse", "label_fields", "labelled", "listing", "meta", "new_reference",
-    "note_rule", "optional_text", "paged_view", "parse_iso_date", "parse_today",
-    "ref_filter", "require_actor", "require_choice", "require_int",
-    "require_money_cents", "require_text", "update_row", "utc_now_iso",
-    "where_of", "window_clauses", "window_filter",
+    "Page",
+    "add_days",
+    "check_transition",
+    "choice_filters",
+    "days_between",
+    "join_horse",
+    "label_fields",
+    "labelled",
+    "listing",
+    "meta",
+    "new_reference",
+    "note_rule",
+    "optional_text",
+    "paged_view",
+    "parse_iso_date",
+    "parse_today",
+    "ref_filter",
+    "require_actor",
+    "require_choice",
+    "require_int",
+    "require_money_cents",
+    "require_text",
+    "update_row",
+    "utc_now_iso",
+    "where_of",
+    "window_clauses",
+    "window_filter",
 ]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 PROFILE_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "active": ("resting", "retired"), "resting": ("active", "retired"),
+    "active": ("resting", "retired"),
+    "resting": ("active", "retired"),
     "retired": (),
 }
 COVERING_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "booked": ("completed", "cancelled"), "completed": (), "cancelled": (),
+    "booked": ("completed", "cancelled"),
+    "completed": (),
+    "cancelled": (),
 }
 REGISTRATION_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "pending": ("registered", "rejected", "withdrawn"),
-    "registered": (), "rejected": (), "withdrawn": (),
+    "registered": (),
+    "rejected": (),
+    "withdrawn": (),
 }
 
 # Equine gestation averages ~340 days; checks have method-specific
@@ -86,9 +112,12 @@ GESTATION_MIN_DAYS, GESTATION_MAX_DAYS = 300, 400
 audit = domain_audit("breeding")
 
 _TABLES = {
-    "breeding profile": "breeding_profiles", "covering": "coverings",
-    "pregnancy check": "pregnancy_checks", "foaling": "foalings",
-    "foal registration": "foal_registrations", "horse": "horses",
+    "breeding profile": "breeding_profiles",
+    "covering": "coverings",
+    "pregnancy check": "pregnancy_checks",
+    "foaling": "foalings",
+    "foal registration": "foal_registrations",
+    "horse": "horses",
 }
 
 
