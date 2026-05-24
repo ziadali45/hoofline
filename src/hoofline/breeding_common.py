@@ -143,8 +143,8 @@ def check_breeding_age(horse: dict[str, object], on: str) -> None:
     """Refuse breeding a horse under the minimum age on ``on``."""
     if age_years_on(str(horse["birth_date"]), on) < MIN_BREEDING_AGE_YEARS:
         raise ConflictError(
-            f"horse is under {MIN_BREEDING_AGE_YEARS} years on {on}",
-            detail=str(horse["ref"]))
+            f"horse is under {MIN_BREEDING_AGE_YEARS} years on {on}", detail=str(horse["ref"])
+        )
 
 
 def check_horse_breedable(horse: dict[str, object], role: str) -> None:
@@ -154,23 +154,21 @@ def check_horse_breedable(horse: dict[str, object], role: str) -> None:
     with the same message as any other sex/role mismatch.
     """
     if horse["sex"] != role:
-        raise ConflictError(f"{horse['sex']} horse cannot enrol as {role}",
-                            detail=str(horse["ref"]))
+        raise ConflictError(
+            f"{horse['sex']} horse cannot enrol as {role}", detail=str(horse["ref"])
+        )
     if horse["status"] in ("expected", "deceased"):
-        raise ConflictError(f"{horse['status']} horse cannot breed",
-                            detail=str(horse["ref"]))
+        raise ConflictError(f"{horse['status']} horse cannot breed", detail=str(horse["ref"]))
 
 
-def profile_for_horse(conn: sqlite3.Connection,
-                      horse_id: object) -> dict[str, object] | None:
-    row = conn.execute("SELECT * FROM breeding_profiles WHERE horse_id = ?",
-                       (horse_id,)).fetchone()
+def profile_for_horse(conn: sqlite3.Connection, horse_id: object) -> dict[str, object] | None:
+    row = conn.execute("SELECT * FROM breeding_profiles WHERE horse_id = ?", (horse_id,)).fetchone()
     return dict(row) if row else None
 
 
-
-def require_active_profile(conn: sqlite3.Connection, horse: dict[str, object],
-                           role: str, on: str) -> dict[str, object]:
+def require_active_profile(
+    conn: sqlite3.Connection, horse: dict[str, object], role: str, on: str
+) -> dict[str, object]:
     """The horse's active profile covering ``on``, or Conflict.
 
     Missing, wrong-role, resting/retired, and out-of-window
@@ -178,16 +176,14 @@ def require_active_profile(conn: sqlite3.Connection, horse: dict[str, object],
     """
     profile = profile_for_horse(conn, horse["id"])
     if profile is None:
-        raise ConflictError(f"horse has no breeding profile as {role}",
-                            detail=str(horse["ref"]))
+        raise ConflictError(f"horse has no breeding profile as {role}", detail=str(horse["ref"]))
     if profile["role"] != role or profile["status"] != "active":
         raise ConflictError(
-            f"breeding profile is {profile['status']} {profile['role']}",
-            detail=str(profile["ref"]))
+            f"breeding profile is {profile['status']} {profile['role']}", detail=str(profile["ref"])
+        )
     start, end = profile["available_from"], profile["available_to"]
     if (start is not None and on < str(start)) or (end is not None and on > str(end)):
-        raise ConflictError("covering date outside availability window",
-                            detail=str(profile["ref"]))
+        raise ConflictError("covering date outside availability window", detail=str(profile["ref"]))
     return profile
 
 
