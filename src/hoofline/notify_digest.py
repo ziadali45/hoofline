@@ -105,7 +105,9 @@ def generate_digest(
                 " generated_by, total_count, queued_count, sent_count, failed_count,"
                 " dead_count, suppressed_count, body, created_at, created_by,"
                 " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-                " ?, ?, ?, ?)", (clean, *values, moment, who, moment, who))
+                " ?, ?, ?, ?)",
+                (clean, *values, moment, who, moment, who),
+            )
             action = "notify.digest.generate"
         else:
             conn.execute(
@@ -113,7 +115,8 @@ def generate_digest(
                 " generated_by = ?, total_count = ?, queued_count = ?, sent_count = ?,"
                 " failed_count = ?, dead_count = ?, suppressed_count = ?, body = ?,"
                 " updated_at = ?, updated_by = ? WHERE period = ?",
-                (*values, moment, who, clean))
+                (*values, moment, who, clean),
+            )
             action = "notify.digest.replace"
         audit(conn, who, action, clean, {"total": total, **counts}, moment)
         row = fetch(conn, "digest", clean)
@@ -126,12 +129,28 @@ def get_digest(store: Store, period: str) -> dict[str, object]:
         return digest_view(fetch(conn, "digest", clean))
 
 
-_SORTS = {"period": "period", "period_start": "period_start",
-          "generated_at": "generated_at", "total_count": "total_count"}
+_SORTS = {
+    "period": "period",
+    "period_start": "period_start",
+    "generated_at": "generated_at",
+    "total_count": "total_count",
+}
 
 
-def list_digests(store: Store, *, page: Page, sort: str = "period_start",
-                 ) -> dict[str, object]:
+def list_digests(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "period_start",
+) -> dict[str, object]:
     """Paged digests, allow-list sort."""
-    return filtered_page(store, table="digests", clauses=[], params=[], page=page,
-                         sort=sort, sorts=_SORTS, view=digest_view)
+    return filtered_page(
+        store,
+        table="digests",
+        clauses=[],
+        params=[],
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=digest_view,
+    )
