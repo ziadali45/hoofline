@@ -72,22 +72,32 @@ def _handle_backup_search(store: Store, args: argparse.Namespace) -> Result | No
     if command == "verify-backup":
         return _result(portability.verify_backup(Path(args.path)))
     if command == "restore":
-        return _result(portability.restore_backup(
-            store, actor=args.actor, backup_path=Path(args.path),
-            target_path=Path(args.to), force=args.force, at=args.at))
+        return _result(
+            portability.restore_backup(
+                store,
+                actor=args.actor,
+                backup_path=Path(args.path),
+                target_path=Path(args.to),
+                force=args.force,
+                at=args.at,
+            )
+        )
     if command == "backups":
-        return _result(portability.list_backups(
-            store, page=_page(args), sort=args.sort, kind=args.kind,
-            status=args.status))
+        return _result(
+            portability.list_backups(
+                store, page=_page(args), sort=args.sort, kind=args.kind, status=args.status
+            )
+        )
     if command == "backup-record":
         return _result(portability.get_backup(store, args.ref))
     if command == "search-rebuild":
-        return _result(portability.rebuild_search_index(
-            store, actor=args.actor, at=args.at))
+        return _result(portability.rebuild_search_index(store, actor=args.actor, at=args.at))
     if command == "search":
-        return _result(portability.search_index(
-            store, args.query, entity_type=args.type, page=_page(args),
-            sort=args.sort))
+        return _result(
+            portability.search_index(
+                store, args.query, entity_type=args.type, page=_page(args), sort=args.sort
+            )
+        )
     if command == "metrics":
         return _result(portability.portability_metrics(store))
     return None
