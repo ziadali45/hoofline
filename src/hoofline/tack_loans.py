@@ -19,20 +19,28 @@ from hoofline.tack_common import active_loan, audit, fetch_ref, item_label, meta
 from hoofline.validation import parse_iso_date, require_actor, require_text
 
 
-def loan_view(conn: sqlite3.Connection, row: dict[str, object], *,
-              today: str | None = None) -> dict[str, object]:
+def loan_view(
+    conn: sqlite3.Connection, row: dict[str, object], *, today: str | None = None
+) -> dict[str, object]:
     item_ref, item_name = item_label(conn, row["item_id"])
     overdue = bool(today and row["returned_at"] is None and str(row["due_on"]) < today)
     return {
-        "id": int(str(row["id"])), "item_ref": item_ref, "item_name": item_name,
-        "borrower": str(row["borrower"]), "out_at": str(row["out_at"]),
-        "due_on": str(row["due_on"]), "returned_at": row["returned_at"],
-        "active": row["returned_at"] is None, "overdue": overdue, **meta(row),
+        "id": int(str(row["id"])),
+        "item_ref": item_ref,
+        "item_name": item_name,
+        "borrower": str(row["borrower"]),
+        "out_at": str(row["out_at"]),
+        "due_on": str(row["due_on"]),
+        "returned_at": row["returned_at"],
+        "active": row["returned_at"] is None,
+        "overdue": overdue,
+        **meta(row),
     }
 
 
-def loan_item(store: Store, *, actor: str, ref: str, borrower: str, due_on: str,
-              out_at: str | None = None) -> dict[str, object]:
+def loan_item(
+    store: Store, *, actor: str, ref: str, borrower: str, due_on: str, out_at: str | None = None
+) -> dict[str, object]:
     """Loan a stored item to a named borrower until ``due_on``."""
     who = require_actor(actor)
     clean_borrower = require_text(borrower, "borrower", max_length=120)
@@ -50,16 +58,16 @@ def loan_item(store: Store, *, actor: str, ref: str, borrower: str, due_on: str,
         cursor = conn.execute(
             "INSERT INTO tack_loans (item_id, borrower, out_at, due_on, created_at,"
             " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (item["id"], clean_borrower, moment, due, moment, who, moment, who))
-        audit(conn, who, "tack.loan", ref,
-              {"borrower": clean_borrower, "due_on": due}, moment)
-        row = conn.execute("SELECT * FROM tack_loans WHERE id = ?",
-                           (cursor.lastrowid,)).fetchone()
+            (item["id"], clean_borrower, moment, due, moment, who, moment, who),
+        )
+        audit(conn, who, "tack.loan", ref, {"borrower": clean_borrower, "due_on": due}, moment)
+        row = conn.execute("SELECT * FROM tack_loans WHERE id = ?", (cursor.lastrowid,)).fetchone()
         return loan_view(conn, dict(row), today=moment[:10])
 
 
-def return_loan(store: Store, *, actor: str, ref: str,
-                returned_at: str | None = None) -> dict[str, object]:
+def return_loan(
+    store: Store, *, actor: str, ref: str, returned_at: str | None = None
+) -> dict[str, object]:
     """Return the item's active loan; late returns stay on record.
 
     The returned view carries ``overdue`` as it stood on the return
@@ -76,11 +84,18 @@ def return_loan(store: Store, *, actor: str, ref: str,
         if moment < str(loan["out_at"]):
             raise ValidationError("returned_at precedes out_at", detail=moment)
         conn.execute(
-            "UPDATE tack_loans SET returned_at = ?, updated_at = ?, updated_by = ?"
-            " WHERE id = ?", (moment, moment, who, loan["id"]))
+            "UPDATE tack_loans SET returned_at = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (moment, moment, who, loan["id"]),
+        )
         late = str(loan["due_on"]) < moment[:10]
-        audit(conn, who, "tack.return", ref,
-              {"borrower": loan["borrower"], "due_on": loan["due_on"], "late": late}, moment)
+        audit(
+            conn,
+            who,
+            "tack.return",
+            ref,
+            {"borrower": loan["borrower"], "due_on": loan["due_on"], "late": late},
+            moment,
+        )
         row = conn.execute("SELECT * FROM tack_loans WHERE id = ?", (loan["id"],)).fetchone()
         view = loan_view(conn, dict(row), today=moment[:10])
         view["overdue"] = late
