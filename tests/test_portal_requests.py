@@ -92,29 +92,38 @@ def test_approve_reject_and_terminal_guard(yard_store: Store) -> None:
     assert page_refs(queue) == [first["ref"]]
     events = portal.list_request_events(yard_store, str(first["ref"]), page=first_page())
     assert [item["event"] for item in events["items"]] == [  # type: ignore[union-attr]
-        "submitted", "approved"]
+        "submitted",
+        "approved",
+    ]
 
 
 def test_cancel_and_comment_paths(yard_store: Store) -> None:
     setup = portal_setup(yard_store)
     raw = str(setup["raw"])
     own = _submit(yard_store, raw)
-    portal.comment_own_request(yard_store, raw, ref=str(own["ref"]),
-                               note="Any update?", at=STAMP)
-    portal.comment_request(yard_store, actor="jo", ref=str(own["ref"]),
-                           note="Checking stock", at=STAMP)
-    cancelled = portal.cancel_own_request(yard_store, raw, ref=str(own["ref"]),
-                                          reason="No longer needed", at=STAMP)
+    portal.comment_own_request(yard_store, raw, ref=str(own["ref"]), note="Any update?", at=STAMP)
+    portal.comment_request(
+        yard_store, actor="jo", ref=str(own["ref"]), note="Checking stock", at=STAMP
+    )
+    cancelled = portal.cancel_own_request(
+        yard_store, raw, ref=str(own["ref"]), reason="No longer needed", at=STAMP
+    )
     assert cancelled["status"] == "cancelled"
     assert cancelled["decided_by"] == setup["sam"]["ref"]  # type: ignore[index]
     other = _submit(yard_store, raw, subject="Visit")
     ana_token = make_token(yard_store, setup["ana"])  # type: ignore[arg-type]
     with pytest.raises(NotFoundError):
-        portal.cancel_own_request(yard_store, str(ana_token["token"]),
-                                  ref=str(other["ref"]), reason="not mine", at=STAMP)
-    staff = portal.cancel_request(yard_store, actor="jo", ref=str(other["ref"]),
-                                  reason="Duplicate", at=STAMP)
+        portal.cancel_own_request(
+            yard_store, str(ana_token["token"]), ref=str(other["ref"]), reason="not mine", at=STAMP
+        )
+    staff = portal.cancel_request(
+        yard_store, actor="jo", ref=str(other["ref"]), reason="Duplicate", at=STAMP
+    )
     assert staff["status"] == "cancelled"
     events = portal.list_request_events(yard_store, str(own["ref"]), page=first_page())
     assert [item["event"] for item in events["items"]] == [  # type: ignore[union-attr]
-        "submitted", "comment", "comment", "cancelled"]
+        "submitted",
+        "comment",
+        "comment",
+        "cancelled",
+    ]
