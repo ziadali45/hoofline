@@ -100,13 +100,24 @@ def get_rule(store: Store, code: str) -> dict[str, object]:
         return rule_view(fetch(conn, "rule", rule_code(code)))
 
 
-_SORTS = {"code": "code", "event": "event", "channel": "channel",
-          "lead_days": "lead_days", "created_at": "created_at"}
+_SORTS = {
+    "code": "code",
+    "event": "event",
+    "channel": "channel",
+    "lead_days": "lead_days",
+    "created_at": "created_at",
+}
 
 
-def list_rules(store: Store, *, page: Page, sort: str = "code",
-               event: str | None = None, channel: str | None = None,
-               enabled: bool | None = None) -> dict[str, object]:
+def list_rules(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "code",
+    event: str | None = None,
+    channel: str | None = None,
+    enabled: bool | None = None,
+) -> dict[str, object]:
     """Paged rules; exact event/channel/enabled filters, allow-list sort."""
     clauses: list[str] = []
     params: list[object] = []
@@ -120,15 +131,25 @@ def list_rules(store: Store, *, page: Page, sort: str = "code",
         require_bool(enabled, "enabled")
         clauses.append("enabled = ?")
         params.append(int(enabled))
-    return filtered_page(store, table="notification_rules", clauses=clauses,
-                         params=params, page=page, sort=sort, sorts=_SORTS, view=rule_view)
+    return filtered_page(
+        store,
+        table="notification_rules",
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=rule_view,
+    )
 
 
-def set_rule_enabled(store: Store, *, actor: str, code: str, enabled: bool,
-                     at: str | None = None) -> dict[str, object]:
+def set_rule_enabled(
+    store: Store, *, actor: str, code: str, enabled: bool, at: str | None = None
+) -> dict[str, object]:
     """Enable/disable one rule; queued messages suppress at send time."""
     who, clean, moment = require_actor(actor), rule_code(code), stamp(at)
     with store.transaction() as conn:
-        updated = toggle_enabled(conn, entity="rule", code=clean, enabled=enabled,
-                                 actor=who, at=moment)
+        updated = toggle_enabled(
+            conn, entity="rule", code=clean, enabled=enabled, actor=who, at=moment
+        )
     return rule_view(updated)
