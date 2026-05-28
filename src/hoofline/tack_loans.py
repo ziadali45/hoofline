@@ -102,14 +102,26 @@ def return_loan(
         return view
 
 
-_SORTS = {"out_at": "l.out_at", "due_on": "l.due_on", "borrower": "l.borrower",
-          "item": "t.ref", "id": "l.id"}
+_SORTS = {
+    "out_at": "l.out_at",
+    "due_on": "l.due_on",
+    "borrower": "l.borrower",
+    "item": "t.ref",
+    "id": "l.id",
+}
 
 
-def list_loans(store: Store, *, page: Page, sort: str = "-out_at", today: str,
-               item_ref: str | None = None, borrower: str | None = None,
-               active: bool | None = None,
-               overdue_only: bool = False) -> dict[str, object]:
+def list_loans(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-out_at",
+    today: str,
+    item_ref: str | None = None,
+    borrower: str | None = None,
+    active: bool | None = None,
+    overdue_only: bool = False,
+) -> dict[str, object]:
     """Paged loans; ``today`` (explicit) drives the overdue flag/filter."""
     day = parse_iso_date(today, "today")
     clauses: list[str] = []
@@ -126,8 +138,16 @@ def list_loans(store: Store, *, page: Page, sort: str = "-out_at", today: str,
         clauses.append("l.returned_at IS NULL AND l.due_on < ?")
         params.append(day)
     from_where = f"tack_loans l JOIN tack_items t ON t.id = l.item_id{where_of(clauses)}"
-    rows = paged(store, select="SELECT l.*", from_where=from_where, params=tuple(params),
-                 order="l.id", page=page, sort=sort, sorts=_SORTS)
+    rows = paged(
+        store,
+        select="SELECT l.*",
+        from_where=from_where,
+        params=tuple(params),
+        order="l.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, from_where, tuple(params))
     with store.transaction() as conn:
         items = [loan_view(conn, row, today=day) for row in rows]
