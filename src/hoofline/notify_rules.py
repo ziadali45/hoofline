@@ -32,9 +32,18 @@ from hoofline.validation import (
 )
 
 
-def set_rule(store: Store, *, actor: str, code: str, event: str, channel: str,
-             lead_days: int, enabled: bool = True,
-             description: str | None = None, at: str | None = None) -> dict[str, object]:
+def set_rule(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    event: str,
+    channel: str,
+    lead_days: int,
+    enabled: bool = True,
+    description: str | None = None,
+    at: str | None = None,
+) -> dict[str, object]:
     """Create or replace the rule ``code``; audited either way."""
     who, clean = require_actor(actor), rule_code(code)
     clean_event = require_choice(event, "event", EVENTS)
@@ -45,25 +54,43 @@ def set_rule(store: Store, *, actor: str, code: str, event: str, channel: str,
     moment = stamp(at)
     with store.transaction() as conn:
         existing = conn.execute(
-            "SELECT id FROM notification_rules WHERE code = ?", (clean,)).fetchone()
+            "SELECT id FROM notification_rules WHERE code = ?", (clean,)
+        ).fetchone()
         if existing is None:
             conn.execute(
                 "INSERT INTO notification_rules (code, event, channel, lead_days,"
                 " enabled, description, created_at, created_by, updated_at, updated_by)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (clean, clean_event, clean_channel, lead, int(enabled), note,
-                 moment, who, moment, who))
+                (
+                    clean,
+                    clean_event,
+                    clean_channel,
+                    lead,
+                    int(enabled),
+                    note,
+                    moment,
+                    who,
+                    moment,
+                    who,
+                ),
+            )
             action = "notify.rule.create"
         else:
             conn.execute(
                 "UPDATE notification_rules SET event = ?, channel = ?, lead_days = ?,"
                 " enabled = ?, description = ?, updated_at = ?, updated_by = ?"
                 " WHERE code = ?",
-                (clean_event, clean_channel, lead, int(enabled), note, moment, who, clean))
+                (clean_event, clean_channel, lead, int(enabled), note, moment, who, clean),
+            )
             action = "notify.rule.update"
-        audit(conn, who, action, clean,
-              {"event": clean_event, "channel": clean_channel, "lead_days": lead,
-               "enabled": enabled}, moment)
+        audit(
+            conn,
+            who,
+            action,
+            clean,
+            {"event": clean_event, "channel": clean_channel, "lead_days": lead, "enabled": enabled},
+            moment,
+        )
         row = fetch(conn, "rule", clean)
     return rule_view(row)
 
