@@ -53,13 +53,30 @@ def sweep(
             )
             made = 0
             for cand in candidates:
-                key = dedupe_key(str(rule["code"]), cand["entity_type"], cand["entity_id"],
-                                 cand["due_date"])
-                made += insert_notification(conn, actor=who, rule=rule, cand=cand, key=key,
-                                            at=moment, ignore_collision=True) is not None
-            per_rule.append({"rule": str(rule["code"]), "event": str(rule["event"]),
-                             "candidates": len(candidates), "created": made,
-                             "skipped": len(candidates) - made})
+                key = dedupe_key(
+                    str(rule["code"]), cand["entity_type"], cand["entity_id"], cand["due_date"]
+                )
+                made += (
+                    insert_notification(
+                        conn,
+                        actor=who,
+                        rule=rule,
+                        cand=cand,
+                        key=key,
+                        at=moment,
+                        ignore_collision=True,
+                    )
+                    is not None
+                )
+            per_rule.append(
+                {
+                    "rule": str(rule["code"]),
+                    "event": str(rule["event"]),
+                    "candidates": len(candidates),
+                    "created": made,
+                    "skipped": len(candidates) - made,
+                }
+            )
             created, skipped = created + made, skipped + len(candidates) - made
         if clean_schedule is not None:
             conn.execute("UPDATE reminder_schedules SET last_run_at = ?, updated_at = ?,"
