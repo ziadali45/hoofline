@@ -16,8 +16,14 @@ from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_actor
 
 
-def sweep(store: Store, *, actor: str, today: str | None = None,
-          schedule: str | None = None, at: str | None = None) -> dict[str, object]:
+def sweep(
+    store: Store,
+    *,
+    actor: str,
+    today: str | None = None,
+    schedule: str | None = None,
+    at: str | None = None,
+) -> dict[str, object]:
     """Run every enabled rule for ``today`` (default: UTC today)."""
     who, moment = require_actor(actor), stamp(at)
     day = parse_iso_date(today, "today") if today is not None else moment[:10]
@@ -28,15 +34,23 @@ def sweep(store: Store, *, actor: str, today: str | None = None,
         if clean_schedule is not None:
             row = fetch(conn, "schedule", clean_schedule)
             if not int(str(row["enabled"])):
-                raise ConflictError("schedule is disabled; enable it before sweeping",
-                                    detail=clean_schedule)
-        rules = [dict(r) for r in conn.execute(
-            "SELECT * FROM notification_rules WHERE enabled = 1 ORDER BY code")]
+                raise ConflictError(
+                    "schedule is disabled; enable it before sweeping", detail=clean_schedule
+                )
+        rules = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM notification_rules WHERE enabled = 1 ORDER BY code"
+            )
+        ]
         for rule in rules:
-            candidates = candidates_for(conn, event=str(rule["event"]),
-                                        channel=str(rule["channel"]),
-                                        today=date.fromisoformat(day),
-                                        lead_days=int(str(rule["lead_days"])))
+            candidates = candidates_for(
+                conn,
+                event=str(rule["event"]),
+                channel=str(rule["channel"]),
+                today=date.fromisoformat(day),
+                lead_days=int(str(rule["lead_days"])),
+            )
             made = 0
             for cand in candidates:
                 key = dedupe_key(str(rule["code"]), cand["entity_type"], cand["entity_id"],
