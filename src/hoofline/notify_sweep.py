@@ -79,11 +79,24 @@ def sweep(
             )
             created, skipped = created + made, skipped + len(candidates) - made
         if clean_schedule is not None:
-            conn.execute("UPDATE reminder_schedules SET last_run_at = ?, updated_at = ?,"
-                         " updated_by = ? WHERE code = ?",
-                         (moment, moment, who, clean_schedule))
-        audit(conn, who, "notify.sweep", clean_schedule or "all",
-              {"today": day, "created": created, "skipped": skipped, "rules": len(rules)},
-              moment)
-    return {"today": day, "schedule": clean_schedule, "rules": per_rule, "created": created,
-            "candidates": created + skipped, "skipped": skipped}
+            conn.execute(
+                "UPDATE reminder_schedules SET last_run_at = ?, updated_at = ?,"
+                " updated_by = ? WHERE code = ?",
+                (moment, moment, who, clean_schedule),
+            )
+        audit(
+            conn,
+            who,
+            "notify.sweep",
+            clean_schedule or "all",
+            {"today": day, "created": created, "skipped": skipped, "rules": len(rules)},
+            moment,
+        )
+    return {
+        "today": day,
+        "schedule": clean_schedule,
+        "rules": per_rule,
+        "created": created,
+        "candidates": created + skipped,
+        "skipped": skipped,
+    }
