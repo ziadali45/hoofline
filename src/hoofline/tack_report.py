@@ -112,25 +112,33 @@ def tack_metrics(store: Store) -> dict[str, object]:
         "assignments_total": total(store, "tack_assignments"),
         "assignments_active": total(store, "tack_assignments WHERE to_date IS NULL"),
         "maintenance_total": total(store, "tack_maintenance"),
-        "maintenance_cost_cents": _sum(
-            store, "SELECT SUM(cost_cents) AS n FROM tack_maintenance"),
+        "maintenance_cost_cents": _sum(store, "SELECT SUM(cost_cents) AS n FROM tack_maintenance"),
         "checks_total": total(store, "tack_checks"),
         "checks_failed": total(store, "tack_checks WHERE result = 'fail'"),
         "loans_total": total(store, "tack_loans"),
         "loans_active": total(store, "tack_loans WHERE returned_at IS NULL"),
-        "purchase_cents": _sum(store, "SELECT SUM(purchase_cents) AS n FROM tack_items"
-                               " WHERE status NOT IN ('retired', 'lost')"),
+        "purchase_cents": _sum(
+            store,
+            "SELECT SUM(purchase_cents) AS n FROM tack_items"
+            " WHERE status NOT IN ('retired', 'lost')",
+        ),
         "double_active_assignments": _sum(store, _DOUBLE_ASSIGNMENTS),
         "double_active_loans": _sum(store, _DOUBLE_LOANS),
-        "repair_mismatch": total(store, "tack_items WHERE (condition = 'repair')"
-                                 " != (status = 'repair')"),
+        "repair_mismatch": total(
+            store, "tack_items WHERE (condition = 'repair') != (status = 'repair')"
+        ),
         "in_use_without_assignment": total(store, _IN_USE_ORPHAN),
         "stored_with_assignment": total(store, _STORED_ASSIGNED),
     }
 
 
-_INVARIANTS = ("double_active_assignments", "double_active_loans", "repair_mismatch",
-               "in_use_without_assignment", "stored_with_assignment")
+_INVARIANTS = (
+    "double_active_assignments",
+    "double_active_loans",
+    "repair_mismatch",
+    "in_use_without_assignment",
+    "stored_with_assignment",
+)
 
 
 def tack_health(store: Store, *, today: str) -> dict[str, object]:
@@ -147,21 +155,27 @@ def tack_health(store: Store, *, today: str) -> dict[str, object]:
         return {**broken, "metrics": metrics}
     overdue = overdue_report(store, today=today)
     fit, loans = int(str(overdue["fit_overdue_count"])), int(str(overdue["loans_overdue_count"]))
-    detail = (f"{metrics['items_total']} items, {metrics['assignments_active']} assigned, "
-              f"{metrics['loans_active']} on loan, {overdue['in_repair_count']} in repair, "
-              f"{fit} fit overdue, {loans} loans overdue")
+    detail = (
+        f"{metrics['items_total']} items, {metrics['assignments_active']} assigned, "
+        f"{metrics['loans_active']} on loan, {overdue['in_repair_count']} in repair, "
+        f"{fit} fit overdue, {loans} loans overdue"
+    )
     return {"status": "warn" if fit or loans else "ok", "detail": detail, "metrics": metrics}
 
 
 _DOUBLE_ASSIGNMENTS = (
     "SELECT COUNT(*) AS n FROM (SELECT item_id FROM tack_assignments"
-    " WHERE to_date IS NULL GROUP BY item_id HAVING COUNT(*) > 1)")
+    " WHERE to_date IS NULL GROUP BY item_id HAVING COUNT(*) > 1)"
+)
 _DOUBLE_LOANS = (
     "SELECT COUNT(*) AS n FROM (SELECT item_id FROM tack_loans"
-    " WHERE returned_at IS NULL GROUP BY item_id HAVING COUNT(*) > 1)")
+    " WHERE returned_at IS NULL GROUP BY item_id HAVING COUNT(*) > 1)"
+)
 _IN_USE_ORPHAN = (
     "tack_items t WHERE t.status = 'in_use' AND NOT EXISTS (SELECT 1"
-    " FROM tack_assignments a WHERE a.item_id = t.id AND a.to_date IS NULL)")
+    " FROM tack_assignments a WHERE a.item_id = t.id AND a.to_date IS NULL)"
+)
 _STORED_ASSIGNED = (
     "tack_items t WHERE t.status != 'in_use' AND EXISTS (SELECT 1"
-    " FROM tack_assignments a WHERE a.item_id = t.id AND a.to_date IS NULL)")
+    " FROM tack_assignments a WHERE a.item_id = t.id AND a.to_date IS NULL)"
+)
