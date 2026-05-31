@@ -29,22 +29,40 @@ def overdue_report(store: Store, *, today: str) -> dict[str, object]:
     with store.transaction() as conn:
         saddles = conn.execute(
             "SELECT * FROM tack_items WHERE kind = 'saddle'"
-            " AND status NOT IN ('retired', 'lost') ORDER BY ref").fetchall()
+            " AND status NOT IN ('retired', 'lost') ORDER BY ref"
+        ).fetchall()
         for row in saddles:
             item = dict(row)
             due = next_fit_due(conn, item)
             if due is not None and due < day:
-                fit.append({"ref": str(item["ref"]), "name": str(item["name"]),
-                            "status": str(item["status"]), "fit_due_on": due})
+                fit.append(
+                    {
+                        "ref": str(item["ref"]),
+                        "name": str(item["name"]),
+                        "status": str(item["status"]),
+                        "fit_due_on": due,
+                    }
+                )
         loans = conn.execute(
-            "SELECT * FROM tack_loans WHERE returned_at IS NULL AND due_on < ?"
-            " ORDER BY due_on, id", (day,)).fetchall()
+            "SELECT * FROM tack_loans WHERE returned_at IS NULL AND due_on < ? ORDER BY due_on, id",
+            (day,),
+        ).fetchall()
         overdue_loans = [loan_view(conn, dict(row), today=day) for row in loans]
-        repair = [item_view(conn, dict(row)) for row in conn.execute(
-            "SELECT * FROM tack_items WHERE status = 'repair' ORDER BY ref").fetchall()]
-    return {"today": day, "fit_overdue": fit, "fit_overdue_count": len(fit),
-            "loans_overdue": overdue_loans, "loans_overdue_count": len(overdue_loans),
-            "in_repair": repair, "in_repair_count": len(repair)}
+        repair = [
+            item_view(conn, dict(row))
+            for row in conn.execute(
+                "SELECT * FROM tack_items WHERE status = 'repair' ORDER BY ref"
+            ).fetchall()
+        ]
+    return {
+        "today": day,
+        "fit_overdue": fit,
+        "fit_overdue_count": len(fit),
+        "loans_overdue": overdue_loans,
+        "loans_overdue_count": len(overdue_loans),
+        "in_repair": repair,
+        "in_repair_count": len(repair),
+    }
 
 
 def value_report(store: Store, *, on: str) -> dict[str, object]:
@@ -64,14 +82,19 @@ def value_report(store: Store, *, on: str) -> dict[str, object]:
             view = item_view(conn, item)
             view["age_months"] = age_months(str(item["purchased_on"]), day)
             view["value_cents"] = depreciated_cents(
-                int(str(item["purchase_cents"])), str(item["purchased_on"]), day)
+                int(str(item["purchase_cents"])), str(item["purchased_on"]), day
+            )
             items.append(view)
     live = [i for i in items if i["status"] not in ("retired", "lost")]
     yard = [i for i in live if i["owner_ref"] is None]
-    return {"on": day, "items": items, "item_count": len(items),
-            "total_purchase_cents": sum(int(str(i["purchase_cents"])) for i in live),
-            "total_value_cents": sum(int(str(i["value_cents"])) for i in live),
-            "yard_value_cents": sum(int(str(i["value_cents"])) for i in yard)}
+    return {
+        "on": day,
+        "items": items,
+        "item_count": len(items),
+        "total_purchase_cents": sum(int(str(i["purchase_cents"])) for i in live),
+        "total_value_cents": sum(int(str(i["value_cents"])) for i in live),
+        "yard_value_cents": sum(int(str(i["value_cents"])) for i in yard),
+    }
 
 
 def tack_tables_present(store: Store) -> bool:
