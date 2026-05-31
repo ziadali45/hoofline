@@ -47,8 +47,7 @@ def period(start: str, end: str) -> tuple[date, date]:
     first = date.fromisoformat(parse_iso_date(start, "period_start"))
     last = date.fromisoformat(parse_iso_date(end, "period_end"))
     if last <= first:
-        raise ValidationError("period_end must be after period_start",
-                              detail=f"{start}..{end}")
+        raise ValidationError("period_end must be after period_start", detail=f"{start}..{end}")
     if (last - first).days > MAX_PERIOD_DAYS:
         raise ValidationError("period is too long", detail=f"max {MAX_PERIOD_DAYS} days")
     return first, last
@@ -78,8 +77,20 @@ def bp(numerator: int, denominator: int) -> int | None:
     return None if denominator == 0 else round_half_up_div(numerator * 10000, denominator)
 
 
-GROUPINGS = ("none", "barn", "kind", "code", "month", "package", "bucket",
-             "instructor", "type", "item", "staff", "owner")
+GROUPINGS = (
+    "none",
+    "barn",
+    "kind",
+    "code",
+    "month",
+    "package",
+    "bucket",
+    "instructor",
+    "type",
+    "item",
+    "staff",
+    "owner",
+)
 
 
 def clean_params(params: dict[str, object] | None) -> dict[str, object]:
@@ -111,11 +122,17 @@ def fetch_definition(conn: sqlite3.Connection, code: str) -> dict[str, object]:
 
 
 def definition_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]), "code": str(row["code"]),
-            "name": str(row["name"]), "kind": str(row["kind"]),
-            "description": row["description"],
-            "params": json.loads(str(row["params_json"])),
-            "status": str(row["status"]), **meta_view(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "code": str(row["code"]),
+        "name": str(row["name"]),
+        "kind": str(row["kind"]),
+        "description": row["description"],
+        "params": json.loads(str(row["params_json"])),
+        "status": str(row["status"]),
+        **meta_view(row),
+    }
 
 
 def group_by(params: dict[str, object] | None, allowed: tuple[str, ...]) -> str:
@@ -123,14 +140,23 @@ def group_by(params: dict[str, object] | None, allowed: tuple[str, ...]) -> str:
     cleaned = clean_params(params)
     grouping = str(cleaned.get("group_by", "none"))
     if grouping not in allowed:
-        raise ValidationError("group_by not supported for this report kind",
-                              detail=f"{grouping}; allowed: {', '.join(allowed)}")
+        raise ValidationError(
+            "group_by not supported for this report kind",
+            detail=f"{grouping}; allowed: {', '.join(allowed)}",
+        )
     return grouping
 
 
-def row(group_key: str, label: str, *, count: int = 0, amount_cents: int = 0,
-        numerator: int | None = None, denominator: int | None = None,
-        detail: dict[str, object] | None = None) -> dict[str, object]:
+def row(
+    group_key: str,
+    label: str,
+    *,
+    count: int = 0,
+    amount_cents: int = 0,
+    numerator: int | None = None,
+    denominator: int | None = None,
+    detail: dict[str, object] | None = None,
+) -> dict[str, object]:
     """One grouped breakdown row, persisted verbatim into run rows."""
     value_bp = bp(numerator, denominator) if numerator is not None \
         and denominator is not None else None
