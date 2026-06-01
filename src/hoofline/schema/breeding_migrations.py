@@ -28,6 +28,7 @@ ASSISTANCE_KINDS = ("unassisted", "assisted", "veterinary", "caesarean")
 FOAL_SEXES = ("colt", "filly")
 REGISTRATION_STATUSES = ("pending", "registered", "rejected", "withdrawn")
 
+
 def _enum(column: str, values: tuple[str, ...], default: str | None = None) -> str:
     """One NOT NULL enum column definition with its CHECK, once."""
     fallback = f"DEFAULT '{default}' " if default else ""
@@ -42,7 +43,8 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "breeding_profiles",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
             "horse_id INTEGER NOT NULL UNIQUE REFERENCES horses (id), "
-            + _enum("role", PROFILE_ROLES) + _enum("status", PROFILE_STATUSES, "active")
+            + _enum("role", PROFILE_ROLES)
+            + _enum("status", PROFILE_STATUSES, "active")
             + "stud_fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (stud_fee_cents >= 0), "
             "season_cap INTEGER CHECK (season_cap IS NULL "
             "OR season_cap BETWEEN 1 AND 500), "
@@ -52,10 +54,12 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (available_from IS NULL OR available_to IS NULL "
             "OR available_to >= available_from), "
             "CHECK (status = 'active' OR status_note IS NOT NULL)",
-            index("idx_breeding_profiles_status", "breeding_profiles",
-                  "status, role, horse_id"),
-            index("idx_breeding_profiles_window", "breeding_profiles",
-                  "available_from, available_to, status"),
+            index("idx_breeding_profiles_status", "breeding_profiles", "status, role, horse_id"),
+            index(
+                "idx_breeding_profiles_window",
+                "breeding_profiles",
+                "available_from, available_to, status",
+            ),
         ),
     ),
     Migration(
@@ -64,7 +68,8 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "coverings",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            + fk("mare_id", "horses") + fk("stallion_id", "horses")
+            + fk("mare_id", "horses")
+            + fk("stallion_id", "horses")
             + _enum("method", COVERING_METHODS)
             + _enum("status", COVERING_STATUSES, "booked")
             + "covering_on TEXT NOT NULL, "
@@ -72,14 +77,22 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "notes TEXT, cancel_reason TEXT, " + _META + ", "
             "CHECK (mare_id != stallion_id), "
             "CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))",
-            index("idx_coverings_mare_booked", "coverings", "mare_id",
-                  unique=True, where="status = 'booked'"),
-            index("idx_coverings_pair_day", "coverings",
-                  "mare_id, stallion_id, covering_on, method",
-                  unique=True, where="status != 'cancelled'"),
+            index(
+                "idx_coverings_mare_booked",
+                "coverings",
+                "mare_id",
+                unique=True,
+                where="status = 'booked'",
+            ),
+            index(
+                "idx_coverings_pair_day",
+                "coverings",
+                "mare_id, stallion_id, covering_on, method",
+                unique=True,
+                where="status != 'cancelled'",
+            ),
             index("idx_coverings_mare", "coverings", "mare_id, status, covering_on"),
-            index("idx_coverings_stallion", "coverings",
-                  "stallion_id, status, covering_on"),
+            index("idx_coverings_stallion", "coverings", "stallion_id, status, covering_on"),
             index("idx_coverings_due", "coverings", "status, covering_on, mare_id"),
         ),
     ),
@@ -89,11 +102,14 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "pregnancy_checks",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            + fk("covering_id", "coverings") + fk("mare_id", "horses")
+            + fk("covering_id", "coverings")
+            + fk("mare_id", "horses")
             + "checked_on TEXT NOT NULL, "
-            + _enum("method", CHECK_METHODS) + _enum("result", CHECK_RESULTS)
+            + _enum("method", CHECK_METHODS)
+            + _enum("result", CHECK_RESULTS)
             + "expected_foaling_on TEXT, next_check_on TEXT, note TEXT, "
-            + _META + ", "
+            + _META
+            + ", "
             "CHECK ((result = 'in_foal') = (expected_foaling_on IS NOT NULL)), "
             "CHECK (expected_foaling_on IS NULL "
             "OR expected_foaling_on > checked_on), "
