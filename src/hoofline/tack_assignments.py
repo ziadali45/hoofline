@@ -19,19 +19,24 @@ from hoofline.validation import parse_iso_date, require_actor, require_text
 def assignment_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     item_ref, item_name = item_label(conn, row["item_id"])
     horse_ref, horse_name = ref_name(conn, "horses", row["horse_id"])
-    kind = conn.execute("SELECT kind FROM tack_items WHERE id = ?",
-                        (row["item_id"],)).fetchone()
+    kind = conn.execute("SELECT kind FROM tack_items WHERE id = ?", (row["item_id"],)).fetchone()
     return {
-        "id": int(str(row["id"])), "item_ref": item_ref, "item_name": item_name,
+        "id": int(str(row["id"])),
+        "item_ref": item_ref,
+        "item_name": item_name,
         "kind": str(kind[0]) if kind else None,
-        "horse_ref": horse_ref, "horse_name": horse_name,
-        "from_date": str(row["from_date"]), "to_date": row["to_date"],
-        "active": row["to_date"] is None, **meta(row),
+        "horse_ref": horse_ref,
+        "horse_name": horse_name,
+        "from_date": str(row["from_date"]),
+        "to_date": row["to_date"],
+        "active": row["to_date"] is None,
+        **meta(row),
     }
 
 
-def assign_item(store: Store, *, actor: str, ref: str, horse_ref: str,
-                from_date: str) -> dict[str, object]:
+def assign_item(
+    store: Store, *, actor: str, ref: str, horse_ref: str, from_date: str
+) -> dict[str, object]:
     """Assign a stored item to a horse from a yard date."""
     who = require_actor(actor)
     start = parse_iso_date(from_date, "from_date")
@@ -48,34 +53,38 @@ def assign_item(store: Store, *, actor: str, ref: str, horse_ref: str,
         if item["owner_id"] is not None:
             owns = conn.execute(
                 "SELECT 1 FROM horse_owners WHERE horse_id = ? AND owner_id = ?",
-                (horse["id"], item["owner_id"])).fetchone()
+                (horse["id"], item["owner_id"]),
+            ).fetchone()
             if owns is None:
                 raise ConflictError("owner tack only fits that owner's horses", detail=ref)
         conn.execute(
             "INSERT INTO tack_assignments (item_id, horse_id, from_date, created_at,"
             " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (item["id"], horse["id"], start, stamp, who, stamp, who))
+            (item["id"], horse["id"], start, stamp, who, stamp, who),
+        )
         conn.execute(
-            "UPDATE tack_items SET status = 'in_use', updated_at = ?, updated_by = ?"
-            " WHERE id = ?", (stamp, who, item["id"]))
-        audit(conn, who, "tack.assign", ref,
-              {"horse_ref": horse_ref, "from_date": start}, stamp)
+            "UPDATE tack_items SET status = 'in_use', updated_at = ?, updated_by = ? WHERE id = ?",
+            (stamp, who, item["id"]),
+        )
+        audit(conn, who, "tack.assign", ref, {"horse_ref": horse_ref, "from_date": start}, stamp)
         return item_view(conn, fetch_ref(conn, "tack item", ref))
 
 
 def active_assignment(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
     row = conn.execute(
-        "SELECT * FROM tack_assignments WHERE item_id = ? AND to_date IS NULL",
-        (item_id,)).fetchone()
+        "SELECT * FROM tack_assignments WHERE item_id = ? AND to_date IS NULL", (item_id,)
+    ).fetchone()
     return dict(row) if row is not None else None
 
 
-def close_assignment(conn: sqlite3.Connection, assignment: dict[str, object],
-                     *, to_date: str, actor: str, stamp: str) -> None:
+def close_assignment(
+    conn: sqlite3.Connection, assignment: dict[str, object], *, to_date: str, actor: str, stamp: str
+) -> None:
     """Close one assignment row; the caller moves the item status."""
     conn.execute(
-        "UPDATE tack_assignments SET to_date = ?, updated_at = ?, updated_by = ?"
-        " WHERE id = ?", (to_date, stamp, actor, assignment["id"]))
+        "UPDATE tack_assignments SET to_date = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        (to_date, stamp, actor, assignment["id"]),
+    )
 
 
 def unassign_item(store: Store, *, actor: str, ref: str, to_date: str) -> dict[str, object]:
@@ -96,8 +105,9 @@ def unassign_item(store: Store, *, actor: str, ref: str, to_date: str) -> dict[s
             raise ConflictError("to_date precedes from_date", detail=str(assignment["from_date"]))
         close_assignment(conn, assignment, to_date=end, actor=who, stamp=stamp)
         conn.execute(
-            "UPDATE tack_items SET status = 'stored', updated_at = ?, updated_by = ?"
-            " WHERE id = ?", (stamp, who, item["id"]))
+            "UPDATE tack_items SET status = 'stored', updated_at = ?, updated_by = ? WHERE id = ?",
+            (stamp, who, item["id"]),
+        )
         audit(conn, who, "tack.unassign", ref, {"to_date": end}, stamp)
         return item_view(conn, fetch_ref(conn, "tack item", ref))
 
