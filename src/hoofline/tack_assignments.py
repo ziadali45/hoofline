@@ -112,27 +112,50 @@ def unassign_item(store: Store, *, actor: str, ref: str, to_date: str) -> dict[s
         return item_view(conn, fetch_ref(conn, "tack item", ref))
 
 
-_SORTS = {"from_date": "a.from_date", "to_date": "a.to_date", "item": "t.ref",
-          "horse": "h.ref", "id": "a.id"}
+_SORTS = {
+    "from_date": "a.from_date",
+    "to_date": "a.to_date",
+    "item": "t.ref",
+    "horse": "h.ref",
+    "id": "a.id",
+}
 
 
-def list_assignments(store: Store, *, page: Page, sort: str = "-from_date",
-                     item_ref: str | None = None, horse_ref: str | None = None,
-                     active: bool | None = None) -> dict[str, object]:
+def list_assignments(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-from_date",
+    item_ref: str | None = None,
+    horse_ref: str | None = None,
+    active: bool | None = None,
+) -> dict[str, object]:
     """Paged assignment history; filter by item, horse, active flag."""
     clauses: list[str] = []
     params: list[object] = []
-    for column, value, field in (("t.ref", item_ref, "item ref"),
-                                 ("h.ref", horse_ref, "horse ref")):
+    for column, value, field in (
+        ("t.ref", item_ref, "item ref"),
+        ("h.ref", horse_ref, "horse ref"),
+    ):
         if value is not None:
             clauses.append(f"{column} = ?")
             params.append(require_text(value, field, max_length=20))
     if active is not None:
         clauses.append("a.to_date IS NULL" if active else "a.to_date IS NOT NULL")
-    from_where = ("tack_assignments a JOIN tack_items t ON t.id = a.item_id"
-                  f" JOIN horses h ON h.id = a.horse_id{where_of(clauses)}")
-    rows = paged(store, select="SELECT a.*", from_where=from_where, params=tuple(params),
-                 order="a.id", page=page, sort=sort, sorts=_SORTS)
+    from_where = (
+        "tack_assignments a JOIN tack_items t ON t.id = a.item_id"
+        f" JOIN horses h ON h.id = a.horse_id{where_of(clauses)}"
+    )
+    rows = paged(
+        store,
+        select="SELECT a.*",
+        from_where=from_where,
+        params=tuple(params),
+        order="a.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, from_where, tuple(params))
     with store.transaction() as conn:
         items = [assignment_view(conn, row) for row in rows]
