@@ -158,25 +158,41 @@ def row(
     detail: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """One grouped breakdown row, persisted verbatim into run rows."""
-    value_bp = bp(numerator, denominator) if numerator is not None \
-        and denominator is not None else None
-    return {"group_key": group_key, "label": label, "count": count,
-            "amount_cents": amount_cents, "numerator": numerator,
-            "denominator": denominator, "value_bp": value_bp,
-            "detail": detail or {}}
+    value_bp = (
+        bp(numerator, denominator) if numerator is not None and denominator is not None else None
+    )
+    return {
+        "group_key": group_key,
+        "label": label,
+        "count": count,
+        "amount_cents": amount_cents,
+        "numerator": numerator,
+        "denominator": denominator,
+        "value_bp": value_bp,
+        "detail": detail or {},
+    }
 
 
-def kpi(metric: str, numerator: int, denominator: int, *, unit: str = "bp",
-        value_cents: int | None = None) -> dict[str, object]:
+def kpi(
+    metric: str,
+    numerator: int,
+    denominator: int,
+    *,
+    unit: str = "bp",
+    value_cents: int | None = None,
+) -> dict[str, object]:
     """One KPI: numerator and denominator always beside the value."""
-    return {"metric": require_text(metric, "metric", max_length=80),
-            "numerator": numerator, "denominator": denominator,
-            "value_bp": bp(numerator, denominator) if unit == "bp" else None,
-            "value_cents": value_cents, "unit": unit}
+    return {
+        "metric": require_text(metric, "metric", max_length=80),
+        "numerator": numerator,
+        "denominator": denominator,
+        "value_bp": bp(numerator, denominator) if unit == "bp" else None,
+        "value_cents": value_cents,
+        "unit": unit,
+    }
 
 
-def kpi_payload(kind: str, numerator: int, denominator: int,
-                **extra: object) -> dict[str, object]:
+def kpi_payload(kind: str, numerator: int, denominator: int, **extra: object) -> dict[str, object]:
     """One access-block KPI payload: counts always, bp only when defined."""
     if kind not in REPORT_KINDS:
         raise ValidationError("unknown report kind", detail=kind)
