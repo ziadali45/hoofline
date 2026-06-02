@@ -115,14 +115,20 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "OR expected_foaling_on > checked_on), "
             "CHECK (next_check_on IS NULL OR next_check_on > checked_on), "
             "UNIQUE (covering_id, checked_on, method)",
-            index("idx_pregnancy_checks_covering", "pregnancy_checks",
-                  "covering_id, checked_on, id"),
-            index("idx_pregnancy_checks_mare", "pregnancy_checks",
-                  "mare_id, result, checked_on"),
-            index("idx_pregnancy_checks_due", "pregnancy_checks",
-                  "expected_foaling_on, result, mare_id"),
-            index("idx_pregnancy_checks_next", "pregnancy_checks",
-                  "next_check_on, result, covering_id"),
+            index(
+                "idx_pregnancy_checks_covering", "pregnancy_checks", "covering_id, checked_on, id"
+            ),
+            index("idx_pregnancy_checks_mare", "pregnancy_checks", "mare_id, result, checked_on"),
+            index(
+                "idx_pregnancy_checks_due",
+                "pregnancy_checks",
+                "expected_foaling_on, result, mare_id",
+            ),
+            index(
+                "idx_pregnancy_checks_next",
+                "pregnancy_checks",
+                "next_check_on, result, covering_id",
+            ),
         ),
     ),
     Migration(
@@ -138,12 +144,19 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             + "foal_count INTEGER NOT NULL DEFAULT 1 "
             "CHECK (foal_count BETWEEN 1 AND 2), "
             + _enum("assistance", ASSISTANCE_KINDS)
-            + "attendant TEXT NOT NULL, complications TEXT, " + _META + ", "
+            + "attendant TEXT NOT NULL, complications TEXT, "
+            + _META
+            + ", "
             "CHECK (outcome != 'mixed' OR foal_count = 2), "
             "CHECK ((outcome = 'live' AND assistance IN ('unassisted', 'assisted')) "
             "OR complications IS NOT NULL)",
-            index("idx_foalings_covering", "foalings", "covering_id",
-                  unique=True, where="covering_id IS NOT NULL"),
+            index(
+                "idx_foalings_covering",
+                "foalings",
+                "covering_id",
+                unique=True,
+                where="covering_id IS NOT NULL",
+            ),
             index("idx_foalings_mare", "foalings", "mare_id, foaled_on, id"),
             index("idx_foalings_outcome", "foalings", "outcome, foaled_on, mare_id"),
         ),
