@@ -180,15 +180,16 @@ BREEDING_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK ((status = 'registered') = (registered_on IS NOT NULL)), "
             "CHECK ((status IN ('rejected', 'withdrawn')) "
             "= (decision_note IS NOT NULL))",
-            index("idx_foal_reg_number", "foal_registrations",
-                  "registry, registration_number", unique=True,
-                  where="registration_number IS NOT NULL"),
-            index("idx_foal_reg_foaling", "foal_registrations",
-                  "foaling_id, status, id"),
-            index("idx_foal_reg_registry", "foal_registrations",
-                  "registry, status, registered_on"),
-            index("idx_foal_reg_parents", "foal_registrations",
-                  "dam_id, sire_id, status"),
+            index(
+                "idx_foal_reg_number",
+                "foal_registrations",
+                "registry, registration_number",
+                unique=True,
+                where="registration_number IS NOT NULL",
+            ),
+            index("idx_foal_reg_foaling", "foal_registrations", "foaling_id, status, id"),
+            index("idx_foal_reg_registry", "foal_registrations", "registry, status, registered_on"),
+            index("idx_foal_reg_parents", "foal_registrations", "dam_id, sire_id, status"),
         ),
     ),
 )
