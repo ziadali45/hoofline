@@ -168,8 +168,13 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             index("idx_care_costs_visit", "care_costs", "visit_id, status, charged_on"),
             index("idx_care_costs_chart", "care_costs", "chart_id, status, charged_on"),
             index("idx_care_costs_kind", "care_costs", "kind, status, charged_on"),
-            index("idx_care_costs_external", "care_costs", "external_ref",
-                  unique=True, where="external_ref IS NOT NULL"),
+            index(
+                "idx_care_costs_external",
+                "care_costs",
+                "external_ref",
+                unique=True,
+                where="external_ref IS NOT NULL",
+            ),
         ),
     ),
 )
