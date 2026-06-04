@@ -27,22 +27,31 @@ def attention_report(store: Store, *, today: str) -> dict[str, object]:
     warn_until = fc.add_days(day, ic.EXPIRY_WARN_DAYS)
     aged_before = fc.add_days(day, -ic.CLAIM_AGE_DAYS)
     page = Page(limit=500)
-    expiring = policies.list_policies(store, page=page, status="active",
-                                      expiring_before=warn_until)
+    expiring = policies.list_policies(store, page=page, status="active", expiring_before=warn_until)
     lapsed = policies.list_policies(store, page=page, status="lapsed")
     due = renewals.list_renewals(store, page=page, due_before=warn_until)
     raw_due = due["items"]
     assert isinstance(raw_due, list)
-    due_items = [item for item in raw_due
-                 if isinstance(item, dict) and item["status"] in ("pending", "offered")]
+    due_items = [
+        item
+        for item in raw_due
+        if isinstance(item, dict) and item["status"] in ("pending", "offered")
+    ]
     with store.transaction() as conn:
-        aged = [claims.claim_view(dict(row)) for row in conn.execute(
-            claims.CLAIM_SELECT + " WHERE k.status IN ('submitted', 'under_review')"
-            " AND k.reported_on < ? ORDER BY k.reported_on, k.ref",
-            (aged_before,)).fetchall()]
+        aged = [
+            claims.claim_view(dict(row))
+            for row in conn.execute(
+                claims.CLAIM_SELECT + " WHERE k.status IN ('submitted', 'under_review')"
+                " AND k.reported_on < ? ORDER BY k.reported_on, k.ref",
+                (aged_before,),
+            ).fetchall()
+        ]
         unpaid = ic.sum_cents(
-            conn, "SELECT COALESCE(SUM(k.approved_cents), 0) FROM insurance_claims k"
-                  " WHERE k.status IN ('approved', 'partially_approved')", ())
+            conn,
+            "SELECT COALESCE(SUM(k.approved_cents), 0) FROM insurance_claims k"
+            " WHERE k.status IN ('approved', 'partially_approved')",
+            (),
+        )
         paid = ic.sum_cents(
             conn, "SELECT COALESCE(SUM(amount_cents), 0) FROM insurance_payouts y"
                   " JOIN insurance_claims k ON k.id = y.claim_id"
