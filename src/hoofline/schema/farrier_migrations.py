@@ -86,12 +86,11 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             "(completed_on IS NOT NULL AND cost_cents IS NOT NULL)), "
             "CHECK ((status IN ('cancelled', 'no_show')) = "
             "(cancel_reason IS NOT NULL))",
-            index("idx_farrier_visits_horse", "farrier_visits",
-                  "horse_id, status, scheduled_on"),
-            index("idx_farrier_visits_pro", "farrier_visits",
-                  "professional_id, status, scheduled_on"),
-            index("idx_farrier_visits_cycle", "farrier_visits",
-                  "cycle_id, status, scheduled_on"),
+            index("idx_farrier_visits_horse", "farrier_visits", "horse_id, status, scheduled_on"),
+            index(
+                "idx_farrier_visits_pro", "farrier_visits", "professional_id, status, scheduled_on"
+            ),
+            index("idx_farrier_visits_cycle", "farrier_visits", "cycle_id, status, scheduled_on"),
             index("idx_farrier_visits_due", "farrier_visits", "status, scheduled_on"),
         ),
     ),
@@ -101,9 +100,11 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
         _table(
             "dental_charts",
             "id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, "
-            + fk("horse_id", "horses") + fk("professional_id", "professionals")
+            + fk("horse_id", "horses")
+            + fk("professional_id", "professionals")
             + "status TEXT NOT NULL DEFAULT 'draft' "
-            + enum_check("status", CHART_STATUSES) + ", "
+            + enum_check("status", CHART_STATUSES)
+            + ", "
             "charted_on TEXT NOT NULL, "
             "interval_days INTEGER NOT NULL "
             "CHECK (interval_days BETWEEN 90 AND 730), "
@@ -113,13 +114,16 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK ((status = 'finalized') = (next_due_on IS NOT NULL)), "
             "CHECK (next_due_on IS NULL OR next_due_on > charted_on), "
             "CHECK ((status = 'voided') = (void_reason IS NOT NULL))",
-            index("idx_dental_charts_draft", "dental_charts", "horse_id",
-                  unique=True, where="status = 'draft'"),
-            index("idx_dental_charts_horse", "dental_charts",
-                  "horse_id, status, charted_on"),
+            index(
+                "idx_dental_charts_draft",
+                "dental_charts",
+                "horse_id",
+                unique=True,
+                where="status = 'draft'",
+            ),
+            index("idx_dental_charts_horse", "dental_charts", "horse_id, status, charted_on"),
             index("idx_dental_charts_due", "dental_charts", "status, next_due_on"),
-            index("idx_dental_charts_pro", "dental_charts",
-                  "professional_id, status, charted_on"),
+            index("idx_dental_charts_pro", "dental_charts", "professional_id, status, charted_on"),
         ),
     ),
     Migration(
@@ -133,15 +137,12 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             "kind TEXT NOT NULL " + enum_check("kind", FINDING_KINDS) + ", "
             "severity TEXT NOT NULL " + enum_check("severity", SEVERITIES) + ", "
             "action TEXT NOT NULL " + enum_check("action", FINDING_ACTIONS) + ", "
-            "status TEXT NOT NULL DEFAULT 'open' "
-            + enum_check("status", FINDING_STATUSES) + ", "
+            "status TEXT NOT NULL DEFAULT 'open' " + enum_check("status", FINDING_STATUSES) + ", "
             "resolved_on TEXT, note TEXT, " + _META + ", "
             "CHECK ((status = 'resolved') = (resolved_on IS NOT NULL)), "
             "UNIQUE (chart_id, tooth, kind)",
-            index("idx_dental_findings_chart", "dental_findings",
-                  "chart_id, status, tooth"),
-            index("idx_dental_findings_kind", "dental_findings",
-                  "kind, severity, status"),
+            index("idx_dental_findings_chart", "dental_findings", "chart_id, status, tooth"),
+            index("idx_dental_findings_kind", "dental_findings", "kind, severity, status"),
             index("idx_dental_findings_open", "dental_findings", "status, severity"),
         ),
     ),
@@ -158,8 +159,7 @@ FARRIER_MIGRATIONS: tuple[Migration, ...] = (
             "charged_on TEXT NOT NULL, "
             "method TEXT NOT NULL " + enum_check("method", COST_METHODS) + ", "
             "payee TEXT NOT NULL, external_ref TEXT, "
-            "status TEXT NOT NULL DEFAULT 'recorded' "
-            + enum_check("status", COST_STATUSES) + ", "
+            "status TEXT NOT NULL DEFAULT 'recorded' " + enum_check("status", COST_STATUSES) + ", "
             "void_reason TEXT, " + _META + ", "
             "CHECK ((visit_id IS NULL) != (chart_id IS NULL)), "
             "CHECK (kind != 'farrier' OR visit_id IS NOT NULL), "
