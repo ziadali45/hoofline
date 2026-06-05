@@ -53,16 +53,25 @@ def attention_report(store: Store, *, today: str) -> dict[str, object]:
             (),
         )
         paid = ic.sum_cents(
-            conn, "SELECT COALESCE(SUM(amount_cents), 0) FROM insurance_payouts y"
-                  " JOIN insurance_claims k ON k.id = y.claim_id"
-                  " WHERE y.status = 'recorded'"
-                  " AND k.status IN ('approved', 'partially_approved')", ())
-    return {"today": day, "expiring_policies": expiring["items"],
-            "expiring_count": expiring["total"], "lapsed_policies": lapsed["items"],
-            "lapsed_count": lapsed["total"], "aged_claims": aged,
-            "aged_claim_count": len(aged), "renewals_due": due_items,
-            "renewals_due_count": len(due_items),
-            "unpaid_approved_cents": unpaid - paid}
+            conn,
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM insurance_payouts y"
+            " JOIN insurance_claims k ON k.id = y.claim_id"
+            " WHERE y.status = 'recorded'"
+            " AND k.status IN ('approved', 'partially_approved')",
+            (),
+        )
+    return {
+        "today": day,
+        "expiring_policies": expiring["items"],
+        "expiring_count": expiring["total"],
+        "lapsed_policies": lapsed["items"],
+        "lapsed_count": lapsed["total"],
+        "aged_claims": aged,
+        "aged_claim_count": len(aged),
+        "renewals_due": due_items,
+        "renewals_due_count": len(due_items),
+        "unpaid_approved_cents": unpaid - paid,
+    }
 
 
 def insurance_tables_present(store: Store) -> bool:
@@ -75,15 +84,21 @@ def insurance_metrics(store: Store) -> dict[str, object]:
     tables = tuple((name, f"insurance_{name}") for name in names)
     return {
         **{f"{name}_total": total(store, table) for name, table in tables},
-        **{f"{name}_by_status": counts_by_status(store, table)
-           for name, table in tables if name != "coverage"},
+        **{
+            f"{name}_by_status": counts_by_status(store, table)
+            for name, table in tables
+            if name != "coverage"
+        },
         "coverage_by_kind": counts_by_status(store, "insurance_coverage", column="kind"),
         "claims_open": total(store, "insurance_claims WHERE status IN " + ic.OPEN_CLAIMS_SQL),
-        **{f"active_{name}_cents": _sum(store, f"{name}_cents" + active)
-           for name in ("premium", "sum_insured")},
+        **{
+            f"active_{name}_cents": _sum(store, f"{name}_cents" + active)
+            for name in ("premium", "sum_insured")
+        },
         "claimed_cents": _sum(store, "claimed_cents FROM insurance_claims"),
-        "approved_cents": _sum(store, "approved_cents FROM insurance_claims"
-                                      " WHERE status IN " + ic.APPROVED_CLAIMS_SQL),
+        "approved_cents": _sum(
+            store, "approved_cents FROM insurance_claims WHERE status IN " + ic.APPROVED_CLAIMS_SQL
+        ),
         "paid_cents": _sum(store, "amount_cents FROM insurance_payouts WHERE status = 'recorded'"),
         "voided_payout_cents": _sum(store, "amount_cents FROM insurance_payouts"
                                            " WHERE status = 'voided'"),
