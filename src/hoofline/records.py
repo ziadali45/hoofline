@@ -110,8 +110,9 @@ def require_sort(value: str, allowed: tuple[str, ...]) -> tuple[str, bool]:
     return field, descending
 
 
-def fetch_by(conn: sqlite3.Connection, table: str, column: str,
-             entity: str, value: str) -> dict[str, object]:
+def fetch_by(
+    conn: sqlite3.Connection, table: str, column: str, entity: str, value: str
+) -> dict[str, object]:
     """One row by a unique column; table/column are static caller code."""
     row = conn.execute(f"SELECT * FROM {table} WHERE {column} = ?", (value,)).fetchone()
     if row is None:
@@ -125,15 +126,15 @@ def ref_of(conn: sqlite3.Connection, table: str, row_id: object) -> str | None:
     return str(row[0]) if row else None
 
 
-def ref_name(conn: sqlite3.Connection, table: str,
-             row_id: object) -> tuple[str | None, str | None]:
+def ref_name(conn: sqlite3.Connection, table: str, row_id: object) -> tuple[str | None, str | None]:
     """``(ref, name)`` for a row id, for child-record views."""
     row = conn.execute(f"SELECT ref, name FROM {table} WHERE id = ?", (row_id,)).fetchone()
     return (str(row[0]), str(row[1])) if row else (None, None)
 
 
-def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
-                 entity: str, ref: str) -> dict[str, object]:
+def fetch_by_ref(
+    conn: sqlite3.Connection, tables: dict[str, str], entity: str, ref: str
+) -> dict[str, object]:
     """One row by human reference; ``tables`` is the caller's allow-list.
 
     The table name only ever comes from that static mapping, never
@@ -143,8 +144,9 @@ def fetch_by_ref(conn: sqlite3.Connection, tables: dict[str, str],
     return fetch_by(conn, tables[entity], "ref", entity, cleaned)
 
 
-def fetch_joined_row(conn: sqlite3.Connection, select: str, from_where: str,
-                     ref_column: str, entity: str, ref: str) -> dict[str, object]:
+def fetch_joined_row(
+    conn: sqlite3.Connection, select: str, from_where: str, ref_column: str, entity: str, ref: str
+) -> dict[str, object]:
     """One joined row by reference; fragments are static caller code."""
     cleaned = require_text(ref, f"{entity} ref", max_length=20)
     row = conn.execute(f"{select} FROM {from_where} WHERE {ref_column} = ?", (cleaned,)).fetchone()
@@ -153,8 +155,9 @@ def fetch_joined_row(conn: sqlite3.Connection, select: str, from_where: str,
     return dict(row)
 
 
-def fetch_joined(conn: sqlite3.Connection, tables: dict[str, str], entity: str,
-                 ref: str, select: str, alias: str) -> dict[str, object]:
+def fetch_joined(
+    conn: sqlite3.Connection, tables: dict[str, str], entity: str, ref: str, select: str, alias: str
+) -> dict[str, object]:
     """Joined row by ref; the plain fetch raises NotFound first."""
     fetch_by_ref(conn, tables, entity, ref)
     row = conn.execute(select + f" WHERE {alias}.ref = ?", (ref.strip(),)).fetchone()
@@ -174,12 +177,14 @@ def meta_view(row: dict[str, object]) -> dict[str, object]:
     return {key: str(row[key]) for key in ("created_at", "created_by", "updated_at", "updated_by")}
 
 
-def check_transition(table: dict[str, tuple[str, ...]], entity: str,
-                     current: str, target: str) -> None:
+def check_transition(
+    table: dict[str, tuple[str, ...]], entity: str, current: str, target: str
+) -> None:
     """Raise ConflictError naming from/to for any unlisted pair."""
     if target not in table.get(current, ()):
-        raise ConflictError(f"{entity} cannot move from {current} to {target}",
-                            detail=f"{current} -> {target}")
+        raise ConflictError(
+            f"{entity} cannot move from {current} to {target}", detail=f"{current} -> {target}"
+        )
 
 
 def choice_filters(
@@ -205,8 +210,9 @@ def where_of(clauses: list[str]) -> str:
     return f" WHERE {' AND '.join(clauses)}" if clauses else ""
 
 
-def window_filter(clauses: list[str], params: list[object], column: str,
-                  from_on: str | None, to_on: str | None) -> None:
+def window_filter(
+    clauses: list[str], params: list[object], column: str, from_on: str | None, to_on: str | None
+) -> None:
     """Inclusive date-window clauses on one static column."""
     start = parse_iso_date(from_on, "from_on") if from_on is not None else None
     end = parse_iso_date(to_on, "to_on") if to_on is not None else None
