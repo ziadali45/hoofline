@@ -100,9 +100,11 @@ def insurance_metrics(store: Store) -> dict[str, object]:
             store, "approved_cents FROM insurance_claims WHERE status IN " + ic.APPROVED_CLAIMS_SQL
         ),
         "paid_cents": _sum(store, "amount_cents FROM insurance_payouts WHERE status = 'recorded'"),
-        "voided_payout_cents": _sum(store, "amount_cents FROM insurance_payouts"
-                                           " WHERE status = 'voided'"),
-        **invariant_counts(store, _INVARIANT_SQL)}
+        "voided_payout_cents": _sum(
+            store, "amount_cents FROM insurance_payouts WHERE status = 'voided'"
+        ),
+        **invariant_counts(store, _INVARIANT_SQL),
+    }
 
 
 _COUNT = "SELECT COUNT(*) AS n FROM "
@@ -119,7 +121,8 @@ _INVARIANT_SQL = {
     " WHERE claim_id = k.id AND status = 'recorded') != k.approved_cents",
     "approved_exceeds_limit": _COUNT + "(SELECT c.id FROM insurance_coverage c"
     " JOIN insurance_claims k ON k.coverage_id = c.id AND k.status IN "
-    + ic.APPROVED_CLAIMS_SQL + " GROUP BY c.id HAVING SUM(k.approved_cents) > c.limit_cents)",
+    + ic.APPROVED_CLAIMS_SQL
+    + " GROUP BY c.id HAVING SUM(k.approved_cents) > c.limit_cents)",
     "successor_horse_mismatch": _COUNT + "insurance_renewals r"
     " JOIN insurance_policies p ON p.id = r.policy_id"
     " JOIN insurance_policies s ON s.id = r.successor_policy_id WHERE s.horse_id != p.horse_id",
@@ -140,12 +143,16 @@ def insurance_health(store: Store, *, today: str) -> dict[str, object]:
     if broken is not None:
         return {**broken, "metrics": metrics}
     attention = attention_report(store, today=today)
-    counts = {key: int(str(attention[key])) for key in (
-        "expiring_count", "lapsed_count", "aged_claim_count", "renewals_due_count")}
+    counts = {
+        key: int(str(attention[key]))
+        for key in ("expiring_count", "lapsed_count", "aged_claim_count", "renewals_due_count")
+    }
     unpaid = int(str(attention["unpaid_approved_cents"]))
-    detail = (f"{metrics['policies_total']} policies, {metrics['claims_open']} claims open,"
-              f" {counts['expiring_count']} expiring, {counts['lapsed_count']} lapsed,"
-              f" {counts['aged_claim_count']} aged claims,"
-              f" {counts['renewals_due_count']} renewals due, {unpaid} cents unpaid")
+    detail = (
+        f"{metrics['policies_total']} policies, {metrics['claims_open']} claims open,"
+        f" {counts['expiring_count']} expiring, {counts['lapsed_count']} lapsed,"
+        f" {counts['aged_claim_count']} aged claims,"
+        f" {counts['renewals_due_count']} renewals due, {unpaid} cents unpaid"
+    )
     warn = any(counts.values()) or unpaid > 0
     return {"status": "warn" if warn else "ok", "detail": detail, "metrics": metrics}
