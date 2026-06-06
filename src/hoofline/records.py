@@ -336,10 +336,19 @@ def filtered_page(
     columns are static too, and every value is a bound parameter.
     """
     where = where_of(clauses)
-    rows = paged(store, select=select, from_where=f"{table}{where}",
-                 params=tuple(params), order=order, page=page, sort=sort, sorts=sorts)
-    return page_of([view(row) for row in rows],
-                   total(store, f"{table}{where}", tuple(params)), page)
+    rows = paged(
+        store,
+        select=select,
+        from_where=f"{table}{where}",
+        params=tuple(params),
+        order=order,
+        page=page,
+        sort=sort,
+        sorts=sorts,
+    )
+    return page_of(
+        [view(row) for row in rows], total(store, f"{table}{where}", tuple(params)), page
+    )
 
 
 def unique_ref(conn: sqlite3.Connection, table: str, prefix: str) -> str:
@@ -352,9 +361,13 @@ def unique_ref(conn: sqlite3.Connection, table: str, prefix: str) -> str:
     raise ConflictError(f"could not allocate a unique {prefix} reference")
 
 
-def insert_meta_row(conn: sqlite3.Connection, table: str,
-                    values: dict[str, object], actor: str,
-                    at: str | None = None) -> int:
+def insert_meta_row(
+    conn: sqlite3.Connection,
+    table: str,
+    values: dict[str, object],
+    actor: str,
+    at: str | None = None,
+) -> int:
     """Insert one row plus meta columns; returns the new id.
 
     Table/column names are static caller code; values are bound.
@@ -364,5 +377,6 @@ def insert_meta_row(conn: sqlite3.Connection, table: str,
     marks = ", ".join("?" for _ in columns)
     cursor = conn.execute(
         f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
-        (*values.values(), when, who, when, who))
+        (*values.values(), when, who, when, who),
+    )
     return int(cursor.lastrowid or 0)
