@@ -232,8 +232,17 @@ def total(store: Store, from_where: str, params: tuple[object, ...] = ()) -> int
     return int(str(row["n"])) if row else 0
 
 
-def paged(store: Store, *, select: str, from_where: str, params: tuple[object, ...],
-          order: str, page: Page, sort: str, sorts: dict[str, str]) -> list[dict[str, object]]:
+def paged(
+    store: Store,
+    *,
+    select: str,
+    from_where: str,
+    params: tuple[object, ...],
+    order: str,
+    page: Page,
+    sort: str,
+    sorts: dict[str, str],
+) -> list[dict[str, object]]:
     """One allow-list-sorted page; sort column only from ``sorts``."""
     field, descending = require_sort(sort, tuple(sorts))
     direction = "DESC" if descending else "ASC"
@@ -269,12 +278,14 @@ def counts_by_status(store: Store, table: str, column: str = "status") -> dict[s
 def table_present(store: Store, name: str) -> bool:
     """True when one table exists (its migration block has applied)."""
     row = store.query_one(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", (name,))
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+    )
     return row is not None
 
 
-def invariant_health(name: str, metrics: dict[str, object],
-                     keys: tuple[str, ...]) -> dict[str, object] | None:
+def invariant_health(
+    name: str, metrics: dict[str, object], keys: tuple[str, ...]
+) -> dict[str, object] | None:
     """Error payload when any named invariant counter is non-zero."""
     broken = sum(int(str(metrics[key])) for key in keys)
     if broken:
@@ -306,11 +317,19 @@ def page_of(rows: list[dict[str, object]], total: int, page: Page) -> dict[str, 
     }
 
 
-def filtered_page(store: Store, *, table: str, clauses: list[str],
-                  params: list[object], page: Page, sort: str,
-                  sorts: dict[str, str], select: str = "SELECT *", order: str = "id",
-                  view: Callable[[dict[str, object]], dict[str, object]],
-                  ) -> dict[str, object]:
+def filtered_page(
+    store: Store,
+    *,
+    table: str,
+    clauses: list[str],
+    params: list[object],
+    page: Page,
+    sort: str,
+    sorts: dict[str, str],
+    select: str = "SELECT *",
+    order: str = "id",
+    view: Callable[[dict[str, object]], dict[str, object]],
+) -> dict[str, object]:
     """One filtered, allow-list-sorted page; shared by every list.
 
     ``table`` is a static caller fragment (a table or join), clause
