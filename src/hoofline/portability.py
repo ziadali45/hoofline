@@ -85,28 +85,37 @@ def _list(
     )
 
 
-def list_bundles(store: Store, *, page: Page, sort: str = "created_at",
-                 kind: str | None = None) -> dict[str, object]:
-    return _list(store, "export_bundles", bundle_view,
-                 (("kind", kind, KINDS),), page, sort)
+def list_bundles(
+    store: Store, *, page: Page, sort: str = "created_at", kind: str | None = None
+) -> dict[str, object]:
+    return _list(store, "export_bundles", bundle_view, (("kind", kind, KINDS),), page, sort)
 
 
 def get_bundle(store: Store, ref: str) -> dict[str, object]:
     """One bundle with its section manifest rows."""
     row = fetch(store.conn, "bundle", ref)
     sections = store.query(
-        "SELECT * FROM export_bundle_sections WHERE bundle_id = ?"
-        " ORDER BY section", (row["id"],))
-    return {**bundle_view(row),
-            "sections": [section_view(section) for section in sections]}
+        "SELECT * FROM export_bundle_sections WHERE bundle_id = ? ORDER BY section", (row["id"],)
+    )
+    return {**bundle_view(row), "sections": [section_view(section) for section in sections]}
 
 
-def list_imports(store: Store, *, page: Page, sort: str = "created_at",
-                 source: str | None = None,
-                 status: str | None = None) -> dict[str, object]:
-    return _list(store, "import_runs", import_view,
-                 (("source", source, IMPORT_SOURCES),
-                  ("status", status, IMPORT_STATUSES)), page, sort)
+def list_imports(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "created_at",
+    source: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    return _list(
+        store,
+        "import_runs",
+        import_view,
+        (("source", source, IMPORT_SOURCES), ("status", status, IMPORT_STATUSES)),
+        page,
+        sort,
+    )
 
 
 def get_import(store: Store, ref: str) -> dict[str, object]:
