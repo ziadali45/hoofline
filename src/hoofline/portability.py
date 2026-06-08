@@ -122,12 +122,22 @@ def get_import(store: Store, ref: str) -> dict[str, object]:
     return import_view(fetch(store.conn, "import", ref))
 
 
-def list_backups(store: Store, *, page: Page, sort: str = "created_at",
-                 kind: str | None = None,
-                 status: str | None = None) -> dict[str, object]:
-    return _list(store, "backup_records", backup_view,
-                 (("kind", kind, BACKUP_KINDS),
-                  ("status", status, BACKUP_STATUSES)), page, sort)
+def list_backups(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "created_at",
+    kind: str | None = None,
+    status: str | None = None,
+) -> dict[str, object]:
+    return _list(
+        store,
+        "backup_records",
+        backup_view,
+        (("kind", kind, BACKUP_KINDS), ("status", status, BACKUP_STATUSES)),
+        page,
+        sort,
+    )
 
 
 def get_backup(store: Store, ref: str) -> dict[str, object]:
