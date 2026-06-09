@@ -96,5 +96,12 @@ def test_staff_hours_and_summary_bundle(yard_store: Store) -> None:
     summary = compute(yard_store, kind="summary", **JAN, as_of="2027-01-15")
     rows = summary["rows"]
     assert isinstance(rows, list) and len(rows) == 7
-    assert [r["group_key"] for r in rows] == ["occupancy", "revenue", "ageing", "lessons",
-                                              "feed_cost", "health", "staff"]
+    assert [r["group_key"] for r in rows] == [
+        "occupancy",
+        "revenue",
+        "ageing",
+        "lessons",
+        "feed_cost",
+        "health",
+        "staff",
+    ]
