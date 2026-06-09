@@ -52,9 +52,11 @@ def test_feed_cost_and_health_compliance(yard_store: Store) -> None:
     health = health_compliance(yard_store, **JAN, as_of="2027-01-15")
     health_kpis = health["kpis"]
     assert isinstance(health_kpis, list)
-    assert (health_kpis[0]["numerator"], health_kpis[0]["denominator"],
-            health_kpis[0]["value_bp"]) == (1, 2, 5000)
-
+    assert (
+        health_kpis[0]["numerator"],
+        health_kpis[0]["denominator"],
+        health_kpis[0]["value_bp"],
+    ) == (1, 2, 5000)
 
 
 def test_staff_hours_and_summary_bundle(yard_store: Store) -> None:
