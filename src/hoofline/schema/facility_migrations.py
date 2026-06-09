@@ -21,18 +21,34 @@ from hoofline.schema.base import _META, Migration, _table, enum_check, index
 # Enum tuples are the single source for the DDL CHECKs below and
 # for facility_common's service-layer validation.
 ASSET_KINDS = ("building", "fencing", "plumbing", "electrical", "machinery", "surface", "other")
-ASSET_CONDITIONS, ASSET_STATUSES = ("good", "fair", "poor", "unsafe"), (
-    "active", "maintenance", "out_of_service", "retired")
-TRADES = ("general", "building", "fencing", "plumbing", "electrical",
-          "machinery", "surface", "other")
-CONTRACTOR_STATUSES, PRIORITIES = ("active", "suspended", "archived"), (
-    "low", "normal", "high", "urgent")
+ASSET_CONDITIONS, ASSET_STATUSES = (
+    ("good", "fair", "poor", "unsafe"),
+    ("active", "maintenance", "out_of_service", "retired"),
+)
+TRADES = (
+    "general",
+    "building",
+    "fencing",
+    "plumbing",
+    "electrical",
+    "machinery",
+    "surface",
+    "other",
+)
+CONTRACTOR_STATUSES, PRIORITIES = (
+    ("active", "suspended", "archived"),
+    ("low", "normal", "high", "urgent"),
+)
 WORK_STATUSES = ("open", "scheduled", "in_progress", "on_hold", "completed", "cancelled")
 INSPECTION_KINDS = ("routine", "safety", "insurance", "post_repair", "other")
-INSPECTION_STATUSES, INSPECTION_RESULTS = ("scheduled", "completed", "cancelled"), (
-    "pass", "fail", "advisory")
-COST_KINDS, COST_STATUSES = ("labour", "materials", "hire", "permit", "other"), (
-    "recorded", "voided")
+INSPECTION_STATUSES, INSPECTION_RESULTS = (
+    ("scheduled", "completed", "cancelled"),
+    ("pass", "fail", "advisory"),
+)
+COST_KINDS, COST_STATUSES = (
+    ("labour", "materials", "hire", "permit", "other"),
+    ("recorded", "voided"),
+)
 
 FACILITY_MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -44,9 +60,9 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "kind TEXT NOT NULL " + enum_check("kind", ASSET_KINDS) + ", "
             "name TEXT NOT NULL, location TEXT NOT NULL, "
             "condition TEXT NOT NULL DEFAULT 'good' "
-            + enum_check("condition", ASSET_CONDITIONS) + ", "
-            "status TEXT NOT NULL DEFAULT 'active' "
-            + enum_check("status", ASSET_STATUSES) + ", "
+            + enum_check("condition", ASSET_CONDITIONS)
+            + ", "
+            "status TEXT NOT NULL DEFAULT 'active' " + enum_check("status", ASSET_STATUSES) + ", "
             "installed_on TEXT NOT NULL, "
             "purchase_cents INTEGER NOT NULL CHECK (purchase_cents >= 0), "
             "replacement_cents INTEGER NOT NULL CHECK (replacement_cents >= 0), "
@@ -71,7 +87,8 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "trade TEXT NOT NULL " + enum_check("trade", TRADES) + ", "
             "email TEXT, phone TEXT, "
             "status TEXT NOT NULL DEFAULT 'active' "
-            + enum_check("status", CONTRACTOR_STATUSES) + ", "
+            + enum_check("status", CONTRACTOR_STATUSES)
+            + ", "
             "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
             "insurance_expires_on TEXT, license_no TEXT, " + _META,
             index("idx_facility_contractors_email", "facility_contractors", "email",
