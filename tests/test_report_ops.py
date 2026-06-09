@@ -62,23 +62,35 @@ def test_feed_cost_and_health_compliance(yard_store: Store) -> None:
 def test_staff_hours_and_summary_bundle(yard_store: Store) -> None:
     _seed_ops(yard_store)
     with yard_store.transaction() as conn:
-        conn.execute("INSERT INTO staff (id, ref, name, role, hourly_cents,"
-                     " max_hours_week_x100, created_at, created_by, updated_at, updated_by)"
-                     " VALUES (1, 'STF-JO', 'Jo Hart', 'groom', 1800, 3750, ?, ?, ?, ?)", META)
-        conn.execute("INSERT INTO shifts (id, code, name, starts_time, ends_time, break_min,"
-                     " overnight, created_at, created_by, updated_at, updated_by)"
-                     " VALUES (1, 'EARLY', 'Early', '06:00', '14:00', 30, 0, ?, ?, ?, ?)", META)
-        conn.execute("INSERT INTO rota_assignments (id, ref, staff_id, shift_id, date,"
-                     " starts_at, ends_at, minutes, break_min, hourly_cents, status, overtime,"
-                     " overtime_reason, created_at, created_by, updated_at, updated_by)"
-                     " VALUES (1, 'ROT-1', 1, 1, '2027-01-05', '2027-01-05T06:00:00Z',"
-                     " '2027-01-05T14:00:00Z', 450, 30, 1800, 'worked', 1, 'show',"
-                     " ?, ?, ?, ?)", META)
-        conn.execute("INSERT INTO time_entries (assignment_id, clock_in, clock_out, status,"
-                     " approved_minutes, approved_by, approved_at, hourly_cents, created_at,"
-                     " created_by, updated_at, updated_by) VALUES (1,"
-                     " '2027-01-05T06:00:00Z', '2027-01-05T14:00:00Z', 'approved', 450, 'mgr',"
-                     " '2027-01-05T15:00:00Z', 1800, ?, ?, ?, ?)", META)
+        conn.execute(
+            "INSERT INTO staff (id, ref, name, role, hourly_cents,"
+            " max_hours_week_x100, created_at, created_by, updated_at, updated_by)"
+            " VALUES (1, 'STF-JO', 'Jo Hart', 'groom', 1800, 3750, ?, ?, ?, ?)",
+            META,
+        )
+        conn.execute(
+            "INSERT INTO shifts (id, code, name, starts_time, ends_time, break_min,"
+            " overnight, created_at, created_by, updated_at, updated_by)"
+            " VALUES (1, 'EARLY', 'Early', '06:00', '14:00', 30, 0, ?, ?, ?, ?)",
+            META,
+        )
+        conn.execute(
+            "INSERT INTO rota_assignments (id, ref, staff_id, shift_id, date,"
+            " starts_at, ends_at, minutes, break_min, hourly_cents, status, overtime,"
+            " overtime_reason, created_at, created_by, updated_at, updated_by)"
+            " VALUES (1, 'ROT-1', 1, 1, '2027-01-05', '2027-01-05T06:00:00Z',"
+            " '2027-01-05T14:00:00Z', 450, 30, 1800, 'worked', 1, 'show',"
+            " ?, ?, ?, ?)",
+            META,
+        )
+        conn.execute(
+            "INSERT INTO time_entries (assignment_id, clock_in, clock_out, status,"
+            " approved_minutes, approved_by, approved_at, hourly_cents, created_at,"
+            " created_by, updated_at, updated_by) VALUES (1,"
+            " '2027-01-05T06:00:00Z', '2027-01-05T14:00:00Z', 'approved', 450, 'mgr',"
+            " '2027-01-05T15:00:00Z', 1800, ?, ?, ?, ?)",
+            META,
+        )
     staff = staff_hours(yard_store, **JAN)
     assert staff["total_cents"] == 13500
     summary = compute(yard_store, kind="summary", **JAN, as_of="2027-01-15")
