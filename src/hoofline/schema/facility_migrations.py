@@ -159,12 +159,17 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (result IS NULL OR result = 'pass' OR findings IS NOT NULL), "
             "CHECK (next_due_on IS NULL OR status = 'completed'), "
             "CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))",
-            index("idx_facility_insp_live", "facility_inspections", "asset_id, kind",
-                  unique=True, where="status = 'scheduled'"),
-            index("idx_facility_insp_due", "facility_inspections",
-                  "status, scheduled_on, asset_id"),
-            index("idx_facility_insp_asset", "facility_inspections",
-                  "asset_id, completed_on, id"),
+            index(
+                "idx_facility_insp_live",
+                "facility_inspections",
+                "asset_id, kind",
+                unique=True,
+                where="status = 'scheduled'",
+            ),
+            index(
+                "idx_facility_insp_due", "facility_inspections", "status, scheduled_on, asset_id"
+            ),
+            index("idx_facility_insp_asset", "facility_inspections", "asset_id, completed_on, id"),
         ),
     ),
     Migration(
@@ -177,18 +182,20 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "work_order_id INTEGER REFERENCES facility_work_orders (id), "
             "contractor_id INTEGER REFERENCES facility_contractors (id), "
             "kind TEXT NOT NULL " + enum_check("kind", COST_KINDS) + ", "
-            "status TEXT NOT NULL DEFAULT 'recorded' "
-            + enum_check("status", COST_STATUSES) + ", "
+            "status TEXT NOT NULL DEFAULT 'recorded' " + enum_check("status", COST_STATUSES) + ", "
             "amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), "
             "incurred_on TEXT NOT NULL, description TEXT NOT NULL, "
             "invoice_ref TEXT, void_reason TEXT, " + _META + ", "
             "CHECK ((status = 'voided') = (void_reason IS NOT NULL))",
-            index("idx_facility_costs_asset", "facility_costs",
-                  "asset_id, status, incurred_on"),
-            index("idx_facility_costs_work", "facility_costs",
-                  "work_order_id, status, incurred_on"),
-            index("idx_facility_costs_contractor", "facility_costs",
-                  "contractor_id, status, incurred_on"),
+            index("idx_facility_costs_asset", "facility_costs", "asset_id, status, incurred_on"),
+            index(
+                "idx_facility_costs_work", "facility_costs", "work_order_id, status, incurred_on"
+            ),
+            index(
+                "idx_facility_costs_contractor",
+                "facility_costs",
+                "contractor_id, status, incurred_on",
+            ),
             index("idx_facility_costs_kind", "facility_costs", "kind, status, incurred_on"),
         ),
     ),
