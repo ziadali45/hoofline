@@ -91,12 +91,19 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             + ", "
             "hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0), "
             "insurance_expires_on TEXT, license_no TEXT, " + _META,
-            index("idx_facility_contractors_email", "facility_contractors", "email",
-                  unique=True, where="email IS NOT NULL"),
-            index("idx_facility_contractors_status", "facility_contractors",
-                  "status, trade, name"),
-            index("idx_facility_contractors_insurance", "facility_contractors",
-                  "insurance_expires_on, status"),
+            index(
+                "idx_facility_contractors_email",
+                "facility_contractors",
+                "email",
+                unique=True,
+                where="email IS NOT NULL",
+            ),
+            index("idx_facility_contractors_status", "facility_contractors", "status, trade, name"),
+            index(
+                "idx_facility_contractors_insurance",
+                "facility_contractors",
+                "insurance_expires_on, status",
+            ),
         ),
     ),
     Migration(
@@ -108,15 +115,12 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "asset_id INTEGER NOT NULL REFERENCES facility_assets (id), "
             "contractor_id INTEGER REFERENCES facility_contractors (id), "
             "title TEXT NOT NULL, description TEXT, "
-            "priority TEXT NOT NULL DEFAULT 'normal' "
-            + enum_check("priority", PRIORITIES) + ", "
-            "status TEXT NOT NULL DEFAULT 'open' "
-            + enum_check("status", WORK_STATUSES) + ", "
+            "priority TEXT NOT NULL DEFAULT 'normal' " + enum_check("priority", PRIORITIES) + ", "
+            "status TEXT NOT NULL DEFAULT 'open' " + enum_check("status", WORK_STATUSES) + ", "
             "scheduled_on TEXT, due_on TEXT NOT NULL, "
             "started_at TEXT, completed_at TEXT, "
             "completion_note TEXT, cancel_reason TEXT, "
-            "estimated_cents INTEGER NOT NULL CHECK (estimated_cents >= 0), "
-            + _META + ", "
+            "estimated_cents INTEGER NOT NULL CHECK (estimated_cents >= 0), " + _META + ", "
             "CHECK (scheduled_on IS NULL OR due_on >= scheduled_on), "
             "CHECK (status != 'scheduled' OR "
             "(scheduled_on IS NOT NULL AND contractor_id IS NOT NULL)), "
@@ -126,8 +130,11 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "CHECK (status != 'completed' OR completion_note IS NOT NULL), "
             "CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))",
             index("idx_facility_work_asset", "facility_work_orders", "asset_id, status, due_on"),
-            index("idx_facility_work_contractor", "facility_work_orders",
-                  "contractor_id, status, scheduled_on"),
+            index(
+                "idx_facility_work_contractor",
+                "facility_work_orders",
+                "contractor_id, status, scheduled_on",
+            ),
             index("idx_facility_work_due", "facility_work_orders", "status, priority, due_on"),
         ),
     ),
@@ -141,7 +148,8 @@ FACILITY_MIGRATIONS: tuple[Migration, ...] = (
             "work_order_id INTEGER REFERENCES facility_work_orders (id), "
             "kind TEXT NOT NULL " + enum_check("kind", INSPECTION_KINDS) + ", "
             "status TEXT NOT NULL DEFAULT 'scheduled' "
-            + enum_check("status", INSPECTION_STATUSES) + ", "
+            + enum_check("status", INSPECTION_STATUSES)
+            + ", "
             "scheduled_on TEXT NOT NULL, inspector TEXT NOT NULL, "
             "result TEXT " + enum_check("result", INSPECTION_RESULTS) + ", "
             "completed_on TEXT, findings TEXT, next_due_on TEXT, "
