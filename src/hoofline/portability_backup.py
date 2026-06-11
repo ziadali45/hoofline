@@ -38,25 +38,43 @@ def verify_backup(path: Path) -> Row:
         fk = conn.execute("PRAGMA foreign_key_check").fetchall()
         if fk:
             raise ValidationError("backup has foreign key violations", detail=str(len(fk)))
-        tables = {str(row[0]) for row in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table'")}
+        tables = {
+            str(row[0])
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
         if "schema_migrations" not in tables:
             raise ValidationError("backup has no Hoofline schema registry", detail=str(path))
         version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()
-        counts = {name: int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
-                  for name in ("owners", "horses", "audit_log") if name in tables}
+        counts = {
+            name: int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
+            for name in ("owners", "horses", "audit_log")
+            if name in tables
+        }
     except sqlite3.Error as exc:
-        raise ValidationError("backup is not a readable database",
-                              detail=str(exc)) from None
+        raise ValidationError("backup is not a readable database", detail=str(exc)) from None
     finally:
         conn.close()
-    return {"ok": True, "path": str(path), "checksum": checksum, "byte_count": size,
-            "schema_version": int(version[0]) if version and version[0] else 0,
-            "counts": counts}
+    return {
+        "ok": True,
+        "path": str(path),
+        "checksum": checksum,
+        "byte_count": size,
+        "schema_version": int(version[0]) if version and version[0] else 0,
+        "counts": counts,
+    }
 
 
-def _record(store: Store, *, actor: str, at: str, kind: str, status: str,
-            path: Path, report: Row, detail: str) -> Row:
+def _record(
+    store: Store,
+    *,
+    actor: str,
+    at: str,
+    kind: str,
+    status: str,
+    path: Path,
+    report: Row,
+    detail: str,
+) -> Row:
     with store.transaction() as conn:
         ref = unique_ref(conn, "backup_records", "BAK")
         insert_meta_row(conn, "backup_records", {
