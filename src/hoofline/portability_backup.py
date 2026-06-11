@@ -77,20 +77,36 @@ def _record(
 ) -> Row:
     with store.transaction() as conn:
         ref = unique_ref(conn, "backup_records", "BAK")
-        insert_meta_row(conn, "backup_records", {
-            "ref": ref, "kind": kind, "status": status,
-            "file_name": path.name, "checksum": report["checksum"],
-            "byte_count": report["byte_count"],
-            "schema_version": report["schema_version"],
-            "verified_at": at, "detail": detail}, actor, at=at)
-        audit(conn, actor, f"data.{kind}", ref,
-              {"file_name": path.name, "schema_version": report["schema_version"]}, at)
+        insert_meta_row(
+            conn,
+            "backup_records",
+            {
+                "ref": ref,
+                "kind": kind,
+                "status": status,
+                "file_name": path.name,
+                "checksum": report["checksum"],
+                "byte_count": report["byte_count"],
+                "schema_version": report["schema_version"],
+                "verified_at": at,
+                "detail": detail,
+            },
+            actor,
+            at=at,
+        )
+        audit(
+            conn,
+            actor,
+            f"data.{kind}",
+            ref,
+            {"file_name": path.name, "schema_version": report["schema_version"]},
+            at,
+        )
         row = fetch(conn, "backup", ref)
     return {**backup_view(row), "path": str(path), "counts": report["counts"]}
 
 
-def create_backup(store: Store, *, actor: str, out_path: Path,
-                  at: str | None = None) -> Row:
+def create_backup(store: Store, *, actor: str, out_path: Path, at: str | None = None) -> Row:
     """Online-backup the open database, verify it, record it."""
     who, when = require_actor(actor), stamp(at)
     if out_path.exists():
@@ -108,8 +124,16 @@ def create_backup(store: Store, *, actor: str, out_path: Path,
     except Exception:
         out_path.unlink(missing_ok=True)
         raise
-    return _record(store, actor=who, at=when, kind="backup", status="verified",
-                   path=out_path, report=report, detail="online backup verified")
+    return _record(
+        store,
+        actor=who,
+        at=when,
+        kind="backup",
+        status="verified",
+        path=out_path,
+        report=report,
+        detail="online backup verified",
+    )
 
 
 def _copy_db(source: sqlite3.Connection, target: Path) -> None:
