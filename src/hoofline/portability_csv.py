@@ -195,16 +195,25 @@ def _import_csv(
     return {**import_view(run), "created_refs": created, "skipped_refs": skipped, "errors": []}
 
 
-def import_owners_csv(store: Store, *, actor: str, path: Path,
-                      dry_run: bool = False, at: str | None = None) -> Row:
+def import_owners_csv(
+    store: Store, *, actor: str, path: Path, dry_run: bool = False, at: str | None = None
+) -> Row:
     """Import owners from CSV; see module docstring for the rules."""
-    return _import_csv(store, actor=actor, path=path, entity="owner",
-                       dry_run=dry_run, at=at, today=None)
+    return _import_csv(
+        store, actor=actor, path=path, entity="owner", dry_run=dry_run, at=at, today=None
+    )
 
 
-def import_horses_csv(store: Store, *, actor: str, path: Path,
-                      dry_run: bool = False, at: str | None = None,
-                      today: date | None = None) -> Row:
+def import_horses_csv(
+    store: Store,
+    *,
+    actor: str,
+    path: Path,
+    dry_run: bool = False,
+    at: str | None = None,
+    today: date | None = None,
+) -> Row:
     """Import horses from CSV; see module docstring for the rules."""
-    return _import_csv(store, actor=actor, path=path, entity="horse",
-                       dry_run=dry_run, at=at, today=today)
+    return _import_csv(
+        store, actor=actor, path=path, entity="horse", dry_run=dry_run, at=at, today=today
+    )
