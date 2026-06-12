@@ -147,9 +147,15 @@ def _copy_db(source: sqlite3.Connection, target: Path) -> None:
     os.chmod(target, 0o600)
 
 
-def restore_backup(store: Store, *, actor: str, backup_path: Path,
-                   target_path: Path, force: bool = False,
-                   at: str | None = None) -> Row:
+def restore_backup(
+    store: Store,
+    *,
+    actor: str,
+    backup_path: Path,
+    target_path: Path,
+    force: bool = False,
+    at: str | None = None,
+) -> Row:
     """Restore a verified backup to a new target, then record it.
 
     The open database is never the target: restoring over it would
@@ -158,14 +164,11 @@ def restore_backup(store: Store, *, actor: str, backup_path: Path,
     who, when = require_actor(actor), stamp(at)
     report = verify_backup(backup_path)
     if target_path.resolve() == store.path.resolve():
-        raise ConflictError("restore target is the open database",
-                            detail=str(target_path))
+        raise ConflictError("restore target is the open database", detail=str(target_path))
     if target_path.resolve() == backup_path.resolve():
-        raise ConflictError("restore target is the backup itself",
-                            detail=str(target_path))
+        raise ConflictError("restore target is the backup itself", detail=str(target_path))
     if target_path.exists() and not force:
-        raise ConflictError("restore target already exists; pass force",
-                            detail=str(target_path))
+        raise ConflictError("restore target already exists; pass force", detail=str(target_path))
     if target_path.exists():
         for suffix in ("", "-wal", "-shm"):
             Path(f"{target_path}{suffix}").unlink(missing_ok=True)
@@ -180,6 +183,13 @@ def restore_backup(store: Store, *, actor: str, backup_path: Path,
     restored = verify_backup(target_path)
     if restored["counts"] != report["counts"]:
         raise StorageError("restored counts do not match backup")
-    return _record(store, actor=who, at=when, kind="restore",
-                   status="restored", path=target_path, report=restored,
-                   detail=f"restored from {backup_path.name}")
+    return _record(
+        store,
+        actor=who,
+        at=when,
+        kind="restore",
+        status="restored",
+        path=target_path,
+        report=restored,
+        detail=f"restored from {backup_path.name}",
+    )
