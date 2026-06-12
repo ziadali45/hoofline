@@ -132,8 +132,16 @@ def _existing(conn: sqlite3.Connection, entity: str, fields: Row) -> Row | None:
     return {"ref": row[0]} if row else None
 
 
-def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
-                dry_run: bool, at: str | None, today: date | None) -> Row:
+def _import_csv(
+    store: Store,
+    *,
+    actor: str,
+    path: Path,
+    entity: str,
+    dry_run: bool,
+    at: str | None,
+    today: date | None,
+) -> Row:
     who, when = require_actor(actor), stamp(at)
     columns = OWNER_COLUMNS if entity == "owner" else HORSE_COLUMNS
     table = ENTITY_TABLES[entity]
@@ -143,13 +151,21 @@ def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
     if errors:
         with store.transaction() as conn:
             record_failed_import(
-                conn, actor=who, at=when, source=source, file_name=path.name,
-                checksum=checksum, total=len(rows), failed=len(errors),
-                detail={"errors": errors})
+                conn,
+                actor=who,
+                at=when,
+                source=source,
+                file_name=path.name,
+                checksum=checksum,
+                total=len(rows),
+                failed=len(errors),
+                detail={"errors": errors},
+            )
         first = errors[0]
         raise ValidationError(
             f"csv import failed: {len(errors)} bad row(s), nothing inserted",
-            detail=f"line {first['line']}: {first['error']}")
+            detail=f"line {first['line']}: {first['error']}",
+        )
     created: list[str] = []
     skipped: list[str] = []
     with store.transaction() as conn:
@@ -164,16 +180,19 @@ def _import_csv(store: Store, *, actor: str, path: Path, entity: str,
             inserted = insert_imported(conn, table, fields, who, when)
             index_row(conn, entity, inserted, who, when)
             created.append(str(inserted["ref"]))
-        detail: Row = {"created_refs": created, "skipped_refs": skipped,
-                       "errors": []}
+        detail: Row = {"created_refs": created, "skipped_refs": skipped, "errors": []}
         run = record_import(
-            conn, actor=who, at=when, source=source,
+            conn,
+            actor=who,
+            at=when,
+            source=source,
             status="preview" if dry_run else "applied",
-            file_name=path.name, checksum=checksum,
-            counts=(len(rows), len(created), len(skipped), 0), detail=detail)
-    return {**import_view(run), "created_refs": created,
-            "skipped_refs": skipped, "errors": []}
-
+            file_name=path.name,
+            checksum=checksum,
+            counts=(len(rows), len(created), len(skipped), 0),
+            detail=detail,
+        )
+    return {**import_view(run), "created_refs": created, "skipped_refs": skipped, "errors": []}
 
 
 def import_owners_csv(store: Store, *, actor: str, path: Path,
