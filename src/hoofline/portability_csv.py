@@ -42,11 +42,8 @@ from hoofline.store import Store
 from hoofline.validation import require_actor
 
 Row = dict[str, object]
-OWNER_COLUMNS = ("ref", "kind", "display_name", "legal_name", "email",
-                 "phone", "status")
-HORSE_COLUMNS = ("ref", "name", "breed", "sex", "birth_date", "colour",
-                 "height_cm", "status")
-
+OWNER_COLUMNS = ("ref", "kind", "display_name", "legal_name", "email", "phone", "status")
+HORSE_COLUMNS = ("ref", "name", "breed", "sex", "birth_date", "colour", "height_cm", "status")
 
 
 def _read_csv(path: Path, columns: tuple[str, ...]) -> tuple[list[tuple[int, Row]], str]:
@@ -60,25 +57,28 @@ def _read_csv(path: Path, columns: tuple[str, ...]) -> tuple[list[tuple[int, Row
     if tuple(reader.fieldnames or ()) != columns:
         raise ValidationError(
             "csv header must be exactly " + ",".join(columns),
-            detail=",".join(reader.fieldnames or ()))
+            detail=",".join(reader.fieldnames or ()),
+        )
     rows: list[tuple[int, Row]] = []
     for line, raw in enumerate(reader, start=2):
         if None in raw or any(value is None for value in raw.values()):
-            raise ValidationError("csv row has wrong column count",
-                                  detail=f"line {line}")
-        cleaned: Row = {key: (value.strip() or None)
-                        for key, value in raw.items() if key is not None}
+            raise ValidationError("csv row has wrong column count", detail=f"line {line}")
+        cleaned: Row = {
+            key: (value.strip() or None) for key, value in raw.items() if key is not None
+        }
         if all(value is None for value in cleaned.values()):
             continue
         rows.append((line, cleaned))
     if len(rows) > MAX_CSV_ROWS:
-        raise ValidationError("csv file has too many rows",
-                              detail=f"{len(rows)} rows, max {MAX_CSV_ROWS}")
+        raise ValidationError(
+            "csv file has too many rows", detail=f"{len(rows)} rows, max {MAX_CSV_ROWS}"
+        )
     return rows, sha256_bytes(data)
 
 
-def _validate_rows(rows: list[tuple[int, Row]], entity: str,
-                   today: date | None) -> tuple[list[tuple[int, Row]], list[Row]]:
+def _validate_rows(
+    rows: list[tuple[int, Row]], entity: str, today: date | None
+) -> tuple[list[tuple[int, Row]], list[Row]]:
     """Validate every row; returns clean rows and line errors."""
     clean: list[tuple[int, Row]] = []
     errors: list[Row] = []
@@ -91,13 +91,15 @@ def _validate_rows(rows: list[tuple[int, Row]], entity: str,
                     row = {**row, "height_cm": int(str(row["height_cm"]))}
                 except ValueError:
                     raise ValidationError(
-                        "height_cm must be an integer",
-                        detail=str(row["height_cm"])) from None
+                        "height_cm must be an integer", detail=str(row["height_cm"])
+                    ) from None
             fields = (
                 validate_owner_row(row, statuses=OWNER_INITIAL, ref_required=False)
-                if entity == "owner" else
-                validate_horse_row(row, statuses=HORSE_INITIAL,
-                                   ref_required=False, today=today))
+                if entity == "owner"
+                else validate_horse_row(
+                    row, statuses=HORSE_INITIAL, ref_required=False, today=today
+                )
+            )
             ref, email = fields.get("ref"), fields.get("email")
             if ref and str(ref) in seen_refs:
                 raise ValidationError("duplicate ref in file", detail=str(ref))
@@ -109,8 +111,7 @@ def _validate_rows(rows: list[tuple[int, Row]], entity: str,
                 seen_emails.add(str(email))
             clean.append((line, fields))
         except HooflineError as exc:
-            errors.append({"line": line, "error": exc.message,
-                            "detail": exc.detail})
+            errors.append({"line": line, "error": exc.message, "detail": exc.detail})
     return clean, errors
 
 
@@ -120,12 +121,12 @@ def _existing(conn: sqlite3.Connection, entity: str, fields: Row) -> Row | None:
     if found is not None:
         return found
     if entity == "owner" and fields.get("email"):
-        row = conn.execute("SELECT ref FROM owners WHERE email = ?",
-                           (fields["email"],)).fetchone()
+        row = conn.execute("SELECT ref FROM owners WHERE email = ?", (fields["email"],)).fetchone()
     elif entity == "horse" and not fields.get("ref"):
         row = conn.execute(
             "SELECT ref FROM horses WHERE name = ? AND birth_date = ?",
-            (fields["name"], fields["birth_date"])).fetchone()
+            (fields["name"], fields["birth_date"]),
+        ).fetchone()
     else:
         row = None
     return {"ref": row[0]} if row else None
