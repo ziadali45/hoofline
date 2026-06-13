@@ -114,17 +114,25 @@ def revenue(
     subtotal = sum(int(str(r["subtotal"])) for r in rows)
     tax = sum(int(str(r["tax"])) for r in rows)
     total = subtotal + tax
-    return {"kind": "revenue", "period_start": period_start, "period_end": period_end,
-            "rows": breakdown, "total_cents": total,
-            "kpis": [kpi("revenue_cents", total, 1, unit="cents", value_cents=total),
-                     kpi("tax_share_bp", tax, total)]}
+    return {
+        "kind": "revenue",
+        "period_start": period_start,
+        "period_end": period_end,
+        "rows": breakdown,
+        "total_cents": total,
+        "kpis": [
+            kpi("revenue_cents", total, 1, unit="cents", value_cents=total),
+            kpi("tax_share_bp", tax, total),
+        ],
+    }
 
 
 _LESSON_GROUPS = {"none": "'all'", "instructor": "i.ref", "type": "t.code"}
 
 
-def lessons(store: Store, *, period_start: str, period_end: str,
-            params: dict[str, object] | None = None) -> dict[str, object]:
+def lessons(
+    store: Store, *, period_start: str, period_end: str, params: dict[str, object] | None = None
+) -> dict[str, object]:
     """Lesson utilization: completed over settled (done/cancelled/no-show)."""
     period(period_start, period_end)
     grouping = group_by(params, tuple(_LESSON_GROUPS))
@@ -137,15 +145,23 @@ def lessons(store: Store, *, period_start: str, period_end: str,
         " FROM lessons l JOIN instructors i ON i.id = l.instructor_id"
         " JOIN lesson_types t ON t.id = l.type_id"
         " WHERE substr(l.starts_at, 1, 10) >= ? AND substr(l.starts_at, 1, 10) < ?"
-        " GROUP BY k ORDER BY k", (period_start, period_end))
+        " GROUP BY k ORDER BY k",
+        (period_start, period_end),
+    )
     breakdown = []
     for r in rows:
         settled = sum(int(str(r[s])) for s in ("completed", "cancelled", "no_show"))
-        breakdown.append(row(str(r["k"]), str(r["k"]), count=int(str(r["total"])),
-                             amount_cents=int(str(r["cents"])),
-                             numerator=int(str(r["completed"])), denominator=settled,
-                             detail={s: int(str(r[s])) for s in
-                                     ("completed", "cancelled", "no_show", "booked")}))
+        breakdown.append(
+            row(
+                str(r["k"]),
+                str(r["k"]),
+                count=int(str(r["total"])),
+                amount_cents=int(str(r["cents"])),
+                numerator=int(str(r["completed"])),
+                denominator=settled,
+                detail={s: int(str(r[s])) for s in ("completed", "cancelled", "no_show", "booked")},
+            )
+        )
     completed = sum(int(str(r["completed"])) for r in rows)
     settled = sum(int(str(r[s])) for r in rows for s in ("completed", "cancelled", "no_show"))
     total_cents = sum(int(str(r["cents"])) for r in rows)
