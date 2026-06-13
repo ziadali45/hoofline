@@ -73,13 +73,17 @@ def occupancy(
     }
 
 
-_REVENUE_GROUPS = {"none": "'all'", "code": "l.code",
-                   "month": "substr(i.issued_on, 1, 7)",
-                   "package": "COALESCE(c.package, 'none')"}
+_REVENUE_GROUPS = {
+    "none": "'all'",
+    "code": "l.code",
+    "month": "substr(i.issued_on, 1, 7)",
+    "package": "COALESCE(c.package, 'none')",
+}
 
 
-def revenue(store: Store, *, period_start: str, period_end: str,
-            params: dict[str, object] | None = None) -> dict[str, object]:
+def revenue(
+    store: Store, *, period_start: str, period_end: str, params: dict[str, object] | None = None
+) -> dict[str, object]:
     """Issued invoice-line revenue (amount + tax) by code/month/package."""
     period(period_start, period_end)
     grouping = group_by(params, tuple(_REVENUE_GROUPS))
@@ -91,12 +95,22 @@ def revenue(store: Store, *, period_start: str, period_end: str,
         " LEFT JOIN contracts c ON c.id = COALESCE(l.contract_id, i.contract_id)"
         " WHERE i.status IN ('issued', 'part_paid', 'paid', 'overdue')"
         " AND i.issued_on >= ? AND i.issued_on < ? GROUP BY k ORDER BY k",
-        (period_start, period_end))
-    breakdown = [row(str(r["k"]), str(r["k"]), count=int(str(r["lines"])),
-                     amount_cents=int(str(r["subtotal"])) + int(str(r["tax"])),
-                     detail={"subtotal_cents": int(str(r["subtotal"])),
-                             "tax_cents": int(str(r["tax"])),
-                             "invoices": int(str(r["invoices"]))}) for r in rows]
+        (period_start, period_end),
+    )
+    breakdown = [
+        row(
+            str(r["k"]),
+            str(r["k"]),
+            count=int(str(r["lines"])),
+            amount_cents=int(str(r["subtotal"])) + int(str(r["tax"])),
+            detail={
+                "subtotal_cents": int(str(r["subtotal"])),
+                "tax_cents": int(str(r["tax"])),
+                "invoices": int(str(r["invoices"])),
+            },
+        )
+        for r in rows
+    ]
     subtotal = sum(int(str(r["subtotal"])) for r in rows)
     tax = sum(int(str(r["tax"])) for r in rows)
     total = subtotal + tax
