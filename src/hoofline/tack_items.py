@@ -42,9 +42,18 @@ from hoofline.validation import (
 )
 
 
-def add_item(store: Store, *, actor: str, kind: str, name: str, size: str | None,
-             owner_ref: str | None, condition: str, purchase_cents: int,
-             purchased_on: str) -> dict[str, object]:
+def add_item(
+    store: Store,
+    *,
+    actor: str,
+    kind: str,
+    name: str,
+    size: str | None,
+    owner_ref: str | None,
+    condition: str,
+    purchase_cents: int,
+    purchased_on: str,
+) -> dict[str, object]:
     """Create a stored (or repair) item with a fresh ``TAC-`` ref."""
     who = require_actor(actor)
     clean_kind = require_choice(kind, "kind", KINDS)
@@ -67,12 +76,36 @@ def add_item(store: Store, *, actor: str, kind: str, name: str, size: str | None
             "INSERT INTO tack_items (ref, kind, name, size, owner_id, condition, status,"
             " purchase_cents, purchased_on, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ref, clean_kind, clean_name, clean_size, owner_id, clean_condition,
-             status, purchase, bought, stamp, who, stamp, who),
+            (
+                ref,
+                clean_kind,
+                clean_name,
+                clean_size,
+                owner_id,
+                clean_condition,
+                status,
+                purchase,
+                bought,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
         )
-        audit(conn, who, "tack.add", ref,
-              {"kind": clean_kind, "condition": clean_condition, "status": status,
-               "purchase_cents": purchase, "owner_ref": owner_ref}, stamp)
+        audit(
+            conn,
+            who,
+            "tack.add",
+            ref,
+            {
+                "kind": clean_kind,
+                "condition": clean_condition,
+                "status": status,
+                "purchase_cents": purchase,
+                "owner_ref": owner_ref,
+            },
+            stamp,
+        )
         row = fetch_ref(conn, "tack item", ref)
         return item_view(conn, row)
 
