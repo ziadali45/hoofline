@@ -165,8 +165,14 @@ def lessons(
     completed = sum(int(str(r["completed"])) for r in rows)
     settled = sum(int(str(r[s])) for r in rows for s in ("completed", "cancelled", "no_show"))
     total_cents = sum(int(str(r["cents"])) for r in rows)
-    return {"kind": "lessons", "period_start": period_start, "period_end": period_end,
-            "rows": breakdown, "total_cents": total_cents,
-            "kpis": [kpi("lesson_utilization_bp", completed, settled),
-                     kpi("lesson_revenue_cents", total_cents, 1, unit="cents",
-                         value_cents=total_cents)]}
+    return {
+        "kind": "lessons",
+        "period_start": period_start,
+        "period_end": period_end,
+        "rows": breakdown,
+        "total_cents": total_cents,
+        "kpis": [
+            kpi("lesson_utilization_bp", completed, settled),
+            kpi("lesson_revenue_cents", total_cents, 1, unit="cents", value_cents=total_cents),
+        ],
+    }
