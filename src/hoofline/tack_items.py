@@ -174,8 +174,9 @@ def list_items(
     return page_of(items, count, page)
 
 
-def set_status(store: Store, *, actor: str, ref: str, status: str,
-               note: str | None = None) -> dict[str, object]:
+def set_status(
+    store: Store, *, actor: str, ref: str, status: str, note: str | None = None
+) -> dict[str, object]:
     """Move stored/repair/retired/lost; assign/unassign own ``in_use``.
 
     ``lost`` requires a note, other moves must not carry one, and
@@ -198,15 +199,24 @@ def set_status(store: Store, *, actor: str, ref: str, status: str,
             raise ConflictError("unassign the item before changing status", detail=ref)
         if active_loan(conn, row["id"]) is not None:
             raise ConflictError("item is out on loan", detail=ref)
-        condition = "repair" if target == "repair" else (
-            "worn" if row["condition"] == "repair" else str(row["condition"]))
+        condition = (
+            "repair"
+            if target == "repair"
+            else ("worn" if row["condition"] == "repair" else str(row["condition"]))
+        )
         conn.execute(
             "UPDATE tack_items SET status = ?, condition = ?, status_note = ?,"
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (target, condition, clean_note, stamp, who, row["id"]),
         )
-        audit(conn, who, f"tack.{target}", str(row["ref"]),
-              {"from": row["status"], "note": clean_note}, stamp)
+        audit(
+            conn,
+            who,
+            f"tack.{target}",
+            str(row["ref"]),
+            {"from": row["status"], "note": clean_note},
+            stamp,
+        )
         return item_view(conn, fetch_ref(conn, "tack item", ref))
 
 
@@ -228,14 +238,22 @@ def set_condition(store: Store, *, actor: str, ref: str, condition: str) -> dict
             raise ConflictError("unassign the item before repair", detail=ref)
         if target == "repair" and active_loan(conn, row["id"]) is not None:
             raise ConflictError("item is out on loan", detail=ref)
-        status = "repair" if target == "repair" else (
-            "stored" if row["status"] == "repair" else str(row["status"]))
+        status = (
+            "repair"
+            if target == "repair"
+            else ("stored" if row["status"] == "repair" else str(row["status"]))
+        )
         conn.execute(
             "UPDATE tack_items SET condition = ?, status = ?, updated_at = ?,"
             " updated_by = ? WHERE id = ?",
             (target, status, stamp, who, row["id"]),
         )
-        audit(conn, who, "tack.condition", str(row["ref"]),
-              {"from": row["condition"], "to": target, "status": status}, stamp)
+        audit(
+            conn,
+            who,
+            "tack.condition",
+            str(row["ref"]),
+            {"from": row["condition"], "to": target, "status": status},
+            stamp,
+        )
         return item_view(conn, fetch_ref(conn, "tack item", ref))
-
