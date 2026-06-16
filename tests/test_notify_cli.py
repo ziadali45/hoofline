@@ -1,4 +1,5 @@
 """Notify/digest CLI: rule to sweep to send to digest, JSON mirror."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,15 +13,40 @@ from hoofline.cli import main
 def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
     db = str(tmp_path / "yard.db")
     run_cli(capsys, db, "init", "--actor", "jo")
-    run_cli(capsys, db, "notify", "rule", "set", "--actor", "jo", "--code", "INV-DUE",
-            "--event", "invoice_due", "--channel", "log", "--lead-days", "3")
-    run_cli(capsys, db, "notify", "schedule", "set", "--actor", "jo", "--code", "DAILY",
-            "--cron", "0 7 * * *")
+    run_cli(
+        capsys,
+        db,
+        "notify",
+        "rule",
+        "set",
+        "--actor",
+        "jo",
+        "--code",
+        "INV-DUE",
+        "--event",
+        "invoice_due",
+        "--channel",
+        "log",
+        "--lead-days",
+        "3",
+    )
+    run_cli(
+        capsys,
+        db,
+        "notify",
+        "schedule",
+        "set",
+        "--actor",
+        "jo",
+        "--code",
+        "DAILY",
+        "--cron",
+        "0 7 * * *",
+    )
     return db
 
 
-def test_cli_queue_sweep_send_digest(capsys: pytest.CaptureFixture[str],
-                                     tmp_path: Path) -> None:
+def test_cli_queue_sweep_send_digest(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
     queued = run_cli(capsys, db, "notify", "queue", "--actor", "jo", "--rule", "INV-DUE",
                      "--entity-type", "invoice", "--entity-id", "INV-1",
