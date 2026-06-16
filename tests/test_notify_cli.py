@@ -48,19 +48,51 @@ def _seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> str:
 
 def test_cli_queue_sweep_send_digest(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db = _seeded(capsys, tmp_path)
-    queued = run_cli(capsys, db, "notify", "queue", "--actor", "jo", "--rule", "INV-DUE",
-                     "--entity-type", "invoice", "--entity-id", "INV-1",
-                     "--recipient", "yard", "--subject", "Invoice due",
-                     "--body", "Balance 12000 USD cents.", "--due-at", "2027-01-08",
-                     "--at", "2027-01-05T09:00:00Z")
+    queued = run_cli(
+        capsys,
+        db,
+        "notify",
+        "queue",
+        "--actor",
+        "jo",
+        "--rule",
+        "INV-DUE",
+        "--entity-type",
+        "invoice",
+        "--entity-id",
+        "INV-1",
+        "--recipient",
+        "yard",
+        "--subject",
+        "Invoice due",
+        "--body",
+        "Balance 12000 USD cents.",
+        "--due-at",
+        "2027-01-08",
+        "--at",
+        "2027-01-05T09:00:00Z",
+    )
     assert queued["status"] == "queued"
-    swept = run_cli(capsys, db, "notify", "sweep", "--actor", "jo", "--today", "2027-01-05",
-                    "--schedule", "DAILY", "--at", "2027-01-05T07:00:00Z")
+    swept = run_cli(
+        capsys,
+        db,
+        "notify",
+        "sweep",
+        "--actor",
+        "jo",
+        "--today",
+        "2027-01-05",
+        "--schedule",
+        "DAILY",
+        "--at",
+        "2027-01-05T07:00:00Z",
+    )
     assert swept["created"] == 0  # no invoices seeded; manual queue only
     listing = run_cli(capsys, db, "notify", "list", "--status", "queued")
     assert listing["total"] == 1
-    sent = run_cli(capsys, db, "notify", "send-pending", "--actor", "jo",
-                   "--at", "2027-01-05T10:00:00Z")
+    sent = run_cli(
+        capsys, db, "notify", "send-pending", "--actor", "jo", "--at", "2027-01-05T10:00:00Z"
+    )
     assert sent["sent"] == 1 and sent["refs"]["sent"] == [queued["ref"]]
     shown = run_cli(capsys, db, "notify", "show", queued["ref"])
     assert shown["status"] == "sent"
