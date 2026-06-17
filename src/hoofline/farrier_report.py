@@ -103,12 +103,19 @@ def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]
             ).fetchall()
         ]
         visit_cents = fr.sum_cents(
-            conn, "SELECT COALESCE(SUM(cost_cents), 0) FROM farrier_visits"
-                  " WHERE status = 'completed' AND completed_on BETWEEN ? AND ?",
-            (start, end))
-    return {"from_on": start, "to_on": end, "by_kind_cents": by_kind,
-            "total_cents": sum(by_kind.values()), "by_horse": by_horse,
-            "completed_visit_cost_cents": visit_cents}
+            conn,
+            "SELECT COALESCE(SUM(cost_cents), 0) FROM farrier_visits"
+            " WHERE status = 'completed' AND completed_on BETWEEN ? AND ?",
+            (start, end),
+        )
+    return {
+        "from_on": start,
+        "to_on": end,
+        "by_kind_cents": by_kind,
+        "total_cents": sum(by_kind.values()),
+        "by_horse": by_horse,
+        "completed_visit_cost_cents": visit_cents,
+    }
 
 
 def farrier_tables_present(store: Store) -> bool:
@@ -141,19 +148,24 @@ _INVARIANT_SQL = {
 
 
 def farrier_metrics(store: Store) -> dict[str, object]:
-    tables = (("cycles", "shoeing_cycles"), ("visits", "farrier_visits"),
-              ("charts", "dental_charts"), ("findings", "dental_findings"),
-              ("costs", "care_costs"))
+    tables = (
+        ("cycles", "shoeing_cycles"),
+        ("visits", "farrier_visits"),
+        ("charts", "dental_charts"),
+        ("findings", "dental_findings"),
+        ("costs", "care_costs"),
+    )
     return {
         **{f"{name}_total": total(store, table) for name, table in tables},
-        **{f"{name}_by_status": counts_by_status(store, table)
-           for name, table in tables},
+        **{f"{name}_by_status": counts_by_status(store, table) for name, table in tables},
         "findings_by_severity": counts_by_status(store, "dental_findings", column="severity"),
         "costs_by_kind": counts_by_status(store, "care_costs", column="kind"),
-        **{f"{s}_cost_cents": _sum(store, "amount_cents FROM care_costs"
-                                          f" WHERE status = '{s}'")
-           for s in ("recorded", "voided")},
+        **{
+            f"{s}_cost_cents": _sum(store, f"amount_cents FROM care_costs WHERE status = '{s}'")
+            for s in ("recorded", "voided")
+        },
         "completed_visit_cost_cents": _sum(
-            store, "cost_cents FROM farrier_visits WHERE status = 'completed'"),
-        **invariant_counts(store, _INVARIANT_SQL)}
-
+            store, "cost_cents FROM farrier_visits WHERE status = 'completed'"
+        ),
+        **invariant_counts(store, _INVARIANT_SQL),
+    }
