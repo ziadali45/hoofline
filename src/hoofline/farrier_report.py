@@ -62,13 +62,18 @@ def overdue_sweep(store: Store, *, today: str, grace_days: int = 0) -> dict[str,
             (),
         )
     overdue_dental = [dental.chart_view(dict(row)) for row in dental_rows]
-    return {"today": day, "grace_days": grace,
-            "overdue_cycles": overdue_cycles,
-            "overdue_cycle_count": len(overdue_cycles),
-            "due_soon_cycles": due_soon, "due_soon_count": len(due_soon),
-            "overdue_dental": overdue_dental,
-            "overdue_dental_count": len(overdue_dental),
-            "missed_visit_count": missed, "open_severe_finding_count": severe}
+    return {
+        "today": day,
+        "grace_days": grace,
+        "overdue_cycles": overdue_cycles,
+        "overdue_cycle_count": len(overdue_cycles),
+        "due_soon_cycles": due_soon,
+        "due_soon_count": len(due_soon),
+        "overdue_dental": overdue_dental,
+        "overdue_dental_count": len(overdue_dental),
+        "missed_visit_count": missed,
+        "open_severe_finding_count": severe,
+    }
 
 
 def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]:
@@ -78,17 +83,25 @@ def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]
         raise ValidationError("to_on must not precede from_on", detail=end)
     where = "status = 'recorded' AND charged_on BETWEEN ? AND ?"
     with store.transaction() as conn:
-        by_kind = {str(row["kind"]): int(str(row["cents"])) for row in conn.execute(
-            f"SELECT kind, SUM(amount_cents) AS cents FROM care_costs WHERE {where}"
-            " GROUP BY kind ORDER BY kind", (start, end)).fetchall()}
-        by_horse = [{"horse_ref": row["ref"], "horse_name": row["name"],
-                     "cents": int(str(row["cents"]))} for row in conn.execute(
-            "SELECT h.ref, h.name, SUM(k.amount_cents) AS cents FROM care_costs k"
-            " LEFT JOIN farrier_visits v ON v.id = k.visit_id"
-            " LEFT JOIN dental_charts d ON d.id = k.chart_id"
-            " JOIN horses h ON h.id = COALESCE(v.horse_id, d.horse_id)"
-            f" WHERE k.{where} GROUP BY h.id ORDER BY cents DESC, h.ref",
-            (start, end)).fetchall()]
+        by_kind = {
+            str(row["kind"]): int(str(row["cents"]))
+            for row in conn.execute(
+                f"SELECT kind, SUM(amount_cents) AS cents FROM care_costs WHERE {where}"
+                " GROUP BY kind ORDER BY kind",
+                (start, end),
+            ).fetchall()
+        }
+        by_horse = [
+            {"horse_ref": row["ref"], "horse_name": row["name"], "cents": int(str(row["cents"]))}
+            for row in conn.execute(
+                "SELECT h.ref, h.name, SUM(k.amount_cents) AS cents FROM care_costs k"
+                " LEFT JOIN farrier_visits v ON v.id = k.visit_id"
+                " LEFT JOIN dental_charts d ON d.id = k.chart_id"
+                " JOIN horses h ON h.id = COALESCE(v.horse_id, d.horse_id)"
+                f" WHERE k.{where} GROUP BY h.id ORDER BY cents DESC, h.ref",
+                (start, end),
+            ).fetchall()
+        ]
         visit_cents = fr.sum_cents(
             conn, "SELECT COALESCE(SUM(cost_cents), 0) FROM farrier_visits"
                   " WHERE status = 'completed' AND completed_on BETWEEN ? AND ?",
