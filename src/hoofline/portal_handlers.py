@@ -61,23 +61,48 @@ def _handle_token(store: Store, args: argparse.Namespace) -> Result:
 def _handle_request(store: Store, args: argparse.Namespace) -> Result:
     command = args.request_command
     if command == "create":
-        return _result(portal.create_request(
-            store, args.token, kind=args.kind, subject=args.subject, body=args.body,
-            horse_ref=args.horse, amount_cents=args.amount_cents, at=args.at))
+        return _result(
+            portal.create_request(
+                store,
+                args.token,
+                kind=args.kind,
+                subject=args.subject,
+                body=args.body,
+                horse_ref=args.horse,
+                amount_cents=args.amount_cents,
+                at=args.at,
+            )
+        )
     if command == "list":
-        return _result(portal.list_requests(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            kind=args.kind, owner_ref=args.owner))
+        return _result(
+            portal.list_requests(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                kind=args.kind,
+                owner_ref=args.owner,
+            )
+        )
     if command == "mine":
-        return _result(portal.list_own_requests(
-            store, args.token, page=_page(args), sort=args.sort,
-            status=args.status, at=args.at))
+        return _result(
+            portal.list_own_requests(
+                store, args.token, page=_page(args), sort=args.sort, status=args.status, at=args.at
+            )
+        )
     if command == "show":
         return _result(portal.get_request(store, args.ref))
     if command == "decide":
-        return _result(portal.decide_request(
-            store, actor=args.actor, ref=args.ref, decision=args.decision,
-            note=args.note, at=args.at))
+        return _result(
+            portal.decide_request(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                decision=args.decision,
+                note=args.note,
+                at=args.at,
+            )
+        )
     if command == "cancel":
         return _result(portal.cancel_request(
             store, actor=args.actor, ref=args.ref, reason=args.reason, at=args.at))
