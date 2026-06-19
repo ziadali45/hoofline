@@ -108,24 +108,38 @@ def _handle_notify(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "list":
-        return _result(notifications.list_notifications(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            channel=args.channel, event=args.event, rule=args.rule,
-            entity_type=args.entity_type))
+        return _result(
+            notifications.list_notifications(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                channel=args.channel,
+                event=args.event,
+                rule=args.rule,
+                entity_type=args.entity_type,
+            )
+        )
     if command == "show":
         return _result(notifications.get_notification(store, args.ref))
     if command == "send-pending":
-        return _result(notifications.send_pending(
-            store, actor=args.actor, at=args.at, limit=args.limit))
+        return _result(
+            notifications.send_pending(store, actor=args.actor, at=args.at, limit=args.limit)
+        )
     if command == "suppress":
-        return _result(notifications.suppress_notification(
-            store, actor=args.actor, ref=args.ref, reason=args.reason))
+        return _result(
+            notifications.suppress_notification(
+                store, actor=args.actor, ref=args.ref, reason=args.reason
+            )
+        )
     if command == "retry":
-        return _result(notifications.retry_notification(
-            store, actor=args.actor, ref=args.ref))
+        return _result(notifications.retry_notification(store, actor=args.actor, ref=args.ref))
     if command == "deliveries":
-        return _result(notifications.list_deliveries(
-            store, page=_page(args), sort=args.sort, ref=args.ref, result=args.result))
+        return _result(
+            notifications.list_deliveries(
+                store, page=_page(args), sort=args.sort, ref=args.ref, result=args.result
+            )
+        )
     if command == "metrics":
         return _result(notifications.notification_metrics(store))
     raise ValidationError(f"unknown notify command: {command}")
@@ -134,14 +148,15 @@ def _handle_notify(store: Store, args: argparse.Namespace) -> Result:
 def _handle_digest(store: Store, args: argparse.Namespace) -> Result:
     command = args.digest_command
     if command == "generate":
-        return _result(notifications.generate_digest(
-            store, actor=args.actor, period=args.period, replace=args.replace,
-            at=args.at))
+        return _result(
+            notifications.generate_digest(
+                store, actor=args.actor, period=args.period, replace=args.replace, at=args.at
+            )
+        )
     if command == "show":
         return _result(notifications.get_digest(store, args.period))
     if command == "list":
-        return _result(notifications.list_digests(
-            store, page=_page(args), sort=args.sort))
+        return _result(notifications.list_digests(store, page=_page(args), sort=args.sort))
     raise ValidationError(f"unknown digest command: {command}")
 
 
