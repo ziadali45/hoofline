@@ -104,20 +104,31 @@ def _handle_request(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "cancel":
-        return _result(portal.cancel_request(
-            store, actor=args.actor, ref=args.ref, reason=args.reason, at=args.at))
+        return _result(
+            portal.cancel_request(
+                store, actor=args.actor, ref=args.ref, reason=args.reason, at=args.at
+            )
+        )
     if command == "cancel-own":
-        return _result(portal.cancel_own_request(
-            store, args.token, ref=args.ref, reason=args.reason, at=args.at))
+        return _result(
+            portal.cancel_own_request(
+                store, args.token, ref=args.ref, reason=args.reason, at=args.at
+            )
+        )
     if command == "comment":
-        return _result(portal.comment_request(
-            store, actor=args.actor, ref=args.ref, note=args.note, at=args.at))
+        return _result(
+            portal.comment_request(
+                store, actor=args.actor, ref=args.ref, note=args.note, at=args.at
+            )
+        )
     if command == "comment-own":
-        return _result(portal.comment_own_request(
-            store, args.token, ref=args.ref, note=args.note, at=args.at))
+        return _result(
+            portal.comment_own_request(store, args.token, ref=args.ref, note=args.note, at=args.at)
+        )
     if command == "events":
-        return _result(portal.list_request_events(
-            store, args.ref, page=_page(args), sort=args.sort))
+        return _result(
+            portal.list_request_events(store, args.ref, page=_page(args), sort=args.sort)
+        )
     raise ValidationError(f"unknown request command: {command}")
 
 
@@ -130,9 +141,16 @@ def _handle_portal(store: Store, args: argparse.Namespace) -> Result:
     if command == "view":
         return _result(portal.portal_view(store, args.token, scope=args.scope, at=args.at))
     if command == "access":
-        return _result(portal.list_access(
-            store, page=_page(args), sort=args.sort, result=args.result,
-            owner_ref=args.owner, action=args.action))
+        return _result(
+            portal.list_access(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                result=args.result,
+                owner_ref=args.owner,
+                action=args.action,
+            )
+        )
     if command == "metrics":
         return _result(portal.portal_metrics(store, at=args.at))
     raise ValidationError(f"unknown portal command: {command}")
