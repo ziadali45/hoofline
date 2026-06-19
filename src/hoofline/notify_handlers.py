@@ -63,13 +63,19 @@ def _handle_schedule(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "list":
-        return _result(notifications.list_schedules(
-            store, page=_page(args), sort=args.sort, enabled=args.enabled))
+        return _result(
+            notifications.list_schedules(
+                store, page=_page(args), sort=args.sort, enabled=args.enabled
+            )
+        )
     if command == "show":
         return _result(notifications.get_schedule(store, args.code))
     if command in ("enable", "disable"):
-        return _result(notifications.set_schedule_enabled(
-            store, actor=args.actor, code=args.code, enabled=command == "enable"))
+        return _result(
+            notifications.set_schedule_enabled(
+                store, actor=args.actor, code=args.code, enabled=command == "enable"
+            )
+        )
     raise ValidationError(f"unknown schedule command: {command}")
 
 
@@ -80,14 +86,27 @@ def _handle_notify(store: Store, args: argparse.Namespace) -> Result:
     if command == "schedule":
         return _handle_schedule(store, args)
     if command == "queue":
-        return _result(notifications.queue_notification(
-            store, actor=args.actor, rule=args.rule, entity_type=args.entity_type,
-            entity_id=args.entity_id, recipient=args.recipient, subject=args.subject,
-            body=args.body, due_at=args.due_at, dedupe=args.dedupe_key, at=args.at))
+        return _result(
+            notifications.queue_notification(
+                store,
+                actor=args.actor,
+                rule=args.rule,
+                entity_type=args.entity_type,
+                entity_id=args.entity_id,
+                recipient=args.recipient,
+                subject=args.subject,
+                body=args.body,
+                due_at=args.due_at,
+                dedupe=args.dedupe_key,
+                at=args.at,
+            )
+        )
     if command == "sweep":
-        return _result(notifications.sweep(
-            store, actor=args.actor, today=args.today, schedule=args.schedule,
-            at=args.at))
+        return _result(
+            notifications.sweep(
+                store, actor=args.actor, today=args.today, schedule=args.schedule, at=args.at
+            )
+        )
     if command == "list":
         return _result(notifications.list_notifications(
             store, page=_page(args), sort=args.sort, status=args.status,
