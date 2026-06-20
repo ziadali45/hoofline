@@ -126,8 +126,17 @@ def resolve_finding(store: Store, *, actor: str, ref: str, resolved_on: str) -> 
         chart = fr.fetch_ref(conn, "dental chart", str(row["chart_ref"]))
         if day < str(chart["charted_on"]):
             raise ValidationError("resolved_on must not precede charted_on", detail=day)
-        fr.move(conn, "dental finding", row, "resolved", {"resolved_on": day},
-                who, stamp, "farrier.dental.finding.resolve", {"resolved_on": day})
+        fr.move(
+            conn,
+            "dental finding",
+            row,
+            "resolved",
+            {"resolved_on": day},
+            who,
+            stamp,
+            "farrier.dental.finding.resolve",
+            {"resolved_on": day},
+        )
         return finding_view(fetch_finding(conn, ref))
 
 
@@ -135,14 +144,26 @@ def get_finding(store: Store, ref: str) -> dict[str, object]:
     return fr.get_joined(store, "dental finding", ref, _SELECT, "f", finding_view)
 
 
-_SORTS = {"ref": "f.ref", "tooth": "f.tooth", "severity": "f.severity",
-          "status": "f.status", "kind": "f.kind"}
+_SORTS = {
+    "ref": "f.ref",
+    "tooth": "f.tooth",
+    "severity": "f.severity",
+    "status": "f.status",
+    "kind": "f.kind",
+}
 
 
-def list_findings(store: Store, *, page: fc.Page, sort: str = "tooth",
-                  status: str | None = None, kind: str | None = None,
-                  severity: str | None = None, chart_ref: str | None = None,
-                  horse_ref: str | None = None) -> dict[str, object]:
+def list_findings(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "tooth",
+    status: str | None = None,
+    kind: str | None = None,
+    severity: str | None = None,
+    chart_ref: str | None = None,
+    horse_ref: str | None = None,
+) -> dict[str, object]:
     """Paged findings; exact filters, allow-list sort, bound params."""
     return fc.listing(
         store, alias="f", from_where=_FROM, select=_SELECT, view=finding_view,
