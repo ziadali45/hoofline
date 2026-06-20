@@ -81,24 +81,43 @@ def add_finding(
     with store.transaction() as conn:
         chart = fr.fetch_ref(conn, "dental chart", chart_ref)
         fr.require_status(chart, "dental chart", "draft")
-        if fr.exists(conn, "SELECT COUNT(*) FROM dental_findings WHERE chart_id = ?"
-                            " AND tooth = ? AND kind = ?",
-                     (chart["id"], clean_tooth_code, clean_kind)):
-            raise ConflictError("tooth already charted with this finding kind",
-                                detail=clean_tooth_code)
-        fr.create(conn, "dental_findings",
-                  {"ref": ref, "chart_id": chart["id"], "tooth": clean_tooth_code,
-                   "kind": clean_kind, "severity": clean_severity,
-                   "action": clean_action, "status": "open", "note": clean_note},
-                  who, stamp, "farrier.dental.finding.add", ref,
-                  {"chart_ref": chart_ref, "tooth": clean_tooth_code,
-                   "kind": clean_kind, "severity": clean_severity,
-                   "action": clean_action})
+        if fr.exists(
+            conn,
+            "SELECT COUNT(*) FROM dental_findings WHERE chart_id = ? AND tooth = ? AND kind = ?",
+            (chart["id"], clean_tooth_code, clean_kind),
+        ):
+            raise ConflictError(
+                "tooth already charted with this finding kind", detail=clean_tooth_code
+            )
+        fr.create(
+            conn,
+            "dental_findings",
+            {
+                "ref": ref,
+                "chart_id": chart["id"],
+                "tooth": clean_tooth_code,
+                "kind": clean_kind,
+                "severity": clean_severity,
+                "action": clean_action,
+                "status": "open",
+                "note": clean_note,
+            },
+            who,
+            stamp,
+            "farrier.dental.finding.add",
+            ref,
+            {
+                "chart_ref": chart_ref,
+                "tooth": clean_tooth_code,
+                "kind": clean_kind,
+                "severity": clean_severity,
+                "action": clean_action,
+            },
+        )
         return finding_view(fetch_finding(conn, ref))
 
 
-def resolve_finding(store: Store, *, actor: str, ref: str,
-                    resolved_on: str) -> dict[str, object]:
+def resolve_finding(store: Store, *, actor: str, ref: str, resolved_on: str) -> dict[str, object]:
     """Open to resolved on a date not before the chart date."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
     day = parse_iso_date(resolved_on, "resolved_on")
