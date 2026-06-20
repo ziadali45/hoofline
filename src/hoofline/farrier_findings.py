@@ -22,22 +22,27 @@ from hoofline.validation import (
     require_choice,
 )
 
-_FROM = ("dental_findings f JOIN dental_charts d ON d.id = f.chart_id"
-         " JOIN horses h ON h.id = d.horse_id")
-_SELECT = ("SELECT f.*, d.ref AS chart_ref, h.ref AS horse_ref,"
-           " h.name AS horse_name FROM " + _FROM)
+_FROM = (
+    "dental_findings f JOIN dental_charts d ON d.id = f.chart_id JOIN horses h ON h.id = d.horse_id"
+)
+_SELECT = "SELECT f.*, d.ref AS chart_ref, h.ref AS horse_ref, h.name AS horse_name FROM " + _FROM
 _TOOTH = re.compile(r"^[1-8](0[1-9]|1[01])$")
 
 
 def finding_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
         "chart_ref": row.get("chart_ref"),
         **fc.label_fields(row, "horse"),
-        "tooth": str(row["tooth"]), "kind": str(row["kind"]),
-        "severity": str(row["severity"]), "action": str(row["action"]),
-        "status": str(row["status"]), "resolved_on": row["resolved_on"],
-        "note": row["note"], **fc.meta(row),
+        "tooth": str(row["tooth"]),
+        "kind": str(row["kind"]),
+        "severity": str(row["severity"]),
+        "action": str(row["action"]),
+        "status": str(row["status"]),
+        "resolved_on": row["resolved_on"],
+        "note": row["note"],
+        **fc.meta(row),
     }
 
 
@@ -54,9 +59,17 @@ def clean_tooth(value: str) -> str:
     return tooth
 
 
-def add_finding(store: Store, *, actor: str, chart_ref: str, tooth: str, kind: str,
-                severity: str, action: str,
-                note: str | None = None) -> dict[str, object]:
+def add_finding(
+    store: Store,
+    *,
+    actor: str,
+    chart_ref: str,
+    tooth: str,
+    kind: str,
+    severity: str,
+    action: str,
+    note: str | None = None,
+) -> dict[str, object]:
     """Chart one finding; only a draft chart takes new findings."""
     who = require_actor(actor)
     clean_tooth_code = clean_tooth(tooth)
