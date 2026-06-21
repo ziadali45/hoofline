@@ -78,22 +78,43 @@ def add_chart(
     with store.transaction() as conn:
         horse = fr.check_horse(conn, horse_ref)
         pro = fr.check_pro(conn, professional_ref, "dentist")
-        if fr.exists(conn, "SELECT COUNT(*) FROM dental_charts WHERE horse_id = ?"
-                            " AND status = 'draft'", (horse["id"],)):
-            raise ConflictError("horse already has a draft dental chart",
-                                detail=horse_ref)
-        fr.create(conn, "dental_charts",
-                  {"ref": ref, "horse_id": horse["id"], "professional_id": pro["id"],
-                   "status": "draft", "charted_on": day, "interval_days": days,
-                   "sedation": int(sedated), "summary": clean}, who, stamp,
-                  "farrier.dental.add", ref,
-                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
-                   "charted_on": day, "interval_days": days, "sedation": sedated})
+        if fr.exists(
+            conn,
+            "SELECT COUNT(*) FROM dental_charts WHERE horse_id = ? AND status = 'draft'",
+            (horse["id"],),
+        ):
+            raise ConflictError("horse already has a draft dental chart", detail=horse_ref)
+        fr.create(
+            conn,
+            "dental_charts",
+            {
+                "ref": ref,
+                "horse_id": horse["id"],
+                "professional_id": pro["id"],
+                "status": "draft",
+                "charted_on": day,
+                "interval_days": days,
+                "sedation": int(sedated),
+                "summary": clean,
+            },
+            who,
+            stamp,
+            "farrier.dental.add",
+            ref,
+            {
+                "horse_ref": horse_ref,
+                "professional_ref": professional_ref,
+                "charted_on": day,
+                "interval_days": days,
+                "sedation": sedated,
+            },
+        )
         return chart_view(fetch_chart(conn, ref))
 
 
-def finalize_chart(store: Store, *, actor: str, ref: str,
-                   summary: str | None = None) -> dict[str, object]:
+def finalize_chart(
+    store: Store, *, actor: str, ref: str, summary: str | None = None
+) -> dict[str, object]:
     """Draft to finalized; next due is charted_on plus the interval."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
     clean = optional_text(summary, "summary", max_length=1000)
