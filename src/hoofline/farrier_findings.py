@@ -166,8 +166,18 @@ def list_findings(
 ) -> dict[str, object]:
     """Paged findings; exact filters, allow-list sort, bound params."""
     return fc.listing(
-        store, alias="f", from_where=_FROM, select=_SELECT, view=finding_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("f.status", status, FINDING_STATUSES), ("f.kind", kind, FINDING_KINDS),
-                 ("f.severity", severity, SEVERITIES)),
-        refs=(("d.ref", chart_ref, "chart ref"), ("h.ref", horse_ref, "horse ref")))
+        store,
+        alias="f",
+        from_where=_FROM,
+        select=_SELECT,
+        view=finding_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(
+            ("f.status", status, FINDING_STATUSES),
+            ("f.kind", kind, FINDING_KINDS),
+            ("f.severity", severity, SEVERITIES),
+        ),
+        refs=(("d.ref", chart_ref, "chart ref"), ("h.ref", horse_ref, "horse ref")),
+    )
