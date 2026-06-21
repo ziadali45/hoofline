@@ -17,24 +17,30 @@ from hoofline.validation import (
 )
 
 _FROM, _SELECT = fr.joined_select(
-    "dental_charts", "d",
+    "dental_charts",
+    "d",
     ", (SELECT COUNT(*) FROM dental_findings f WHERE f.chart_id = d.id)"
     " AS finding_count,"
     " (SELECT COUNT(*) FROM dental_findings f WHERE f.chart_id = d.id"
     " AND f.status = 'open') AS open_finding_count,"
     " (SELECT COALESCE(SUM(amount_cents), 0) FROM care_costs k"
-    " WHERE k.chart_id = d.id AND k.status = 'recorded') AS recorded_cost_cents")
+    " WHERE k.chart_id = d.id AND k.status = 'recorded') AS recorded_cost_cents",
+)
 
 
 def chart_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **fc.label_fields(row, "horse"), **fc.label_fields(row, "professional"),
-        "status": str(row["status"]), "charted_on": str(row["charted_on"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        **fc.label_fields(row, "horse"),
+        **fc.label_fields(row, "professional"),
+        "status": str(row["status"]),
+        "charted_on": str(row["charted_on"]),
         "interval_days": int(str(row["interval_days"])),
         "next_due_on": row["next_due_on"],
         "sedation": bool(int(str(row["sedation"]))),
-        "summary": row["summary"], "void_reason": row["void_reason"],
+        "summary": row["summary"],
+        "void_reason": row["void_reason"],
         "finding_count": int(str(row.get("finding_count") or 0)),
         "open_finding_count": int(str(row.get("open_finding_count") or 0)),
         "recorded_cost_cents": int(str(row.get("recorded_cost_cents") or 0)),
@@ -47,9 +53,17 @@ def fetch_chart(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fr.fetch_joined(conn, "dental chart", ref, _SELECT, "d")
 
 
-def add_chart(store: Store, *, actor: str, horse_ref: str, professional_ref: str,
-              charted_on: str, interval_days: int = 365, sedation: bool = False,
-              summary: str | None = None) -> dict[str, object]:
+def add_chart(
+    store: Store,
+    *,
+    actor: str,
+    horse_ref: str,
+    professional_ref: str,
+    charted_on: str,
+    interval_days: int = 365,
+    sedation: bool = False,
+    summary: str | None = None,
+) -> dict[str, object]:
     """Open a draft dental chart with an active dentist.
 
     One draft per horse; findings attach while draft, finalizing
