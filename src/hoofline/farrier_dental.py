@@ -124,8 +124,17 @@ def finalize_chart(
         fields: dict[str, object] = {"next_due_on": due}
         if clean is not None:
             fields["summary"] = clean
-        fr.move(conn, "dental chart", row, "finalized", fields, who, stamp,
-                "farrier.dental.finalize", {"next_due_on": due})
+        fr.move(
+            conn,
+            "dental chart",
+            row,
+            "finalized",
+            fields,
+            who,
+            stamp,
+            "farrier.dental.finalize",
+            {"next_due_on": due},
+        )
         return chart_view(fetch_chart(conn, ref))
 
 
@@ -135,9 +144,17 @@ def void_chart(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, 
     clean = fr.required_note(reason, "voided dental chart")
     with store.transaction() as conn:
         row = fetch_chart(conn, ref)
-        fr.move(conn, "dental chart", row, "voided",
-                {"void_reason": clean, "next_due_on": None}, who, stamp,
-                "farrier.dental.void", {"reason": clean})
+        fr.move(
+            conn,
+            "dental chart",
+            row,
+            "voided",
+            {"void_reason": clean, "next_due_on": None},
+            who,
+            stamp,
+            "farrier.dental.void",
+            {"reason": clean},
+        )
         return chart_view(fetch_chart(conn, ref))
 
 
@@ -145,14 +162,24 @@ def get_chart(store: Store, ref: str) -> dict[str, object]:
     return fr.get_joined(store, "dental chart", ref, _SELECT, "d", chart_view)
 
 
-_SORTS = {"ref": "d.ref", "status": "d.status", "charted_on": "d.charted_on",
-          "next_due_on": "d.next_due_on"}
+_SORTS = {
+    "ref": "d.ref",
+    "status": "d.status",
+    "charted_on": "d.charted_on",
+    "next_due_on": "d.next_due_on",
+}
 
 
-def list_charts(store: Store, *, page: fc.Page, sort: str = "next_due_on",
-                status: str | None = None, horse_ref: str | None = None,
-                professional_ref: str | None = None,
-                due_before: str | None = None) -> dict[str, object]:
+def list_charts(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "next_due_on",
+    status: str | None = None,
+    horse_ref: str | None = None,
+    professional_ref: str | None = None,
+    due_before: str | None = None,
+) -> dict[str, object]:
     """Paged charts; exact filters, allow-list sort, bound params."""
     return fc.listing(
         store, alias="d", from_where=_FROM, select=_SELECT, view=chart_view,
