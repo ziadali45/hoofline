@@ -140,32 +140,52 @@ def queue_notification(
             conn, actor=who, rule=rule_row, cand=cand, key=key, at=moment, ignore_collision=False
         )
         assert row is not None
-        audit(conn, who, "notify.queue", str(row["ref"]),
-              {"rule": clean_rule, "dedupe_key": key, "channel": str(row["channel"])},
-              moment)
+        audit(
+            conn,
+            who,
+            "notify.queue",
+            str(row["ref"]),
+            {"rule": clean_rule, "dedupe_key": key, "channel": str(row["channel"])},
+            moment,
+        )
     return notification_view(row)
 
 
 def get_notification(store: Store, ref: str) -> dict[str, object]:
     with store.transaction() as conn:
-        return notification_view(fetch(conn, "notification",
-                                       require_text(ref, "ref", max_length=20)))
+        return notification_view(
+            fetch(conn, "notification", require_text(ref, "ref", max_length=20))
+        )
 
 
-_SORTS = {"due_at": "due_at", "created_at": "created_at", "status": "status",
-          "ref": "ref", "recipient": "recipient"}
+_SORTS = {
+    "due_at": "due_at",
+    "created_at": "created_at",
+    "status": "status",
+    "ref": "ref",
+    "recipient": "recipient",
+}
 
 
-def list_notifications(store: Store, *, page: Page, sort: str = "due_at",
-                       status: str | None = None, channel: str | None = None,
-                       event: str | None = None, rule: str | None = None,
-                       entity_type: str | None = None) -> dict[str, object]:
+def list_notifications(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "due_at",
+    status: str | None = None,
+    channel: str | None = None,
+    event: str | None = None,
+    rule: str | None = None,
+    entity_type: str | None = None,
+) -> dict[str, object]:
     """Paged notifications; exact filters, allow-list sort."""
     clauses: list[str] = []
     params: list[object] = []
-    for column, value, choices in (("status", status, STATUSES),
-                                   ("channel", channel, CHANNELS),
-                                   ("event", event, EVENTS)):
+    for column, value, choices in (
+        ("status", status, STATUSES),
+        ("channel", channel, CHANNELS),
+        ("event", event, EVENTS),
+    ):
         if value is not None:
             clauses.append(f"{column} = ?")
             params.append(require_choice(value, column, choices))
