@@ -38,30 +38,55 @@ from hoofline.validation import (
 def due_stamp(value: str) -> str:
     """Validate a due date (``YYYY-MM-DD``) or UTC datetime."""
     cleaned = require_text(value, "due_at", max_length=40)
-    return parse_iso_date(cleaned, "due_at") if len(cleaned) == 10 else \
-        parse_iso_datetime(cleaned, "due_at")
+    return (
+        parse_iso_date(cleaned, "due_at")
+        if len(cleaned) == 10
+        else parse_iso_datetime(cleaned, "due_at")
+    )
 
 
-def insert_notification(conn: sqlite3.Connection, *, actor: str, rule: dict[str, object],
-                        cand: dict[str, str], key: str, at: str,
-                        ignore_collision: bool) -> dict[str, object] | None:
+def insert_notification(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    rule: dict[str, object],
+    cand: dict[str, str],
+    key: str,
+    at: str,
+    ignore_collision: bool,
+) -> dict[str, object] | None:
     """Insert one queued notification inside ``conn``'s transaction."""
-    clash = conn.execute(
-        "SELECT ref FROM notifications WHERE dedupe_key = ?", (key,)).fetchone()
+    clash = conn.execute("SELECT ref FROM notifications WHERE dedupe_key = ?", (key,)).fetchone()
     if clash is not None:
         if ignore_collision:
             return None
-        raise ConflictError("notification already queued for this dedupe key",
-                            detail=f"{key} -> {clash[0]}")
+        raise ConflictError(
+            "notification already queued for this dedupe key", detail=f"{key} -> {clash[0]}"
+        )
     ref = new_reference("NTF")
     conn.execute(
         "INSERT INTO notifications (ref, rule_code, event, channel, entity_type,"
         " entity_id, recipient, subject, body, due_at, status, dedupe_key,"
         " created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
-        (ref, rule["code"], rule["event"], rule["channel"], cand["entity_type"],
-         cand["entity_id"], cand["recipient"], cand["subject"], cand["body"],
-         cand["due_date"], key, at, actor, at, actor))
+        (
+            ref,
+            rule["code"],
+            rule["event"],
+            rule["channel"],
+            cand["entity_type"],
+            cand["entity_id"],
+            cand["recipient"],
+            cand["subject"],
+            cand["body"],
+            cand["due_date"],
+            key,
+            at,
+            actor,
+            at,
+            actor,
+        ),
+    )
     return fetch(conn, "notification", ref)
 
 
