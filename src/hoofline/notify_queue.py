@@ -90,10 +90,20 @@ def insert_notification(
     return fetch(conn, "notification", ref)
 
 
-def queue_notification(store: Store, *, actor: str, rule: str, entity_type: str,
-                       entity_id: str, recipient: str, subject: str, body: str,
-                       due_at: str, dedupe: str | None = None,
-                       at: str | None = None) -> dict[str, object]:
+def queue_notification(
+    store: Store,
+    *,
+    actor: str,
+    rule: str,
+    entity_type: str,
+    entity_id: str,
+    recipient: str,
+    subject: str,
+    body: str,
+    due_at: str,
+    dedupe: str | None = None,
+    at: str | None = None,
+) -> dict[str, object]:
     """Queue one notification by hand under an enabled rule.
 
     The dedupe key defaults to ``rule|entity|due_date``; an explicit
@@ -107,20 +117,28 @@ def queue_notification(store: Store, *, actor: str, rule: str, entity_type: str,
     clean_subject = require_text(subject, "subject", max_length=200)
     clean_body = require_text(body, "body", max_length=4000)
     clean_due = due_stamp(due_at)
-    key = require_text(dedupe, "dedupe_key", max_length=200) if dedupe is not None else \
-        dedupe_key(clean_rule, clean_entity, clean_id, clean_due[:10])
+    key = (
+        require_text(dedupe, "dedupe_key", max_length=200)
+        if dedupe is not None
+        else dedupe_key(clean_rule, clean_entity, clean_id, clean_due[:10])
+    )
     if key.count("|") != 3:
         raise ValidationError("dedupe_key must be rule|entity|id|due_date", detail=key)
     with store.transaction() as conn:
         rule_row = fetch(conn, "rule", clean_rule)
         if not int(str(rule_row["enabled"])):
-            raise ConflictError("rule is disabled; enable it before queueing",
-                                detail=clean_rule)
-        cand = {"entity_type": clean_entity, "entity_id": clean_id,
-                "recipient": clean_recipient, "subject": clean_subject,
-                "body": clean_body, "due_date": clean_due}
-        row = insert_notification(conn, actor=who, rule=rule_row, cand=cand, key=key,
-                                  at=moment, ignore_collision=False)
+            raise ConflictError("rule is disabled; enable it before queueing", detail=clean_rule)
+        cand = {
+            "entity_type": clean_entity,
+            "entity_id": clean_id,
+            "recipient": clean_recipient,
+            "subject": clean_subject,
+            "body": clean_body,
+            "due_date": clean_due,
+        }
+        row = insert_notification(
+            conn, actor=who, rule=rule_row, cand=cand, key=key, at=moment, ignore_collision=False
+        )
         assert row is not None
         audit(conn, who, "notify.queue", str(row["ref"]),
               {"rule": clean_rule, "dedupe_key": key, "channel": str(row["channel"])},
