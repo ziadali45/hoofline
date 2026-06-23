@@ -182,9 +182,15 @@ def list_charts(
 ) -> dict[str, object]:
     """Paged charts; exact filters, allow-list sort, bound params."""
     return fc.listing(
-        store, alias="d", from_where=_FROM, select=_SELECT, view=chart_view,
-        page=page, sort=sort, sorts=_SORTS,
+        store,
+        alias="d",
+        from_where=_FROM,
+        select=_SELECT,
+        view=chart_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
         choices=(("d.status", status, CHART_STATUSES),),
-        refs=(("h.ref", horse_ref, "horse ref"),
-              ("p.ref", professional_ref, "professional ref")),
-        before=("d.next_due_on", due_before, "due_before"))
+        refs=(("h.ref", horse_ref, "horse ref"), ("p.ref", professional_ref, "professional ref")),
+        before=("d.next_due_on", due_before, "due_before"),
+    )
