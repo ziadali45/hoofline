@@ -195,5 +195,13 @@ def list_notifications(
     if entity_type is not None:
         clauses.append("entity_type = ?")
         params.append(require_text(entity_type, "entity_type", max_length=40))
-    return filtered_page(store, table="notifications", clauses=clauses, params=params,
-                         page=page, sort=sort, sorts=_SORTS, view=notification_view)
+    return filtered_page(
+        store,
+        table="notifications",
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=notification_view,
+    )
