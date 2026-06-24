@@ -70,14 +70,21 @@ def _current_horses(store: Store, table: str, as_of: str) -> set[int]:
     return {int(str(r["horse_id"])) for r in rows}
 
 
-def health_compliance(store: Store, *, period_start: str, period_end: str, as_of: str,
-                      params: dict[str, object] | None = None) -> dict[str, object]:
+def health_compliance(
+    store: Store,
+    *,
+    period_start: str,
+    period_end: str,
+    as_of: str,
+    params: dict[str, object] | None = None,
+) -> dict[str, object]:
     """Resident horses current on both vaccination and worming at as-of."""
     period(period_start, period_end)
     group_by(params, ("none",))
     as_of_date(as_of)
-    residents = {int(str(r["id"])) for r in store.query(
-        "SELECT id FROM horses WHERE status = 'resident'")}
+    residents = {
+        int(str(r["id"])) for r in store.query("SELECT id FROM horses WHERE status = 'resident'")
+    }
     vacc = _current_horses(store, "vaccination_programmes", as_of) & residents
     worm = _current_horses(store, "worming_programmes", as_of) & residents
     both = vacc & worm
