@@ -88,19 +88,39 @@ def health_compliance(
     vacc = _current_horses(store, "vaccination_programmes", as_of) & residents
     worm = _current_horses(store, "worming_programmes", as_of) & residents
     both = vacc & worm
-    rows = [row("vaccination", "vaccination current", count=len(vacc),
-                numerator=len(vacc), denominator=len(residents)),
-            row("worming", "worming current", count=len(worm),
-                numerator=len(worm), denominator=len(residents)),
-            row("both", "both current", count=len(both),
-                numerator=len(both), denominator=len(residents))]
-    return {"kind": "health", "period_start": period_start, "period_end": period_end,
-            "as_of": as_of, "rows": rows, "total_cents": 0,
-            "kpis": [kpi("health_compliance_bp", len(both), len(residents))]}
+    rows = [
+        row(
+            "vaccination",
+            "vaccination current",
+            count=len(vacc),
+            numerator=len(vacc),
+            denominator=len(residents),
+        ),
+        row(
+            "worming",
+            "worming current",
+            count=len(worm),
+            numerator=len(worm),
+            denominator=len(residents),
+        ),
+        row(
+            "both", "both current", count=len(both), numerator=len(both), denominator=len(residents)
+        ),
+    ]
+    return {
+        "kind": "health",
+        "period_start": period_start,
+        "period_end": period_end,
+        "as_of": as_of,
+        "rows": rows,
+        "total_cents": 0,
+        "kpis": [kpi("health_compliance_bp", len(both), len(residents))],
+    }
 
 
-def staff_hours(store: Store, *, period_start: str, period_end: str,
-                params: dict[str, object] | None = None) -> dict[str, object]:
+def staff_hours(
+    store: Store, *, period_start: str, period_end: str, params: dict[str, object] | None = None
+) -> dict[str, object]:
     """Assigned/worked/overtime minutes and approved pay (USD cents)."""
     period(period_start, period_end)
     grouping = group_by(params, ("none", "staff"))
@@ -113,13 +133,15 @@ def staff_hours(store: Store, *, period_start: str, period_end: str,
         "      THEN a.minutes ELSE 0 END) AS overtime_minutes"
         " FROM rota_assignments a JOIN staff s ON s.id = a.staff_id"
         " WHERE a.date >= ? AND a.date < ? GROUP BY k ORDER BY k",
-        (period_start, period_end))
+        (period_start, period_end),
+    )
     pay_rows = store.query(
         f"SELECT {key_sql} AS k, t.approved_minutes, t.hourly_cents"
         " FROM time_entries t JOIN rota_assignments a ON a.id = t.assignment_id"
         " JOIN staff s ON s.id = a.staff_id"
         " WHERE t.status = 'approved' AND a.date >= ? AND a.date < ?",
-        (period_start, period_end))
+        (period_start, period_end),
+    )
     pay: dict[str, int] = {}
     for entry in pay_rows:
         cents = hourly_pay_cents(int(str(entry["approved_minutes"])),
