@@ -30,9 +30,17 @@ from hoofline.validation import require_bool, require_code, require_text
 __all__ = ["check_transition", "filtered_page", "format_stamp", "meta", "parse_stamp", "stamp"]
 
 EVENTS = (
-    "invoice_due", "invoice_overdue", "vaccination_due", "worming_due",
-    "visit_tomorrow", "lesson_tomorrow", "passport_expiry", "stock_reorder",
-    "tack_fit_due", "loan_overdue", "contract_notice_end",
+    "invoice_due",
+    "invoice_overdue",
+    "vaccination_due",
+    "worming_due",
+    "visit_tomorrow",
+    "lesson_tomorrow",
+    "passport_expiry",
+    "stock_reorder",
+    "tack_fit_due",
+    "loan_overdue",
+    "contract_notice_end",
 )
 CHANNELS = ("log", "email", "sms", "webhook")
 STATUSES = ("queued", "sent", "failed", "dead", "suppressed")
@@ -56,16 +64,23 @@ rule_code = require_code
 
 def dedupe_key(rule: str, entity_type: str, entity_id: str, due_date: str) -> str:
     """The idempotence key: ``rule|entity|due_date`` (design section 14)."""
-    parts = [rule_code(rule), require_text(entity_type, "entity_type", max_length=40),
-             require_text(entity_id, "entity_id", max_length=80),
-             require_text(due_date, "due_date", max_length=40)]
+    parts = [
+        rule_code(rule),
+        require_text(entity_type, "entity_type", max_length=40),
+        require_text(entity_id, "entity_id", max_length=80),
+        require_text(due_date, "due_date", max_length=40),
+    ]
     if any("|" in part for part in parts):
         raise ValidationError("dedupe key parts must not contain '|'", detail="|".join(parts))
     return "|".join(parts)
 
 
-_TABLES = {"rule": "notification_rules", "notification": "notifications",
-           "schedule": "reminder_schedules", "digest": "digests"}
+_TABLES = {
+    "rule": "notification_rules",
+    "notification": "notifications",
+    "schedule": "reminder_schedules",
+    "digest": "digests",
+}
 _KEYS = {"rule": "code", "notification": "ref", "schedule": "code", "digest": "period"}
 
 
@@ -75,11 +90,16 @@ def fetch(conn: sqlite3.Connection, entity: str, key: str) -> dict[str, object]:
 
 
 def rule_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "code": str(row["code"]),
-            "event": str(row["event"]), "channel": str(row["channel"]),
-            "lead_days": int(str(row["lead_days"])),
-            "enabled": bool(int(str(row["enabled"]))),
-            "description": row["description"], **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "code": str(row["code"]),
+        "event": str(row["event"]),
+        "channel": str(row["channel"]),
+        "lead_days": int(str(row["lead_days"])),
+        "enabled": bool(int(str(row["enabled"]))),
+        "description": row["description"],
+        **meta(row),
+    }
 
 
 def notification_view(row: dict[str, object]) -> dict[str, object]:
