@@ -103,23 +103,38 @@ def rule_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def notification_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "rule_code": str(row["rule_code"]), "event": str(row["event"]),
-            "channel": str(row["channel"]), "entity_type": str(row["entity_type"]),
-            "entity_id": str(row["entity_id"]), "recipient": str(row["recipient"]),
-            "subject": str(row["subject"]), "body": str(row["body"]),
-            "due_at": str(row["due_at"]), "status": str(row["status"]),
-            "dedupe_key": str(row["dedupe_key"]),
-            "attempt_count": int(str(row["attempt_count"])),
-            "next_attempt_at": row["next_attempt_at"],
-            "last_detail": row["last_detail"], "sent_at": row["sent_at"], **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "rule_code": str(row["rule_code"]),
+        "event": str(row["event"]),
+        "channel": str(row["channel"]),
+        "entity_type": str(row["entity_type"]),
+        "entity_id": str(row["entity_id"]),
+        "recipient": str(row["recipient"]),
+        "subject": str(row["subject"]),
+        "body": str(row["body"]),
+        "due_at": str(row["due_at"]),
+        "status": str(row["status"]),
+        "dedupe_key": str(row["dedupe_key"]),
+        "attempt_count": int(str(row["attempt_count"])),
+        "next_attempt_at": row["next_attempt_at"],
+        "last_detail": row["last_detail"],
+        "sent_at": row["sent_at"],
+        **meta(row),
+    }
 
 
 def schedule_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "code": str(row["code"]),
-            "cron_like": str(row["cron_like"]), "last_run_at": row["last_run_at"],
-            "enabled": bool(int(str(row["enabled"]))),
-            "description": row["description"], **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "code": str(row["code"]),
+        "cron_like": str(row["cron_like"]),
+        "last_run_at": row["last_run_at"],
+        "enabled": bool(int(str(row["enabled"]))),
+        "description": row["description"],
+        **meta(row),
+    }
 
 
 def delivery_view(row: dict[str, object]) -> dict[str, object]:
