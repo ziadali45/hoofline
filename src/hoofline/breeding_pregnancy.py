@@ -27,21 +27,27 @@ new_reference, optional_text = _bc.new_reference, _bc.optional_text
 parse_iso_date, require_actor = _bc.parse_iso_date, _bc.require_actor
 require_choice, utc_now_iso, view_of = _bc.require_choice, _bc.utc_now_iso, _bc.view_of
 
-_SELECT = ("SELECT p.*, c.ref AS covering_ref, " + labelled("m", "mare")
-           + " FROM pregnancy_checks p JOIN coverings c ON c.id = p.covering_id"
-           + join_horse("m", "p.mare_id"))
-_FROM = ("pregnancy_checks p JOIN coverings c ON c.id = p.covering_id"
-         + join_horse("m", "p.mare_id"))
+_SELECT = (
+    "SELECT p.*, c.ref AS covering_ref, "
+    + labelled("m", "mare")
+    + " FROM pregnancy_checks p JOIN coverings c ON c.id = p.covering_id"
+    + join_horse("m", "p.mare_id")
+)
+_FROM = "pregnancy_checks p JOIN coverings c ON c.id = p.covering_id" + join_horse("m", "p.mare_id")
 
 
 def check_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "covering_ref": row["covering_ref"], **label_fields(row, "mare"),
-        "checked_on": str(row["checked_on"]), "method": str(row["method"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "covering_ref": row["covering_ref"],
+        **label_fields(row, "mare"),
+        "checked_on": str(row["checked_on"]),
+        "method": str(row["method"]),
         "result": str(row["result"]),
         "expected_foaling_on": row["expected_foaling_on"],
-        "next_check_on": row["next_check_on"], "note": row["note"],
+        "next_check_on": row["next_check_on"],
+        "note": row["note"],
         **meta(row),
     }
 
@@ -56,21 +62,28 @@ def _latest_result(conn: sqlite3.Connection, covering_id: object) -> str | None:
     row = conn.execute(
         "SELECT result FROM pregnancy_checks WHERE covering_id = ?"
         " ORDER BY checked_on DESC, id DESC LIMIT 1",
-        (covering_id,)).fetchone()
+        (covering_id,),
+    ).fetchone()
     return str(row[0]) if row else None
 
 
-def record_check(store: Store, *, actor: str, covering_ref: str,
-                 checked_on: str, method: str, result: str,
-                 next_check_on: str | None = None,
-                 note: str | None = None) -> dict[str, object]:
+def record_check(
+    store: Store,
+    *,
+    actor: str,
+    covering_ref: str,
+    checked_on: str,
+    method: str,
+    result: str,
+    next_check_on: str | None = None,
+    note: str | None = None,
+) -> dict[str, object]:
     """Append one pregnancy check to a completed covering."""
     who = require_actor(actor)
     clean_method = require_choice(method, "method", CHECK_METHODS)
     clean_result = require_choice(result, "result", CHECK_RESULTS)
     day = parse_iso_date(checked_on, "checked_on")
-    next_day = parse_iso_date(next_check_on, "next_check_on") \
-        if next_check_on is not None else None
+    next_day = parse_iso_date(next_check_on, "next_check_on") if next_check_on is not None else None
     if next_day is not None and next_day <= day:
         raise ConflictError("next_check_on must follow checked_on", detail=next_day)
     clean_note = optional_text(note, "note")
@@ -78,8 +91,9 @@ def record_check(store: Store, *, actor: str, covering_ref: str,
     with store.transaction() as conn:
         covering = fetch_ref(conn, "covering", covering_ref)
         if covering["status"] != "completed":
-            raise ConflictError("pregnancy check needs a completed covering",
-                                detail=str(covering["ref"]))
+            raise ConflictError(
+                "pregnancy check needs a completed covering", detail=str(covering["ref"])
+            )
         since = days_between(str(covering["covering_on"]), day)
         if since < CHECK_MIN_DAYS[clean_method]:
             raise ConflictError(
