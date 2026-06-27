@@ -206,11 +206,18 @@ def toggle_enabled(
     require_bool(enabled, "enabled")
     row = fetch(conn, entity, code)
     if bool(int(str(row["enabled"]))) == enabled:
-        raise ConflictError(f"{entity} already {'enabled' if enabled else 'disabled'}",
-                            detail=code)
+        raise ConflictError(f"{entity} already {'enabled' if enabled else 'disabled'}", detail=code)
     conn.execute(
         f"UPDATE {_TABLES[entity]} SET enabled = ?, updated_at = ?, updated_by = ?"
-        f" WHERE {_KEYS[entity]} = ?", (int(enabled), at, actor, code))
-    audit(conn, actor, f"notify.{entity}.{'enable' if enabled else 'disable'}",
-          code, {"enabled": enabled}, at)
+        f" WHERE {_KEYS[entity]} = ?",
+        (int(enabled), at, actor, code),
+    )
+    audit(
+        conn,
+        actor,
+        f"notify.{entity}.{'enable' if enabled else 'disable'}",
+        code,
+        {"enabled": enabled},
+        at,
+    )
     return fetch(conn, entity, code)
