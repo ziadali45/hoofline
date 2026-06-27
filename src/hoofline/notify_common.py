@@ -138,20 +138,34 @@ def schedule_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def delivery_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "notification_id": int(str(row["notification_id"])),
-            "notification_ref": row.get("notification_ref"),
-            "attempted_at": str(row["attempted_at"]), "actor": str(row["actor"]),
-            "result": str(row["result"]), "detail": str(row["detail"]), **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "notification_id": int(str(row["notification_id"])),
+        "notification_ref": row.get("notification_ref"),
+        "attempted_at": str(row["attempted_at"]),
+        "actor": str(row["actor"]),
+        "result": str(row["result"]),
+        "detail": str(row["detail"]),
+        **meta(row),
+    }
 
 
 def digest_view(row: dict[str, object]) -> dict[str, object]:
-    counts = {f"{name}_count": int(str(row[f"{name}_count"]))
-              for name in ("total", "queued", "sent", "failed", "dead", "suppressed")}
-    return {"id": int(str(row["id"])), "period": str(row["period"]),
-            "period_start": str(row["period_start"]), "period_end": str(row["period_end"]),
-            "generated_at": str(row["generated_at"]),
-            "generated_by": str(row["generated_by"]), **counts, "body": str(row["body"]),
-            **meta(row)}
+    counts = {
+        f"{name}_count": int(str(row[f"{name}_count"]))
+        for name in ("total", "queued", "sent", "failed", "dead", "suppressed")
+    }
+    return {
+        "id": int(str(row["id"])),
+        "period": str(row["period"]),
+        "period_start": str(row["period_start"]),
+        "period_end": str(row["period_end"]),
+        "generated_at": str(row["generated_at"]),
+        "generated_by": str(row["generated_by"]),
+        **counts,
+        "body": str(row["body"]),
+        **meta(row),
+    }
 
 
 _CRON_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
@@ -177,14 +191,17 @@ def cron_like(value: str) -> str:
     cleaned = require_text(value, "cron_like", max_length=80)
     fields = cleaned.split()
     if len(fields) != 5 or not all(
-            _cron_field(f, lo, hi) for f, (lo, hi) in zip(fields, _CRON_BOUNDS, strict=True)):
-        raise ValidationError("cron_like must be 5 fields: minute hour day month weekday",
-                              detail=cleaned)
+        _cron_field(f, lo, hi) for f, (lo, hi) in zip(fields, _CRON_BOUNDS, strict=True)
+    ):
+        raise ValidationError(
+            "cron_like must be 5 fields: minute hour day month weekday", detail=cleaned
+        )
     return " ".join(fields)
 
 
-def toggle_enabled(conn: sqlite3.Connection, *, entity: str, code: str, enabled: bool,
-                   actor: str, at: str) -> dict[str, object]:
+def toggle_enabled(
+    conn: sqlite3.Connection, *, entity: str, code: str, enabled: bool, actor: str, at: str
+) -> dict[str, object]:
     """Flip a rule/schedule enabled flag, audited; same state conflicts."""
     require_bool(enabled, "enabled")
     row = fetch(conn, entity, code)
