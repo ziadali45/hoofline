@@ -142,37 +142,46 @@ def record_check(
         return _view_of(conn, ref)
 
 
-
-def _check_sequence(conn: sqlite3.Connection, covering: dict[str, object],
-                    result: str) -> None:
+def _check_sequence(conn: sqlite3.Connection, covering: dict[str, object], result: str) -> None:
     """Result order rules: no check after foaling, lost needs
     a prior in_foal, and in_foal cannot reopen a closed covering."""
-    foaled = conn.execute("SELECT ref FROM foalings WHERE covering_id = ?",
-                          (covering["id"],)).fetchone()
+    foaled = conn.execute(
+        "SELECT ref FROM foalings WHERE covering_id = ?", (covering["id"],)
+    ).fetchone()
     if foaled is not None:
-        raise ConflictError("covering already has a foaling",
-                            detail=str(foaled[0]))
+        raise ConflictError("covering already has a foaling", detail=str(foaled[0]))
     latest = _latest_result(conn, covering["id"])
     if result == "in_foal" and latest in ("lost", "not_in_foal"):
-        raise ConflictError("pregnancy already closed for this covering",
-                            detail=str(covering["ref"]))
+        raise ConflictError(
+            "pregnancy already closed for this covering", detail=str(covering["ref"])
+        )
     if result == "lost" and latest != "in_foal":
-        raise ConflictError("lost needs a prior in_foal check",
-                            detail=str(covering["ref"]))
+        raise ConflictError("lost needs a prior in_foal check", detail=str(covering["ref"]))
 
 
 def get_check(store: Store, ref: str) -> dict[str, object]:
     return get_joined(store, "pregnancy check", ref, _SELECT, "p", check_view)
 
 
-_SORTS = {"ref": "p.ref", "checked_on": "p.checked_on", "mare": "m.name",
-          "result": "p.result", "expected_foaling_on": "p.expected_foaling_on"}
+_SORTS = {
+    "ref": "p.ref",
+    "checked_on": "p.checked_on",
+    "mare": "m.name",
+    "result": "p.result",
+    "expected_foaling_on": "p.expected_foaling_on",
+}
 
 
-def list_checks(store: Store, *, page: Page, sort: str = "checked_on",
-                result: str | None = None, method: str | None = None,
-                covering_ref: str | None = None,
-                mare_ref: str | None = None) -> dict[str, object]:
+def list_checks(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "checked_on",
+    result: str | None = None,
+    method: str | None = None,
+    covering_ref: str | None = None,
+    mare_ref: str | None = None,
+) -> dict[str, object]:
     """Paged pregnancy checks; exact filters, allow-list sort."""
     return listing(
         store, alias="p", from_where=_FROM, select=_SELECT, view=check_view,
