@@ -97,23 +97,48 @@ def record_check(
         since = days_between(str(covering["covering_on"]), day)
         if since < CHECK_MIN_DAYS[clean_method]:
             raise ConflictError(
-                f"{clean_method} check needs {CHECK_MIN_DAYS[clean_method]}"
-                " days since covering", detail=day)
+                f"{clean_method} check needs {CHECK_MIN_DAYS[clean_method]} days since covering",
+                detail=day,
+            )
         _check_sequence(conn, covering, clean_result)
-        expected = expected_foaling_on(str(covering["covering_on"])) \
-            if clean_result == "in_foal" else None
+        expected = (
+            expected_foaling_on(str(covering["covering_on"])) if clean_result == "in_foal" else None
+        )
         conn.execute(
             "INSERT INTO pregnancy_checks (ref, covering_id, mare_id,"
             " checked_on, method, result, expected_foaling_on,"
             " next_check_on, note, created_at, created_by, updated_at,"
             " updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ref, covering["id"], covering["mare_id"], day, clean_method,
-             clean_result, expected, next_day, clean_note, stamp, who,
-             stamp, who))
-        audit(conn, who, "breeding.check.record", ref,
-              {"covering": covering["ref"], "method": clean_method,
-               "result": clean_result, "checked_on": day,
-               "expected_foaling_on": expected}, stamp)
+            (
+                ref,
+                covering["id"],
+                covering["mare_id"],
+                day,
+                clean_method,
+                clean_result,
+                expected,
+                next_day,
+                clean_note,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "breeding.check.record",
+            ref,
+            {
+                "covering": covering["ref"],
+                "method": clean_method,
+                "result": clean_result,
+                "checked_on": day,
+                "expected_foaling_on": expected,
+            },
+            stamp,
+        )
         return _view_of(conn, ref)
 
 
