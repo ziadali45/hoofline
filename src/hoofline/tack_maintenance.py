@@ -97,13 +97,24 @@ def record_maintenance(
         return maintenance_view(conn, dict(row))
 
 
-_SORTS = {"at": "m.at", "kind": "m.kind", "cost_cents": "m.cost_cents",
-          "next_due_on": "m.next_due_on", "item": "t.ref", "id": "m.id"}
+_SORTS = {
+    "at": "m.at",
+    "kind": "m.kind",
+    "cost_cents": "m.cost_cents",
+    "next_due_on": "m.next_due_on",
+    "item": "t.ref",
+    "id": "m.id",
+}
 
 
-def list_maintenance(store: Store, *, page: Page, sort: str = "-at",
-                     item_ref: str | None = None,
-                     kind: str | None = None) -> dict[str, object]:
+def list_maintenance(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-at",
+    item_ref: str | None = None,
+    kind: str | None = None,
+) -> dict[str, object]:
     """Paged maintenance history; filter by item and/or kind."""
     clauses: list[str] = []
     params: list[object] = []
@@ -113,10 +124,17 @@ def list_maintenance(store: Store, *, page: Page, sort: str = "-at",
     if kind is not None:
         clauses.append("m.kind = ?")
         params.append(require_choice(kind, "kind", MAINTENANCE_KINDS))
-    from_where = ("tack_maintenance m JOIN tack_items t ON t.id = m.item_id"
-                  f"{where_of(clauses)}")
-    rows = paged(store, select="SELECT m.*", from_where=from_where, params=tuple(params),
-                 order="m.id", page=page, sort=sort, sorts=_SORTS)
+    from_where = f"tack_maintenance m JOIN tack_items t ON t.id = m.item_id{where_of(clauses)}"
+    rows = paged(
+        store,
+        select="SELECT m.*",
+        from_where=from_where,
+        params=tuple(params),
+        order="m.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, from_where, tuple(params))
     with store.transaction() as conn:
         items = [maintenance_view(conn, row) for row in rows]
@@ -130,7 +148,8 @@ def next_fit_due(conn: sqlite3.Connection, item: dict[str, object]) -> str | Non
     row = conn.execute(
         "SELECT next_due_on FROM tack_maintenance WHERE item_id = ?"
         " AND kind = 'fit_check' ORDER BY at DESC, id DESC LIMIT 1",
-        (item["id"],)).fetchone()
+        (item["id"],),
+    ).fetchone()
     return str(row[0]) if row else fit_due_on(str(item["purchased_on"]))
 
 
