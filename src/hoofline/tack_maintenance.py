@@ -156,15 +156,26 @@ def next_fit_due(conn: sqlite3.Connection, item: dict[str, object]) -> str | Non
 def check_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     item_ref, item_name = item_label(conn, row["item_id"])
     return {
-        "id": int(str(row["id"])), "item_ref": item_ref,
-        "item_name": item_name, "at": str(row["at"]),
-        "actor": str(row["actor"]), "result": str(row["result"]),
-        "notes": row["notes"], **meta(row),
+        "id": int(str(row["id"])),
+        "item_ref": item_ref,
+        "item_name": item_name,
+        "at": str(row["at"]),
+        "actor": str(row["actor"]),
+        "result": str(row["result"]),
+        "notes": row["notes"],
+        **meta(row),
     }
 
 
-def record_check(store: Store, *, actor: str, ref: str, result: str,
-                 at: str | None = None, notes: str | None = None) -> dict[str, object]:
+def record_check(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    result: str,
+    at: str | None = None,
+    notes: str | None = None,
+) -> dict[str, object]:
     """Record a pass/fail safety check; fail parks the item in repair.
 
     A failed check ends any active assignment on the check date so
@@ -182,20 +193,26 @@ def record_check(store: Store, *, actor: str, ref: str, result: str,
         cursor = conn.execute(
             "INSERT INTO tack_checks (item_id, at, actor, result, notes, created_at,"
             " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (item["id"], moment, who, clean_result, clean_notes,
-             moment, who, moment, who))
+            (item["id"], moment, who, clean_result, clean_notes, moment, who, moment, who),
+        )
         if clean_result == "fail":
             assignment = active_assignment(conn, item["id"])
             if assignment is not None:
-                close_assignment(conn, assignment, to_date=moment[:10],
-                                 actor=who, stamp=moment)
+                close_assignment(conn, assignment, to_date=moment[:10], actor=who, stamp=moment)
             conn.execute(
                 "UPDATE tack_items SET status = 'repair', condition = 'repair',"
-                " updated_at = ?, updated_by = ? WHERE id = ?", (moment, who, item["id"]))
-        audit(conn, who, f"tack.check.{clean_result}", ref,
-              {"at": moment, "notes": clean_notes}, moment)
-        row = conn.execute("SELECT * FROM tack_checks WHERE id = ?",
-                           (cursor.lastrowid,)).fetchone()
+                " updated_at = ?, updated_by = ? WHERE id = ?",
+                (moment, who, item["id"]),
+            )
+        audit(
+            conn,
+            who,
+            f"tack.check.{clean_result}",
+            ref,
+            {"at": moment, "notes": clean_notes},
+            moment,
+        )
+        row = conn.execute("SELECT * FROM tack_checks WHERE id = ?", (cursor.lastrowid,)).fetchone()
         return check_view(conn, dict(row))
 
 
