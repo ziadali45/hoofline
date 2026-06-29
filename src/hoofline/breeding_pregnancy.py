@@ -184,9 +184,14 @@ def list_checks(
 ) -> dict[str, object]:
     """Paged pregnancy checks; exact filters, allow-list sort."""
     return listing(
-        store, alias="p", from_where=_FROM, select=_SELECT, view=check_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("p.result", result, CHECK_RESULTS),
-                 ("p.method", method, CHECK_METHODS)),
-        refs=(("c.ref", covering_ref, "covering ref"),
-              ("m.ref", mare_ref, "mare ref")))
+        store,
+        alias="p",
+        from_where=_FROM,
+        select=_SELECT,
+        view=check_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(("p.result", result, CHECK_RESULTS), ("p.method", method, CHECK_METHODS)),
+        refs=(("c.ref", covering_ref, "covering ref"), ("m.ref", mare_ref, "mare ref")),
+    )
