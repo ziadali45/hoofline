@@ -219,9 +219,14 @@ def record_check(
 _CHECK_SORTS = {"at": "c.at", "result": "c.result", "item": "t.ref", "id": "c.id"}
 
 
-def list_checks(store: Store, *, page: Page, sort: str = "-at",
-                item_ref: str | None = None,
-                result: str | None = None) -> dict[str, object]:
+def list_checks(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-at",
+    item_ref: str | None = None,
+    result: str | None = None,
+) -> dict[str, object]:
     """Paged check history; filter by item and/or pass/fail result."""
     clauses: list[str] = []
     params: list[object] = []
@@ -232,8 +237,16 @@ def list_checks(store: Store, *, page: Page, sort: str = "-at",
         clauses.append("c.result = ?")
         params.append(require_choice(result, "result", CHECK_RESULTS))
     from_where = f"tack_checks c JOIN tack_items t ON t.id = c.item_id{where_of(clauses)}"
-    rows = paged(store, select="SELECT c.*", from_where=from_where, params=tuple(params),
-                 order="c.id", page=page, sort=sort, sorts=_CHECK_SORTS)
+    rows = paged(
+        store,
+        select="SELECT c.*",
+        from_where=from_where,
+        params=tuple(params),
+        order="c.id",
+        page=page,
+        sort=sort,
+        sorts=_CHECK_SORTS,
+    )
     count = total(store, from_where, tuple(params))
     with store.transaction() as conn:
         items = [check_view(conn, row) for row in rows]
@@ -243,6 +256,6 @@ def list_checks(store: Store, *, page: Page, sort: str = "-at",
 def last_check(conn: sqlite3.Connection, item_id: object) -> dict[str, object] | None:
     """Most recent check row for an item, or None if never checked."""
     row = conn.execute(
-        "SELECT * FROM tack_checks WHERE item_id = ? ORDER BY at DESC, id DESC LIMIT 1",
-        (item_id,)).fetchone()
+        "SELECT * FROM tack_checks WHERE item_id = ? ORDER BY at DESC, id DESC LIMIT 1", (item_id,)
+    ).fetchone()
     return dict(row) if row is not None else None
