@@ -133,9 +133,16 @@ def spend_report(store: Store, *, from_on: str, to_on: str) -> dict[str, object]
     )
     totals = _window_sum(store, "recorded", start, end)
     voided = _window_sum(store, "voided", start, end)
-    return {"from_on": start, "to_on": end, "total_cents": int(str(totals["n"])),
-            "cost_count": int(str(totals["c"])), "voided_cents": int(str(voided["n"])),
-            "by_kind": by_kind, "by_asset": by_asset, "by_contractor": by_contractor}
+    return {
+        "from_on": start,
+        "to_on": end,
+        "total_cents": int(str(totals["n"])),
+        "cost_count": int(str(totals["c"])),
+        "voided_cents": int(str(voided["n"])),
+        "by_kind": by_kind,
+        "by_asset": by_asset,
+        "by_contractor": by_contractor,
+    }
 
 
 def facility_tables_present(store: Store) -> bool:
@@ -156,22 +163,27 @@ def facility_metrics(store: Store) -> dict[str, object]:
         "work_by_status": counts_by_status(store, "facility_work_orders"),
         "inspections_total": total(store, "facility_inspections"),
         "work_by_priority": counts_by_status(store, "facility_work_orders", column="priority"),
-        "work_open_urgent": total(store, f"facility_work_orders WHERE priority = 'urgent'"
-                                  f" AND {live}"),
+        "work_open_urgent": total(
+            store, f"facility_work_orders WHERE priority = 'urgent' AND {live}"
+        ),
         "inspections_by_status": counts_by_status(store, "facility_inspections"),
         "inspections_failed": total(store, "facility_inspections WHERE result = 'fail'"),
-        "costs_recorded_cents": _sum(store, "SELECT SUM(amount_cents) AS n"
-                                     " FROM facility_costs WHERE status = 'recorded'"),
-        "costs_voided_cents": _sum(store, "SELECT SUM(amount_cents) AS n"
-                                   " FROM facility_costs WHERE status = 'voided'"),
-        "estimated_open_cents": _sum(store, "SELECT SUM(estimated_cents) AS n"
-                                     f" FROM facility_work_orders WHERE {live}"),
+        "costs_recorded_cents": _sum(
+            store, "SELECT SUM(amount_cents) AS n FROM facility_costs WHERE status = 'recorded'"
+        ),
+        "costs_voided_cents": _sum(
+            store, "SELECT SUM(amount_cents) AS n FROM facility_costs WHERE status = 'voided'"
+        ),
+        "estimated_open_cents": _sum(
+            store, f"SELECT SUM(estimated_cents) AS n FROM facility_work_orders WHERE {live}"
+        ),
         "unsafe_not_out_of_service": total(
-            store, "facility_assets WHERE condition = 'unsafe'"
-            " AND status NOT IN ('out_of_service', 'retired')"),
+            store,
+            "facility_assets WHERE condition = 'unsafe'"
+            " AND status NOT IN ('out_of_service', 'retired')",
+        ),
         **{name: _sum(store, sql) for name, sql in _INVARIANT_SQL.items()},
     }
-
 
 
 _COUNT = "SELECT COUNT(*) AS n FROM "
