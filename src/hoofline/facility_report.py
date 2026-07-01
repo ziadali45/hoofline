@@ -219,14 +219,23 @@ def facility_health(store: Store, *, today: str) -> dict[str, object]:
     if broken is not None:
         return {**broken, "metrics": metrics}
     overdue = overdue_report(store, today=today)
-    counts = {key: int(str(overdue[key])) for key in (
-        "work_overdue_count", "inspections_overdue_count", "inspection_due_count",
-        "unsafe_count", "insurance_attention_count")}
-    detail = (f"{metrics['assets_total']} assets, {metrics['work_open_urgent']} urgent"
-              f" open, {counts['work_overdue_count']} work overdue,"
-              f" {counts['inspections_overdue_count']} inspections overdue,"
-              f" {counts['inspection_due_count']} cycles lapsed,"
-              f" {counts['unsafe_count']} unsafe,"
-              f" {counts['insurance_attention_count']} insurance attention")
+    counts = {
+        key: int(str(overdue[key]))
+        for key in (
+            "work_overdue_count",
+            "inspections_overdue_count",
+            "inspection_due_count",
+            "unsafe_count",
+            "insurance_attention_count",
+        )
+    }
+    detail = (
+        f"{metrics['assets_total']} assets, {metrics['work_open_urgent']} urgent"
+        f" open, {counts['work_overdue_count']} work overdue,"
+        f" {counts['inspections_overdue_count']} inspections overdue,"
+        f" {counts['inspection_due_count']} cycles lapsed,"
+        f" {counts['unsafe_count']} unsafe,"
+        f" {counts['insurance_attention_count']} insurance attention"
+    )
     warn = any(counts.values())
     return {"status": "warn" if warn else "ok", "detail": detail, "metrics": metrics}
