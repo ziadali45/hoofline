@@ -87,28 +87,44 @@ def record_cost(
             visit = fr.fetch_ref(conn, "farrier visit", visit_ref)
             fr.require_status(visit, "farrier visit", "completed")
             if day < str(visit["completed_on"]):
-                raise ValidationError("charged_on must not precede completed_on",
-                                      detail=day)
+                raise ValidationError("charged_on must not precede completed_on", detail=day)
             visit_id = visit["id"]
         if chart_ref is not None:
             chart = fr.fetch_ref(conn, "dental chart", chart_ref)
             fr.require_status(chart, "dental chart", "finalized")
             if day < str(chart["charted_on"]):
-                raise ValidationError("charged_on must not precede charted_on",
-                                      detail=day)
+                raise ValidationError("charged_on must not precede charted_on", detail=day)
             chart_id = chart["id"]
         if external is not None and fr.exists(
-                conn, "SELECT COUNT(*) FROM care_costs WHERE external_ref = ?",
-                (external,)):
+            conn, "SELECT COUNT(*) FROM care_costs WHERE external_ref = ?", (external,)
+        ):
             raise ConflictError("external_ref already recorded", detail=external)
-        fr.create(conn, "care_costs",
-                  {"ref": ref, "visit_id": visit_id, "chart_id": chart_id,
-                   "kind": clean_kind, "amount_cents": amount, "charged_on": day,
-                   "method": clean_method, "payee": clean_payee,
-                   "external_ref": external, "status": "recorded"}, who, stamp,
-                  "farrier.cost.record", ref,
-                  {"visit_ref": visit_ref, "chart_ref": chart_ref,
-                   "kind": clean_kind, "amount_cents": amount})
+        fr.create(
+            conn,
+            "care_costs",
+            {
+                "ref": ref,
+                "visit_id": visit_id,
+                "chart_id": chart_id,
+                "kind": clean_kind,
+                "amount_cents": amount,
+                "charged_on": day,
+                "method": clean_method,
+                "payee": clean_payee,
+                "external_ref": external,
+                "status": "recorded",
+            },
+            who,
+            stamp,
+            "farrier.cost.record",
+            ref,
+            {
+                "visit_ref": visit_ref,
+                "chart_ref": chart_ref,
+                "kind": clean_kind,
+                "amount_cents": amount,
+            },
+        )
         return cost_view(fetch_cost(conn, ref))
 
 
