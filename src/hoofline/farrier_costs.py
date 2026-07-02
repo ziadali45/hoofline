@@ -14,22 +14,32 @@ from hoofline.store import Store
 optional_text, parse_iso_date = _v.optional_text, _v.parse_iso_date
 require_actor, require_choice, require_text = _v.require_actor, _v.require_choice, _v.require_text
 
-_FROM = ("care_costs k LEFT JOIN farrier_visits v ON v.id = k.visit_id"
-         " LEFT JOIN dental_charts d ON d.id = k.chart_id"
-         " LEFT JOIN horses h ON h.id = COALESCE(v.horse_id, d.horse_id)")
-_SELECT = ("SELECT k.*, v.ref AS visit_ref, d.ref AS chart_ref,"
-           " h.ref AS horse_ref, h.name AS horse_name FROM " + _FROM)
+_FROM = (
+    "care_costs k LEFT JOIN farrier_visits v ON v.id = k.visit_id"
+    " LEFT JOIN dental_charts d ON d.id = k.chart_id"
+    " LEFT JOIN horses h ON h.id = COALESCE(v.horse_id, d.horse_id)"
+)
+_SELECT = (
+    "SELECT k.*, v.ref AS visit_ref, d.ref AS chart_ref,"
+    " h.ref AS horse_ref, h.name AS horse_name FROM " + _FROM
+)
 
 
 def cost_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "visit_ref": row.get("visit_ref"), "chart_ref": row.get("chart_ref"),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "visit_ref": row.get("visit_ref"),
+        "chart_ref": row.get("chart_ref"),
         **fc.label_fields(row, "horse"),
-        "kind": str(row["kind"]), "amount_cents": int(str(row["amount_cents"])),
-        "charged_on": str(row["charged_on"]), "method": str(row["method"]),
-        "payee": str(row["payee"]), "external_ref": row["external_ref"],
-        "status": str(row["status"]), "void_reason": row["void_reason"],
+        "kind": str(row["kind"]),
+        "amount_cents": int(str(row["amount_cents"])),
+        "charged_on": str(row["charged_on"]),
+        "method": str(row["method"]),
+        "payee": str(row["payee"]),
+        "external_ref": row["external_ref"],
+        "status": str(row["status"]),
+        "void_reason": row["void_reason"],
         **fc.meta(row),
     }
 
@@ -39,10 +49,19 @@ def fetch_cost(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fr.fetch_joined(conn, "care cost", ref, _SELECT, "k")
 
 
-def record_cost(store: Store, *, actor: str, kind: str, amount_cents: int,
-                charged_on: str, method: str, payee: str,
-                visit_ref: str | None = None, chart_ref: str | None = None,
-                external_ref: str | None = None) -> dict[str, object]:
+def record_cost(
+    store: Store,
+    *,
+    actor: str,
+    kind: str,
+    amount_cents: int,
+    charged_on: str,
+    method: str,
+    payee: str,
+    visit_ref: str | None = None,
+    chart_ref: str | None = None,
+    external_ref: str | None = None,
+) -> dict[str, object]:
     """Ledger one cost against a completed visit or finalized chart.
 
     Exactly one parent; farrier kind needs a visit, dental kind a
