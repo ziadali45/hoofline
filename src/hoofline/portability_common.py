@@ -79,7 +79,8 @@ def read_limited(path: Path, label: str) -> bytes:
     size = path.stat().st_size
     if size > MAX_FILE_BYTES:
         raise ValidationError(
-            f"{label} file is too large", detail=f"{size} bytes, max {MAX_FILE_BYTES}")
+            f"{label} file is too large", detail=f"{size} bytes, max {MAX_FILE_BYTES}"
+        )
     try:
         return path.read_bytes()
     except OSError as exc:
@@ -112,29 +113,41 @@ def _ints(row: dict[str, object], names: tuple[str, ...]) -> dict[str, object]:
 
 
 def bundle_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "kind": str(row["kind"]), "format": str(row["format"]),
-            "status": str(row["status"]), "file_name": str(row["file_name"]),
-            "checksum": str(row["checksum"]),
-            **_ints(row, ("byte_count", "row_count", "schema_version")),
-            "exported_at": str(row["exported_at"]),
-            "exported_by": str(row["exported_by"]), **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "kind": str(row["kind"]),
+        "format": str(row["format"]),
+        "status": str(row["status"]),
+        "file_name": str(row["file_name"]),
+        "checksum": str(row["checksum"]),
+        **_ints(row, ("byte_count", "row_count", "schema_version")),
+        "exported_at": str(row["exported_at"]),
+        "exported_by": str(row["exported_by"]),
+        **meta(row),
+    }
 
 
 def section_view(row: dict[str, object]) -> dict[str, object]:
-    return {"section": str(row["section"]),
-            "row_count": int(str(row["row_count"])),
-            "checksum": str(row["checksum"])}
+    return {
+        "section": str(row["section"]),
+        "row_count": int(str(row["row_count"])),
+        "checksum": str(row["checksum"]),
+    }
 
 
 def import_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "source": str(row["source"]), "status": str(row["status"]),
-            "file_name": str(row["file_name"]),
-            "checksum": str(row["checksum"]),
-            **_ints(row, ("rows_total", "rows_created", "rows_skipped",
-                          "rows_failed")),
-            "detail": json.loads(str(row["detail_json"])), **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "source": str(row["source"]),
+        "status": str(row["status"]),
+        "file_name": str(row["file_name"]),
+        "checksum": str(row["checksum"]),
+        **_ints(row, ("rows_total", "rows_created", "rows_skipped", "rows_failed")),
+        "detail": json.loads(str(row["detail_json"])),
+        **meta(row),
+    }
 
 
 def backup_view(row: dict[str, object]) -> dict[str, object]:
