@@ -179,10 +179,23 @@ def list_costs(
 ) -> dict[str, object]:
     """Paged costs; exact filters plus a charged-date window."""
     return fc.listing(
-        store, alias="k", from_where=_FROM, select=_SELECT, view=cost_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("k.status", status, COST_STATUSES), ("k.kind", kind, COST_KINDS),
-                 ("k.method", method, COST_METHODS)),
-        refs=(("v.ref", visit_ref, "visit ref"), ("d.ref", chart_ref, "chart ref"),
-              ("h.ref", horse_ref, "horse ref")),
-        window=("k.charged_on", from_on, to_on))
+        store,
+        alias="k",
+        from_where=_FROM,
+        select=_SELECT,
+        view=cost_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(
+            ("k.status", status, COST_STATUSES),
+            ("k.kind", kind, COST_KINDS),
+            ("k.method", method, COST_METHODS),
+        ),
+        refs=(
+            ("v.ref", visit_ref, "visit ref"),
+            ("d.ref", chart_ref, "chart ref"),
+            ("h.ref", horse_ref, "horse ref"),
+        ),
+        window=("k.charged_on", from_on, to_on),
+    )
