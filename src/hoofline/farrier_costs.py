@@ -135,10 +135,18 @@ def void_cost(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, o
     with store.transaction() as conn:
         row = fetch_cost(conn, ref)
         fr.require_status(row, "care cost", "recorded")
-        fc.audited_update(conn, "care_costs", row["id"],
-                          {"status": "voided", "void_reason": clean}, who, stamp,
-                          fr.audit, "farrier.cost.void", ref,
-                          {"reason": clean, "amount_cents": row["amount_cents"]})
+        fc.audited_update(
+            conn,
+            "care_costs",
+            row["id"],
+            {"status": "voided", "void_reason": clean},
+            who,
+            stamp,
+            fr.audit,
+            "farrier.cost.void",
+            ref,
+            {"reason": clean, "amount_cents": row["amount_cents"]},
+        )
         return cost_view(fetch_cost(conn, ref))
 
 
@@ -146,15 +154,29 @@ def get_cost(store: Store, ref: str) -> dict[str, object]:
     return fr.get_joined(store, "care cost", ref, _SELECT, "k", cost_view)
 
 
-_SORTS = {"ref": "k.ref", "charged_on": "k.charged_on",
-          "amount_cents": "k.amount_cents", "kind": "k.kind", "status": "k.status"}
+_SORTS = {
+    "ref": "k.ref",
+    "charged_on": "k.charged_on",
+    "amount_cents": "k.amount_cents",
+    "kind": "k.kind",
+    "status": "k.status",
+}
 
 
-def list_costs(store: Store, *, page: fc.Page, sort: str = "charged_on",
-               status: str | None = None, kind: str | None = None,
-               method: str | None = None, visit_ref: str | None = None,
-               chart_ref: str | None = None, horse_ref: str | None = None,
-               from_on: str | None = None, to_on: str | None = None) -> dict[str, object]:
+def list_costs(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "charged_on",
+    status: str | None = None,
+    kind: str | None = None,
+    method: str | None = None,
+    visit_ref: str | None = None,
+    chart_ref: str | None = None,
+    horse_ref: str | None = None,
+    from_on: str | None = None,
+    to_on: str | None = None,
+) -> dict[str, object]:
     """Paged costs; exact filters plus a charged-date window."""
     return fc.listing(
         store, alias="k", from_where=_FROM, select=_SELECT, view=cost_view,
