@@ -203,15 +203,32 @@ def record_import(
     if counts[0] != sum(counts[1:]):
         raise ValidationError("import counts must sum to rows_total", detail=str(counts))
     ref = unique_ref(conn, "import_runs", "IMP")
-    insert_meta_row(conn, "import_runs", {
-        "ref": ref, "source": source, "status": status,
-        "file_name": file_name, "checksum": checksum,
-        "rows_total": counts[0], "rows_created": counts[1],
-        "rows_skipped": counts[2], "rows_failed": counts[3],
-        "detail_json": canonical_json(detail)}, actor, at=at)
-    audit(conn, actor, f"data.import.{status}", ref,
-          {"source": source, "rows_total": counts[0],
-           "rows_created": counts[1]}, at)
+    insert_meta_row(
+        conn,
+        "import_runs",
+        {
+            "ref": ref,
+            "source": source,
+            "status": status,
+            "file_name": file_name,
+            "checksum": checksum,
+            "rows_total": counts[0],
+            "rows_created": counts[1],
+            "rows_skipped": counts[2],
+            "rows_failed": counts[3],
+            "detail_json": canonical_json(detail),
+        },
+        actor,
+        at=at,
+    )
+    audit(
+        conn,
+        actor,
+        f"data.import.{status}",
+        ref,
+        {"source": source, "rows_total": counts[0], "rows_created": counts[1]},
+        at,
+    )
     return fetch(conn, "import", ref)
 
 
