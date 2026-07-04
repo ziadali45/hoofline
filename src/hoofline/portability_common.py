@@ -151,25 +151,32 @@ def import_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def backup_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "kind": str(row["kind"]), "status": str(row["status"]),
-            "file_name": str(row["file_name"]),
-            "checksum": str(row["checksum"]),
-            **_ints(row, ("byte_count", "schema_version")),
-            "verified_at": str(row["verified_at"]),
-            "detail": row["detail"], **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "kind": str(row["kind"]),
+        "status": str(row["status"]),
+        "file_name": str(row["file_name"]),
+        "checksum": str(row["checksum"]),
+        **_ints(row, ("byte_count", "schema_version")),
+        "verified_at": str(row["verified_at"]),
+        "detail": row["detail"],
+        **meta(row),
+    }
 
 
 def search_view(row: dict[str, object]) -> dict[str, object]:
-    return {"entity_type": str(row["entity_type"]),
-            "entity_ref": str(row["entity_ref"]),
-            "title": str(row["title"]), "body": str(row["body"]),
-            "indexed_at": str(row["updated_at"]),
-            "indexed_by": str(row["updated_by"])}
+    return {
+        "entity_type": str(row["entity_type"]),
+        "entity_ref": str(row["entity_ref"]),
+        "title": str(row["title"]),
+        "body": str(row["body"]),
+        "indexed_at": str(row["updated_at"]),
+        "indexed_by": str(row["updated_by"]),
+    }
 
 
-_TABLES = {"bundle": "export_bundles", "import": "import_runs",
-           "backup": "backup_records"}
+_TABLES = {"bundle": "export_bundles", "import": "import_runs", "backup": "backup_records"}
 
 
 def fetch(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
