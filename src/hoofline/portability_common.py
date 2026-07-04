@@ -185,16 +185,23 @@ def fetch(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, object]:
     return fetch_by(conn, _TABLES[entity], "ref", entity, cleaned)
 
 
-def record_import(conn: sqlite3.Connection, *, actor: str, at: str, source: str,
-                  status: str, file_name: str, checksum: str,
-                  counts: tuple[int, int, int, int],
-                  detail: dict[str, object]) -> dict[str, object]:
+def record_import(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    at: str,
+    source: str,
+    status: str,
+    file_name: str,
+    checksum: str,
+    counts: tuple[int, int, int, int],
+    detail: dict[str, object],
+) -> dict[str, object]:
     """Insert one import run; counts are total/created/skipped/failed."""
     require_choice(source, "source", IMPORT_SOURCES)
     require_choice(status, "status", IMPORT_STATUSES)
     if counts[0] != sum(counts[1:]):
-        raise ValidationError("import counts must sum to rows_total",
-                              detail=str(counts))
+        raise ValidationError("import counts must sum to rows_total", detail=str(counts))
     ref = unique_ref(conn, "import_runs", "IMP")
     insert_meta_row(conn, "import_runs", {
         "ref": ref, "source": source, "status": status,
