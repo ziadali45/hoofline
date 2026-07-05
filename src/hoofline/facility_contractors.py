@@ -94,11 +94,29 @@ def add_contractor(
             "INSERT INTO facility_contractors (ref, name, trade, email, phone, status,"
             " hourly_cents, insurance_expires_on, license_no, created_at, created_by,"
             " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?)",
-            (ref, clean_name, clean_trade, clean_email, clean_phone, hourly, insurance,
-             license_clean, stamp, who, stamp, who))
-        audit(conn, who, "facility.contractor.add", ref,
-              {"trade": clean_trade, "hourly_cents": hourly,
-               "insurance_expires_on": insurance}, stamp)
+            (
+                ref,
+                clean_name,
+                clean_trade,
+                clean_email,
+                clean_phone,
+                hourly,
+                insurance,
+                license_clean,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "facility.contractor.add",
+            ref,
+            {"trade": clean_trade, "hourly_cents": hourly, "insurance_expires_on": insurance},
+            stamp,
+        )
         return contractor_view(fetch_ref(conn, "contractor", ref))
 
 
@@ -106,9 +124,14 @@ def get_contractor(store: Store, ref: str) -> dict[str, object]:
     return _get_view(store, "contractor", ref, contractor_view)
 
 
-_SORTS = {"ref": "c.ref", "name": "c.name", "trade": "c.trade", "status": "c.status",
-          "hourly_cents": "c.hourly_cents",
-          "insurance_expires_on": "c.insurance_expires_on"}
+_SORTS = {
+    "ref": "c.ref",
+    "name": "c.name",
+    "trade": "c.trade",
+    "status": "c.status",
+    "hourly_cents": "c.hourly_cents",
+    "insurance_expires_on": "c.insurance_expires_on",
+}
 
 
 def list_contractors(store: Store, *, page: Page, sort: str = "name",
