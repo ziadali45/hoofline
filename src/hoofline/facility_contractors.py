@@ -134,23 +134,35 @@ _SORTS = {
 }
 
 
-def list_contractors(store: Store, *, page: Page, sort: str = "name",
-                     status: str | None = None, trade: str | None = None,
-                     insured_on: str | None = None) -> dict[str, object]:
+def list_contractors(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    status: str | None = None,
+    trade: str | None = None,
+    insured_on: str | None = None,
+) -> dict[str, object]:
     """Paged contractors; ``insured_on`` keeps cover valid that day."""
     clauses, params = choice_filters(
-        (("c.status", status, CONTRACTOR_STATUSES), ("c.trade", trade, TRADES)))
+        (("c.status", status, CONTRACTOR_STATUSES), ("c.trade", trade, TRADES))
+    )
     if insured_on is not None:
         clauses.append("c.insurance_expires_on >= ?")
         params.append(parse_iso_date(insured_on, "insured_on"))
-    return paged_view(store, alias="c",
-                      from_where=f"facility_contractors c{where_of(clauses)}",
-                      params=params, page=page, sort=sort, sorts=_SORTS,
-                      view=contractor_view)
+    return paged_view(
+        store,
+        alias="c",
+        from_where=f"facility_contractors c{where_of(clauses)}",
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=contractor_view,
+    )
 
 
-def set_contractor_status(store: Store, *, actor: str, ref: str,
-                          status: str) -> dict[str, object]:
+def set_contractor_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
     """Suspend/reactivate/archive; archiving needs no live work."""
     who = require_actor(actor)
     target = require_choice(status, "status", CONTRACTOR_STATUSES)
@@ -162,13 +174,21 @@ def set_contractor_status(store: Store, *, actor: str, ref: str,
             live = conn.execute(
                 "SELECT COUNT(*) FROM facility_work_orders WHERE contractor_id = ?"
                 " AND status IN ('scheduled', 'in_progress', 'on_hold')",
-                (row["id"],)).fetchone()[0]
+                (row["id"],),
+            ).fetchone()[0]
             if live:
                 raise ConflictError("contractor has live assigned work", detail=ref)
-        update_row(conn, "facility_contractors", row["id"], {"status": target},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "facility.contractor.status", str(row["ref"]),
-              {"from": row["status"], "to": target}, stamp)
+        update_row(
+            conn, "facility_contractors", row["id"], {"status": target}, stamp=stamp, actor=who
+        )
+        audit(
+            conn,
+            who,
+            "facility.contractor.status",
+            str(row["ref"]),
+            {"from": row["status"], "to": target},
+            stamp,
+        )
         return contractor_view(fetch_ref(conn, "contractor", ref))
 
 
