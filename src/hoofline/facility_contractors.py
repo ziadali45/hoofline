@@ -192,22 +192,36 @@ def set_contractor_status(store: Store, *, actor: str, ref: str, status: str) ->
         return contractor_view(fetch_ref(conn, "contractor", ref))
 
 
-def set_contractor_insurance(store: Store, *, actor: str, ref: str,
-                             insurance_expires_on: str | None,
-                             license_no: str | None) -> dict[str, object]:
+def set_contractor_insurance(
+    store: Store, *, actor: str, ref: str, insurance_expires_on: str | None, license_no: str | None
+) -> dict[str, object]:
     """Record renewed insurance/licence; archived is frozen."""
     who = require_actor(actor)
-    insurance = None if insurance_expires_on is None else parse_iso_date(
-        insurance_expires_on, "insurance_expires_on")
+    insurance = (
+        None
+        if insurance_expires_on is None
+        else parse_iso_date(insurance_expires_on, "insurance_expires_on")
+    )
     license_clean = optional_text(license_no, "license_no", max_length=60)
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "contractor", ref)
         if row["status"] == "archived":
             raise ConflictError("archived contractor is frozen", detail=ref)
-        update_row(conn, "facility_contractors", row["id"],
-                   {"insurance_expires_on": insurance, "license_no": license_clean},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "facility.contractor.insurance", str(row["ref"]),
-              {"from": row["insurance_expires_on"], "to": insurance}, stamp)
+        update_row(
+            conn,
+            "facility_contractors",
+            row["id"],
+            {"insurance_expires_on": insurance, "license_no": license_clean},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "facility.contractor.insurance",
+            str(row["ref"]),
+            {"from": row["insurance_expires_on"], "to": insurance},
+            stamp,
+        )
         return contractor_view(fetch_ref(conn, "contractor", ref))
