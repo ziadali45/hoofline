@@ -153,11 +153,34 @@ def test_cli_request_flow_and_revoke(capsys: pytest.CaptureFixture[str], tmp_pat
     assert decided["status"] == "approved"
     events = run_cli(capsys, db, "portal", "request", "events", created["ref"])
     assert [item["event"] for item in events["items"]] == ["submitted", "approved"]
-    revoked = run_cli(capsys, db, "portal", "token", "revoke", "--actor", "jo",
-                      refs["issued"]["ref"], "--reason", "lost",
-                      "--at", "2027-01-04T09:00:00Z")
+    revoked = run_cli(
+        capsys,
+        db,
+        "portal",
+        "token",
+        "revoke",
+        "--actor",
+        "jo",
+        refs["issued"]["ref"],
+        "--reason",
+        "lost",
+        "--at",
+        "2027-01-04T09:00:00Z",
+    )
     assert revoked["status"] == "revoked"
-    code = main(["--db", db, "--json", "portal", "token", "auth",
-                 "--token", raw, "--at", "2027-01-04T10:00:00Z"])
+    code = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "portal",
+            "token",
+            "auth",
+            "--token",
+            raw,
+            "--at",
+            "2027-01-04T10:00:00Z",
+        ]
+    )
     assert code == 5
     capsys.readouterr()
