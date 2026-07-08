@@ -62,34 +62,52 @@ def test_cli_token_issue_view_and_list(capsys: pytest.CaptureFixture[str], tmp_p
         "2027-01-02T09:00:00Z",
     )
     assert view["owner"]["display_name"] == "Sam Reed"
-    auth = run_cli(capsys, db, "portal", "token", "auth", "--token",
-                   issued["token"], "--scope", "horses",
-                   "--at", "2027-01-02T09:00:00Z")
+    auth = run_cli(
+        capsys,
+        db,
+        "portal",
+        "token",
+        "auth",
+        "--token",
+        issued["token"],
+        "--scope",
+        "horses",
+        "--at",
+        "2027-01-02T09:00:00Z",
+    )
     assert auth["owner_ref"] == refs["owner"]["ref"]
-    metrics = run_cli(capsys, db, "portal", "metrics",
-                      "--at", "2027-01-02T09:00:00Z")
+    metrics = run_cli(capsys, db, "portal", "metrics", "--at", "2027-01-02T09:00:00Z")
     assert metrics["tokens_total"] == 1
     assert metrics["access_by_result"] == {"allowed": 2}
 
 
-def test_cli_denied_token_exit_code_5(capsys: pytest.CaptureFixture[str],
-                                      tmp_path: Path) -> None:
+def test_cli_denied_token_exit_code_5(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db, refs = _seeded(capsys, tmp_path)
-    code = main(["--db", db, "--json", "portal", "view", "--token",
-                 refs["issued"]["token"], "--scope", "invoices",
-                 "--at", "2027-01-02T09:00:00Z"])
+    code = main(
+        [
+            "--db",
+            db,
+            "--json",
+            "portal",
+            "view",
+            "--token",
+            refs["issued"]["token"],
+            "--scope",
+            "invoices",
+            "--at",
+            "2027-01-02T09:00:00Z",
+        ]
+    )
     assert code == 5
     err = json.loads(capsys.readouterr().err)
     assert err["error"] == "permission_denied"
     assert err["detail"] == "missing_scope"
-    access = run_cli(capsys, db, "portal", "access", "list",
-                     "--result", "denied")
+    access = run_cli(capsys, db, "portal", "access", "list", "--result", "denied")
     assert access["total"] == 1
     assert access["items"][0]["reason"] == "missing_scope"
 
 
-def test_cli_request_flow_and_revoke(capsys: pytest.CaptureFixture[str],
-                                     tmp_path: Path) -> None:
+def test_cli_request_flow_and_revoke(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db, refs = _seeded(capsys, tmp_path)
     raw = refs["issued"]["token"]
     created = run_cli(
