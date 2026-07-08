@@ -150,9 +150,13 @@ def record_foaling(
         return _view_of(conn, ref)
 
 
-def _linked_covering(conn: sqlite3.Connection, mare: dict[str, object],
-                     covering_ref: str | None, day: str,
-                     outcome: str) -> dict[str, object] | None:
+def _linked_covering(
+    conn: sqlite3.Connection,
+    mare: dict[str, object],
+    covering_ref: str | None,
+    day: str,
+    outcome: str,
+) -> dict[str, object] | None:
     """Validate the optional covering link and gestation length.
 
     The covering must be this mare's, completed, and not already
@@ -163,24 +167,23 @@ def _linked_covering(conn: sqlite3.Connection, mare: dict[str, object],
         return None
     covering = fetch_ref(conn, "covering", covering_ref)
     if covering["mare_id"] != mare["id"]:
-        raise ConflictError("covering belongs to another mare",
-                            detail=str(covering["ref"]))
+        raise ConflictError("covering belongs to another mare", detail=str(covering["ref"]))
     if covering["status"] != "completed":
-        raise ConflictError("foaling needs a completed covering",
-                            detail=str(covering["ref"]))
-    existing = conn.execute("SELECT ref FROM foalings WHERE covering_id = ?",
-                            (covering["id"],)).fetchone()
+        raise ConflictError("foaling needs a completed covering", detail=str(covering["ref"]))
+    existing = conn.execute(
+        "SELECT ref FROM foalings WHERE covering_id = ?", (covering["id"],)
+    ).fetchone()
     if existing is not None:
-        raise ConflictError("covering already has a foaling",
-                            detail=str(existing[0]))
+        raise ConflictError("covering already has a foaling", detail=str(existing[0]))
     gestation = days_between(str(covering["covering_on"]), day)
     if outcome == "aborted":
         if gestation <= 0:
             raise ConflictError("foaled_on must follow covering_on", detail=day)
     elif not GESTATION_MIN_DAYS <= gestation <= GESTATION_MAX_DAYS:
         raise ConflictError(
-            f"gestation {gestation} days outside"
-            f" {GESTATION_MIN_DAYS}-{GESTATION_MAX_DAYS}", detail=day)
+            f"gestation {gestation} days outside {GESTATION_MIN_DAYS}-{GESTATION_MAX_DAYS}",
+            detail=day,
+        )
     return covering
 
 
@@ -188,8 +191,13 @@ def get_foaling(store: Store, ref: str) -> dict[str, object]:
     return get_joined(store, "foaling", ref, _SELECT, "f", foaling_view)
 
 
-_SORTS = {"ref": "f.ref", "foaled_on": "f.foaled_on", "mare": "m.name",
-          "outcome": "f.outcome", "assistance": "f.assistance"}
+_SORTS = {
+    "ref": "f.ref",
+    "foaled_on": "f.foaled_on",
+    "mare": "m.name",
+    "outcome": "f.outcome",
+    "assistance": "f.assistance",
+}
 
 
 def list_foalings(store: Store, *, page: Page, sort: str = "foaled_on",
