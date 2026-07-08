@@ -102,10 +102,8 @@ def record_foaling(
         raise ValidationError("mixed outcome needs foal_count 2", detail=str(count))
     day = parse_iso_date(foaled_on, "foaled_on")
     clean_attendant = require_text(attendant, "attendant", max_length=120)
-    needs_note = not (clean_outcome == "live"
-                      and clean_assistance in ("unassisted", "assisted"))
-    clean_complications = note_rule(complications, required=needs_note,
-                                    label="complicated foaling")
+    needs_note = not (clean_outcome == "live" and clean_assistance in ("unassisted", "assisted"))
+    clean_complications = note_rule(complications, required=needs_note, label="complicated foaling")
     stamp, ref = utc_now_iso(), new_reference("FOL")
     with store.transaction() as conn:
         mare = fetch_horse(conn, mare_ref)
@@ -118,15 +116,37 @@ def record_foaling(
             " outcome, foal_count, assistance, attendant, complications,"
             " created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ref, mare["id"], covering["id"] if covering else None, day,
-             clean_outcome, count, clean_assistance, clean_attendant,
-             clean_complications, stamp, who, stamp, who))
-        audit(conn, who, "breeding.foaling.record", ref,
-              {"mare": mare["ref"],
-               "covering": covering["ref"] if covering else None,
-               "outcome": clean_outcome, "foal_count": count,
-               "live_foals": live_foals(clean_outcome, count),
-               "foaled_on": day}, stamp)
+            (
+                ref,
+                mare["id"],
+                covering["id"] if covering else None,
+                day,
+                clean_outcome,
+                count,
+                clean_assistance,
+                clean_attendant,
+                clean_complications,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "breeding.foaling.record",
+            ref,
+            {
+                "mare": mare["ref"],
+                "covering": covering["ref"] if covering else None,
+                "outcome": clean_outcome,
+                "foal_count": count,
+                "live_foals": live_foals(clean_outcome, count),
+                "foaled_on": day,
+            },
+            stamp,
+        )
         return _view_of(conn, ref)
 
 
