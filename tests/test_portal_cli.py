@@ -111,17 +111,45 @@ def test_cli_request_flow_and_revoke(capsys: pytest.CaptureFixture[str], tmp_pat
     db, refs = _seeded(capsys, tmp_path)
     raw = refs["issued"]["token"]
     created = run_cli(
-        capsys, db, "portal", "request", "create", "--token", raw,
-        "--kind", "lesson", "--subject", "Swap lesson", "--body", "Friday instead",
-        "--amount-cents", "6000", "--at", "2027-01-02T09:00:00Z")
+        capsys,
+        db,
+        "portal",
+        "request",
+        "create",
+        "--token",
+        raw,
+        "--kind",
+        "lesson",
+        "--subject",
+        "Swap lesson",
+        "--body",
+        "Friday instead",
+        "--amount-cents",
+        "6000",
+        "--at",
+        "2027-01-02T09:00:00Z",
+    )
     assert created["status"] == "pending" and created["amount_cents"] == 6000
-    mine = run_cli(capsys, db, "portal", "request", "mine", "--token", raw,
-                   "--at", "2027-01-02T10:00:00Z")
+    mine = run_cli(
+        capsys, db, "portal", "request", "mine", "--token", raw, "--at", "2027-01-02T10:00:00Z"
+    )
     assert mine["total"] == 1
     decided = run_cli(
-        capsys, db, "portal", "request", "decide", "--actor", "jo",
-        created["ref"], "--decision", "approved", "--note", "Booked",
-        "--at", "2027-01-03T09:00:00Z")
+        capsys,
+        db,
+        "portal",
+        "request",
+        "decide",
+        "--actor",
+        "jo",
+        created["ref"],
+        "--decision",
+        "approved",
+        "--note",
+        "Booked",
+        "--at",
+        "2027-01-03T09:00:00Z",
+    )
     assert decided["status"] == "approved"
     events = run_cli(capsys, db, "portal", "request", "events", created["ref"])
     assert [item["event"] for item in events["items"]] == ["submitted", "approved"]
