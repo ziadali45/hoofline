@@ -21,21 +21,30 @@ from hoofline.validation import require_actor as require_actor
 from hoofline.validation import require_choice as require_choice
 from hoofline.validation import require_text as require_text
 
-_FROM = ("insurance_payouts y JOIN insurance_claims k ON k.id = y.claim_id"
-         " JOIN insurance_policies p ON p.id = k.policy_id")
-_SELECT = ("SELECT y.*, k.ref AS claim_ref, k.status AS claim_status,"
-           " p.ref AS policy_ref FROM " + _FROM)
+_FROM = (
+    "insurance_payouts y JOIN insurance_claims k ON k.id = y.claim_id"
+    " JOIN insurance_policies p ON p.id = k.policy_id"
+)
+_SELECT = (
+    "SELECT y.*, k.ref AS claim_ref, k.status AS claim_status, p.ref AS policy_ref FROM " + _FROM
+)
 
 
 def payout_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "claim_ref": str(row["claim_ref"]), "claim_status": str(row["claim_status"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "claim_ref": str(row["claim_ref"]),
+        "claim_status": str(row["claim_status"]),
         "policy_ref": str(row["policy_ref"]),
-        "amount_cents": int(str(row["amount_cents"])), "paid_on": str(row["paid_on"]),
-        "method": str(row["method"]), "payee": str(row["payee"]),
-        "external_ref": row["external_ref"], "status": str(row["status"]),
-        "void_reason": row["void_reason"], **fc.meta(row),
+        "amount_cents": int(str(row["amount_cents"])),
+        "paid_on": str(row["paid_on"]),
+        "method": str(row["method"]),
+        "payee": str(row["payee"]),
+        "external_ref": row["external_ref"],
+        "status": str(row["status"]),
+        "void_reason": row["void_reason"],
+        **fc.meta(row),
     }
 
 
@@ -44,9 +53,13 @@ def fetch_payout(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
 
 
 def _paid_total(conn: sqlite3.Connection, claim_id: object) -> int:
-    return ic.sum_cents(conn, "SELECT COALESCE(SUM(amount_cents), 0)"
-                              " FROM insurance_payouts WHERE claim_id = ?"
-                              " AND status = 'recorded'", (claim_id,))
+    return ic.sum_cents(
+        conn,
+        "SELECT COALESCE(SUM(amount_cents), 0)"
+        " FROM insurance_payouts WHERE claim_id = ?"
+        " AND status = 'recorded'",
+        (claim_id,),
+    )
 
 
 def record_payout(store: Store, *, actor: str, claim_ref: str, amount_cents: int,
