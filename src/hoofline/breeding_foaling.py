@@ -200,17 +200,32 @@ _SORTS = {
 }
 
 
-def list_foalings(store: Store, *, page: Page, sort: str = "foaled_on",
-                  outcome: str | None = None, assistance: str | None = None,
-                  mare_ref: str | None = None, covering_ref: str | None = None,
-                  from_on: str | None = None,
-                  to_on: str | None = None) -> dict[str, object]:
+def list_foalings(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "foaled_on",
+    outcome: str | None = None,
+    assistance: str | None = None,
+    mare_ref: str | None = None,
+    covering_ref: str | None = None,
+    from_on: str | None = None,
+    to_on: str | None = None,
+) -> dict[str, object]:
     """Paged foalings; exact filters and an inclusive date window."""
     return listing(
-        store, alias="f", from_where=_FROM, select=_SELECT, view=foaling_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("f.outcome", outcome, FOALING_OUTCOMES),
-                 ("f.assistance", assistance, ASSISTANCE_KINDS)),
-        refs=(("m.ref", mare_ref, "mare ref"),
-              ("c.ref", covering_ref, "covering ref")),
-        window=("f.foaled_on", from_on, to_on))
+        store,
+        alias="f",
+        from_where=_FROM,
+        select=_SELECT,
+        view=foaling_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(
+            ("f.outcome", outcome, FOALING_OUTCOMES),
+            ("f.assistance", assistance, ASSISTANCE_KINDS),
+        ),
+        refs=(("m.ref", mare_ref, "mare ref"), ("c.ref", covering_ref, "covering ref")),
+        window=("f.foaled_on", from_on, to_on),
+    )
