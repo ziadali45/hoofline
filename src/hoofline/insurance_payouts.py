@@ -118,8 +118,17 @@ def record_payout(
             {"claim_ref": claim_ref, "amount_cents": amount, "method": clean_method},
         )
         if already + amount == approved:
-            ic.move(conn, "claim", claim, "paid", {}, who, stamp,
-                    "insurance.claim.paid", {"paid_cents": approved})
+            ic.move(
+                conn,
+                "claim",
+                claim,
+                "paid",
+                {},
+                who,
+                stamp,
+                "insurance.claim.paid",
+                {"paid_cents": approved},
+            )
         return payout_view(fetch_payout(conn, ref))
 
 
@@ -127,15 +136,27 @@ def get_payout(store: Store, ref: str) -> dict[str, object]:
     return ic.get_joined(store, "payout", ref, _SELECT, "y", payout_view)
 
 
-_SORTS = {"ref": "y.ref", "paid_on": "y.paid_on", "amount_cents": "y.amount_cents",
-          "status": "y.status", "method": "y.method"}
+_SORTS = {
+    "ref": "y.ref",
+    "paid_on": "y.paid_on",
+    "amount_cents": "y.amount_cents",
+    "status": "y.status",
+    "method": "y.method",
+}
 
 
-def list_payouts(store: Store, *, page: fc.Page, sort: str = "paid_on",
-                 status: str | None = None, method: str | None = None,
-                 claim_ref: str | None = None, policy_ref: str | None = None,
-                 from_on: str | None = None,
-                 to_on: str | None = None) -> dict[str, object]:
+def list_payouts(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "paid_on",
+    status: str | None = None,
+    method: str | None = None,
+    claim_ref: str | None = None,
+    policy_ref: str | None = None,
+    from_on: str | None = None,
+    to_on: str | None = None,
+) -> dict[str, object]:
     """Paged payouts; paid window inclusive both ends."""
     return fc.listing(
         store, alias="y", from_where=_FROM, select=_SELECT, view=payout_view,
