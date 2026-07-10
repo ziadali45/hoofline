@@ -159,12 +159,18 @@ def list_payouts(
 ) -> dict[str, object]:
     """Paged payouts; paid window inclusive both ends."""
     return fc.listing(
-        store, alias="y", from_where=_FROM, select=_SELECT, view=payout_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("y.status", status, PAYOUT_STATUSES),
-                 ("y.method", method, PAYOUT_METHODS)),
+        store,
+        alias="y",
+        from_where=_FROM,
+        select=_SELECT,
+        view=payout_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(("y.status", status, PAYOUT_STATUSES), ("y.method", method, PAYOUT_METHODS)),
         refs=(("k.ref", claim_ref, "claim ref"), ("p.ref", policy_ref, "policy ref")),
-        window=("y.paid_on", from_on, to_on))
+        window=("y.paid_on", from_on, to_on),
+    )
 
 
 def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
@@ -175,10 +181,18 @@ def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str,
         row = fetch_payout(conn, ref)
         if row["status"] != "recorded":
             raise ConflictError(f"payout is {row['status']}", detail=ref)
-        fc.audited_update(conn, "insurance_payouts", row["id"],
-                          {"status": "voided", "void_reason": clean}, who, stamp,
-                          ic.audit, "insurance.payout.void", ref,
-                          {"reason": clean, "amount_cents": row["amount_cents"]})
+        fc.audited_update(
+            conn,
+            "insurance_payouts",
+            row["id"],
+            {"status": "voided", "void_reason": clean},
+            who,
+            stamp,
+            ic.audit,
+            "insurance.payout.void",
+            ref,
+            {"reason": clean, "amount_cents": row["amount_cents"]},
+        )
         if row["claim_status"] == "paid":
             claim = claims.fetch_claim(conn, str(row["claim_ref"]))
             target = ("approved" if claim["approved_cents"] == claim["claimed_cents"]
