@@ -62,9 +62,17 @@ def _paid_total(conn: sqlite3.Connection, claim_id: object) -> int:
     )
 
 
-def record_payout(store: Store, *, actor: str, claim_ref: str, amount_cents: int,
-                  paid_on: str, method: str, payee: str,
-                  external_ref: str | None = None) -> dict[str, object]:
+def record_payout(
+    store: Store,
+    *,
+    actor: str,
+    claim_ref: str,
+    amount_cents: int,
+    paid_on: str,
+    method: str,
+    payee: str,
+    external_ref: str | None = None,
+) -> dict[str, object]:
     """Record a settlement line against an approved claim.
 
     Partial settlements accumulate; the line that reaches the
@@ -81,22 +89,34 @@ def record_payout(store: Store, *, actor: str, claim_ref: str, amount_cents: int
     with store.transaction() as conn:
         claim = claims.fetch_claim(conn, claim_ref)
         if claim["status"] not in ("approved", "partially_approved"):
-            raise ConflictError(f"{claim['status']} claim takes no payouts",
-                                detail=claim_ref)
+            raise ConflictError(f"{claim['status']} claim takes no payouts", detail=claim_ref)
         if paid < str(claim["decided_on"]):
             raise ValidationError("paid_on must not precede decided_on", detail=paid)
         approved = int(str(claim["approved_cents"]))
         already = _paid_total(conn, claim["id"])
         if already + amount > approved:
-            raise ConflictError("payout exceeds approved amount still outstanding",
-                                detail=str(approved - already))
-        ic.create(conn, "insurance_payouts",
-                  {"ref": ref, "claim_id": claim["id"], "amount_cents": amount,
-                   "paid_on": paid, "method": clean_method, "payee": clean_payee,
-                   "external_ref": clean_external, "status": "recorded"}, who, stamp,
-                  "insurance.payout.record", ref,
-                  {"claim_ref": claim_ref, "amount_cents": amount,
-                   "method": clean_method})
+            raise ConflictError(
+                "payout exceeds approved amount still outstanding", detail=str(approved - already)
+            )
+        ic.create(
+            conn,
+            "insurance_payouts",
+            {
+                "ref": ref,
+                "claim_id": claim["id"],
+                "amount_cents": amount,
+                "paid_on": paid,
+                "method": clean_method,
+                "payee": clean_payee,
+                "external_ref": clean_external,
+                "status": "recorded",
+            },
+            who,
+            stamp,
+            "insurance.payout.record",
+            ref,
+            {"claim_ref": claim_ref, "amount_cents": amount, "method": clean_method},
+        )
         if already + amount == approved:
             ic.move(conn, "claim", claim, "paid", {}, who, stamp,
                     "insurance.claim.paid", {"paid_cents": approved})
