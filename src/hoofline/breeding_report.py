@@ -18,16 +18,18 @@ from hoofline.store import Store
 from hoofline.validation import parse_iso_date, require_int
 
 # Latest check per covering: no newer check for the same covering.
-_LATEST = ("NOT EXISTS (SELECT 1 FROM pregnancy_checks newer"
-           " WHERE newer.covering_id = p.covering_id"
-           " AND (newer.checked_on > p.checked_on"
-           " OR (newer.checked_on = p.checked_on AND newer.id > p.id)))")
-_NO_FOALING = ("NOT EXISTS (SELECT 1 FROM foalings f"
-               " WHERE f.covering_id = p.covering_id)")
+_LATEST = (
+    "NOT EXISTS (SELECT 1 FROM pregnancy_checks newer"
+    " WHERE newer.covering_id = p.covering_id"
+    " AND (newer.checked_on > p.checked_on"
+    " OR (newer.checked_on = p.checked_on AND newer.id > p.id)))"
+)
+_NO_FOALING = "NOT EXISTS (SELECT 1 FROM foalings f WHERE f.covering_id = p.covering_id)"
 
 
-def _due_rows(store: Store, sql: str, params: tuple[object, ...],
-              today: str, date_key: str) -> list[dict[str, object]]:
+def _due_rows(
+    store: Store, sql: str, params: tuple[object, ...], today: str, date_key: str
+) -> list[dict[str, object]]:
     """Due rows annotated with signed days from ``today``."""
     rows = []
     for row in store.query(sql, params):
@@ -38,8 +40,7 @@ def _due_rows(store: Store, sql: str, params: tuple[object, ...],
     return rows
 
 
-def due_report(store: Store, *, today: str,
-               window_days: int = 30) -> dict[str, object]:
+def due_report(store: Store, *, today: str, window_days: int = 30) -> dict[str, object]:
     """Expected foalings, rechecks, and bookings due by horizon."""
     day = parse_iso_date(today, "today")
     window = require_int(window_days, "window_days", minimum=0, maximum=365)
@@ -56,7 +57,10 @@ def due_report(store: Store, *, today: str,
         f" WHERE p.result = 'in_foal' AND {_LATEST} AND {_NO_FOALING}"
         " AND p.expected_foaling_on <= ?"
         " ORDER BY p.expected_foaling_on, m.name",
-        (horizon,), day, "expected_foaling_on")
+        (horizon,),
+        day,
+        "expected_foaling_on",
+    )
     checks = _due_rows(
         store,
         "SELECT p.ref AS check_ref, c.ref AS covering_ref,"
@@ -67,7 +71,10 @@ def due_report(store: Store, *, today: str,
         f" WHERE p.next_check_on IS NOT NULL AND {_LATEST} AND {_NO_FOALING}"
         " AND p.result IN ('in_foal', 'inconclusive')"
         " AND p.next_check_on <= ? ORDER BY p.next_check_on, m.name",
-        (horizon,), day, "next_check_on")
+        (horizon,),
+        day,
+        "next_check_on",
+    )
     bookings = _due_rows(
         store,
         "SELECT c.ref AS covering_ref, m.ref AS mare_ref,"
