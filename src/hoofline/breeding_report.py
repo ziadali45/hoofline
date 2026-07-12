@@ -133,31 +133,42 @@ def season_report(store: Store, *, year: int) -> dict[str, object]:
         "coverings_by_status": _grouped(store, "coverings", "status", in_year, prefix),
         "coverings_by_method": _grouped(store, "coverings", "method", in_year, prefix),
         "completed_fees_cents": _sum(
-            store, "SELECT SUM(fee_cents) AS n FROM coverings"
-            f" WHERE status = 'completed' AND {in_year}", (prefix,)),
-        "conception": {"numerator": conceived, "denominator": checked,
-                       "basis_points": conceived * 10000 // checked
-                       if checked else None},
+            store,
+            f"SELECT SUM(fee_cents) AS n FROM coverings WHERE status = 'completed' AND {in_year}",
+            (prefix,),
+        ),
+        "conception": {
+            "numerator": conceived,
+            "denominator": checked,
+            "basis_points": conceived * 10000 // checked if checked else None,
+        },
         "foalings_by_outcome": _grouped(
-            store, "foalings", "outcome", "substr(foaled_on, 1, 4) = ?", prefix),
+            store, "foalings", "outcome", "substr(foaled_on, 1, 4) = ?", prefix
+        ),
         "live_foals": _sum(
-            store, "SELECT SUM(CASE outcome WHEN 'live' THEN foal_count"
+            store,
+            "SELECT SUM(CASE outcome WHEN 'live' THEN foal_count"
             " WHEN 'mixed' THEN 1 ELSE 0 END) AS n FROM foalings"
-            " WHERE substr(foaled_on, 1, 4) = ?", (prefix,)),
+            " WHERE substr(foaled_on, 1, 4) = ?",
+            (prefix,),
+        ),
         "registrations_by_status": _grouped(
-            store, "foal_registrations", "status",
-            "substr(created_at, 1, 4) = ?", prefix),
+            store, "foal_registrations", "status", "substr(created_at, 1, 4) = ?", prefix
+        ),
         "by_stallion": stallions,
     }
 
 
-
-def _grouped(store: Store, table: str, column: str, where: str,
-             prefix: str) -> dict[str, int]:
+def _grouped(store: Store, table: str, column: str, where: str, prefix: str) -> dict[str, int]:
     """``{value: count}`` for one year-filtered table/column."""
-    return {str(row["v"]): int(str(row["n"])) for row in store.query(
-        f"SELECT {column} AS v, COUNT(*) AS n FROM {table}"
-        f" WHERE {where} GROUP BY {column} ORDER BY {column}", (prefix,))}
+    return {
+        str(row["v"]): int(str(row["n"]))
+        for row in store.query(
+            f"SELECT {column} AS v, COUNT(*) AS n FROM {table}"
+            f" WHERE {where} GROUP BY {column} ORDER BY {column}",
+            (prefix,),
+        )
+    }
 
 
 def _conception_count(store: Store, prefix: str, extra: str) -> int:
