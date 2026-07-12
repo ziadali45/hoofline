@@ -84,13 +84,21 @@ def due_report(store: Store, *, today: str, window_days: int = 30) -> dict[str, 
         " JOIN horses s ON s.id = c.stallion_id"
         " WHERE c.status = 'booked' AND c.covering_on <= ?"
         " ORDER BY c.covering_on, m.name",
-        (horizon,), day, "covering_on")
-    return {"today": day, "window_days": window, "horizon": horizon,
-            "expected_foalings": foalings,
-            "expected_foaling_count": len(foalings),
-            "checks_due": checks, "checks_due_count": len(checks),
-            "booked_coverings": bookings,
-            "booked_covering_count": len(bookings)}
+        (horizon,),
+        day,
+        "covering_on",
+    )
+    return {
+        "today": day,
+        "window_days": window,
+        "horizon": horizon,
+        "expected_foalings": foalings,
+        "expected_foaling_count": len(foalings),
+        "checks_due": checks,
+        "checks_due_count": len(checks),
+        "booked_coverings": bookings,
+        "booked_covering_count": len(bookings),
+    }
 
 
 def season_report(store: Store, *, year: int) -> dict[str, object]:
@@ -105,15 +113,21 @@ def season_report(store: Store, *, year: int) -> dict[str, object]:
     in_year = "substr(covering_on, 1, 4) = ?"
     checked = _conception_count(store, prefix, "")
     conceived = _conception_count(store, prefix, " AND p.result = 'in_foal'")
-    stallions = [{
-        "stallion_ref": row["ref"], "stallion_name": row["name"],
-        "completed_coverings": int(str(row["n"])),
-        "fees_cents": int(str(row["fees"])),
-    } for row in store.query(
-        "SELECT s.ref, s.name, COUNT(*) AS n, SUM(c.fee_cents) AS fees"
-        " FROM coverings c JOIN horses s ON s.id = c.stallion_id"
-        " WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?"
-        " GROUP BY s.id ORDER BY fees DESC, s.ref", (prefix,))]
+    stallions = [
+        {
+            "stallion_ref": row["ref"],
+            "stallion_name": row["name"],
+            "completed_coverings": int(str(row["n"])),
+            "fees_cents": int(str(row["fees"])),
+        }
+        for row in store.query(
+            "SELECT s.ref, s.name, COUNT(*) AS n, SUM(c.fee_cents) AS fees"
+            " FROM coverings c JOIN horses s ON s.id = c.stallion_id"
+            " WHERE c.status = 'completed' AND substr(c.covering_on, 1, 4) = ?"
+            " GROUP BY s.id ORDER BY fees DESC, s.ref",
+            (prefix,),
+        )
+    ]
     return {
         "year": clean_year,
         "coverings_by_status": _grouped(store, "coverings", "status", in_year, prefix),
