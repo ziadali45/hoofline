@@ -195,10 +195,20 @@ def void_payout(store: Store, *, actor: str, ref: str, reason: str) -> dict[str,
         )
         if row["claim_status"] == "paid":
             claim = claims.fetch_claim(conn, str(row["claim_ref"]))
-            target = ("approved" if claim["approved_cents"] == claim["claimed_cents"]
-                      else "partially_approved")
-            fc.update_row(conn, "insurance_claims", claim["id"], {"status": target},
-                          stamp=stamp, actor=who)
-            ic.audit(conn, who, "insurance.claim.reopen", str(claim["ref"]),
-                     {"from": "paid", "to": target}, stamp)
+            target = (
+                "approved"
+                if claim["approved_cents"] == claim["claimed_cents"]
+                else "partially_approved"
+            )
+            fc.update_row(
+                conn, "insurance_claims", claim["id"], {"status": target}, stamp=stamp, actor=who
+            )
+            ic.audit(
+                conn,
+                who,
+                "insurance.claim.reopen",
+                str(claim["ref"]),
+                {"from": "paid", "to": target},
+                stamp,
+            )
         return payout_view(fetch_payout(conn, ref))
