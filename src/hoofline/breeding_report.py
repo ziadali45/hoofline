@@ -270,15 +270,15 @@ def breeding_health(store: Store, *, today: str) -> dict[str, object]:
     overdue_foalings = _overdue_count(due["expected_foalings"])
     overdue_checks = _overdue_count(due["checks_due"])
     stale = _overdue_count(due["booked_coverings"])
-    detail = (f"{metrics['profiles_total']} profiles,"
-              f" {metrics['mares_in_foal']} mares in foal,"
-              f" {overdue_foalings} foalings overdue,"
-              f" {overdue_checks} checks overdue,"
-              f" {stale} stale bookings")
+    detail = (
+        f"{metrics['profiles_total']} profiles,"
+        f" {metrics['mares_in_foal']} mares in foal,"
+        f" {overdue_foalings} foalings overdue,"
+        f" {overdue_checks} checks overdue,"
+        f" {stale} stale bookings"
+    )
     warn = bool(overdue_foalings or overdue_checks or stale)
-    return {"status": "warn" if warn else "ok", "detail": detail,
-            "metrics": metrics}
-
+    return {"status": "warn" if warn else "ok", "detail": detail, "metrics": metrics}
 
 
 def _overdue_count(rows: object) -> int:
