@@ -134,23 +134,36 @@ _SORTS = {
 }
 
 
-def list_cycles(store: Store, *, page: fc.Page, sort: str = "next_due_on",
-                status: str | None = None, shoe_kind: str | None = None,
-                horse_ref: str | None = None, professional_ref: str | None = None,
-                due_before: str | None = None) -> dict[str, object]:
+def list_cycles(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "next_due_on",
+    status: str | None = None,
+    shoe_kind: str | None = None,
+    horse_ref: str | None = None,
+    professional_ref: str | None = None,
+    due_before: str | None = None,
+) -> dict[str, object]:
     """Paged cycles; exact filters, allow-list sort, bound params."""
     return fc.listing(
-        store, alias="c", from_where=_FROM, select=_SELECT, view=cycle_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("c.status", status, CYCLE_STATUSES),
-                 ("c.shoe_kind", shoe_kind, SHOE_KINDS)),
-        refs=(("h.ref", horse_ref, "horse ref"),
-              ("p.ref", professional_ref, "professional ref")),
-        before=("c.next_due_on", due_before, "due_before"))
+        store,
+        alias="c",
+        from_where=_FROM,
+        select=_SELECT,
+        view=cycle_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(("c.status", status, CYCLE_STATUSES), ("c.shoe_kind", shoe_kind, SHOE_KINDS)),
+        refs=(("h.ref", horse_ref, "horse ref"), ("p.ref", professional_ref, "professional ref")),
+        before=("c.next_due_on", due_before, "due_before"),
+    )
 
 
-def _move_cycle(store: Store, actor: str, ref: str, target: str,
-                fields: dict[str, object], action: str) -> dict[str, object]:
+def _move_cycle(
+    store: Store, actor: str, ref: str, target: str, fields: dict[str, object], action: str
+) -> dict[str, object]:
     who, stamp = require_actor(actor), fc.utc_now_iso()
     with store.transaction() as conn:
         row = fetch_cycle(conn, ref)
