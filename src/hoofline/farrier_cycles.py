@@ -16,23 +16,30 @@ require_actor, require_choice = _v.require_actor, _v.require_choice
 require_money_cents = _v.require_money_cents
 
 _FROM, _SELECT = fr.joined_select(
-    "shoeing_cycles", "c",
+    "shoeing_cycles",
+    "c",
     ", (SELECT COUNT(*) FROM farrier_visits v WHERE v.cycle_id = c.id"
     " AND v.status = 'scheduled') AS scheduled_visit_count,"
     " (SELECT COUNT(*) FROM farrier_visits v WHERE v.cycle_id = c.id"
-    " AND v.status = 'completed') AS completed_visit_count")
+    " AND v.status = 'completed') AS completed_visit_count",
+)
 
 
 def cycle_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **fc.label_fields(row, "horse"), **fc.label_fields(row, "professional"),
-        "shoe_kind": str(row["shoe_kind"]), "status": str(row["status"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        **fc.label_fields(row, "horse"),
+        **fc.label_fields(row, "professional"),
+        "shoe_kind": str(row["shoe_kind"]),
+        "status": str(row["status"]),
         "interval_days": int(str(row["interval_days"])),
-        "starts_on": str(row["starts_on"]), "last_shod_on": row["last_shod_on"],
+        "starts_on": str(row["starts_on"]),
+        "last_shod_on": row["last_shod_on"],
         "next_due_on": str(row["next_due_on"]),
         "default_cost_cents": int(str(row["default_cost_cents"])),
-        "note": row["note"], "end_reason": row["end_reason"],
+        "note": row["note"],
+        "end_reason": row["end_reason"],
         "scheduled_visit_count": int(str(row.get("scheduled_visit_count") or 0)),
         "completed_visit_count": int(str(row.get("completed_visit_count") or 0)),
         **fc.meta(row),
@@ -44,10 +51,19 @@ def fetch_cycle(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fr.fetch_joined(conn, "shoeing cycle", ref, _SELECT, "c")
 
 
-def add_cycle(store: Store, *, actor: str, horse_ref: str, professional_ref: str,
-              shoe_kind: str, interval_days: int, starts_on: str,
-              next_due_on: str | None = None, default_cost_cents: int = 0,
-              note: str | None = None) -> dict[str, object]:
+def add_cycle(
+    store: Store,
+    *,
+    actor: str,
+    horse_ref: str,
+    professional_ref: str,
+    shoe_kind: str,
+    interval_days: int,
+    starts_on: str,
+    next_due_on: str | None = None,
+    default_cost_cents: int = 0,
+    note: str | None = None,
+) -> dict[str, object]:
     """Start a horse's live shoeing cycle with an active farrier.
 
     One live (active/paused) cycle per horse; the first due date
@@ -66,8 +82,12 @@ def add_cycle(store: Store, *, actor: str, horse_ref: str, professional_ref: str
     with store.transaction() as conn:
         horse = fr.check_horse(conn, horse_ref)
         pro = fr.check_pro(conn, professional_ref, "farrier")
-        live = fr.exists(conn, "SELECT COUNT(*) FROM shoeing_cycles WHERE horse_id = ?"
-                              " AND status IN ('active', 'paused')", (horse["id"],))
+        live = fr.exists(
+            conn,
+            "SELECT COUNT(*) FROM shoeing_cycles WHERE horse_id = ?"
+            " AND status IN ('active', 'paused')",
+            (horse["id"],),
+        )
         if live:
             raise ConflictError("horse already has a live shoeing cycle",
                                 detail=horse_ref)
