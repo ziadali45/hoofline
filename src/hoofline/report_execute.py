@@ -1,4 +1,5 @@
 """Execute a saved definition and persist its snapshot atomically."""
+
 from __future__ import annotations
 
 import json
@@ -13,9 +14,18 @@ from hoofline.store import Store
 from hoofline.validation import require_actor
 
 
-def _insert_run(conn: sqlite3.Connection, *, definition: dict[str, object], who: str,
-                start: str, end: str, as_of: str, started: str,
-                result: dict[str, object] | None, error: str | None) -> str:
+def _insert_run(
+    conn: sqlite3.Connection,
+    *,
+    definition: dict[str, object],
+    who: str,
+    start: str,
+    end: str,
+    as_of: str,
+    started: str,
+    result: dict[str, object] | None,
+    error: str | None,
+) -> str:
     ref, finished = new_reference("RUN"), utc_now_iso()
     rows = result["rows"] if result else []
     assert isinstance(rows, list)  # grouped breakdown rows
@@ -24,10 +34,26 @@ def _insert_run(conn: sqlite3.Connection, *, definition: dict[str, object], who:
         " as_of, status, started_at, finished_at, row_count, total_cents, result_json,"
         " error_detail, created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (ref, definition["id"], definition["kind"], start, end, as_of,
-         "failed" if error else "completed", started, finished, len(rows),
-         int(str(result["total_cents"])) if result else 0,
-         json.dumps(result or {}, sort_keys=True), error, finished, who, finished, who))
+        (
+            ref,
+            definition["id"],
+            definition["kind"],
+            start,
+            end,
+            as_of,
+            "failed" if error else "completed",
+            started,
+            finished,
+            len(rows),
+            int(str(result["total_cents"])) if result else 0,
+            json.dumps(result or {}, sort_keys=True),
+            error,
+            finished,
+            who,
+            finished,
+            who,
+        ),
+    )
     return ref
 
 
