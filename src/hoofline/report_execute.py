@@ -57,18 +57,42 @@ def _insert_run(
     return ref
 
 
-def _persist(conn: sqlite3.Connection, run_id: int, who: str, moment: str,
-             start: str, end: str, as_of: str, result: dict[str, object]) -> None:
+def _persist(
+    conn: sqlite3.Connection,
+    run_id: int,
+    who: str,
+    moment: str,
+    start: str,
+    end: str,
+    as_of: str,
+    result: dict[str, object],
+) -> None:
     rows, kpis = result["rows"], result["kpis"]
     assert isinstance(rows, list) and isinstance(kpis, list)
     conn.executemany(
         "INSERT INTO report_run_rows (run_id, seq, group_key, label, count_value,"
         " amount_cents, numerator, denominator, value_bp, detail_json, created_at,"
         " created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(run_id, seq, i["group_key"], i["label"], i["count"], i["amount_cents"],
-          i["numerator"], i["denominator"], i["value_bp"],
-          json.dumps(i["detail"], sort_keys=True), moment, who, moment, who)
-         for seq, i in enumerate(rows, start=1)])
+        [
+            (
+                run_id,
+                seq,
+                i["group_key"],
+                i["label"],
+                i["count"],
+                i["amount_cents"],
+                i["numerator"],
+                i["denominator"],
+                i["value_bp"],
+                json.dumps(i["detail"], sort_keys=True),
+                moment,
+                who,
+                moment,
+                who,
+            )
+            for seq, i in enumerate(rows, start=1)
+        ],
+    )
     for item in kpis:
         insert_kpi(conn, run_id, item, start, end, as_of, who, moment)
     entries = result.get("entries", [])
