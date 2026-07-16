@@ -101,12 +101,35 @@ def _persist(
         "INSERT INTO report_ageing_entries (run_id, invoice_id, owner_id, bucket, due_on,"
         " days_overdue, balance_cents, created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(run_id, e["invoice_id"], e["owner_id"], e["bucket"], e["due_on"],
-          e["days_overdue"], e["balance_cents"], moment, who, moment, who) for e in entries])
+        [
+            (
+                run_id,
+                e["invoice_id"],
+                e["owner_id"],
+                e["bucket"],
+                e["due_on"],
+                e["days_overdue"],
+                e["balance_cents"],
+                moment,
+                who,
+                moment,
+                who,
+            )
+            for e in entries
+        ],
+    )
 
 
-def run_definition(store: Store, *, actor: str, code: str, period_start: str,
-                   period_end: str, as_of: str, at: str | None = None) -> dict[str, object]:
+def run_definition(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    period_start: str,
+    period_end: str,
+    as_of: str,
+    at: str | None = None,
+) -> dict[str, object]:
     """Execute one active definition; failures persist a failed run, then raise."""
     who, started = require_actor(actor), stamp(at)
     period(period_start, period_end)
@@ -118,9 +141,14 @@ def run_definition(store: Store, *, actor: str, code: str, period_start: str,
             raise ConflictError("archived report definition cannot run", detail=code)
         params = json.loads(str(definition["params_json"]))
         try:
-            result = compute(store, kind=str(definition["kind"]),
-                             period_start=period_start, period_end=period_end,
-                             as_of=as_of, params=params)
+            result = compute(
+                store,
+                kind=str(definition["kind"]),
+                period_start=period_start,
+                period_end=period_end,
+                as_of=as_of,
+                params=params,
+            )
         except HooflineError as error:
             failure = error
             ref = _insert_run(conn, definition=definition, who=who, start=period_start,
