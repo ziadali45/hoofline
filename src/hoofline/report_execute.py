@@ -151,11 +151,25 @@ def run_definition(
             )
         except HooflineError as error:
             failure = error
-            ref = _insert_run(conn, definition=definition, who=who, start=period_start,
-                              end=period_end, as_of=as_of, started=started, result=None,
-                              error=f"{error.code}: {error.message}")
-            audit(conn, who, "report.run.failed", ref,
-                  {"definition": definition["code"], "error": error.code}, utc_now_iso())
+            ref = _insert_run(
+                conn,
+                definition=definition,
+                who=who,
+                start=period_start,
+                end=period_end,
+                as_of=as_of,
+                started=started,
+                result=None,
+                error=f"{error.code}: {error.message}",
+            )
+            audit(
+                conn,
+                who,
+                "report.run.failed",
+                ref,
+                {"definition": definition["code"], "error": error.code},
+                utc_now_iso(),
+            )
             result = {}
         if failure is not None:
             run = fetch_run(conn, ref)
@@ -165,9 +179,17 @@ def run_definition(
                 rows = result["rows"]
                 assert isinstance(rows, list)
                 result = {**result, "rows": rows[:limit]}
-            ref = _insert_run(conn, definition=definition, who=who, start=period_start,
-                              end=period_end, as_of=as_of, started=started, result=result,
-                              error=None)
+            ref = _insert_run(
+                conn,
+                definition=definition,
+                who=who,
+                start=period_start,
+                end=period_end,
+                as_of=as_of,
+                started=started,
+                result=result,
+                error=None,
+            )
             run = fetch_run(conn, ref)
             _persist(conn, int(str(run["id"])), who, utc_now_iso(), period_start,
                      period_end, as_of, result)
