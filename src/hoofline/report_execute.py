@@ -191,11 +191,28 @@ def run_definition(
                 error=None,
             )
             run = fetch_run(conn, ref)
-            _persist(conn, int(str(run["id"])), who, utc_now_iso(), period_start,
-                     period_end, as_of, result)
-            audit(conn, who, "report.run.completed", ref,
-                  {"definition": definition["code"], "kind": definition["kind"],
-                   "total_cents": result["total_cents"]}, utc_now_iso())
+            _persist(
+                conn,
+                int(str(run["id"])),
+                who,
+                utc_now_iso(),
+                period_start,
+                period_end,
+                as_of,
+                result,
+            )
+            audit(
+                conn,
+                who,
+                "report.run.completed",
+                ref,
+                {
+                    "definition": definition["code"],
+                    "kind": definition["kind"],
+                    "total_cents": result["total_cents"],
+                },
+                utc_now_iso(),
+            )
     if failure is not None:
         raise failure
     return run_view(run)
