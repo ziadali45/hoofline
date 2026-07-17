@@ -38,24 +38,33 @@ from hoofline.validation import (
 )
 from hoofline.validation import require_text as _require_text
 
-_FROM = ("facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
-         " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
-         " LEFT JOIN facility_contractors c ON c.id = f.contractor_id")
-_SELECT = ("SELECT f.*, a.ref AS asset_ref, a.name AS asset_name,"
-           " w.ref AS work_order_ref, c.ref AS contractor_ref,"
-           " c.name AS contractor_name FROM " + _FROM)
+_FROM = (
+    "facility_costs f JOIN facility_assets a ON a.id = f.asset_id"
+    " LEFT JOIN facility_work_orders w ON w.id = f.work_order_id"
+    " LEFT JOIN facility_contractors c ON c.id = f.contractor_id"
+)
+_SELECT = (
+    "SELECT f.*, a.ref AS asset_ref, a.name AS asset_name,"
+    " w.ref AS work_order_ref, c.ref AS contractor_ref,"
+    " c.name AS contractor_name FROM " + _FROM
+)
 
 
 def cost_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **label_fields(row, "asset"), "work_order_ref": row.get("work_order_ref"),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        **label_fields(row, "asset"),
+        "work_order_ref": row.get("work_order_ref"),
         **label_fields(row, "contractor"),
-        "kind": str(row["kind"]), "status": str(row["status"]),
+        "kind": str(row["kind"]),
+        "status": str(row["status"]),
         "amount_cents": int(str(row["amount_cents"])),
         "incurred_on": str(row["incurred_on"]),
-        "description": str(row["description"]), "invoice_ref": row["invoice_ref"],
-        "void_reason": row["void_reason"], **meta(row),
+        "description": str(row["description"]),
+        "invoice_ref": row["invoice_ref"],
+        "void_reason": row["void_reason"],
+        **meta(row),
     }
 
 
@@ -64,10 +73,9 @@ def fetch_cost(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fetch_joined(conn, "facility cost", ref, _SELECT, "f")
 
 
-def _resolve_links(conn: sqlite3.Connection, asset_ref: str, work_ref: str | None,
-                   contractor_ref: str | None) -> tuple[dict[str, object],
-                                                         dict[str, object] | None,
-                                                         dict[str, object] | None]:
+def _resolve_links(
+    conn: sqlite3.Connection, asset_ref: str, work_ref: str | None, contractor_ref: str | None
+) -> tuple[dict[str, object], dict[str, object] | None, dict[str, object] | None]:
     """Asset/work/contractor rows that agree with each other.
 
     A cost on a work order inherits its contractor when none is
@@ -79,14 +87,13 @@ def _resolve_links(conn: sqlite3.Connection, asset_ref: str, work_ref: str | Non
     contractor = fetch_ref(conn, "contractor", contractor_ref) if contractor_ref else None
     if work is not None:
         if int(str(work["asset_id"])) != int(str(asset["id"])):
-            raise ConflictError("work order belongs to a different asset",
-                                detail=str(work["ref"]))
+            raise ConflictError("work order belongs to a different asset", detail=str(work["ref"]))
         if work["status"] == "cancelled":
-            raise ConflictError("cancelled work order takes no costs",
-                                detail=str(work["ref"]))
+            raise ConflictError("cancelled work order takes no costs", detail=str(work["ref"]))
         if contractor is None and work["contractor_id"] is not None:
-            row = conn.execute("SELECT * FROM facility_contractors WHERE id = ?",
-                               (work["contractor_id"],)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM facility_contractors WHERE id = ?", (work["contractor_id"],)
+            ).fetchone()
             contractor = dict(row) if row else None
         elif contractor is not None and work["contractor_id"] is not None and \
                 int(str(contractor["id"])) != int(str(work["contractor_id"])):
