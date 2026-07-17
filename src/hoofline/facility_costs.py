@@ -95,20 +95,32 @@ def _resolve_links(
                 "SELECT * FROM facility_contractors WHERE id = ?", (work["contractor_id"],)
             ).fetchone()
             contractor = dict(row) if row else None
-        elif contractor is not None and work["contractor_id"] is not None and \
-                int(str(contractor["id"])) != int(str(work["contractor_id"])):
-            raise ConflictError("contractor does not match the work order",
-                                detail=str(contractor["ref"]))
+        elif (
+            contractor is not None
+            and work["contractor_id"] is not None
+            and int(str(contractor["id"])) != int(str(work["contractor_id"]))
+        ):
+            raise ConflictError(
+                "contractor does not match the work order", detail=str(contractor["ref"])
+            )
     if contractor is not None and contractor["status"] == "archived":
-        raise ConflictError("archived contractor takes no new costs",
-                            detail=str(contractor["ref"]))
+        raise ConflictError("archived contractor takes no new costs", detail=str(contractor["ref"]))
     return asset, work, contractor
 
 
-def add_cost(store: Store, *, actor: str, asset_ref: str, work_ref: str | None,
-             contractor_ref: str | None, kind: str, amount_cents: int,
-             incurred_on: str, description: str,
-             invoice_ref: str | None) -> dict[str, object]:
+def add_cost(
+    store: Store,
+    *,
+    actor: str,
+    asset_ref: str,
+    work_ref: str | None,
+    contractor_ref: str | None,
+    kind: str,
+    amount_cents: int,
+    incurred_on: str,
+    description: str,
+    invoice_ref: str | None,
+) -> dict[str, object]:
     """Record a positive USD-cent cost against agreeing links."""
     who = require_actor(actor)
     clean_kind = require_choice(kind, "kind", COST_KINDS)
