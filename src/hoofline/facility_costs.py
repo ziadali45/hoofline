@@ -138,13 +138,36 @@ def add_cost(
             " kind, status, amount_cents, incurred_on, description, invoice_ref,"
             " created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, 'recorded', ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ref, asset["id"], work["id"] if work else None,
-             contractor["id"] if contractor else None, clean_kind, amount, incurred,
-             clean_description, clean_invoice, stamp, who, stamp, who))
-        audit(conn, who, "facility.cost.add", ref,
-              {"asset_ref": asset["ref"], "work_order_ref": work_ref,
-               "contractor_ref": contractor["ref"] if contractor else None,
-               "kind": clean_kind, "amount_cents": amount}, stamp)
+            (
+                ref,
+                asset["id"],
+                work["id"] if work else None,
+                contractor["id"] if contractor else None,
+                clean_kind,
+                amount,
+                incurred,
+                clean_description,
+                clean_invoice,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "facility.cost.add",
+            ref,
+            {
+                "asset_ref": asset["ref"],
+                "work_order_ref": work_ref,
+                "contractor_ref": contractor["ref"] if contractor else None,
+                "kind": clean_kind,
+                "amount_cents": amount,
+            },
+            stamp,
+        )
         return cost_view(fetch_cost(conn, ref))
 
 
@@ -153,8 +176,7 @@ def get_cost(store: Store, ref: str) -> dict[str, object]:
         return cost_view(fetch_cost(conn, ref))
 
 
-def void_cost(store: Store, *, actor: str, ref: str,
-              reason: str) -> dict[str, object]:
+def void_cost(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Void a recorded cost with a reason; totals exclude it."""
     who = require_actor(actor)
     clean_reason = _note_rule(reason, required=True, label="voided cost")
