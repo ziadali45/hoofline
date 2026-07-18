@@ -185,23 +185,47 @@ def void_cost(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, o
         row = fetch_cost(conn, ref)
         if row["status"] != "recorded":
             raise ConflictError(f"cost is {row['status']}", detail=ref)
-        update_row(conn, "facility_costs", row["id"],
-                   {"status": "voided", "void_reason": clean_reason},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "facility.cost.void", str(row["ref"]),
-              {"reason": clean_reason, "amount_cents": row["amount_cents"]}, stamp)
+        update_row(
+            conn,
+            "facility_costs",
+            row["id"],
+            {"status": "voided", "void_reason": clean_reason},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "facility.cost.void",
+            str(row["ref"]),
+            {"reason": clean_reason, "amount_cents": row["amount_cents"]},
+            stamp,
+        )
         return cost_view(fetch_cost(conn, ref))
 
 
-_SORTS = {"ref": "f.ref", "incurred_on": "f.incurred_on",
-          "amount_cents": "f.amount_cents", "kind": "f.kind", "status": "f.status"}
+_SORTS = {
+    "ref": "f.ref",
+    "incurred_on": "f.incurred_on",
+    "amount_cents": "f.amount_cents",
+    "kind": "f.kind",
+    "status": "f.status",
+}
 
 
-def list_costs(store: Store, *, page: Page, sort: str = "incurred_on",
-               status: str | None = None, kind: str | None = None,
-               asset_ref: str | None = None, work_ref: str | None = None,
-               contractor_ref: str | None = None, from_on: str | None = None,
-               to_on: str | None = None) -> dict[str, object]:
+def list_costs(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "incurred_on",
+    status: str | None = None,
+    kind: str | None = None,
+    asset_ref: str | None = None,
+    work_ref: str | None = None,
+    contractor_ref: str | None = None,
+    from_on: str | None = None,
+    to_on: str | None = None,
+) -> dict[str, object]:
     """Paged costs; incurred window is inclusive both ends."""
     clauses, params = choice_filters(
         (("f.status", status, COST_STATUSES), ("f.kind", kind, COST_KINDS)))
