@@ -1,4 +1,5 @@
 """Facility CLI: asset to completed work, inspections, reports."""
+
 from __future__ import annotations
 
 from pathlib import Path
