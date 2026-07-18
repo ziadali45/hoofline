@@ -228,7 +228,8 @@ def list_costs(
 ) -> dict[str, object]:
     """Paged costs; incurred window is inclusive both ends."""
     clauses, params = choice_filters(
-        (("f.status", status, COST_STATUSES), ("f.kind", kind, COST_KINDS)))
+        (("f.status", status, COST_STATUSES), ("f.kind", kind, COST_KINDS))
+    )
     ref_filter(clauses, params, "a.ref", asset_ref, "asset ref")
     ref_filter(clauses, params, "w.ref", work_ref, "work order ref")
     ref_filter(clauses, params, "c.ref", contractor_ref, "contractor ref")
@@ -243,5 +244,15 @@ def list_costs(
         clauses.append("f.incurred_on <= ?")
         params.append(end)
     where = where_of(clauses)
-    return paged_view(store, alias="f", from_where=_FROM + where, params=params, page=page,
-                      sort=sort, sorts=_SORTS, select=_SELECT, where=where, view=cost_view)
+    return paged_view(
+        store,
+        alias="f",
+        from_where=_FROM + where,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        select=_SELECT,
+        where=where,
+        view=cost_view,
+    )
