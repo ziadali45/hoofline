@@ -57,11 +57,23 @@ def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dic
         "--insurance-expires-on",
         "2027-12-31",
     )
-    work = fac(capsys, db, "work", "add", "--actor", "jo", "--asset", asset["ref"],
-               "--title", "Replace rails", "--due-on", "2026-02-01",
-               "--estimated-cents", "40000")
-    return db, {"asset": asset["ref"], "contractor": contractor["ref"],
-                "work": work["ref"]}
+    work = fac(
+        capsys,
+        db,
+        "work",
+        "add",
+        "--actor",
+        "jo",
+        "--asset",
+        asset["ref"],
+        "--title",
+        "Replace rails",
+        "--due-on",
+        "2026-02-01",
+        "--estimated-cents",
+        "40000",
+    )
+    return db, {"asset": asset["ref"], "contractor": contractor["ref"], "work": work["ref"]}
 
 
 def test_cli_work_flow_to_completion(capsys: pytest.CaptureFixture[str],
