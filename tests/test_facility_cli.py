@@ -39,10 +39,24 @@ def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dic
         "--inspection-interval-days",
         "180",
     )
-    contractor = fac(capsys, db, "contractor", "add", "--actor", "jo",
-                     "--name", "Fence Co", "--trade", "fencing",
-                     "--email", "crew@fence.example.com", "--hourly-cents", "8500",
-                     "--insurance-expires-on", "2027-12-31")
+    contractor = fac(
+        capsys,
+        db,
+        "contractor",
+        "add",
+        "--actor",
+        "jo",
+        "--name",
+        "Fence Co",
+        "--trade",
+        "fencing",
+        "--email",
+        "crew@fence.example.com",
+        "--hourly-cents",
+        "8500",
+        "--insurance-expires-on",
+        "2027-12-31",
+    )
     work = fac(capsys, db, "work", "add", "--actor", "jo", "--asset", asset["ref"],
                "--title", "Replace rails", "--due-on", "2026-02-01",
                "--estimated-cents", "40000")
