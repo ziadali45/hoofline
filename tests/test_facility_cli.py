@@ -17,10 +17,28 @@ def fac(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:
 def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dict]:
     db = str(tmp_path / "yard.db")
     run_cli(capsys, db, "init", "--actor", "jo")
-    asset = fac(capsys, db, "asset", "add", "--actor", "jo", "--kind", "fencing",
-                "--name", "North fence", "--location", "Top field",
-                "--installed-on", "2024-01-15", "--purchase-cents", "500000",
-                "--replacement-cents", "700000", "--inspection-interval-days", "180")
+    asset = fac(
+        capsys,
+        db,
+        "asset",
+        "add",
+        "--actor",
+        "jo",
+        "--kind",
+        "fencing",
+        "--name",
+        "North fence",
+        "--location",
+        "Top field",
+        "--installed-on",
+        "2024-01-15",
+        "--purchase-cents",
+        "500000",
+        "--replacement-cents",
+        "700000",
+        "--inspection-interval-days",
+        "180",
+    )
     contractor = fac(capsys, db, "contractor", "add", "--actor", "jo",
                      "--name", "Fence Co", "--trade", "fencing",
                      "--email", "crew@fence.example.com", "--hourly-cents", "8500",
