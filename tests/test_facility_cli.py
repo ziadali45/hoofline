@@ -117,14 +117,26 @@ def test_cli_work_flow_to_completion(capsys: pytest.CaptureFixture[str], tmp_pat
         "rails",
     )
     assert cost["contractor_ref"] == refs["contractor"]
-    done = fac(capsys, db, "work", "complete", "--actor", "jo", refs["work"],
-               "--note", "rails replaced", "--at", "2026-01-22T15:00:00Z")
+    done = fac(
+        capsys,
+        db,
+        "work",
+        "complete",
+        "--actor",
+        "jo",
+        refs["work"],
+        "--note",
+        "rails replaced",
+        "--at",
+        "2026-01-22T15:00:00Z",
+    )
     assert done["status"] == "completed" and done["actual_cents"] == 12500
     assert fac(capsys, db, "asset", "show", refs["asset"])["status"] == "active"
 
 
-def test_cli_inspection_fail_and_reports(capsys: pytest.CaptureFixture[str],
-                                         tmp_path: Path) -> None:
+def test_cli_inspection_fail_and_reports(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
     db, refs = seeded(capsys, tmp_path)
     inspection = fac(capsys, db, "inspection", "schedule", "--actor", "jo",
                      "--asset", refs["asset"], "--kind", "safety",
