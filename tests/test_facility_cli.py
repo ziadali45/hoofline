@@ -76,19 +76,46 @@ def seeded(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> tuple[str, dic
     return db, {"asset": asset["ref"], "contractor": contractor["ref"], "work": work["ref"]}
 
 
-def test_cli_work_flow_to_completion(capsys: pytest.CaptureFixture[str],
-                                     tmp_path: Path) -> None:
+def test_cli_work_flow_to_completion(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     db, refs = seeded(capsys, tmp_path)
-    assigned = fac(capsys, db, "work", "assign", "--actor", "jo", refs["work"],
-                   "--contractor", refs["contractor"], "--scheduled-on", "2026-01-20")
+    assigned = fac(
+        capsys,
+        db,
+        "work",
+        "assign",
+        "--actor",
+        "jo",
+        refs["work"],
+        "--contractor",
+        refs["contractor"],
+        "--scheduled-on",
+        "2026-01-20",
+    )
     assert assigned["status"] == "scheduled"
-    started = fac(capsys, db, "work", "start", "--actor", "jo", refs["work"],
-                  "--at", "2026-01-20T09:00:00Z")
+    started = fac(
+        capsys, db, "work", "start", "--actor", "jo", refs["work"], "--at", "2026-01-20T09:00:00Z"
+    )
     assert started["status"] == "in_progress"
-    cost = fac(capsys, db, "cost", "add", "--actor", "jo", "--asset", refs["asset"],
-               "--work", refs["work"], "--kind", "materials",
-               "--amount-cents", "12500", "--incurred-on", "2026-01-21",
-               "--description", "rails")
+    cost = fac(
+        capsys,
+        db,
+        "cost",
+        "add",
+        "--actor",
+        "jo",
+        "--asset",
+        refs["asset"],
+        "--work",
+        refs["work"],
+        "--kind",
+        "materials",
+        "--amount-cents",
+        "12500",
+        "--incurred-on",
+        "2026-01-21",
+        "--description",
+        "rails",
+    )
     assert cost["contractor_ref"] == refs["contractor"]
     done = fac(capsys, db, "work", "complete", "--actor", "jo", refs["work"],
                "--note", "rails replaced", "--at", "2026-01-22T15:00:00Z")
