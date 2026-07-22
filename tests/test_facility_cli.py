@@ -138,21 +138,48 @@ def test_cli_inspection_fail_and_reports(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     db, refs = seeded(capsys, tmp_path)
-    inspection = fac(capsys, db, "inspection", "schedule", "--actor", "jo",
-                     "--asset", refs["asset"], "--kind", "safety",
-                     "--scheduled-on", "2026-01-10", "--inspector", "Sam")
-    done = fac(capsys, db, "inspection", "complete", "--actor", "jo",
-               inspection["ref"], "--result", "fail", "--completed-on", "2026-01-10",
-               "--findings", "gate latch broken", "--raise-work",
-               "--estimated-cents", "25000")
+    inspection = fac(
+        capsys,
+        db,
+        "inspection",
+        "schedule",
+        "--actor",
+        "jo",
+        "--asset",
+        refs["asset"],
+        "--kind",
+        "safety",
+        "--scheduled-on",
+        "2026-01-10",
+        "--inspector",
+        "Sam",
+    )
+    done = fac(
+        capsys,
+        db,
+        "inspection",
+        "complete",
+        "--actor",
+        "jo",
+        inspection["ref"],
+        "--result",
+        "fail",
+        "--completed-on",
+        "2026-01-10",
+        "--findings",
+        "gate latch broken",
+        "--raise-work",
+        "--estimated-cents",
+        "25000",
+    )
     assert done["work_order_ref"].startswith("WOR-")
     overdue = fac(capsys, db, "overdue", "--today", "2026-02-02")
     assert overdue["unsafe_count"] == 1 and overdue["work_overdue_count"] == 2
-    assert fac(capsys, db, "spend", "--from", "2026-01-01",
-               "--to", "2026-01-31")["total_cents"] == 0
+    assert (
+        fac(capsys, db, "spend", "--from", "2026-01-01", "--to", "2026-01-31")["total_cents"] == 0
+    )
     metrics = fac(capsys, db, "metrics")
     assert metrics["inspections_failed"] == 1 and metrics["work_open_urgent"] == 1
     assert fac(capsys, db, "health", "--today", "2026-02-02")["status"] == "warn"
-    assert main(["--db", db, "--json", "facility", "asset", "show",
-                 "AST-NOPE00"]) == 3
+    assert main(["--db", db, "--json", "facility", "asset", "show", "AST-NOPE00"]) == 3
     capsys.readouterr()
