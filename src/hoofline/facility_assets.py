@@ -146,23 +146,42 @@ _SORTS = {
 }
 
 
-def list_assets(store: Store, *, page: Page, sort: str = "name",
-                status: str | None = None, kind: str | None = None,
-                condition: str | None = None,
-                location: str | None = None) -> dict[str, object]:
+def list_assets(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "name",
+    status: str | None = None,
+    kind: str | None = None,
+    condition: str | None = None,
+    location: str | None = None,
+) -> dict[str, object]:
     """Paged assets; exact filters, allow-list sort, bound params."""
     clauses, params = choice_filters(
-        (("a.status", status, ASSET_STATUSES), ("a.kind", kind, ASSET_KINDS),
-         ("a.condition", condition, ASSET_CONDITIONS)))
+        (
+            ("a.status", status, ASSET_STATUSES),
+            ("a.kind", kind, ASSET_KINDS),
+            ("a.condition", condition, ASSET_CONDITIONS),
+        )
+    )
     if location is not None:
         clauses.append("a.location = ?")
         params.append(require_text(location, "location", max_length=120))
-    return paged_view(store, alias="a", from_where=f"facility_assets a{where_of(clauses)}",
-                      params=params, page=page, sort=sort, sorts=_SORTS, view=asset_view)
+    return paged_view(
+        store,
+        alias="a",
+        from_where=f"facility_assets a{where_of(clauses)}",
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=asset_view,
+    )
 
 
-def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
-                     note: str | None = None) -> dict[str, object]:
+def set_asset_status(
+    store: Store, *, actor: str, ref: str, status: str, note: str | None = None
+) -> dict[str, object]:
     """Move active/maintenance/out_of_service/retired with guards.
 
     ``out_of_service`` requires a note, other moves must not carry
@@ -172,8 +191,7 @@ def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
     """
     who = require_actor(actor)
     target = require_choice(status, "status", ASSET_STATUSES)
-    clean_note = note_rule(note, required=target == "out_of_service",
-                           label="out_of_service asset")
+    clean_note = note_rule(note, required=target == "out_of_service", label="out_of_service asset")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "facility asset", ref)
@@ -184,10 +202,13 @@ def set_asset_status(store: Store, *, actor: str, ref: str, status: str,
             live = conn.execute(
                 "SELECT COUNT(*) FROM facility_work_orders WHERE asset_id = ?"
                 " AND status IN ('open', 'scheduled', 'in_progress', 'on_hold')",
-                (row["id"],)).fetchone()[0]
+                (row["id"],),
+            ).fetchone()[0]
             pending = conn.execute(
                 "SELECT COUNT(*) FROM facility_inspections WHERE asset_id = ?"
-                " AND status = 'scheduled'", (row["id"],)).fetchone()[0]
+                " AND status = 'scheduled'",
+                (row["id"],),
+            ).fetchone()[0]
             if live or pending:
                 raise ConflictError(
                     "asset has live work or a scheduled inspection", detail=ref)
