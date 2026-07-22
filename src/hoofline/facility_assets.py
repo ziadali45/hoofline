@@ -40,21 +40,36 @@ from hoofline.validation import require_int as _require_int
 
 def asset_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]), "kind": str(row["kind"]),
-        "name": str(row["name"]), "location": str(row["location"]),
-        "condition": str(row["condition"]), "status": str(row["status"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "kind": str(row["kind"]),
+        "name": str(row["name"]),
+        "location": str(row["location"]),
+        "condition": str(row["condition"]),
+        "status": str(row["status"]),
         "installed_on": str(row["installed_on"]),
         "purchase_cents": int(str(row["purchase_cents"])),
         "replacement_cents": int(str(row["replacement_cents"])),
         "inspection_interval_days": row["inspection_interval_days"],
-        "status_note": row["status_note"], **meta(row),
+        "status_note": row["status_note"],
+        **meta(row),
     }
 
 
-def add_asset(store: Store, *, actor: str, kind: str, name: str, location: str,
-              condition: str, installed_on: str, purchase_cents: int,
-              replacement_cents: int, inspection_interval_days: int | None,
-              status_note: str | None = None) -> dict[str, object]:
+def add_asset(
+    store: Store,
+    *,
+    actor: str,
+    kind: str,
+    name: str,
+    location: str,
+    condition: str,
+    installed_on: str,
+    purchase_cents: int,
+    replacement_cents: int,
+    inspection_interval_days: int | None,
+    status_note: str | None = None,
+) -> dict[str, object]:
     """Create an active asset, or out_of_service when unsafe."""
     who = require_actor(actor)
     clean_kind = require_choice(kind, "kind", ASSET_KINDS)
@@ -64,10 +79,14 @@ def add_asset(store: Store, *, actor: str, kind: str, name: str, location: str,
     installed = parse_iso_date(installed_on, "installed_on")
     purchase = require_money_cents(purchase_cents, "purchase_cents")
     replacement = require_money_cents(replacement_cents, "replacement_cents")
-    interval = None if inspection_interval_days is None else _require_int(
-        inspection_interval_days, "inspection_interval_days", minimum=1, maximum=3650)
-    note = note_rule(status_note, required=clean_condition == "unsafe",
-                     label="unsafe asset")
+    interval = (
+        None
+        if inspection_interval_days is None
+        else _require_int(
+            inspection_interval_days, "inspection_interval_days", minimum=1, maximum=3650
+        )
+    )
+    note = note_rule(status_note, required=clean_condition == "unsafe", label="unsafe asset")
     status = "out_of_service" if clean_condition == "unsafe" else "active"
     stamp, ref = utc_now_iso(), new_reference("AST")
     with store.transaction() as conn:
