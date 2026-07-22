@@ -95,11 +95,38 @@ def add_asset(
             " installed_on, purchase_cents, replacement_cents, inspection_interval_days,"
             " status_note, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ref, clean_kind, clean_name, clean_location, clean_condition, status,
-             installed, purchase, replacement, interval, note, stamp, who, stamp, who))
-        audit(conn, who, "facility.asset.add", ref,
-              {"kind": clean_kind, "condition": clean_condition, "status": status,
-               "purchase_cents": purchase, "replacement_cents": replacement}, stamp)
+            (
+                ref,
+                clean_kind,
+                clean_name,
+                clean_location,
+                clean_condition,
+                status,
+                installed,
+                purchase,
+                replacement,
+                interval,
+                note,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "facility.asset.add",
+            ref,
+            {
+                "kind": clean_kind,
+                "condition": clean_condition,
+                "status": status,
+                "purchase_cents": purchase,
+                "replacement_cents": replacement,
+            },
+            stamp,
+        )
         return asset_view(fetch_ref(conn, "facility asset", ref))
 
 
@@ -107,9 +134,16 @@ def get_asset(store: Store, ref: str) -> dict[str, object]:
     return get_view(store, "facility asset", ref, asset_view)
 
 
-_SORTS = {"ref": "a.ref", "name": "a.name", "kind": "a.kind", "status": "a.status",
-          "condition": "a.condition", "location": "a.location",
-          "installed_on": "a.installed_on", "replacement_cents": "a.replacement_cents"}
+_SORTS = {
+    "ref": "a.ref",
+    "name": "a.name",
+    "kind": "a.kind",
+    "status": "a.status",
+    "condition": "a.condition",
+    "location": "a.location",
+    "installed_on": "a.installed_on",
+    "replacement_cents": "a.replacement_cents",
+}
 
 
 def list_assets(store: Store, *, page: Page, sort: str = "name",
