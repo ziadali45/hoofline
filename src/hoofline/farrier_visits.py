@@ -84,20 +84,43 @@ def schedule_visit(
             (horse["id"], day),
         )
         if clash:
-            raise ConflictError("horse already has a visit scheduled that day",
-                                detail=day)
-        fr.create(conn, "farrier_visits",
-                  {"ref": ref, "cycle_id": cycle_id, "horse_id": horse["id"],
-                   "professional_id": pro["id"], "work_kind": kind,
-                   "status": "scheduled", "scheduled_on": day}, who, stamp,
-                  "farrier.visit.schedule", ref,
-                  {"horse_ref": horse_ref, "professional_ref": professional_ref,
-                   "cycle_ref": cycle_ref, "work_kind": kind, "scheduled_on": day})
+            raise ConflictError("horse already has a visit scheduled that day", detail=day)
+        fr.create(
+            conn,
+            "farrier_visits",
+            {
+                "ref": ref,
+                "cycle_id": cycle_id,
+                "horse_id": horse["id"],
+                "professional_id": pro["id"],
+                "work_kind": kind,
+                "status": "scheduled",
+                "scheduled_on": day,
+            },
+            who,
+            stamp,
+            "farrier.visit.schedule",
+            ref,
+            {
+                "horse_ref": horse_ref,
+                "professional_ref": professional_ref,
+                "cycle_ref": cycle_ref,
+                "work_kind": kind,
+                "scheduled_on": day,
+            },
+        )
         return visit_view(fetch_visit(conn, ref))
 
 
-def complete_visit(store: Store, *, actor: str, ref: str, completed_on: str,
-                   cost_cents: int, findings: str | None = None) -> dict[str, object]:
+def complete_visit(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    completed_on: str,
+    cost_cents: int,
+    findings: str | None = None,
+) -> dict[str, object]:
     """Complete a visit; an active linked cycle rolls to its next due.
 
     ``last_shod_on`` becomes the completion day and ``next_due_on``
