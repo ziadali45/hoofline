@@ -16,20 +16,27 @@ require_actor, require_choice = _v.require_actor, _v.require_choice
 require_money_cents = _v.require_money_cents
 
 _FROM, _SELECT = fr.joined_select(
-    "farrier_visits", "v",
+    "farrier_visits",
+    "v",
     ", (SELECT ref FROM shoeing_cycles c WHERE c.id = v.cycle_id) AS cycle_ref,"
     " (SELECT COALESCE(SUM(amount_cents), 0) FROM care_costs k"
-    " WHERE k.visit_id = v.id AND k.status = 'recorded') AS recorded_cost_cents")
+    " WHERE k.visit_id = v.id AND k.status = 'recorded') AS recorded_cost_cents",
+)
 
 
 def visit_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
         "cycle_ref": row.get("cycle_ref"),
-        **fc.label_fields(row, "horse"), **fc.label_fields(row, "professional"),
-        "work_kind": str(row["work_kind"]), "status": str(row["status"]),
-        "scheduled_on": str(row["scheduled_on"]), "completed_on": row["completed_on"],
-        "cost_cents": row["cost_cents"], "findings": row["findings"],
+        **fc.label_fields(row, "horse"),
+        **fc.label_fields(row, "professional"),
+        "work_kind": str(row["work_kind"]),
+        "status": str(row["status"]),
+        "scheduled_on": str(row["scheduled_on"]),
+        "completed_on": row["completed_on"],
+        "cost_cents": row["cost_cents"],
+        "findings": row["findings"],
         "cancel_reason": row["cancel_reason"],
         "recorded_cost_cents": int(str(row.get("recorded_cost_cents") or 0)),
         **fc.meta(row),
@@ -41,9 +48,16 @@ def fetch_visit(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fr.fetch_joined(conn, "farrier visit", ref, _SELECT, "v")
 
 
-def schedule_visit(store: Store, *, actor: str, horse_ref: str, professional_ref: str,
-                   scheduled_on: str, work_kind: str,
-                   cycle_ref: str | None = None) -> dict[str, object]:
+def schedule_visit(
+    store: Store,
+    *,
+    actor: str,
+    horse_ref: str,
+    professional_ref: str,
+    scheduled_on: str,
+    work_kind: str,
+    cycle_ref: str | None = None,
+) -> dict[str, object]:
     """Book a farrier attendance, optionally against the live cycle.
 
     A linked cycle must be the horse's active cycle with the same
@@ -60,13 +74,15 @@ def schedule_visit(store: Store, *, actor: str, horse_ref: str, professional_ref
         if cycle_ref is not None:
             cycle = fr.fetch_ref(conn, "shoeing cycle", cycle_ref)
             if cycle["horse_id"] != horse["id"] or cycle["professional_id"] != pro["id"]:
-                raise ConflictError("cycle belongs to another horse or farrier",
-                                    detail=cycle_ref)
+                raise ConflictError("cycle belongs to another horse or farrier", detail=cycle_ref)
             fr.require_status(cycle, "shoeing cycle", "active")
             cycle_id = cycle["id"]
-        clash = fr.exists(conn, "SELECT COUNT(*) FROM farrier_visits WHERE horse_id = ?"
-                               " AND scheduled_on = ? AND status = 'scheduled'",
-                         (horse["id"], day))
+        clash = fr.exists(
+            conn,
+            "SELECT COUNT(*) FROM farrier_visits WHERE horse_id = ?"
+            " AND scheduled_on = ? AND status = 'scheduled'",
+            (horse["id"], day),
+        )
         if clash:
             raise ConflictError("horse already has a visit scheduled that day",
                                 detail=day)
