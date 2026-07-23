@@ -210,17 +210,29 @@ def set_asset_status(
                 (row["id"],),
             ).fetchone()[0]
             if live or pending:
-                raise ConflictError(
-                    "asset has live work or a scheduled inspection", detail=ref)
-        update_row(conn, "facility_assets", row["id"],
-                   {"status": target, "status_note": clean_note}, stamp=stamp, actor=who)
-        audit(conn, who, "facility.asset.status", str(row["ref"]),
-              {"from": row["status"], "to": target, "note": clean_note}, stamp)
+                raise ConflictError("asset has live work or a scheduled inspection", detail=ref)
+        update_row(
+            conn,
+            "facility_assets",
+            row["id"],
+            {"status": target, "status_note": clean_note},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "facility.asset.status",
+            str(row["ref"]),
+            {"from": row["status"], "to": target, "note": clean_note},
+            stamp,
+        )
         return asset_view(fetch_ref(conn, "facility asset", ref))
 
 
-def set_asset_condition(store: Store, *, actor: str, ref: str, condition: str,
-                        note: str | None = None) -> dict[str, object]:
+def set_asset_condition(
+    store: Store, *, actor: str, ref: str, condition: str, note: str | None = None
+) -> dict[str, object]:
     """Record condition; ``unsafe`` parks the asset out of service.
 
     Leaving ``unsafe`` lands in ``maintenance``, never straight
@@ -244,9 +256,20 @@ def set_asset_condition(store: Store, *, actor: str, ref: str, condition: str,
         else:
             status = str(row["status"])
             status_note = None if row["status_note"] is None else str(row["status_note"])
-        update_row(conn, "facility_assets", row["id"],
-                   {"condition": target, "status": status, "status_note": status_note},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "facility.asset.condition", str(row["ref"]),
-              {"from": row["condition"], "to": target, "status": status}, stamp)
+        update_row(
+            conn,
+            "facility_assets",
+            row["id"],
+            {"condition": target, "status": status, "status_note": status_note},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "facility.asset.condition",
+            str(row["ref"]),
+            {"from": row["condition"], "to": target, "status": status},
+            stamp,
+        )
         return asset_view(fetch_ref(conn, "facility asset", ref))
