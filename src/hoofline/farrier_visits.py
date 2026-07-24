@@ -197,19 +197,34 @@ def get_visit(store: Store, ref: str) -> dict[str, object]:
     return fr.get_joined(store, "farrier visit", ref, _SELECT, "v", visit_view)
 
 
-_SORTS = {"ref": "v.ref", "status": "v.status", "scheduled_on": "v.scheduled_on",
-          "completed_on": "v.completed_on", "cost_cents": "v.cost_cents"}
+_SORTS = {
+    "ref": "v.ref",
+    "status": "v.status",
+    "scheduled_on": "v.scheduled_on",
+    "completed_on": "v.completed_on",
+    "cost_cents": "v.cost_cents",
+}
 
 
-def list_visits(store: Store, *, page: fc.Page, sort: str = "scheduled_on",
-                status: str | None = None, work_kind: str | None = None,
-                horse_ref: str | None = None, professional_ref: str | None = None,
-                cycle_ref: str | None = None, from_on: str | None = None,
-                to_on: str | None = None) -> dict[str, object]:
+def list_visits(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "scheduled_on",
+    status: str | None = None,
+    work_kind: str | None = None,
+    horse_ref: str | None = None,
+    professional_ref: str | None = None,
+    cycle_ref: str | None = None,
+    from_on: str | None = None,
+    to_on: str | None = None,
+) -> dict[str, object]:
     """Paged visits; exact filters plus a scheduled-date window."""
     extra: tuple[list[str], list[object]] | None = (
-        ["v.cycle_id = (SELECT id FROM shoeing_cycles WHERE ref = ?)"],
-        [cycle_ref.strip()]) if cycle_ref is not None else None
+        (["v.cycle_id = (SELECT id FROM shoeing_cycles WHERE ref = ?)"], [cycle_ref.strip()])
+        if cycle_ref is not None
+        else None
+    )
     return fc.listing(
         store, alias="v", from_where=_FROM, select=_SELECT, view=visit_view,
         page=page, sort=sort, sorts=_SORTS,
