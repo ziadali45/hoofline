@@ -226,10 +226,16 @@ def list_visits(
         else None
     )
     return fc.listing(
-        store, alias="v", from_where=_FROM, select=_SELECT, view=visit_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("v.status", status, VISIT_STATUSES),
-                 ("v.work_kind", work_kind, WORK_KINDS)),
-        refs=(("h.ref", horse_ref, "horse ref"),
-              ("p.ref", professional_ref, "professional ref")),
-        window=("v.scheduled_on", from_on, to_on), extra=extra)
+        store,
+        alias="v",
+        from_where=_FROM,
+        select=_SELECT,
+        view=visit_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(("v.status", status, VISIT_STATUSES), ("v.work_kind", work_kind, WORK_KINDS)),
+        refs=(("h.ref", horse_ref, "horse ref"), ("p.ref", professional_ref, "professional ref")),
+        window=("v.scheduled_on", from_on, to_on),
+        extra=extra,
+    )
