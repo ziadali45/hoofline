@@ -134,31 +134,54 @@ def complete_visit(
         row = fetch_visit(conn, ref)
         advanced = False
         if row["cycle_id"] is not None:
-            cycle = dict(conn.execute("SELECT * FROM shoeing_cycles WHERE id = ?",
-                                      (row["cycle_id"],)).fetchone())
+            cycle = dict(
+                conn.execute(
+                    "SELECT * FROM shoeing_cycles WHERE id = ?", (row["cycle_id"],)
+                ).fetchone()
+            )
             if cycle["status"] == "active":
                 if day < str(cycle["starts_on"]):
                     raise ConflictError("completion before cycle starts_on", detail=day)
                 due = fc.add_days(day, int(str(cycle["interval_days"])))
-                fc.update_row(conn, "shoeing_cycles", cycle["id"],
-                              {"last_shod_on": day, "next_due_on": due},
-                              stamp=stamp, actor=who)
+                fc.update_row(
+                    conn,
+                    "shoeing_cycles",
+                    cycle["id"],
+                    {"last_shod_on": day, "next_due_on": due},
+                    stamp=stamp,
+                    actor=who,
+                )
                 advanced = True
-        fr.move(conn, "farrier visit", row, "completed",
-                {"completed_on": day, "cost_cents": cost, "findings": clean},
-                who, stamp, "farrier.visit.complete",
-                {"completed_on": day, "cost_cents": cost, "cycle_advanced": advanced})
+        fr.move(
+            conn,
+            "farrier visit",
+            row,
+            "completed",
+            {"completed_on": day, "cost_cents": cost, "findings": clean},
+            who,
+            stamp,
+            "farrier.visit.complete",
+            {"completed_on": day, "cost_cents": cost, "cycle_advanced": advanced},
+        )
         return visit_view(fetch_visit(conn, ref))
 
 
-def _close_visit(store: Store, actor: str, ref: str, target: str,
-                 reason: str) -> dict[str, object]:
+def _close_visit(store: Store, actor: str, ref: str, target: str, reason: str) -> dict[str, object]:
     who, stamp = require_actor(actor), fc.utc_now_iso()
     clean = fr.required_note(reason, f"{target} visit")
     with store.transaction() as conn:
         row = fetch_visit(conn, ref)
-        fr.move(conn, "farrier visit", row, target, {"cancel_reason": clean},
-                who, stamp, f"farrier.visit.{target}", {"reason": clean})
+        fr.move(
+            conn,
+            "farrier visit",
+            row,
+            target,
+            {"cancel_reason": clean},
+            who,
+            stamp,
+            f"farrier.visit.{target}",
+            {"reason": clean},
+        )
         return visit_view(fetch_visit(conn, ref))
 
 
