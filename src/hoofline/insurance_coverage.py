@@ -78,9 +78,17 @@ def _check_editable(row: dict[str, object], ref: str) -> None:
         raise ConflictError(f"{row['policy_status']} policy coverage is frozen", detail=ref)
 
 
-def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
-                 limit_cents: int, excess_cents: int, waiting_days: int = 0,
-                 note: str | None = None) -> dict[str, object]:
+def add_coverage(
+    store: Store,
+    *,
+    actor: str,
+    policy_ref: str,
+    kind: str,
+    limit_cents: int,
+    excess_cents: int,
+    waiting_days: int = 0,
+    note: str | None = None,
+) -> dict[str, object]:
     """Add one coverage kind to a draft or active policy."""
     who = require_actor(actor)
     clean_kind = require_choice(kind, "kind", COVERAGE_KINDS)
@@ -90,11 +98,14 @@ def add_coverage(store: Store, *, actor: str, policy_ref: str, kind: str,
     with store.transaction() as conn:
         policy = ic.fetch_ref(conn, "policy", policy_ref)
         if policy["status"] not in ("draft", "active"):
-            raise ConflictError(f"{policy['status']} policy takes no new coverage",
-                                detail=policy_ref)
-        clash = ic.exists(conn, "SELECT COUNT(*) FROM insurance_coverage"
-                               " WHERE policy_id = ? AND kind = ?",
-                         (policy["id"], clean_kind))
+            raise ConflictError(
+                f"{policy['status']} policy takes no new coverage", detail=policy_ref
+            )
+        clash = ic.exists(
+            conn,
+            "SELECT COUNT(*) FROM insurance_coverage WHERE policy_id = ? AND kind = ?",
+            (policy["id"], clean_kind),
+        )
         if clash:
             raise ConflictError("policy already covers this kind", detail=clean_kind)
         ic.create(conn, "insurance_coverage",
