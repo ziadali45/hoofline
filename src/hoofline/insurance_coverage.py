@@ -23,25 +23,38 @@ from hoofline.validation import (
     require_money_cents,
 )
 
-_FROM = ("insurance_coverage c JOIN insurance_policies p ON p.id = c.policy_id"
-         " JOIN horses h ON h.id = p.horse_id")
-_SELECT = ("SELECT c.*, p.ref AS policy_ref, p.status AS policy_status,"
-           " h.ref AS horse_ref, h.name AS horse_name,"
-           " (SELECT COALESCE(SUM(k.approved_cents), 0) FROM insurance_claims k"
-           " WHERE k.coverage_id = c.id AND k.status IN " + ic.APPROVED_CLAIMS_SQL
-           + ") AS used_cents FROM " + _FROM)
+_FROM = (
+    "insurance_coverage c JOIN insurance_policies p ON p.id = c.policy_id"
+    " JOIN horses h ON h.id = p.horse_id"
+)
+_SELECT = (
+    "SELECT c.*, p.ref AS policy_ref, p.status AS policy_status,"
+    " h.ref AS horse_ref, h.name AS horse_name,"
+    " (SELECT COALESCE(SUM(k.approved_cents), 0) FROM insurance_claims k"
+    " WHERE k.coverage_id = c.id AND k.status IN "
+    + ic.APPROVED_CLAIMS_SQL
+    + ") AS used_cents FROM "
+    + _FROM
+)
 
 
 def coverage_view(row: dict[str, object]) -> dict[str, object]:
     limit, used = int(str(row["limit_cents"])), int(str(row.get("used_cents") or 0))
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        "policy_ref": str(row["policy_ref"]), "policy_status": str(row["policy_status"]),
-        **fc.label_fields(row, "horse"), "kind": str(row["kind"]),
-        "status": str(row["status"]), "limit_cents": limit,
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "policy_ref": str(row["policy_ref"]),
+        "policy_status": str(row["policy_status"]),
+        **fc.label_fields(row, "horse"),
+        "kind": str(row["kind"]),
+        "status": str(row["status"]),
+        "limit_cents": limit,
         "excess_cents": int(str(row["excess_cents"])),
-        "waiting_days": int(str(row["waiting_days"])), "note": row["note"],
-        "used_cents": used, "remaining_cents": limit - used, **fc.meta(row),
+        "waiting_days": int(str(row["waiting_days"])),
+        "note": row["note"],
+        "used_cents": used,
+        "remaining_cents": limit - used,
+        **fc.meta(row),
     }
 
 
