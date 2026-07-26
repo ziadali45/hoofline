@@ -108,14 +108,31 @@ def add_coverage(
         )
         if clash:
             raise ConflictError("policy already covers this kind", detail=clean_kind)
-        ic.create(conn, "insurance_coverage",
-                  {"ref": ref, "policy_id": policy["id"], "kind": clean_kind,
-                   "status": "active", "limit_cents": limit, "excess_cents": excess,
-                   "waiting_days": waiting, "note": clean_note}, who, stamp,
-                  "insurance.coverage.add", ref,
-                  {"policy_ref": policy_ref, "kind": clean_kind,
-                   "limit_cents": limit, "excess_cents": excess,
-                   "waiting_days": waiting})
+        ic.create(
+            conn,
+            "insurance_coverage",
+            {
+                "ref": ref,
+                "policy_id": policy["id"],
+                "kind": clean_kind,
+                "status": "active",
+                "limit_cents": limit,
+                "excess_cents": excess,
+                "waiting_days": waiting,
+                "note": clean_note,
+            },
+            who,
+            stamp,
+            "insurance.coverage.add",
+            ref,
+            {
+                "policy_ref": policy_ref,
+                "kind": clean_kind,
+                "limit_cents": limit,
+                "excess_cents": excess,
+                "waiting_days": waiting,
+            },
+        )
         return coverage_view(fetch_coverage(conn, ref))
 
 
@@ -123,8 +140,13 @@ def get_coverage(store: Store, ref: str) -> dict[str, object]:
     return ic.get_joined(store, "coverage", ref, _SELECT, "c", coverage_view)
 
 
-_SORTS = {"ref": "c.ref", "kind": "c.kind", "status": "c.status",
-          "limit_cents": "c.limit_cents", "excess_cents": "c.excess_cents"}
+_SORTS = {
+    "ref": "c.ref",
+    "kind": "c.kind",
+    "status": "c.status",
+    "limit_cents": "c.limit_cents",
+    "excess_cents": "c.excess_cents",
+}
 
 
 def list_coverage(store: Store, *, page: fc.Page, sort: str = "kind",
