@@ -149,21 +149,32 @@ _SORTS = {
 }
 
 
-def list_coverage(store: Store, *, page: fc.Page, sort: str = "kind",
-                  status: str | None = None, kind: str | None = None,
-                  policy_ref: str | None = None,
-                  horse_ref: str | None = None) -> dict[str, object]:
+def list_coverage(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "kind",
+    status: str | None = None,
+    kind: str | None = None,
+    policy_ref: str | None = None,
+    horse_ref: str | None = None,
+) -> dict[str, object]:
     """Paged coverage lines; exact filters, allow-list sort."""
     return fc.listing(
-        store, alias="c", from_where=_FROM, select=_SELECT, view=coverage_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("c.status", status, COVERAGE_STATUSES),
-                 ("c.kind", kind, COVERAGE_KINDS)),
-        refs=(("p.ref", policy_ref, "policy ref"), ("h.ref", horse_ref, "horse ref")))
+        store,
+        alias="c",
+        from_where=_FROM,
+        select=_SELECT,
+        view=coverage_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(("c.status", status, COVERAGE_STATUSES), ("c.kind", kind, COVERAGE_KINDS)),
+        refs=(("p.ref", policy_ref, "policy ref"), ("h.ref", horse_ref, "horse ref")),
+    )
 
 
-def set_coverage_status(store: Store, *, actor: str, ref: str,
-                        status: str) -> dict[str, object]:
+def set_coverage_status(store: Store, *, actor: str, ref: str, status: str) -> dict[str, object]:
     """Exclude or reinstate a line on a draft/active policy.
 
     Excluding is refused while open claims sit on the line, and
@@ -178,14 +189,21 @@ def set_coverage_status(store: Store, *, actor: str, ref: str,
         _check_editable(row, ref)
         if target == "excluded":
             open_claims = ic.exists(
-                conn, "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
-                      " AND status IN " + ic.OPEN_CLAIMS_SQL, (row["id"],))
+                conn,
+                "SELECT COUNT(*) FROM insurance_claims WHERE coverage_id = ?"
+                " AND status IN " + ic.OPEN_CLAIMS_SQL,
+                (row["id"],),
+            )
             if open_claims:
                 raise ConflictError("coverage has open claims", detail=ref)
             if row["policy_status"] == "active":
-                others = ic.exists(conn, "SELECT COUNT(*) FROM insurance_coverage"
-                                        " WHERE policy_id = ? AND status = 'active'"
-                                        " AND id != ?", (row["policy_id"], row["id"]))
+                others = ic.exists(
+                    conn,
+                    "SELECT COUNT(*) FROM insurance_coverage"
+                    " WHERE policy_id = ? AND status = 'active'"
+                    " AND id != ?",
+                    (row["policy_id"], row["id"]),
+                )
                 if not others:
                     raise ConflictError("active policy needs active coverage", detail=ref)
         fc.audited_update(conn, "insurance_coverage", row["id"], {"status": target},
