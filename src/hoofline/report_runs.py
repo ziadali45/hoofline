@@ -14,16 +14,24 @@ from hoofline.validation import require_actor, require_text
 
 
 def run_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "definition_id": int(str(row["definition_id"])),
-            "definition_code": row.get("definition_code"), "kind": str(row["kind"]),
-            "period_start": str(row["period_start"]), "period_end": str(row["period_end"]),
-            "as_of": str(row["as_of"]), "status": str(row["status"]),
-            "started_at": str(row["started_at"]), "finished_at": str(row["finished_at"]),
-            "row_count": int(str(row["row_count"])),
-            "total_cents": int(str(row["total_cents"])),
-            "result": json.loads(str(row["result_json"])),
-            "error_detail": row["error_detail"], **meta_view(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "definition_id": int(str(row["definition_id"])),
+        "definition_code": row.get("definition_code"),
+        "kind": str(row["kind"]),
+        "period_start": str(row["period_start"]),
+        "period_end": str(row["period_end"]),
+        "as_of": str(row["as_of"]),
+        "status": str(row["status"]),
+        "started_at": str(row["started_at"]),
+        "finished_at": str(row["finished_at"]),
+        "row_count": int(str(row["row_count"])),
+        "total_cents": int(str(row["total_cents"])),
+        "result": json.loads(str(row["result_json"])),
+        "error_detail": row["error_detail"],
+        **meta_view(row),
+    }
 
 
 def kpi_view(row: dict[str, object]) -> dict[str, object]:
