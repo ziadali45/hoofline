@@ -94,13 +94,28 @@ def list_runs(
         clauses.append("d.code = ?")
         params.append(require_text(definition, "definition", max_length=41).upper())
     table = "report_runs r JOIN report_definitions d ON d.id = r.definition_id"
-    return filtered_page(store, table=table, clauses=clauses, params=params, page=page,
-                         sort=sort, sorts=_SORTS, view=run_view,
-                         select="SELECT r.*, d.code AS definition_code", order="r.id")
+    return filtered_page(
+        store,
+        table=table,
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=run_view,
+        select="SELECT r.*, d.code AS definition_code",
+        order="r.id",
+    )
 
 
-def list_kpis(store: Store, *, page: Page, sort: str = "-as_of",
-              metric: str | None = None, run_ref: str | None = None) -> dict[str, object]:
+def list_kpis(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-as_of",
+    metric: str | None = None,
+    run_ref: str | None = None,
+) -> dict[str, object]:
     """Paged KPI snapshots; exact metric/run filters, allow-list sort."""
     clauses: list[str] = []
     params: list[object] = []
@@ -111,9 +126,18 @@ def list_kpis(store: Store, *, page: Page, sort: str = "-as_of",
         clauses.append("r.ref = ?")
         params.append(require_text(run_ref, "run ref", max_length=20))
     table = "kpi_snapshots k LEFT JOIN report_runs r ON r.id = k.run_id"
-    return filtered_page(store, table=table, clauses=clauses, params=params, page=page,
-                         sort=sort, sorts=_KPI_SORTS, view=kpi_view,
-                         select="SELECT k.*, r.ref AS run_ref", order="k.id")
+    return filtered_page(
+        store,
+        table=table,
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_KPI_SORTS,
+        view=kpi_view,
+        select="SELECT k.*, r.ref AS run_ref",
+        order="k.id",
+    )
 
 
 def insert_kpi(conn: sqlite3.Connection, run_id: int | None, item: dict[str, object],
