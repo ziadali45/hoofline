@@ -206,14 +206,24 @@ def set_coverage_status(store: Store, *, actor: str, ref: str, status: str) -> d
                 )
                 if not others:
                     raise ConflictError("active policy needs active coverage", detail=ref)
-        fc.audited_update(conn, "insurance_coverage", row["id"], {"status": target},
-                          who, stamp, ic.audit, "insurance.coverage.status", ref,
-                          {"from": row["status"], "to": target, "kind": row["kind"]})
+        fc.audited_update(
+            conn,
+            "insurance_coverage",
+            row["id"],
+            {"status": target},
+            who,
+            stamp,
+            ic.audit,
+            "insurance.coverage.status",
+            ref,
+            {"from": row["status"], "to": target, "kind": row["kind"]},
+        )
         return coverage_view(fetch_coverage(conn, ref))
 
 
-def set_coverage_terms(store: Store, *, actor: str, ref: str, limit_cents: int,
-                       excess_cents: int, waiting_days: int) -> dict[str, object]:
+def set_coverage_terms(
+    store: Store, *, actor: str, ref: str, limit_cents: int, excess_cents: int, waiting_days: int
+) -> dict[str, object]:
     """Endorse limit/excess/waiting on a draft or active policy.
 
     The limit never drops below what approved claims already used.
@@ -225,8 +235,15 @@ def set_coverage_terms(store: Store, *, actor: str, ref: str, limit_cents: int,
         _check_editable(row, ref)
         if limit < int(str(row["used_cents"])):
             raise ConflictError("limit below approved claims already used", detail=ref)
-        fc.audited_update(conn, "insurance_coverage", row["id"],
-                          {"limit_cents": limit, "excess_cents": excess,
-                           "waiting_days": waiting}, who, stamp, ic.audit,
-                          "insurance.coverage.terms", ref)
+        fc.audited_update(
+            conn,
+            "insurance_coverage",
+            row["id"],
+            {"limit_cents": limit, "excess_cents": excess, "waiting_days": waiting},
+            who,
+            stamp,
+            ic.audit,
+            "insurance.coverage.terms",
+            ref,
+        )
         return coverage_view(fetch_coverage(conn, ref))
