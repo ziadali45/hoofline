@@ -35,13 +35,22 @@ def run_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def kpi_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "run_id": row["run_id"], "run_ref": row.get("run_ref"),
-            "metric": str(row["metric"]), "period_start": str(row["period_start"]),
-            "period_end": str(row["period_end"]), "as_of": str(row["as_of"]),
-            "numerator": int(str(row["numerator"])),
-            "denominator": int(str(row["denominator"])), "value_bp": row["value_bp"],
-            "value_cents": row["value_cents"], "unit": str(row["unit"]), **meta_view(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "run_id": row["run_id"],
+        "run_ref": row.get("run_ref"),
+        "metric": str(row["metric"]),
+        "period_start": str(row["period_start"]),
+        "period_end": str(row["period_end"]),
+        "as_of": str(row["as_of"]),
+        "numerator": int(str(row["numerator"])),
+        "denominator": int(str(row["denominator"])),
+        "value_bp": row["value_bp"],
+        "value_cents": row["value_cents"],
+        "unit": str(row["unit"]),
+        **meta_view(row),
+    }
 
 
 def fetch_run(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
@@ -49,7 +58,8 @@ def fetch_run(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     row = conn.execute(
         "SELECT r.*, d.code AS definition_code FROM report_runs r"
         " JOIN report_definitions d ON d.id = r.definition_id WHERE r.ref = ?",
-        (cleaned,)).fetchone()
+        (cleaned,),
+    ).fetchone()
     if row is None:
         raise NotFoundError("report run not found", detail=cleaned)
     return dict(row)
@@ -60,18 +70,26 @@ def get_run(store: Store, ref: str) -> dict[str, object]:
         return run_view(fetch_run(conn, ref))
 
 
-
-_SORTS = {"started_at": "r.started_at", "kind": "r.kind", "as_of": "r.as_of",
-          "total_cents": "r.total_cents"}
+_SORTS = {
+    "started_at": "r.started_at",
+    "kind": "r.kind",
+    "as_of": "r.as_of",
+    "total_cents": "r.total_cents",
+}
 _KPI_SORTS = {"as_of": "k.as_of", "metric": "k.metric", "created_at": "k.created_at"}
 
 
-def list_runs(store: Store, *, page: Page, sort: str = "-started_at",
-              kind: str | None = None, status: str | None = None,
-              definition: str | None = None) -> dict[str, object]:
+def list_runs(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "-started_at",
+    kind: str | None = None,
+    status: str | None = None,
+    definition: str | None = None,
+) -> dict[str, object]:
     """Paged runs; exact kind/status/definition filters, allow-list sort."""
-    clauses, params = choice_filters((("r.kind", kind, KINDS),
-                                      ("r.status", status, RUN_STATUSES)))
+    clauses, params = choice_filters((("r.kind", kind, KINDS), ("r.status", status, RUN_STATUSES)))
     if definition is not None:
         clauses.append("d.code = ?")
         params.append(require_text(definition, "definition", max_length=41).upper())
