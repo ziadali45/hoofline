@@ -203,14 +203,27 @@ def snapshot_kpis(
     period(period_start, period_end)
     as_of_date(as_of)
     with store.transaction() as conn:
-        result = compute(store, kind="summary", period_start=period_start,
-                         period_end=period_end, as_of=as_of)
+        result = compute(
+            store, kind="summary", period_start=period_start, period_end=period_end, as_of=as_of
+        )
         kpis = result["kpis"]
         assert isinstance(kpis, list)
-        refs = [insert_kpi(conn, None, item, period_start, period_end, as_of, who, moment)
-                for item in kpis]
-        audit(conn, who, "report.kpi.snapshot", as_of,
-              {"period_start": period_start, "period_end": period_end,
-               "kpis": len(refs)}, moment)
-    return {"as_of": as_of, "period_start": period_start, "period_end": period_end,
-            "kpi_refs": refs, "kpis": kpis}
+        refs = [
+            insert_kpi(conn, None, item, period_start, period_end, as_of, who, moment)
+            for item in kpis
+        ]
+        audit(
+            conn,
+            who,
+            "report.kpi.snapshot",
+            as_of,
+            {"period_start": period_start, "period_end": period_end, "kpis": len(refs)},
+            moment,
+        )
+    return {
+        "as_of": as_of,
+        "period_start": period_start,
+        "period_end": period_end,
+        "kpi_refs": refs,
+        "kpis": kpis,
+    }
