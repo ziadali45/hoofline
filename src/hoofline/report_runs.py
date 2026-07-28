@@ -140,17 +140,40 @@ def list_kpis(
     )
 
 
-def insert_kpi(conn: sqlite3.Connection, run_id: int | None, item: dict[str, object],
-               start: str, end: str, as_of: str, who: str, moment: str) -> str:
+def insert_kpi(
+    conn: sqlite3.Connection,
+    run_id: int | None,
+    item: dict[str, object],
+    start: str,
+    end: str,
+    as_of: str,
+    who: str,
+    moment: str,
+) -> str:
     """Persist one KPI snapshot row; returns its ``KPI-`` ref."""
     ref = new_reference("KPI")
     conn.execute(
         "INSERT INTO kpi_snapshots (ref, run_id, metric, period_start, period_end, as_of,"
         " numerator, denominator, value_bp, value_cents, unit, created_at, created_by,"
         " updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (ref, run_id, item["metric"], start, end, as_of, item["numerator"],
-         item["denominator"], item["value_bp"], item["value_cents"], item["unit"],
-         moment, who, moment, who))
+        (
+            ref,
+            run_id,
+            item["metric"],
+            start,
+            end,
+            as_of,
+            item["numerator"],
+            item["denominator"],
+            item["value_bp"],
+            item["value_cents"],
+            item["unit"],
+            moment,
+            who,
+            moment,
+            who,
+        ),
+    )
     return ref
 
 
@@ -158,14 +181,23 @@ def get_kpi(store: Store, ref: str) -> dict[str, object]:
     cleaned = require_text(ref, "kpi ref", max_length=20)
     row = store.query_one(
         "SELECT k.*, r.ref AS run_ref FROM kpi_snapshots k"
-        " LEFT JOIN report_runs r ON r.id = k.run_id WHERE k.ref = ?", (cleaned,))
+        " LEFT JOIN report_runs r ON r.id = k.run_id WHERE k.ref = ?",
+        (cleaned,),
+    )
     if row is None:
         raise NotFoundError("kpi snapshot not found", detail=cleaned)
     return kpi_view(row)
 
 
-def snapshot_kpis(store: Store, *, actor: str, period_start: str, period_end: str,
-                  as_of: str, at: str | None = None) -> dict[str, object]:
+def snapshot_kpis(
+    store: Store,
+    *,
+    actor: str,
+    period_start: str,
+    period_end: str,
+    as_of: str,
+    at: str | None = None,
+) -> dict[str, object]:
     """Snapshot every headline KPI for a period, outside any definition run."""
     who, moment = require_actor(actor), stamp(at)
     period(period_start, period_end)
