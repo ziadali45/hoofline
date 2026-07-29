@@ -51,31 +51,37 @@ Row = dict[str, object]
 
 def _section_rows(store: Store, section: str) -> list[Row]:
     rows = store.query(f"SELECT * FROM {section} ORDER BY ref")
-    return [{key: value for key, value in row.items() if key != "id"}
-            for row in rows]
+    return [{key: value for key, value in row.items() if key != "id"} for row in rows]
 
 
 def _manifest(sections: dict[str, list[Row]]) -> dict[str, Row]:
-    return {name: {"row_count": len(rows),
-                   "checksum": sha256_text(canonical_json(rows))}
-            for name, rows in sections.items()}
+    return {
+        name: {"row_count": len(rows), "checksum": sha256_text(canonical_json(rows))}
+        for name, rows in sections.items()
+    }
 
 
 def _overall(kind: str, sections: dict[str, list[Row]]) -> str:
     return sha256_text(canonical_json({"kind": kind, "sections": sections}))
 
 
-def export_bundle(store: Store, *, actor: str, kind: str, out_path: Path,
-                  at: str | None = None) -> Row:
+def export_bundle(
+    store: Store, *, actor: str, kind: str, out_path: Path, at: str | None = None
+) -> Row:
     """Write one bundle file and record it with its manifest."""
     who, when = require_actor(actor), stamp(at)
     clean_kind = require_choice(kind, "kind", KINDS)
     sections = {name: _section_rows(store, name) for name in SECTIONS[clean_kind]}
     manifest = _manifest(sections)
     payload: Row = {
-        "format": BUNDLE_FORMAT, "version": BUNDLE_VERSION, "kind": clean_kind,
-        "schema_version": SCHEMA_VERSION, "exported_at": when,
-        "exported_by": who, "sections": sections, "manifest": manifest,
+        "format": BUNDLE_FORMAT,
+        "version": BUNDLE_VERSION,
+        "kind": clean_kind,
+        "schema_version": SCHEMA_VERSION,
+        "exported_at": when,
+        "exported_by": who,
+        "sections": sections,
+        "manifest": manifest,
         "checksum": _overall(clean_kind, sections),
     }
     data = (canonical_json(payload) + "\n").encode("utf-8")
@@ -84,12 +90,24 @@ def export_bundle(store: Store, *, actor: str, kind: str, out_path: Path,
     try:
         with store.transaction() as conn:
             ref = unique_ref(conn, "export_bundles", "EXP")
-            bundle_id = insert_meta_row(conn, "export_bundles", {
-                "ref": ref, "kind": clean_kind, "status": "written",
-                "file_name": out_path.name, "checksum": payload["checksum"],
-                "byte_count": len(data), "row_count": row_count,
-                "schema_version": SCHEMA_VERSION, "exported_at": when,
-                "exported_by": who}, who, at=when)
+            bundle_id = insert_meta_row(
+                conn,
+                "export_bundles",
+                {
+                    "ref": ref,
+                    "kind": clean_kind,
+                    "status": "written",
+                    "file_name": out_path.name,
+                    "checksum": payload["checksum"],
+                    "byte_count": len(data),
+                    "row_count": row_count,
+                    "schema_version": SCHEMA_VERSION,
+                    "exported_at": when,
+                    "exported_by": who,
+                },
+                who,
+                at=when,
+            )
             for name, entry in manifest.items():
                 insert_meta_row(conn, "export_bundle_sections", {
                     "bundle_id": bundle_id, "section": name,
