@@ -109,19 +109,28 @@ def export_bundle(
                 at=when,
             )
             for name, entry in manifest.items():
-                insert_meta_row(conn, "export_bundle_sections", {
-                    "bundle_id": bundle_id, "section": name,
-                    "row_count": entry["row_count"],
-                    "checksum": entry["checksum"]}, who, at=when)
-            audit(conn, who, "data.export", ref,
-                  {"kind": clean_kind, "rows": row_count}, when)
+                insert_meta_row(
+                    conn,
+                    "export_bundle_sections",
+                    {
+                        "bundle_id": bundle_id,
+                        "section": name,
+                        "row_count": entry["row_count"],
+                        "checksum": entry["checksum"],
+                    },
+                    who,
+                    at=when,
+                )
+            audit(conn, who, "data.export", ref, {"kind": clean_kind, "rows": row_count}, when)
             row = fetch(conn, "bundle", ref)
     except Exception:
         out_path.unlink(missing_ok=True)
         raise
-    return {**bundle_view(row), "path": str(out_path),
-            "sections": [section_view({"section": name, **entry})
-                         for name, entry in manifest.items()]}
+    return {
+        **bundle_view(row),
+        "path": str(out_path),
+        "sections": [section_view({"section": name, **entry}) for name, entry in manifest.items()],
+    }
 
 
 def _bad(detail: str) -> ValidationError:
@@ -151,8 +160,8 @@ def load_bundle(path: Path) -> Row:
         raise _bad("manifest does not match sections")
     for name, rows in sections.items():
         if not isinstance(rows, list) or not all(
-                isinstance(row, dict) and isinstance(row.get("ref"), str)
-                for row in rows):
+            isinstance(row, dict) and isinstance(row.get("ref"), str) for row in rows
+        ):
             raise _bad(f"section {name} must be rows with refs")
         entry = manifest[name]
         if not isinstance(entry, dict) or entry.get("row_count") != len(rows):
