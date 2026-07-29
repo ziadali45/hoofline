@@ -178,19 +178,31 @@ def load_bundle(path: Path) -> Row:
 def verify_bundle(path: Path) -> Row:
     """Checksum report for one bundle file; reads only, no actor."""
     payload = load_bundle(path)
-    return {"ok": True, "path": str(path), "kind": payload["kind"],
-            "version": payload["version"],
-            "schema_version": payload.get("schema_version"),
-            "exported_at": payload.get("exported_at"),
-            "exported_by": payload.get("exported_by"),
-            "checksum": payload["checksum"], "sections": payload["manifest"],
-            "file_checksum": payload["_file_checksum"],
-            "byte_count": payload["_byte_count"]}
+    return {
+        "ok": True,
+        "path": str(path),
+        "kind": payload["kind"],
+        "version": payload["version"],
+        "schema_version": payload.get("schema_version"),
+        "exported_at": payload.get("exported_at"),
+        "exported_by": payload.get("exported_by"),
+        "checksum": payload["checksum"],
+        "sections": payload["manifest"],
+        "file_checksum": payload["_file_checksum"],
+        "byte_count": payload["_byte_count"],
+    }
 
 
-def _import_section(conn: sqlite3.Connection, section: str, rows: list[Row],
-                    *, actor: str, at: str, dry_run: bool,
-                    on_conflict: str) -> tuple[list[str], list[str], list[Row]]:
+def _import_section(
+    conn: sqlite3.Connection,
+    section: str,
+    rows: list[Row],
+    *,
+    actor: str,
+    at: str,
+    dry_run: bool,
+    on_conflict: str,
+) -> tuple[list[str], list[str], list[Row]]:
     """Import one section; returns created/skipped refs and failures."""
     validate = validate_owner_row if section == "owners" else validate_horse_row
     names, entity = (OWNER_FIELDS, "owner") if section == "owners" else (HORSE_FIELDS, "horse")
@@ -208,7 +220,8 @@ def _import_section(conn: sqlite3.Connection, section: str, rows: list[Row],
         prior = seen.get(ref) or existing_by_ref(conn, section, ref)
         if section == "owners" and fields.get("email") and prior is None:
             clash = conn.execute(
-                "SELECT * FROM owners WHERE email = ?", (fields["email"],)).fetchone()
+                "SELECT * FROM owners WHERE email = ?", (fields["email"],)
+            ).fetchone()
             prior = dict(clash) if clash else None
             if prior is not None and prior["ref"] != ref:
                 reason = f"email belongs to {prior['ref']}"
@@ -220,11 +233,11 @@ def _import_section(conn: sqlite3.Connection, section: str, rows: list[Row],
             if same_fields(prior, fields, names):
                 skipped.append(ref)
             elif on_conflict == "fail":
-                raise ConflictError("import conflict",
-                                    detail=f"{ref} exists with different fields")
+                raise ConflictError("import conflict", detail=f"{ref} exists with different fields")
             else:
-                failed.append({"section": section, "ref": ref,
-                               "reason": "exists with different fields"})
+                failed.append(
+                    {"section": section, "ref": ref, "reason": "exists with different fields"}
+                )
             continue
         seen[ref] = fields
         created.append(ref)
