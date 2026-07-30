@@ -247,9 +247,15 @@ def _import_section(
     return created, skipped, failed
 
 
-def import_bundle(store: Store, *, actor: str, path: Path,
-                  dry_run: bool = False, on_conflict: str = "skip",
-                  at: str | None = None) -> Row:
+def import_bundle(
+    store: Store,
+    *,
+    actor: str,
+    path: Path,
+    dry_run: bool = False,
+    on_conflict: str = "skip",
+    at: str | None = None,
+) -> Row:
     """Import one verified bundle; preview records without inserting.
 
     ``on_conflict='fail'`` rolls the whole import back on the first
@@ -268,20 +274,39 @@ def import_bundle(store: Store, *, actor: str, path: Path,
         with store.transaction() as conn:
             for section in SECTIONS[str(payload["kind"])]:
                 got = _import_section(
-                    conn, section, sections[section], actor=who, at=when,
-                    dry_run=dry_run, on_conflict=on_conflict)
+                    conn,
+                    section,
+                    sections[section],
+                    actor=who,
+                    at=when,
+                    dry_run=dry_run,
+                    on_conflict=on_conflict,
+                )
                 created += got[0]
                 skipped += got[1]
                 failed += got[2]
-            status = "preview" if dry_run else (
-                "failed" if failed and not created and not skipped else "applied")
-            detail: Row = {"kind": payload["kind"], "created_refs": created,
-                           "skipped_refs": skipped, "failed": failed}
+            status = (
+                "preview"
+                if dry_run
+                else ("failed" if failed and not created and not skipped else "applied")
+            )
+            detail: Row = {
+                "kind": payload["kind"],
+                "created_refs": created,
+                "skipped_refs": skipped,
+                "failed": failed,
+            }
             run = record_import(
-                conn, actor=who, at=when, source="bundle", status=status,
-                file_name=path.name, checksum=str(payload["_file_checksum"]),
+                conn,
+                actor=who,
+                at=when,
+                source="bundle",
+                status=status,
+                file_name=path.name,
+                checksum=str(payload["_file_checksum"]),
                 counts=(total, len(created), len(skipped), len(failed)),
-                detail=detail)
+                detail=detail,
+            )
     except ConflictError as exc:
         with store.transaction() as conn:
             record_failed_import(
