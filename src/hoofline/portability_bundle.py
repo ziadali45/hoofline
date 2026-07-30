@@ -310,10 +310,21 @@ def import_bundle(
     except ConflictError as exc:
         with store.transaction() as conn:
             record_failed_import(
-                conn, actor=who, at=when, source="bundle",
-                file_name=path.name, checksum=str(payload["_file_checksum"]),
-                total=total, failed=1 if total else 0,
-                detail={"kind": payload["kind"], "conflict": exc.detail})
+                conn,
+                actor=who,
+                at=when,
+                source="bundle",
+                file_name=path.name,
+                checksum=str(payload["_file_checksum"]),
+                total=total,
+                failed=1 if total else 0,
+                detail={"kind": payload["kind"], "conflict": exc.detail},
+            )
         raise
-    return {**import_view(run), "kind": payload["kind"],
-            "created_refs": created, "skipped_refs": skipped, "failed": failed}
+    return {
+        **import_view(run),
+        "kind": payload["kind"],
+        "created_refs": created,
+        "skipped_refs": skipped,
+        "failed": failed,
+    }
