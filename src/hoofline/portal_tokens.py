@@ -195,15 +195,27 @@ def rotate_token(
         owner = _live_owner(conn, str(pc.ref_of(conn, "owners", row["owner_id"])))
         scopes = pc.scopes_of(conn, row["id"])
         _revoke_row(conn, row, actor=who, reason="rotated", at=when)
-        new_row, raw = _insert_token(conn, actor=who, owner=owner, label=str(row["label"]),
-                                     scopes=scopes, ttl_days=ttl, at=when)
-        pc.audit(conn, who, "portal.token.rotate", str(new_row["ref"]),
-                 {"rotated_from": row["ref"]}, when)
+        new_row, raw = _insert_token(
+            conn,
+            actor=who,
+            owner=owner,
+            label=str(row["label"]),
+            scopes=scopes,
+            ttl_days=ttl,
+            at=when,
+        )
+        pc.audit(
+            conn,
+            who,
+            "portal.token.rotate",
+            str(new_row["ref"]),
+            {"rotated_from": row["ref"]},
+            when,
+        )
         return {**pc.token_view(conn, new_row), "token": raw, "rotated_from": row["ref"]}
 
 
-def expire_tokens(store: Store, *, actor: str,
-                  at: str | None = None) -> dict[str, object]:
+def expire_tokens(store: Store, *, actor: str, at: str | None = None) -> dict[str, object]:
     """Sweep active-but-past-expiry tokens to ``expired``; idempotent.
 
     Authentication already denies past-expiry tokens, so the sweep
@@ -214,13 +226,23 @@ def expire_tokens(store: Store, *, actor: str,
     with store.transaction() as conn:
         rows = conn.execute(
             "SELECT ref FROM portal_tokens WHERE status = 'active' AND expires_at <= ?"
-            " ORDER BY expires_at, id", (when,)).fetchall()
+            " ORDER BY expires_at, id",
+            (when,),
+        ).fetchall()
         refs = [str(row[0]) for row in rows]
         conn.execute(
             "UPDATE portal_tokens SET status = 'expired', updated_at = ?, updated_by = ?"
-            " WHERE status = 'active' AND expires_at <= ?", (when, who, when))
-        pc.audit(conn, who, "portal.token.expire_sweep", "portal_tokens",
-                 {"expired": len(refs), "refs": refs}, when)
+            " WHERE status = 'active' AND expires_at <= ?",
+            (when, who, when),
+        )
+        pc.audit(
+            conn,
+            who,
+            "portal.token.expire_sweep",
+            "portal_tokens",
+            {"expired": len(refs), "refs": refs},
+            when,
+        )
     return {"expired": len(refs), "refs": refs, "at": when}
 
 
