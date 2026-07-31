@@ -73,21 +73,39 @@ def issue_token(
     ttl = _ttl(ttl_days)
     with store.transaction() as conn:
         owner = _live_owner(conn, owner_ref)
-        row, raw = _insert_token(conn, actor=who, owner=owner, label=clean_label,
-                                 scopes=clean_scopes, ttl_days=ttl, at=when)
-        pc.audit(conn, who, "portal.token.issue", str(row["ref"]),
-                 {"owner_ref": owner["ref"], "scopes": list(clean_scopes),
-                  "expires_at": row["expires_at"]}, when)
+        row, raw = _insert_token(
+            conn,
+            actor=who,
+            owner=owner,
+            label=clean_label,
+            scopes=clean_scopes,
+            ttl_days=ttl,
+            at=when,
+        )
+        pc.audit(
+            conn,
+            who,
+            "portal.token.issue",
+            str(row["ref"]),
+            {
+                "owner_ref": owner["ref"],
+                "scopes": list(clean_scopes),
+                "expires_at": row["expires_at"],
+            },
+            when,
+        )
         return {**pc.token_view(conn, row), "token": raw}
 
 
-def authenticate(store: Store, raw_token: str, *, scope: str | None = None,
-                 at: str | None = None) -> dict[str, object]:
+def authenticate(
+    store: Store, raw_token: str, *, scope: str | None = None, at: str | None = None
+) -> dict[str, object]:
     """Authenticate a raw token; allowed and denied attempts are logged."""
     when = pc.stamp(at)
     clean_scope = pc.validate_scopes((scope,))[0] if scope is not None else None
-    principal = pc.authenticated(store, raw_token, action="authenticate",
-                                 scope=clean_scope, at=when)
+    principal = pc.authenticated(
+        store, raw_token, action="authenticate", scope=clean_scope, at=when
+    )
     return pc.principal_view(principal)
 
 
@@ -96,9 +114,15 @@ def get_token(store: Store, ref: str) -> dict[str, object]:
     return pc.token_view(store.conn, pc.fetch(store.conn, "portal_tokens", ref))
 
 
-def list_tokens(store: Store, *, page: Page, sort: str = "expires_at",
-                owner_ref: str | None = None, status: str | None = None,
-                scope: str | None = None) -> dict[str, object]:
+def list_tokens(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "expires_at",
+    owner_ref: str | None = None,
+    status: str | None = None,
+    scope: str | None = None,
+) -> dict[str, object]:
     """Paged tokens, filterable by owner, status, and granted scope."""
     clauses, params = choice_filters((("t.status", status, pc.TOKEN_STATUSES),))
     if owner_ref is not None:
