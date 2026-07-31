@@ -246,19 +246,32 @@ def expire_tokens(store: Store, *, actor: str, at: str | None = None) -> dict[st
     return {"expired": len(refs), "refs": refs, "at": when}
 
 
-def list_access(store: Store, *, page: Page, sort: str = "at",
-                result: str | None = None, owner_ref: str | None = None,
-                action: str | None = None) -> dict[str, object]:
+def list_access(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "at",
+    result: str | None = None,
+    owner_ref: str | None = None,
+    action: str | None = None,
+) -> dict[str, object]:
     """Paged access log for staff review (allowed and denied)."""
-    clauses, params = choice_filters((("a.result", result, ("allowed", "denied")),
-                                      ("a.action", action, pc.ACCESS_ACTIONS)))
+    clauses, params = choice_filters(
+        (("a.result", result, ("allowed", "denied")), ("a.action", action, pc.ACCESS_ACTIONS))
+    )
     if owner_ref is not None:
         clauses.append("o.ref = ?")
         params.append(require_text(owner_ref, "owner ref", max_length=20).upper())
     return pc.filtered_page(
-        store, table="portal_access_log a LEFT JOIN portal_tokens t ON t.id = a.token_id"
-                     " LEFT JOIN owners o ON o.id = a.owner_id",
+        store,
+        table="portal_access_log a LEFT JOIN portal_tokens t ON t.id = a.token_id"
+        " LEFT JOIN owners o ON o.id = a.owner_id",
         select="SELECT a.*, t.ref AS token_ref, o.ref AS owner_ref",
-        clauses=clauses, params=params, page=page, sort=sort, order="a.id",
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        order="a.id",
         sorts={"at": "a.at", "result": "a.result", "action": "a.action"},
-        view=pc.access_view)
+        view=pc.access_view,
+    )
