@@ -129,31 +129,46 @@ def list_tokens(
         clauses.append("o.ref = ?")
         params.append(require_text(owner_ref, "owner ref", max_length=20).upper())
     if scope is not None:
-        clauses.append("EXISTS (SELECT 1 FROM portal_token_scopes s"
-                       " WHERE s.token_id = t.id AND s.scope = ?)")
+        clauses.append(
+            "EXISTS (SELECT 1 FROM portal_token_scopes s WHERE s.token_id = t.id AND s.scope = ?)"
+        )
         params.append(pc.validate_scopes((scope,))[0])
     return pc.filtered_page(
-        store, table="portal_tokens t JOIN owners o ON o.id = t.owner_id",
-        select="SELECT t.*, o.ref AS owner_ref", clauses=clauses, params=params,
-        page=page, sort=sort, order="t.id",
-        sorts={"expires_at": "t.expires_at", "created_at": "t.created_at",
-               "ref": "t.ref", "label": "t.label", "status": "t.status"},
-        view=lambda row: pc.token_view(store.conn, row))
+        store,
+        table="portal_tokens t JOIN owners o ON o.id = t.owner_id",
+        select="SELECT t.*, o.ref AS owner_ref",
+        clauses=clauses,
+        params=params,
+        page=page,
+        sort=sort,
+        order="t.id",
+        sorts={
+            "expires_at": "t.expires_at",
+            "created_at": "t.created_at",
+            "ref": "t.ref",
+            "label": "t.label",
+            "status": "t.status",
+        },
+        view=lambda row: pc.token_view(store.conn, row),
+    )
 
 
-def _revoke_row(conn: sqlite3.Connection, row: dict[str, object], *,
-                actor: str, reason: str, at: str) -> None:
+def _revoke_row(
+    conn: sqlite3.Connection, row: dict[str, object], *, actor: str, reason: str, at: str
+) -> None:
     if row["status"] != "active":
         raise ConflictError(f"token is already {row['status']}", detail=str(row["ref"]))
     conn.execute(
         "UPDATE portal_tokens SET status = 'revoked', revoked_at = ?, revoked_by = ?,"
         " revoke_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?",
-        (at, actor, reason, at, actor, row["id"]))
+        (at, actor, reason, at, actor, row["id"]),
+    )
     pc.audit(conn, actor, "portal.token.revoke", str(row["ref"]), {"reason": reason}, at)
 
 
-def revoke_token(store: Store, *, actor: str, ref: str, reason: str,
-                 at: str | None = None) -> dict[str, object]:
+def revoke_token(
+    store: Store, *, actor: str, ref: str, reason: str, at: str | None = None
+) -> dict[str, object]:
     """Revoke an active token immediately and permanently."""
     who, when = require_actor(actor), pc.stamp(at)
     clean_reason = require_text(reason, "reason", max_length=200)
@@ -163,8 +178,9 @@ def revoke_token(store: Store, *, actor: str, ref: str, reason: str,
         return pc.token_view(conn, pc.fetch(conn, "portal_tokens", ref))
 
 
-def rotate_token(store: Store, *, actor: str, ref: str, ttl_days: int = 30,
-                 at: str | None = None) -> dict[str, object]:
+def rotate_token(
+    store: Store, *, actor: str, ref: str, ttl_days: int = 30, at: str | None = None
+) -> dict[str, object]:
     """Revoke a live token and issue its replacement in one transaction.
 
     Label and scopes carry over; the new raw token is shown once.
