@@ -117,25 +117,37 @@ def token_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, ob
 
 def request_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     """Request view with owner/token/horse refs; amount is USD cents."""
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "owner_ref": row.get("owner_ref") or ref_of(conn, "owners", row["owner_id"]),
-            "token_ref": ref_of(conn, "portal_tokens", row["token_id"])
-            if row["token_id"] is not None else None,
-            "horse_ref": ref_of(conn, "horses", row["horse_id"])
-            if row["horse_id"] is not None else None,
-            "kind": str(row["kind"]), "subject": str(row["subject"]),
-            "body": str(row["body"]),
-            "amount_cents": int(str(row["amount_cents"]))
-            if row["amount_cents"] is not None else None,
-            "status": str(row["status"]), "decided_at": row["decided_at"],
-            "decided_by": row["decided_by"], "decision_note": row["decision_note"],
-            **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "owner_ref": row.get("owner_ref") or ref_of(conn, "owners", row["owner_id"]),
+        "token_ref": ref_of(conn, "portal_tokens", row["token_id"])
+        if row["token_id"] is not None
+        else None,
+        "horse_ref": ref_of(conn, "horses", row["horse_id"])
+        if row["horse_id"] is not None
+        else None,
+        "kind": str(row["kind"]),
+        "subject": str(row["subject"]),
+        "body": str(row["body"]),
+        "amount_cents": int(str(row["amount_cents"])) if row["amount_cents"] is not None else None,
+        "status": str(row["status"]),
+        "decided_at": row["decided_at"],
+        "decided_by": row["decided_by"],
+        "decision_note": row["decision_note"],
+        **meta(row),
+    }
 
 
 def event_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "request_ref": row.get("request_ref"),
-            "event": str(row["event"]), "actor": str(row["actor"]),
-            "note": row["note"], "at": str(row["at"])}
+    return {
+        "id": int(str(row["id"])),
+        "request_ref": row.get("request_ref"),
+        "event": str(row["event"]),
+        "actor": str(row["actor"]),
+        "note": row["note"],
+        "at": str(row["at"]),
+    }
 
 
 def access_view(row: dict[str, object]) -> dict[str, object]:
