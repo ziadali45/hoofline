@@ -7,6 +7,7 @@ access-logged (allowed or denied, never with the raw token), and
 owner self-service writes audit under the owner's own ref as actor.
 Money on requests is integer USD cents. See ``docs/portal.md``.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -29,10 +30,19 @@ TOKEN_STATUSES = ("active", "revoked", "expired")
 REQUEST_KINDS = ("contact_update", "horse_care", "visit", "lesson", "contract_change", "other")
 REQUEST_STATUSES = ("pending", "approved", "rejected", "cancelled")
 REQUEST_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "pending": ("approved", "rejected", "cancelled"), "approved": (), "rejected": (),
-    "cancelled": ()}
-ACCESS_ACTIONS = ("authenticate", "view", "request_create", "request_cancel",
-                  "request_list", "request_comment")
+    "pending": ("approved", "rejected", "cancelled"),
+    "approved": (),
+    "rejected": (),
+    "cancelled": (),
+}
+ACCESS_ACTIONS = (
+    "authenticate",
+    "view",
+    "request_create",
+    "request_cancel",
+    "request_list",
+    "request_comment",
+)
 TOKEN_PREFIX = "hpt_"
 MAX_TTL_DAYS = 365
 audit = domain_audit("portal")
@@ -81,19 +91,28 @@ def fetch(conn: sqlite3.Connection, table: str, ref: str) -> dict[str, object]:
 
 def scopes_of(conn: sqlite3.Connection, token_id: object) -> tuple[str, ...]:
     rows = conn.execute(
-        "SELECT scope FROM portal_token_scopes WHERE token_id = ?", (token_id,)).fetchall()
+        "SELECT scope FROM portal_token_scopes WHERE token_id = ?", (token_id,)
+    ).fetchall()
     return _canonical({str(row[0]) for row in rows})
 
 
 def token_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
     """Token view: scopes and lifecycle, never the hash or raw token."""
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]),
-            "owner_ref": row.get("owner_ref") or ref_of(conn, "owners", row["owner_id"]),
-            "label": str(row["label"]), "scopes": list(scopes_of(conn, row["id"])),
-            "status": str(row["status"]), "expires_at": str(row["expires_at"]),
-            "last_used_at": row["last_used_at"], "use_count": int(str(row["use_count"])),
-            "revoked_at": row["revoked_at"], "revoked_by": row["revoked_by"],
-            "revoke_reason": row["revoke_reason"], **meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "owner_ref": row.get("owner_ref") or ref_of(conn, "owners", row["owner_id"]),
+        "label": str(row["label"]),
+        "scopes": list(scopes_of(conn, row["id"])),
+        "status": str(row["status"]),
+        "expires_at": str(row["expires_at"]),
+        "last_used_at": row["last_used_at"],
+        "use_count": int(str(row["use_count"])),
+        "revoked_at": row["revoked_at"],
+        "revoked_by": row["revoked_by"],
+        "revoke_reason": row["revoke_reason"],
+        **meta(row),
+    }
 
 
 def request_view(conn: sqlite3.Connection, row: dict[str, object]) -> dict[str, object]:
