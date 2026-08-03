@@ -190,17 +190,22 @@ def log_denial(
     """Persist a denied attempt in its own transaction, then caller raises."""
     with store.transaction() as conn:
         row = conn.execute(
-            "SELECT id, owner_id FROM portal_tokens WHERE token_hash = ?",
-            (hash_token(raw),)).fetchone()
-        log_access(conn, token_id=row[0] if row else None,
-                   owner_id=row[1] if row else None, action=action, scope=scope,
-                   result="denied", reason=reason,
-                   actor=(ref_of(conn, "owners", row[1]) or "portal:unknown")
-                   if row else "portal:unknown", at=at)
+            "SELECT id, owner_id FROM portal_tokens WHERE token_hash = ?", (hash_token(raw),)
+        ).fetchone()
+        log_access(
+            conn,
+            token_id=row[0] if row else None,
+            owner_id=row[1] if row else None,
+            action=action,
+            scope=scope,
+            result="denied",
+            reason=reason,
+            actor=(ref_of(conn, "owners", row[1]) or "portal:unknown") if row else "portal:unknown",
+            at=at,
+        )
 
 
-def check_principal(conn: sqlite3.Connection, raw: str, *,
-                    scope: str | None, at: str) -> Principal:
+def check_principal(conn: sqlite3.Connection, raw: str, *, scope: str | None, at: str) -> Principal:
     """Resolve a raw token to its owner, or raise PermissionDenied.
 
     Unknown, revoked, expired, and out-of-scope tokens all deny with
@@ -213,7 +218,8 @@ def check_principal(conn: sqlite3.Connection, raw: str, *,
     row = conn.execute(
         "SELECT t.*, o.ref AS owner_ref, o.status AS owner_status FROM portal_tokens t"
         " JOIN owners o ON o.id = t.owner_id WHERE t.token_hash = ?",
-        (hash_token(raw),)).fetchone()
+        (hash_token(raw),),
+    ).fetchone()
     if row is None:
         raise PermissionDeniedError("portal token not recognized", detail="unknown_token")
     token = dict(row)
@@ -226,13 +232,18 @@ def check_principal(conn: sqlite3.Connection, raw: str, *,
     scopes = scopes_of(conn, token["id"])
     if scope is not None and scope not in scopes:
         raise PermissionDeniedError(f"token lacks the {scope} scope", detail="missing_scope")
-    return Principal(owner_id=int(str(token["owner_id"])), owner_ref=str(token["owner_ref"]),
-                     token_id=int(str(token["id"])), token_ref=str(token["ref"]),
-                     scopes=scopes)
+    return Principal(
+        owner_id=int(str(token["owner_id"])),
+        owner_ref=str(token["owner_ref"]),
+        token_id=int(str(token["id"])),
+        token_ref=str(token["ref"]),
+        scopes=scopes,
+    )
 
 
-def record_use(conn: sqlite3.Connection, principal: Principal, *,
-               action: str, scope: str | None, at: str) -> None:
+def record_use(
+    conn: sqlite3.Connection, principal: Principal, *, action: str, scope: str | None, at: str
+) -> None:
     """Bump use counters and access-log an allowed authentication."""
     conn.execute(
         "UPDATE portal_tokens SET last_used_at = ?, use_count = use_count + 1,"
