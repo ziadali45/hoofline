@@ -248,20 +248,31 @@ def record_use(
     conn.execute(
         "UPDATE portal_tokens SET last_used_at = ?, use_count = use_count + 1,"
         " updated_at = ?, updated_by = ? WHERE id = ?",
-        (at, at, principal.owner_ref, principal.token_id))
-    log_access(conn, token_id=principal.token_id, owner_id=principal.owner_id,
-               action=action, scope=scope, result="allowed", reason=None,
-               actor=principal.owner_ref, at=at)
+        (at, at, principal.owner_ref, principal.token_id),
+    )
+    log_access(
+        conn,
+        token_id=principal.token_id,
+        owner_id=principal.owner_id,
+        action=action,
+        scope=scope,
+        result="allowed",
+        reason=None,
+        actor=principal.owner_ref,
+        at=at,
+    )
 
 
 def principal_view(principal: Principal) -> dict[str, object]:
     """The authenticated identity as JSON-ready data (no secrets)."""
-    return {"owner_ref": principal.owner_ref, "token_ref": principal.token_ref,
-            "scopes": list(principal.scopes)}
+    return {
+        "owner_ref": principal.owner_ref,
+        "token_ref": principal.token_ref,
+        "scopes": list(principal.scopes),
+    }
 
 
-def authenticated(store: Store, raw: str, *, action: str,
-                  scope: str | None, at: str) -> Principal:
+def authenticated(store: Store, raw: str, *, action: str, scope: str | None, at: str) -> Principal:
     """Authenticate for one action, logging allowed and denied alike.
 
     The allowed path records use in its own transaction; callers
@@ -273,16 +284,15 @@ def authenticated(store: Store, raw: str, *, action: str,
             principal = check_principal(conn, raw, scope=scope, at=at)
             record_use(conn, principal, action=action, scope=scope, at=at)
     except PermissionDeniedError as err:
-        log_denial(store, raw, action=action, scope=scope,
-                   reason=err.detail or "denied", at=at)
+        log_denial(store, raw, action=action, scope=scope, reason=err.detail or "denied", at=at)
         raise
     return principal
 
 
-
 @contextmanager
-def owner_transaction(store: Store, raw: str, *, action: str,
-                      scope: str, at: str) -> Iterator[tuple[sqlite3.Connection, Principal]]:
+def owner_transaction(
+    store: Store, raw: str, *, action: str, scope: str, at: str
+) -> Iterator[tuple[sqlite3.Connection, Principal]]:
     """One BEGIN IMMEDIATE unit: authenticate, then mutate as the owner.
 
     Checking the token inside the write transaction closes the race
@@ -295,6 +305,5 @@ def owner_transaction(store: Store, raw: str, *, action: str,
             record_use(conn, principal, action=action, scope=scope, at=at)
             yield conn, principal
     except PermissionDeniedError as err:
-        log_denial(store, raw, action=action, scope=scope,
-                   reason=err.detail or "denied", at=at)
+        log_denial(store, raw, action=action, scope=scope, reason=err.detail or "denied", at=at)
         raise
