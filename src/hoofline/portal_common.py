@@ -151,24 +151,42 @@ def event_view(row: dict[str, object]) -> dict[str, object]:
 
 
 def access_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "token_ref": row.get("token_ref"),
-            "owner_ref": row.get("owner_ref"), "action": str(row["action"]),
-            "scope": row["scope"], "result": str(row["result"]),
-            "reason": row["reason"], "actor": str(row["actor"]), "at": str(row["at"])}
+    return {
+        "id": int(str(row["id"])),
+        "token_ref": row.get("token_ref"),
+        "owner_ref": row.get("owner_ref"),
+        "action": str(row["action"]),
+        "scope": row["scope"],
+        "result": str(row["result"]),
+        "reason": row["reason"],
+        "actor": str(row["actor"]),
+        "at": str(row["at"]),
+    }
 
 
-def log_access(conn: sqlite3.Connection, *, token_id: object, owner_id: object,
-               action: str, scope: str | None, result: str, reason: str | None,
-               actor: str, at: str) -> None:
+def log_access(
+    conn: sqlite3.Connection,
+    *,
+    token_id: object,
+    owner_id: object,
+    action: str,
+    scope: str | None,
+    result: str,
+    reason: str | None,
+    actor: str,
+    at: str,
+) -> None:
     """Append one access-log row; the raw token is never recorded."""
     conn.execute(
         "INSERT INTO portal_access_log (token_id, owner_id, action, scope, result,"
         " reason, actor, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (token_id, owner_id, action, scope, result, reason, actor, at))
+        (token_id, owner_id, action, scope, result, reason, actor, at),
+    )
 
 
-def log_denial(store: Store, raw: str, *, action: str, scope: str | None,
-               reason: str, at: str) -> None:
+def log_denial(
+    store: Store, raw: str, *, action: str, scope: str | None, reason: str, at: str
+) -> None:
     """Persist a denied attempt in its own transaction, then caller raises."""
     with store.transaction() as conn:
         row = conn.execute(
