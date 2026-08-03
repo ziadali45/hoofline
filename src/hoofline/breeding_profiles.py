@@ -97,10 +97,17 @@ def _stallion_terms(
     return fee, cap
 
 
-def add_profile(store: Store, *, actor: str, horse_ref: str, role: str,
-                stud_fee_cents: int = 0, season_cap: int | None = None,
-                available_from: str | None = None,
-                available_to: str | None = None) -> dict[str, object]:
+def add_profile(
+    store: Store,
+    *,
+    actor: str,
+    horse_ref: str,
+    role: str,
+    stud_fee_cents: int = 0,
+    season_cap: int | None = None,
+    available_from: str | None = None,
+    available_to: str | None = None,
+) -> dict[str, object]:
     """Enrol one mare/stallion as an active breeding profile.
 
     The role must match the horse's sex, the horse must not be
@@ -117,18 +124,22 @@ def add_profile(store: Store, *, actor: str, horse_ref: str, role: str,
         check_horse_breedable(horse, clean_role)
         existing = profile_for_horse(conn, horse["id"])
         if existing is not None:
-            raise ConflictError("horse already has a breeding profile",
-                                detail=str(existing["ref"]))
+            raise ConflictError("horse already has a breeding profile", detail=str(existing["ref"]))
         conn.execute(
             "INSERT INTO breeding_profiles (ref, horse_id, role, status,"
             " stud_fee_cents, season_cap, available_from, available_to,"
             " status_note, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, 'active', ?, ?, ?, ?, NULL, ?, ?, ?, ?)",
-            (ref, horse["id"], clean_role, fee, cap, start, end,
-             stamp, who, stamp, who))
-        audit(conn, who, "breeding.profile.add", ref,
-              {"horse": horse["ref"], "role": clean_role,
-               "stud_fee_cents": fee, "season_cap": cap}, stamp)
+            (ref, horse["id"], clean_role, fee, cap, start, end, stamp, who, stamp, who),
+        )
+        audit(
+            conn,
+            who,
+            "breeding.profile.add",
+            ref,
+            {"horse": horse["ref"], "role": clean_role, "stud_fee_cents": fee, "season_cap": cap},
+            stamp,
+        )
         return _view_of(conn, ref)
 
 
@@ -136,9 +147,14 @@ def get_profile(store: Store, ref: str) -> dict[str, object]:
     return get_joined(store, "breeding profile", ref, _SELECT, "p", profile_view)
 
 
-_SORTS = {"ref": "p.ref", "horse": "h.name", "role": "p.role",
-          "status": "p.status", "stud_fee_cents": "p.stud_fee_cents",
-          "available_from": "p.available_from"}
+_SORTS = {
+    "ref": "p.ref",
+    "horse": "h.name",
+    "role": "p.role",
+    "status": "p.status",
+    "stud_fee_cents": "p.stud_fee_cents",
+    "available_from": "p.available_from",
+}
 
 
 def list_profiles(store: Store, *, page: Page, sort: str = "horse",
