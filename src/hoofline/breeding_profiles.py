@@ -218,22 +218,39 @@ def set_profile_status(
             booked = conn.execute(
                 "SELECT COUNT(*) FROM coverings WHERE status = 'booked'"
                 " AND (mare_id = ? OR stallion_id = ?)",
-                (row["horse_id"], row["horse_id"])).fetchone()[0]
+                (row["horse_id"], row["horse_id"]),
+            ).fetchone()[0]
             if booked:
-                raise ConflictError("profile has a booked covering",
-                                    detail=str(row["ref"]))
-        update_row(conn, "breeding_profiles", row["id"],
-                   {"status": target, "status_note": clean_note},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "breeding.profile.status", str(row["ref"]),
-              {"from": row["status"], "to": target, "note": clean_note}, stamp)
+                raise ConflictError("profile has a booked covering", detail=str(row["ref"]))
+        update_row(
+            conn,
+            "breeding_profiles",
+            row["id"],
+            {"status": target, "status_note": clean_note},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "breeding.profile.status",
+            str(row["ref"]),
+            {"from": row["status"], "to": target, "note": clean_note},
+            stamp,
+        )
         return _view_of(conn, str(row["ref"]))
 
 
-def set_profile_terms(store: Store, *, actor: str, ref: str,
-                      stud_fee_cents: int, season_cap: int | None,
-                      available_from: str | None,
-                      available_to: str | None) -> dict[str, object]:
+def set_profile_terms(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    stud_fee_cents: int,
+    season_cap: int | None,
+    available_from: str | None,
+    available_to: str | None,
+) -> dict[str, object]:
     """Replace fee/cap/window wholesale; omitted means cleared.
 
     A retired profile's terms are frozen. Existing coverings keep
@@ -244,8 +261,7 @@ def set_profile_terms(store: Store, *, actor: str, ref: str,
     with store.transaction() as conn:
         row = fetch_ref(conn, "breeding profile", ref)
         if row["status"] == "retired":
-            raise ConflictError("retired profile terms are frozen",
-                                detail=str(row["ref"]))
+            raise ConflictError("retired profile terms are frozen", detail=str(row["ref"]))
         fee, cap = _stallion_terms(str(row["role"]), stud_fee_cents, season_cap)
         start, end = _window(available_from, available_to)
         update_row(conn, "breeding_profiles", row["id"],
