@@ -60,20 +60,45 @@ def create_request(
             "INSERT INTO portal_requests (ref, owner_id, token_id, horse_id, kind, subject,"
             " body, amount_cents, status, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
-            (ref, principal.owner_id, principal.token_id, horse_id, clean_kind, clean_subject,
-             clean_body, amount, when, principal.owner_ref, when, principal.owner_ref))
+            (
+                ref,
+                principal.owner_id,
+                principal.token_id,
+                horse_id,
+                clean_kind,
+                clean_subject,
+                clean_body,
+                amount,
+                when,
+                principal.owner_ref,
+                when,
+                principal.owner_ref,
+            ),
+        )
         _event(conn, cursor.lastrowid, "submitted", principal.owner_ref, None, when)
-        pc.audit(conn, principal.owner_ref, "portal.request.create", ref,
-                 {"kind": clean_kind, "amount_cents": amount}, when)
+        pc.audit(
+            conn,
+            principal.owner_ref,
+            "portal.request.create",
+            ref,
+            {"kind": clean_kind, "amount_cents": amount},
+            when,
+        )
         return pc.request_view(conn, pc.fetch(conn, "portal_requests", ref))
 
 
-_SORTS = {"created_at": "r.created_at", "ref": "r.ref", "status": "r.status",
-          "kind": "r.kind", "amount_cents": "r.amount_cents"}
+_SORTS = {
+    "created_at": "r.created_at",
+    "ref": "r.ref",
+    "status": "r.status",
+    "kind": "r.kind",
+    "amount_cents": "r.amount_cents",
+}
 
 
-def _page(store: Store, *, page: Page, sort: str, clauses: list[str],
-          params: list[object]) -> dict[str, object]:
+def _page(
+    store: Store, *, page: Page, sort: str, clauses: list[str], params: list[object]
+) -> dict[str, object]:
     return pc.filtered_page(
         store, table="portal_requests r JOIN owners o ON o.id = r.owner_id",
         select="SELECT r.*, o.ref AS owner_ref", clauses=clauses, params=params,
