@@ -264,11 +264,30 @@ def set_profile_terms(
             raise ConflictError("retired profile terms are frozen", detail=str(row["ref"]))
         fee, cap = _stallion_terms(str(row["role"]), stud_fee_cents, season_cap)
         start, end = _window(available_from, available_to)
-        update_row(conn, "breeding_profiles", row["id"],
-                   {"stud_fee_cents": fee, "season_cap": cap,
-                    "available_from": start, "available_to": end},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "breeding.profile.terms", str(row["ref"]),
-              {"stud_fee_cents": fee, "season_cap": cap,
-               "available_from": start, "available_to": end}, stamp)
+        update_row(
+            conn,
+            "breeding_profiles",
+            row["id"],
+            {
+                "stud_fee_cents": fee,
+                "season_cap": cap,
+                "available_from": start,
+                "available_to": end,
+            },
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "breeding.profile.terms",
+            str(row["ref"]),
+            {
+                "stud_fee_cents": fee,
+                "season_cap": cap,
+                "available_from": start,
+                "available_to": end,
+            },
+            stamp,
+        )
         return _view_of(conn, str(row["ref"]))
