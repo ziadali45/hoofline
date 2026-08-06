@@ -156,45 +156,46 @@ def get_request(store: Store, ref: str) -> dict[str, object]:
     return pc.request_view(store.conn, pc.fetch(store.conn, "portal_requests", ref))
 
 
-def _decide_row(conn: sqlite3.Connection, row: dict[str, object], *, target: str,
-                actor: str, note: str, at: str) -> dict[str, object]:
-    pc.check_transition(pc.REQUEST_TRANSITIONS, "portal request",
-                        str(row["status"]), target)
+def _decide_row(
+    conn: sqlite3.Connection, row: dict[str, object], *, target: str, actor: str, note: str, at: str
+) -> dict[str, object]:
+    pc.check_transition(pc.REQUEST_TRANSITIONS, "portal request", str(row["status"]), target)
     conn.execute(
         "UPDATE portal_requests SET status = ?, decided_at = ?, decided_by = ?,"
         " decision_note = ?, updated_at = ?, updated_by = ? WHERE id = ?",
-        (target, at, actor, note, at, actor, row["id"]))
+        (target, at, actor, note, at, actor, row["id"]),
+    )
     _event(conn, row["id"], target, actor, note, at)
-    pc.audit(conn, actor, f"portal.request.{target}", str(row["ref"]),
-             {"note": note}, at)
+    pc.audit(conn, actor, f"portal.request.{target}", str(row["ref"]), {"note": note}, at)
     return pc.request_view(conn, pc.fetch(conn, "portal_requests", str(row["ref"])))
 
 
-def _staff_decide(store: Store, actor: str, ref: str, target: str,
-                  note: str, at: str | None) -> dict[str, object]:
+def _staff_decide(
+    store: Store, actor: str, ref: str, target: str, note: str, at: str | None
+) -> dict[str, object]:
     who, when = require_actor(actor), pc.stamp(at)
     clean_note = require_text(note, "note", max_length=500)
     with store.transaction() as conn:
         row = pc.fetch(conn, "portal_requests", ref)
-        return _decide_row(conn, row, target=target, actor=who,
-                           note=clean_note, at=when)
+        return _decide_row(conn, row, target=target, actor=who, note=clean_note, at=when)
 
 
-def decide_request(store: Store, *, actor: str, ref: str, decision: str,
-                   note: str, at: str | None = None) -> dict[str, object]:
+def decide_request(
+    store: Store, *, actor: str, ref: str, decision: str, note: str, at: str | None = None
+) -> dict[str, object]:
     """Staff approval/rejection of a pending request, note required."""
     target = require_choice(decision, "decision", ("approved", "rejected"))
     return _staff_decide(store, actor, ref, target, note, at)
 
 
-def cancel_request(store: Store, *, actor: str, ref: str, reason: str,
-                   at: str | None = None) -> dict[str, object]:
+def cancel_request(
+    store: Store, *, actor: str, ref: str, reason: str, at: str | None = None
+) -> dict[str, object]:
     """Staff cancellation of a pending request, reason required."""
     return _staff_decide(store, actor, ref, "cancelled", reason, at)
 
 
-def _own_row(conn: sqlite3.Connection, principal: pc.Principal,
-             ref: str) -> dict[str, object]:
+def _own_row(conn: sqlite3.Connection, principal: pc.Principal, ref: str) -> dict[str, object]:
     """The principal's request by ref; another owner's reads as missing."""
     row = pc.fetch(conn, "portal_requests", ref)
     if int(str(row["owner_id"])) != principal.owner_id:
@@ -202,8 +203,9 @@ def _own_row(conn: sqlite3.Connection, principal: pc.Principal,
     return row
 
 
-def cancel_own_request(store: Store, raw_token: str, *, ref: str, reason: str,
-                       at: str | None = None) -> dict[str, object]:
+def cancel_own_request(
+    store: Store, raw_token: str, *, ref: str, reason: str, at: str | None = None
+) -> dict[str, object]:
     """Owner cancels their own pending request via token."""
     when = pc.stamp(at)
     clean_reason = require_text(reason, "reason", max_length=500)
