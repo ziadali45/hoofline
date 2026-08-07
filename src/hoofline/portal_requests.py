@@ -209,22 +209,30 @@ def cancel_own_request(
     """Owner cancels their own pending request via token."""
     when = pc.stamp(at)
     clean_reason = require_text(reason, "reason", max_length=500)
-    with pc.owner_transaction(store, raw_token, action="request_cancel",
-                              scope="requests", at=when) as (conn, principal):
-        return _decide_row(conn, _own_row(conn, principal, ref), target="cancelled",
-                           actor=principal.owner_ref, note=clean_reason, at=when)
+    with pc.owner_transaction(
+        store, raw_token, action="request_cancel", scope="requests", at=when
+    ) as (conn, principal):
+        return _decide_row(
+            conn,
+            _own_row(conn, principal, ref),
+            target="cancelled",
+            actor=principal.owner_ref,
+            note=clean_reason,
+            at=when,
+        )
 
 
-def _comment_row(conn: sqlite3.Connection, row: dict[str, object], *,
-                 actor: str, note: str, at: str) -> dict[str, object]:
+def _comment_row(
+    conn: sqlite3.Connection, row: dict[str, object], *, actor: str, note: str, at: str
+) -> dict[str, object]:
     _event(conn, row["id"], "comment", actor, note, at)
-    pc.audit(conn, actor, "portal.request.comment", str(row["ref"]),
-             {"note": note}, at)
+    pc.audit(conn, actor, "portal.request.comment", str(row["ref"]), {"note": note}, at)
     return pc.request_view(conn, row)
 
 
-def comment_request(store: Store, *, actor: str, ref: str, note: str,
-                    at: str | None = None) -> dict[str, object]:
+def comment_request(
+    store: Store, *, actor: str, ref: str, note: str, at: str | None = None
+) -> dict[str, object]:
     """Staff comment on a request; status is unchanged."""
     who, when = require_actor(actor), pc.stamp(at)
     clean_note = require_text(note, "note", max_length=1000)
@@ -233,15 +241,22 @@ def comment_request(store: Store, *, actor: str, ref: str, note: str,
         return _comment_row(conn, row, actor=who, note=clean_note, at=when)
 
 
-def comment_own_request(store: Store, raw_token: str, *, ref: str, note: str,
-                        at: str | None = None) -> dict[str, object]:
+def comment_own_request(
+    store: Store, raw_token: str, *, ref: str, note: str, at: str | None = None
+) -> dict[str, object]:
     """Owner comment on their own request via token."""
     when = pc.stamp(at)
     clean_note = require_text(note, "note", max_length=1000)
-    with pc.owner_transaction(store, raw_token, action="request_comment",
-                              scope="requests", at=when) as (conn, principal):
-        return _comment_row(conn, _own_row(conn, principal, ref),
-                            actor=principal.owner_ref, note=clean_note, at=when)
+    with pc.owner_transaction(
+        store, raw_token, action="request_comment", scope="requests", at=when
+    ) as (conn, principal):
+        return _comment_row(
+            conn,
+            _own_row(conn, principal, ref),
+            actor=principal.owner_ref,
+            note=clean_note,
+            at=when,
+        )
 
 
 def list_request_events(store: Store, ref: str, *, page: Page,
