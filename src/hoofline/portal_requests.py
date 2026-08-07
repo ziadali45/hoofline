@@ -259,15 +259,20 @@ def comment_own_request(
         )
 
 
-def list_request_events(store: Store, ref: str, *, page: Page,
-                        sort: str = "at") -> dict[str, object]:
+def list_request_events(
+    store: Store, ref: str, *, page: Page, sort: str = "at"
+) -> dict[str, object]:
     """Append-only event trail for one request (staff view)."""
     request = pc.fetch(store.conn, "portal_requests", ref)
     return pc.filtered_page(
-        store, table="portal_request_events e JOIN portal_requests r"
-                     " ON r.id = e.request_id",
+        store,
+        table="portal_request_events e JOIN portal_requests r ON r.id = e.request_id",
         select="SELECT e.*, r.ref AS request_ref",
-        clauses=["e.request_id = ?"], params=[request["id"]],
-        page=page, sort=sort, order="e.id",
+        clauses=["e.request_id = ?"],
+        params=[request["id"]],
+        page=page,
+        sort=sort,
+        order="e.id",
         sorts={"at": "e.at", "event": "e.event", "actor": "e.actor"},
-        view=pc.event_view)
+        view=pc.event_view,
+    )
