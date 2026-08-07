@@ -49,27 +49,33 @@ from hoofline.validation import (
     require_text,
 )
 
-_FROM = ("facility_inspections i JOIN facility_assets a ON a.id = i.asset_id"
-         " LEFT JOIN facility_work_orders w ON w.id = i.work_order_id")
-_SELECT = ("SELECT i.*, a.ref AS asset_ref, a.name AS asset_name,"
-           " w.ref AS work_order_ref FROM " + _FROM)
+_FROM = (
+    "facility_inspections i JOIN facility_assets a ON a.id = i.asset_id"
+    " LEFT JOIN facility_work_orders w ON w.id = i.work_order_id"
+)
+_SELECT = (
+    "SELECT i.*, a.ref AS asset_ref, a.name AS asset_name, w.ref AS work_order_ref FROM " + _FROM
+)
 
 
-def inspection_view(row: dict[str, object],
-                    *, today: str | None = None) -> dict[str, object]:
-    overdue = bool(today and row["status"] == "scheduled"
-                   and str(row["scheduled_on"]) < today)
+def inspection_view(row: dict[str, object], *, today: str | None = None) -> dict[str, object]:
+    overdue = bool(today and row["status"] == "scheduled" and str(row["scheduled_on"]) < today)
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
         **label_fields(row, "asset"),
-        "work_order_ref": row.get("work_order_ref"), "kind": str(row["kind"]),
-        "status": str(row["status"]), "scheduled_on": str(row["scheduled_on"]),
-        "inspector": str(row["inspector"]), "result": row["result"],
-        "completed_on": row["completed_on"], "findings": row["findings"],
-        "next_due_on": row["next_due_on"], "cancel_reason": row["cancel_reason"],
+        "work_order_ref": row.get("work_order_ref"),
+        "kind": str(row["kind"]),
+        "status": str(row["status"]),
+        "scheduled_on": str(row["scheduled_on"]),
+        "inspector": str(row["inspector"]),
+        "result": row["result"],
+        "completed_on": row["completed_on"],
+        "findings": row["findings"],
+        "next_due_on": row["next_due_on"],
+        "cancel_reason": row["cancel_reason"],
         "overdue": overdue,
-        "days_overdue": (days_between(str(row["scheduled_on"]), today)
-                         if overdue and today else 0),
+        "days_overdue": (days_between(str(row["scheduled_on"]), today) if overdue and today else 0),
         **_meta(row),
     }
 
@@ -79,8 +85,9 @@ def fetch_inspection(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fetch_joined(conn, "inspection", ref, _SELECT, "i")
 
 
-def schedule_inspection(store: Store, *, actor: str, asset_ref: str, kind: str,
-                        scheduled_on: str, inspector: str) -> dict[str, object]:
+def schedule_inspection(
+    store: Store, *, actor: str, asset_ref: str, kind: str, scheduled_on: str, inspector: str
+) -> dict[str, object]:
     """Schedule one inspection; one live per asset and kind."""
     who = require_actor(actor)
     clean_kind = require_choice(kind, "kind", INSPECTION_KINDS)
@@ -90,11 +97,12 @@ def schedule_inspection(store: Store, *, actor: str, asset_ref: str, kind: str,
     with store.transaction() as conn:
         asset = fetch_ref(conn, "facility asset", asset_ref)
         if asset["status"] == "retired":
-            raise ConflictError("retired asset takes no inspections",
-                                detail=str(asset["ref"]))
+            raise ConflictError("retired asset takes no inspections", detail=str(asset["ref"]))
         live = conn.execute(
             "SELECT ref FROM facility_inspections WHERE asset_id = ? AND kind = ?"
-            " AND status = 'scheduled'", (asset["id"], clean_kind)).fetchone()
+            " AND status = 'scheduled'",
+            (asset["id"], clean_kind),
+        ).fetchone()
         if live:
             raise ConflictError("a live inspection of this kind already exists",
                                 detail=str(live[0]))
