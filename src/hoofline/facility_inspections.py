@@ -104,28 +104,45 @@ def schedule_inspection(
             (asset["id"], clean_kind),
         ).fetchone()
         if live:
-            raise ConflictError("a live inspection of this kind already exists",
-                                detail=str(live[0]))
+            raise ConflictError(
+                "a live inspection of this kind already exists", detail=str(live[0])
+            )
         conn.execute(
             "INSERT INTO facility_inspections (ref, asset_id, kind, status, scheduled_on,"
             " inspector, created_at, created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, 'scheduled', ?, ?, ?, ?, ?, ?)",
-            (ref, asset["id"], clean_kind, scheduled, clean_inspector,
-             stamp, who, stamp, who))
-        audit(conn, who, "facility.inspection.schedule", ref,
-              {"asset_ref": asset["ref"], "kind": clean_kind,
-               "scheduled_on": scheduled, "inspector": clean_inspector}, stamp)
+            (ref, asset["id"], clean_kind, scheduled, clean_inspector, stamp, who, stamp, who),
+        )
+        audit(
+            conn,
+            who,
+            "facility.inspection.schedule",
+            ref,
+            {
+                "asset_ref": asset["ref"],
+                "kind": clean_kind,
+                "scheduled_on": scheduled,
+                "inspector": clean_inspector,
+            },
+            stamp,
+        )
         return inspection_view(fetch_inspection(conn, ref))
 
 
-def get_inspection(store: Store, ref: str,
-                   *, today: str | None = None) -> dict[str, object]:
+def get_inspection(store: Store, ref: str, *, today: str | None = None) -> dict[str, object]:
     with store.transaction() as conn:
         return inspection_view(fetch_inspection(conn, ref), today=parse_today(today))
 
 
-def _apply_result(conn: sqlite3.Connection, asset: dict[str, object], result: str,
-                  findings: str | None, *, stamp: str, actor: str) -> None:
+def _apply_result(
+    conn: sqlite3.Connection,
+    asset: dict[str, object],
+    result: str,
+    findings: str | None,
+    *,
+    stamp: str,
+    actor: str,
+) -> None:
     """Move the asset to match an inspection result.
 
     ``fail`` parks it unsafe/out_of_service with the findings as
@@ -135,8 +152,7 @@ def _apply_result(conn: sqlite3.Connection, asset: dict[str, object], result: st
     """
     fields: dict[str, object]
     if result == "fail":
-        fields = {"condition": "unsafe", "status": "out_of_service",
-                  "status_note": findings}
+        fields = {"condition": "unsafe", "status": "out_of_service", "status_note": findings}
     elif result == "advisory" and asset["condition"] == "good":
         fields = {"condition": "fair"}
     elif result == "pass" and asset["condition"] == "unsafe":
