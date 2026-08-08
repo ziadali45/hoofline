@@ -213,18 +213,33 @@ def complete_inspection(
             )
         work_id = fetch_ref(conn, "work order", work_ref)["id"] if work_ref else None
         _apply_result(conn, asset, clean_result, clean_findings, stamp=stamp, actor=who)
-        update_row(conn, "facility_inspections", row["id"],
-                   {"status": "completed", "result": clean_result, "completed_on": completed,
-                    "findings": clean_findings, "next_due_on": next_due,
-                    "work_order_id": work_id}, stamp=stamp, actor=who)
-        audit(conn, who, "facility.inspection.complete", str(row["ref"]),
-              {"result": clean_result, "next_due_on": next_due, "work_order_ref": work_ref},
-              stamp)
+        update_row(
+            conn,
+            "facility_inspections",
+            row["id"],
+            {
+                "status": "completed",
+                "result": clean_result,
+                "completed_on": completed,
+                "findings": clean_findings,
+                "next_due_on": next_due,
+                "work_order_id": work_id,
+            },
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "facility.inspection.complete",
+            str(row["ref"]),
+            {"result": clean_result, "next_due_on": next_due, "work_order_ref": work_ref},
+            stamp,
+        )
         return inspection_view(fetch_inspection(conn, ref))
 
 
-def cancel_inspection(store: Store, *, actor: str, ref: str,
-                      reason: str) -> dict[str, object]:
+def cancel_inspection(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Cancel a scheduled inspection with a reason."""
     who = require_actor(actor)
     clean_reason = note_rule(reason, required=True, label="cancelled inspection")
