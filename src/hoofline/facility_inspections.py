@@ -163,9 +163,17 @@ def _apply_result(
         update_row(conn, "facility_assets", asset["id"], fields, stamp=stamp, actor=actor)
 
 
-def complete_inspection(store: Store, *, actor: str, ref: str, result: str,
-                        completed_on: str, findings: str | None, raise_work: bool = False,
-                        estimated_cents: int = 0) -> dict[str, object]:
+def complete_inspection(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    result: str,
+    completed_on: str,
+    findings: str | None,
+    raise_work: bool = False,
+    estimated_cents: int = 0,
+) -> dict[str, object]:
     """Complete a scheduled inspection; fail/advisory need
     findings, and a failure can raise follow-up work atomically."""
     who = require_actor(actor)
@@ -185,16 +193,24 @@ def complete_inspection(store: Store, *, actor: str, ref: str, result: str,
             raise ConflictError(f"inspection is {row['status']}", detail=ref)
         asset = fetch_ref(conn, "facility asset", str(row["asset_ref"]))
         interval = asset["inspection_interval_days"]
-        next_due = (add_days(completed, int(str(interval)))
-                    if interval is not None and clean_result != "fail" else None)
+        next_due = (
+            add_days(completed, int(str(interval)))
+            if interval is not None and clean_result != "fail"
+            else None
+        )
         work_ref = None
         if want_work:
             work_ref = insert_work(
-                conn, actor=who, asset=asset, title=f"Inspection failure: {asset['name']}",
+                conn,
+                actor=who,
+                asset=asset,
+                title=f"Inspection failure: {asset['name']}",
                 description=clean_findings,
                 priority="urgent" if row["kind"] == "safety" else "high",
-                due_on=add_days(completed, FAIL_DUE_DAYS), estimated_cents=estimated,
-                stamp=stamp)
+                due_on=add_days(completed, FAIL_DUE_DAYS),
+                estimated_cents=estimated,
+                stamp=stamp,
+            )
         work_id = fetch_ref(conn, "work order", work_ref)["id"] if work_ref else None
         _apply_result(conn, asset, clean_result, clean_findings, stamp=stamp, actor=who)
         update_row(conn, "facility_inspections", row["id"],
