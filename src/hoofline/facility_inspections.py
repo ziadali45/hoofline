@@ -300,19 +300,39 @@ _SORTS = {
 }
 
 
-def list_inspections(store: Store, *, page: Page, sort: str = "scheduled_on",
-                     status: str | None = None, kind: str | None = None,
-                     result: str | None = None, asset_ref: str | None = None,
-                     overdue_on: str | None = None) -> dict[str, object]:
+def list_inspections(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "scheduled_on",
+    status: str | None = None,
+    kind: str | None = None,
+    result: str | None = None,
+    asset_ref: str | None = None,
+    overdue_on: str | None = None,
+) -> dict[str, object]:
     """Paged inspections; ``overdue_on`` keeps scheduled past due."""
     clauses, params = choice_filters(
-        (("i.status", status, INSPECTION_STATUSES), ("i.kind", kind, INSPECTION_KINDS),
-         ("i.result", result, INSPECTION_RESULTS)))
+        (
+            ("i.status", status, INSPECTION_STATUSES),
+            ("i.kind", kind, INSPECTION_KINDS),
+            ("i.result", result, INSPECTION_RESULTS),
+        )
+    )
     ref_filter(clauses, params, "a.ref", asset_ref, "asset ref")
     if overdue_on is not None:
         clauses.append("i.status = 'scheduled' AND i.scheduled_on < ?")
         params.append(parse_iso_date(overdue_on, "overdue_on"))
     where = where_of(clauses)
-    return paged_view(store, alias="i", from_where=_FROM + where, params=params, page=page,
-                      sort=sort, sorts=_SORTS, select=_SELECT, where=where,
-                      view=lambda row: inspection_view(row, today=overdue_on))
+    return paged_view(
+        store,
+        alias="i",
+        from_where=_FROM + where,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        select=_SELECT,
+        where=where,
+        view=lambda row: inspection_view(row, today=overdue_on),
+    )
