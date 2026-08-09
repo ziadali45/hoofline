@@ -248,16 +248,26 @@ def cancel_inspection(store: Store, *, actor: str, ref: str, reason: str) -> dic
         row = fetch_inspection(conn, ref)
         if row["status"] != "scheduled":
             raise ConflictError(f"inspection is {row['status']}", detail=ref)
-        update_row(conn, "facility_inspections", row["id"],
-                   {"status": "cancelled", "cancel_reason": clean_reason},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "facility.inspection.cancel", str(row["ref"]),
-              {"reason": clean_reason}, stamp)
+        update_row(
+            conn,
+            "facility_inspections",
+            row["id"],
+            {"status": "cancelled", "cancel_reason": clean_reason},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "facility.inspection.cancel",
+            str(row["ref"]),
+            {"reason": clean_reason},
+            stamp,
+        )
         return inspection_view(fetch_inspection(conn, ref))
 
 
-def next_inspection_due(conn: sqlite3.Connection,
-                        asset: dict[str, object]) -> str | None:
+def next_inspection_due(conn: sqlite3.Connection, asset: dict[str, object]) -> str | None:
     """When the asset's next periodic inspection falls due.
 
     Null without an interval. Never inspected: installed plus
@@ -270,18 +280,24 @@ def next_inspection_due(conn: sqlite3.Connection,
     row = conn.execute(
         "SELECT result, completed_on, next_due_on FROM facility_inspections"
         " WHERE asset_id = ? AND status = 'completed'"
-        " ORDER BY completed_on DESC, id DESC LIMIT 1", (asset["id"],)).fetchone()
+        " ORDER BY completed_on DESC, id DESC LIMIT 1",
+        (asset["id"],),
+    ).fetchone()
     if row is None:
         return add_days(str(asset["installed_on"]), int(str(interval)))
     if row[0] == "fail":
         return str(row[1])
-    return str(row[2]) if row[2] is not None else add_days(
-        str(row[1]), int(str(interval)))
+    return str(row[2]) if row[2] is not None else add_days(str(row[1]), int(str(interval)))
 
 
-_SORTS = {"ref": "i.ref", "scheduled_on": "i.scheduled_on",
-          "completed_on": "i.completed_on", "next_due_on": "i.next_due_on",
-          "kind": "i.kind", "status": "i.status"}
+_SORTS = {
+    "ref": "i.ref",
+    "scheduled_on": "i.scheduled_on",
+    "completed_on": "i.completed_on",
+    "next_due_on": "i.next_due_on",
+    "kind": "i.kind",
+    "status": "i.status",
+}
 
 
 def list_inspections(store: Store, *, page: Page, sort: str = "scheduled_on",
