@@ -71,9 +71,16 @@ def fetch_claim(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return ic.fetch_joined(conn, "claim", ref, _SELECT, "k")
 
 
-def file_claim(store: Store, *, actor: str, coverage_ref: str, incident_on: str,
-               reported_on: str, description: str,
-               claimed_cents: int) -> dict[str, object]:
+def file_claim(
+    store: Store,
+    *,
+    actor: str,
+    coverage_ref: str,
+    incident_on: str,
+    reported_on: str,
+    description: str,
+    claimed_cents: int,
+) -> dict[str, object]:
     """File a submitted claim against one active coverage line.
 
     Incident inside term and after waiting period; reporting may
@@ -89,24 +96,29 @@ def file_claim(store: Store, *, actor: str, coverage_ref: str, incident_on: str,
     stamp, ref = fc.utc_now_iso(), fc.new_reference("CLM")
     with store.transaction() as conn:
         coverage = ic.fetch_ref(conn, "coverage", coverage_ref)
-        policy = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
-                                   (coverage["policy_id"],)).fetchone())
+        policy = dict(
+            conn.execute(
+                "SELECT * FROM insurance_policies WHERE id = ?", (coverage["policy_id"],)
+            ).fetchone()
+        )
         if policy["status"] in ("draft", "cancelled"):
-            raise ConflictError(f"{policy['status']} policy takes no claims",
-                                detail=str(policy["ref"]))
+            raise ConflictError(
+                f"{policy['status']} policy takes no claims", detail=str(policy["ref"])
+            )
         if coverage["status"] != "active":
             raise ConflictError("excluded coverage takes no claims", detail=coverage_ref)
         cover_from = fc.add_days(str(policy["starts_on"]), int(str(coverage["waiting_days"])))
         if not cover_from <= incident <= str(policy["ends_on"]):
-            raise ConflictError("incident outside covered term or waiting period",
-                                detail=incident)
+            raise ConflictError("incident outside covered term or waiting period", detail=incident)
         if reported > fc.add_days(str(policy["ends_on"]), ic.REPORT_GRACE_DAYS):
             raise ConflictError("reported after the reporting grace period", detail=reported)
-        duplicate = ic.exists(conn, "SELECT COUNT(*) FROM insurance_claims"
-                                   " WHERE coverage_id = ? AND incident_on = ?"
-                                   " AND claimed_cents = ? AND status IN "
-                                   + ic.OPEN_CLAIMS_SQL,
-                             (coverage["id"], incident, claimed))
+        duplicate = ic.exists(
+            conn,
+            "SELECT COUNT(*) FROM insurance_claims"
+            " WHERE coverage_id = ? AND incident_on = ?"
+            " AND claimed_cents = ? AND status IN " + ic.OPEN_CLAIMS_SQL,
+            (coverage["id"], incident, claimed),
+        )
         if duplicate:
             raise ConflictError("identical open claim already filed", detail=coverage_ref)
         ic.create(conn, "insurance_claims",
