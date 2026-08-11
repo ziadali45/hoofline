@@ -121,13 +121,30 @@ def file_claim(
         )
         if duplicate:
             raise ConflictError("identical open claim already filed", detail=coverage_ref)
-        ic.create(conn, "insurance_claims",
-                  {"ref": ref, "policy_id": policy["id"], "coverage_id": coverage["id"],
-                   "incident_on": incident, "reported_on": reported,
-                   "description": clean_description, "claimed_cents": claimed,
-                   "status": "submitted"}, who, stamp, "insurance.claim.file", ref,
-                  {"coverage_ref": coverage_ref, "policy_ref": policy["ref"],
-                   "claimed_cents": claimed, "incident_on": incident})
+        ic.create(
+            conn,
+            "insurance_claims",
+            {
+                "ref": ref,
+                "policy_id": policy["id"],
+                "coverage_id": coverage["id"],
+                "incident_on": incident,
+                "reported_on": reported,
+                "description": clean_description,
+                "claimed_cents": claimed,
+                "status": "submitted",
+            },
+            who,
+            stamp,
+            "insurance.claim.file",
+            ref,
+            {
+                "coverage_ref": coverage_ref,
+                "policy_ref": policy["ref"],
+                "claimed_cents": claimed,
+                "incident_on": incident,
+            },
+        )
         return claim_view(fetch_claim(conn, ref))
 
 
@@ -135,8 +152,13 @@ def get_claim(store: Store, ref: str) -> dict[str, object]:
     return ic.get_joined(store, "claim", ref, _SELECT, "k", claim_view)
 
 
-_SORTS = {"ref": "k.ref", "status": "k.status", "incident_on": "k.incident_on",
-          "reported_on": "k.reported_on", "claimed_cents": "k.claimed_cents"}
+_SORTS = {
+    "ref": "k.ref",
+    "status": "k.status",
+    "incident_on": "k.incident_on",
+    "reported_on": "k.reported_on",
+    "claimed_cents": "k.claimed_cents",
+}
 
 
 def list_claims(store: Store, *, page: fc.Page, sort: str = "reported_on",
