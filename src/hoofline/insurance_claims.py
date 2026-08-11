@@ -161,18 +161,34 @@ _SORTS = {
 }
 
 
-def list_claims(store: Store, *, page: fc.Page, sort: str = "reported_on",
-                status: str | None = None, kind: str | None = None,
-                policy_ref: str | None = None, coverage_ref: str | None = None,
-                horse_ref: str | None = None) -> dict[str, object]:
+def list_claims(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "reported_on",
+    status: str | None = None,
+    kind: str | None = None,
+    policy_ref: str | None = None,
+    coverage_ref: str | None = None,
+    horse_ref: str | None = None,
+) -> dict[str, object]:
     """Paged claims; exact filters, allow-list sort, bound params."""
     return fc.listing(
-        store, alias="k", from_where=_FROM, select=_SELECT, view=claim_view,
-        page=page, sort=sort, sorts=_SORTS,
+        store,
+        alias="k",
+        from_where=_FROM,
+        select=_SELECT,
+        view=claim_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
         choices=(("k.status", status, CLAIM_STATUSES), ("c.kind", kind, COVERAGE_KINDS)),
-        refs=(("p.ref", policy_ref, "policy ref"),
-              ("c.ref", coverage_ref, "coverage ref"),
-              ("h.ref", horse_ref, "horse ref")))
+        refs=(
+            ("p.ref", policy_ref, "policy ref"),
+            ("c.ref", coverage_ref, "coverage ref"),
+            ("h.ref", horse_ref, "horse ref"),
+        ),
+    )
 
 
 def review_claim(store: Store, *, actor: str, ref: str) -> dict[str, object]:
@@ -180,13 +196,19 @@ def review_claim(store: Store, *, actor: str, ref: str) -> dict[str, object]:
     who, stamp = require_actor(actor), fc.utc_now_iso()
     with store.transaction() as conn:
         row = fetch_claim(conn, ref)
-        ic.move(conn, "claim", row, "under_review", {}, who, stamp,
-                "insurance.claim.review", {})
+        ic.move(conn, "claim", row, "under_review", {}, who, stamp, "insurance.claim.review", {})
         return claim_view(fetch_claim(conn, ref))
 
 
-def decide_claim(store: Store, *, actor: str, ref: str, approved_cents: int,
-                 decided_on: str, note: str | None = None) -> dict[str, object]:
+def decide_claim(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    approved_cents: int,
+    decided_on: str,
+    note: str | None = None,
+) -> dict[str, object]:
     """Approve in full or part from under_review.
 
     Approval is capped by claimed minus effective excess and by
