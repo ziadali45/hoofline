@@ -226,24 +226,34 @@ def decide_claim(
         claimed, excess = int(str(row["claimed_cents"])), effective_excess(row)
         if approved > claimed - excess:
             raise ConflictError("approved exceeds claimed minus excess", detail=str(approved))
-        used = ic.sum_cents(conn, "SELECT COALESCE(SUM(approved_cents), 0)"
-                                  " FROM insurance_claims WHERE coverage_id = ?"
-                                  " AND id != ? AND status IN " + ic.APPROVED_CLAIMS_SQL,
-                            (row["coverage_id"], row["id"]))
+        used = ic.sum_cents(
+            conn,
+            "SELECT COALESCE(SUM(approved_cents), 0)"
+            " FROM insurance_claims WHERE coverage_id = ?"
+            " AND id != ? AND status IN " + ic.APPROVED_CLAIMS_SQL,
+            (row["coverage_id"], row["id"]),
+        )
         remaining = int(str(row["coverage_limit_cents"])) - used
         if approved > remaining:
-            raise ConflictError("approved exceeds remaining coverage limit",
-                                detail=str(remaining))
+            raise ConflictError("approved exceeds remaining coverage limit", detail=str(remaining))
         target = "approved" if approved == claimed else "partially_approved"
-        ic.move(conn, "claim", row, target,
-                {"approved_cents": approved, "decided_on": decided,
-                 "decision_note": clean_note}, who, stamp, "insurance.claim.decide",
-                {"approved_cents": approved, "decided_on": decided})
+        ic.move(
+            conn,
+            "claim",
+            row,
+            target,
+            {"approved_cents": approved, "decided_on": decided, "decision_note": clean_note},
+            who,
+            stamp,
+            "insurance.claim.decide",
+            {"approved_cents": approved, "decided_on": decided},
+        )
         return claim_view(fetch_claim(conn, ref))
 
 
-def _close_claim(store: Store, actor: str, ref: str, target: str, note: str,
-                 on: str, action: str) -> dict[str, object]:
+def _close_claim(
+    store: Store, actor: str, ref: str, target: str, note: str, on: str, action: str
+) -> dict[str, object]:
     """Deny/withdraw: terminal, reason and decision day recorded."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
     clean = ic.required_note(note, f"{target} claim")
@@ -252,9 +262,17 @@ def _close_claim(store: Store, actor: str, ref: str, target: str, note: str,
         row = fetch_claim(conn, ref)
         if decided < str(row["reported_on"]):
             raise ValidationError("decided_on must not precede reported_on", detail=decided)
-        ic.move(conn, "claim", row, target,
-                {"approved_cents": None, "decided_on": decided, "decision_note": clean},
-                who, stamp, action, {"decided_on": decided, "note": clean})
+        ic.move(
+            conn,
+            "claim",
+            row,
+            target,
+            {"approved_cents": None, "decided_on": decided, "decision_note": clean},
+            who,
+            stamp,
+            action,
+            {"decided_on": decided, "note": clean},
+        )
         return claim_view(fetch_claim(conn, ref))
 
 
