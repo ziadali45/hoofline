@@ -276,15 +276,17 @@ def _close_claim(
         return claim_view(fetch_claim(conn, ref))
 
 
-def deny_claim(store: Store, *, actor: str, ref: str, note: str,
-               decided_on: str) -> dict[str, object]:
+def deny_claim(
+    store: Store, *, actor: str, ref: str, note: str, decided_on: str
+) -> dict[str, object]:
     """Under review to denied, with the reason on record."""
-    return _close_claim(store, actor, ref, "denied", note, decided_on,
-                        "insurance.claim.deny")
+    return _close_claim(store, actor, ref, "denied", note, decided_on, "insurance.claim.deny")
 
 
-def withdraw_claim(store: Store, *, actor: str, ref: str, reason: str,
-                   decided_on: str) -> dict[str, object]:
+def withdraw_claim(
+    store: Store, *, actor: str, ref: str, reason: str, decided_on: str
+) -> dict[str, object]:
     """Submitted/under review to withdrawn, with the reason recorded."""
-    return _close_claim(store, actor, ref, "withdrawn", reason, decided_on,
-                        "insurance.claim.withdraw")
+    return _close_claim(
+        store, actor, ref, "withdrawn", reason, decided_on, "insurance.claim.withdraw"
+    )
