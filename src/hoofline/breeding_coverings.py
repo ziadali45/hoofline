@@ -42,24 +42,35 @@ from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import COVERING_METHODS, COVERING_STATUSES
 from hoofline.store import Store
 
-_SELECT = ("SELECT c.*, " + labelled("m", "mare") + ", " + labelled("s", "stallion")
-           + " FROM coverings c" + join_horse("m", "c.mare_id")
-           + join_horse("s", "c.stallion_id"))
-_FROM = ("coverings c" + join_horse("m", "c.mare_id")
-         + join_horse("s", "c.stallion_id"))
+_SELECT = (
+    "SELECT c.*, "
+    + labelled("m", "mare")
+    + ", "
+    + labelled("s", "stallion")
+    + " FROM coverings c"
+    + join_horse("m", "c.mare_id")
+    + join_horse("s", "c.stallion_id")
+)
+_FROM = "coverings c" + join_horse("m", "c.mare_id") + join_horse("s", "c.stallion_id")
 
 
 def covering_view(row: dict[str, object]) -> dict[str, object]:
     covering_on = str(row["covering_on"])
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **label_fields(row, "mare"), **label_fields(row, "stallion"),
-        "method": str(row["method"]), "status": str(row["status"]),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        **label_fields(row, "mare"),
+        **label_fields(row, "stallion"),
+        "method": str(row["method"]),
+        "status": str(row["status"]),
         "covering_on": covering_on,
         "expected_foaling_on": expected_foaling_on(covering_on)
-        if row["status"] == "completed" else None,
-        "fee_cents": int(str(row["fee_cents"])), "notes": row["notes"],
-        "cancel_reason": row["cancel_reason"], **meta(row),
+        if row["status"] == "completed"
+        else None,
+        "fee_cents": int(str(row["fee_cents"])),
+        "notes": row["notes"],
+        "cancel_reason": row["cancel_reason"],
+        **meta(row),
     }
 
 
@@ -76,7 +87,8 @@ def _mare_in_foal(conn: sqlite3.Connection, mare_id: object) -> bool:
         " WHERE p.mare_id = ? AND NOT EXISTS"
         " (SELECT 1 FROM foalings f WHERE f.covering_id = c.id)"
         " ORDER BY p.checked_on DESC, p.id DESC LIMIT 1",
-        (mare_id,)).fetchone()
+        (mare_id,),
+    ).fetchone()
     return row is not None and row[0] == "in_foal"
 
 
