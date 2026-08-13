@@ -92,10 +92,17 @@ def _mare_in_foal(conn: sqlite3.Connection, mare_id: object) -> bool:
     return row is not None and row[0] == "in_foal"
 
 
-def book_covering(store: Store, *, actor: str, mare_ref: str,
-                  stallion_ref: str, covering_on: str, method: str,
-                  fee_cents: int | None = None,
-                  notes: str | None = None) -> dict[str, object]:
+def book_covering(
+    store: Store,
+    *,
+    actor: str,
+    mare_ref: str,
+    stallion_ref: str,
+    covering_on: str,
+    method: str,
+    fee_cents: int | None = None,
+    notes: str | None = None,
+) -> dict[str, object]:
     """Book one covering; fee snapshots the stud fee by default."""
     who = require_actor(actor)
     clean_method = require_choice(method, "method", COVERING_METHODS)
@@ -120,12 +127,34 @@ def book_covering(store: Store, *, actor: str, mare_ref: str,
             " covering_on, fee_cents, notes, cancel_reason, created_at,"
             " created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, 'booked', ?, ?, ?, NULL, ?, ?, ?, ?)",
-            (ref, mare["id"], stallion["id"], clean_method, day, amount,
-             clean_notes, stamp, who, stamp, who))
-        audit(conn, who, "breeding.covering.book", ref,
-              {"mare": mare["ref"], "stallion": stallion["ref"],
-               "method": clean_method, "covering_on": day,
-               "fee_cents": amount}, stamp)
+            (
+                ref,
+                mare["id"],
+                stallion["id"],
+                clean_method,
+                day,
+                amount,
+                clean_notes,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "breeding.covering.book",
+            ref,
+            {
+                "mare": mare["ref"],
+                "stallion": stallion["ref"],
+                "method": clean_method,
+                "covering_on": day,
+                "fee_cents": amount,
+            },
+            stamp,
+        )
         return _view_of(conn, ref)
 
 
