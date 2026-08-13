@@ -213,34 +213,48 @@ def complete_covering(
             if clash is not None:
                 raise ConflictError("covering already recorded for this pair and day", detail=clash)
             for horse_id in (row["mare_id"], row["stallion_id"]):
-                horse = dict(conn.execute("SELECT * FROM horses WHERE id = ?",
-                                          (horse_id,)).fetchone())
+                horse = dict(
+                    conn.execute("SELECT * FROM horses WHERE id = ?", (horse_id,)).fetchone()
+                )
                 check_breeding_age(horse, actual)
-        update_row(conn, "coverings", row["id"],
-                   {"status": "completed", "covering_on": actual},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "breeding.covering.complete", str(row["ref"]),
-              {"covering_on": actual,
-               "expected_foaling_on": expected_foaling_on(actual)}, stamp)
+        update_row(
+            conn,
+            "coverings",
+            row["id"],
+            {"status": "completed", "covering_on": actual},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "breeding.covering.complete",
+            str(row["ref"]),
+            {"covering_on": actual, "expected_foaling_on": expected_foaling_on(actual)},
+            stamp,
+        )
         return _view_of(conn, str(row["ref"]))
 
 
-
-def cancel_covering(store: Store, *, actor: str, ref: str,
-                    reason: str) -> dict[str, object]:
+def cancel_covering(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Cancel a booked covering; the reason is mandatory."""
     who = require_actor(actor)
     clean_reason = note_rule(reason, required=True, label="cancelled covering")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "covering", ref)
-        check_transition(COVERING_TRANSITIONS, "covering",
-                         str(row["status"]), "cancelled")
-        update_row(conn, "coverings", row["id"],
-                   {"status": "cancelled", "cancel_reason": clean_reason},
-                   stamp=stamp, actor=who)
-        audit(conn, who, "breeding.covering.cancel", str(row["ref"]),
-              {"reason": clean_reason}, stamp)
+        check_transition(COVERING_TRANSITIONS, "covering", str(row["status"]), "cancelled")
+        update_row(
+            conn,
+            "coverings",
+            row["id"],
+            {"status": "cancelled", "cancel_reason": clean_reason},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn, who, "breeding.covering.cancel", str(row["ref"]), {"reason": clean_reason}, stamp
+        )
         return _view_of(conn, str(row["ref"]))
 
 
