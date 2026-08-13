@@ -158,58 +158,60 @@ def book_covering(
         return _view_of(conn, ref)
 
 
-def _check_bookable(conn: sqlite3.Connection, mare: dict[str, object],
-                    stallion: dict[str, object], profile: dict[str, object],
-                    day: str, method: str) -> None:
+def _check_bookable(
+    conn: sqlite3.Connection,
+    mare: dict[str, object],
+    stallion: dict[str, object],
+    profile: dict[str, object],
+    day: str,
+    method: str,
+) -> None:
     """One live booking per mare, no duplicate pair/day, cap room.
 
     The season cap counts booked plus completed coverings whose
     covering date falls in the same calendar year as ``day``.
     """
     live = conn.execute(
-        "SELECT ref FROM coverings WHERE mare_id = ? AND status = 'booked'",
-        (mare["id"],)).fetchone()
+        "SELECT ref FROM coverings WHERE mare_id = ? AND status = 'booked'", (mare["id"],)
+    ).fetchone()
     if live is not None:
-        raise ConflictError("mare already has a booked covering",
-                            detail=str(live[0]))
+        raise ConflictError("mare already has a booked covering", detail=str(live[0]))
     duplicate = _duplicate_covering(conn, mare["id"], stallion["id"], day, method)
     if duplicate is not None:
-        raise ConflictError("covering already recorded for this pair and day",
-                            detail=duplicate)
+        raise ConflictError("covering already recorded for this pair and day", detail=duplicate)
     cap = profile["season_cap"]
     if cap is not None:
         used = conn.execute(
             "SELECT COUNT(*) FROM coverings WHERE stallion_id = ?"
             " AND status IN ('booked', 'completed')"
             " AND substr(covering_on, 1, 4) = ?",
-            (stallion["id"], day[:4])).fetchone()[0]
+            (stallion["id"], day[:4]),
+        ).fetchone()[0]
         if int(used) >= int(str(cap)):
-            raise ConflictError("stallion season cap reached",
-                                detail=str(profile["ref"]))
+            raise ConflictError("stallion season cap reached", detail=str(profile["ref"]))
 
 
-def complete_covering(store: Store, *, actor: str, ref: str,
-                      covering_on: str | None = None) -> dict[str, object]:
+def complete_covering(
+    store: Store, *, actor: str, ref: str, covering_on: str | None = None
+) -> dict[str, object]:
     """Mark a booked covering done, optionally on the actual day.
 
     A corrected date re-checks the duplicate pair/day rule and
     both horses' minimum age on the actual day.
     """
     who = require_actor(actor)
-    day = parse_iso_date(covering_on, "covering_on") \
-        if covering_on is not None else None
+    day = parse_iso_date(covering_on, "covering_on") if covering_on is not None else None
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "covering", ref)
-        check_transition(COVERING_TRANSITIONS, "covering",
-                         str(row["status"]), "completed")
+        check_transition(COVERING_TRANSITIONS, "covering", str(row["status"]), "completed")
         actual = day or str(row["covering_on"])
         if actual != row["covering_on"]:
-            clash = _duplicate_covering(conn, row["mare_id"], row["stallion_id"],
-                                        actual, row["method"], row["id"])
+            clash = _duplicate_covering(
+                conn, row["mare_id"], row["stallion_id"], actual, row["method"], row["id"]
+            )
             if clash is not None:
-                raise ConflictError("covering already recorded for this pair and day",
-                                    detail=clash)
+                raise ConflictError("covering already recorded for this pair and day", detail=clash)
             for horse_id in (row["mare_id"], row["stallion_id"]):
                 horse = dict(conn.execute("SELECT * FROM horses WHERE id = ?",
                                           (horse_id,)).fetchone())
