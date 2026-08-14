@@ -258,16 +258,21 @@ def cancel_covering(store: Store, *, actor: str, ref: str, reason: str) -> dict[
         return _view_of(conn, str(row["ref"]))
 
 
-
-def _duplicate_covering(conn: sqlite3.Connection, mare_id: object,
-                        stallion_id: object, day: str, method: object,
-                        exclude_id: object = None) -> str | None:
+def _duplicate_covering(
+    conn: sqlite3.Connection,
+    mare_id: object,
+    stallion_id: object,
+    day: str,
+    method: object,
+    exclude_id: object = None,
+) -> str | None:
     """Ref of a live covering for the same pair/day/method, if any."""
     row = conn.execute(
         "SELECT ref FROM coverings WHERE mare_id = ? AND stallion_id = ?"
         " AND covering_on = ? AND method = ? AND status != 'cancelled'"
         " AND (? IS NULL OR id != ?)",
-        (mare_id, stallion_id, day, method, exclude_id, exclude_id)).fetchone()
+        (mare_id, stallion_id, day, method, exclude_id, exclude_id),
+    ).fetchone()
     return str(row[0]) if row else None
 
 
@@ -275,15 +280,28 @@ def get_covering(store: Store, ref: str) -> dict[str, object]:
     return get_joined(store, "covering", ref, _SELECT, "c", covering_view)
 
 
-_SORTS = {"ref": "c.ref", "covering_on": "c.covering_on", "mare": "m.name",
-          "stallion": "s.name", "status": "c.status", "fee_cents": "c.fee_cents"}
+_SORTS = {
+    "ref": "c.ref",
+    "covering_on": "c.covering_on",
+    "mare": "m.name",
+    "stallion": "s.name",
+    "status": "c.status",
+    "fee_cents": "c.fee_cents",
+}
 
 
-def list_coverings(store: Store, *, page: Page, sort: str = "covering_on",
-                   status: str | None = None, method: str | None = None,
-                   mare_ref: str | None = None, stallion_ref: str | None = None,
-                   from_on: str | None = None,
-                   to_on: str | None = None) -> dict[str, object]:
+def list_coverings(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "covering_on",
+    status: str | None = None,
+    method: str | None = None,
+    mare_ref: str | None = None,
+    stallion_ref: str | None = None,
+    from_on: str | None = None,
+    to_on: str | None = None,
+) -> dict[str, object]:
     """Paged coverings; exact filters and an inclusive date window."""
     return listing(
         store, alias="c", from_where=_FROM, select=_SELECT, view=covering_view,
