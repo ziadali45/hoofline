@@ -304,10 +304,15 @@ def list_coverings(
 ) -> dict[str, object]:
     """Paged coverings; exact filters and an inclusive date window."""
     return listing(
-        store, alias="c", from_where=_FROM, select=_SELECT, view=covering_view,
-        page=page, sort=sort, sorts=_SORTS,
-        choices=(("c.status", status, COVERING_STATUSES),
-                 ("c.method", method, COVERING_METHODS)),
-        refs=(("m.ref", mare_ref, "mare ref"),
-              ("s.ref", stallion_ref, "stallion ref")),
-        window=("c.covering_on", from_on, to_on))
+        store,
+        alias="c",
+        from_where=_FROM,
+        select=_SELECT,
+        view=covering_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        choices=(("c.status", status, COVERING_STATUSES), ("c.method", method, COVERING_METHODS)),
+        refs=(("m.ref", mare_ref, "mare ref"), ("s.ref", stallion_ref, "stallion ref")),
+        window=("c.covering_on", from_on, to_on),
+    )
