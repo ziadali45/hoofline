@@ -87,9 +87,19 @@ def _view_of(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return view_of(conn, "foal registration", ref, _SELECT, "r", registration_view)
 
 
-def register_foal(store: Store, *, actor: str, foaling_ref: str, name: str,
-                  breed: str, sex: str, colour: str, height_cm: int,
-                  registry: str, fee_cents: int) -> dict[str, object]:
+def register_foal(
+    store: Store,
+    *,
+    actor: str,
+    foaling_ref: str,
+    name: str,
+    breed: str,
+    sex: str,
+    colour: str,
+    height_cm: int,
+    registry: str,
+    fee_cents: int,
+) -> dict[str, object]:
     """Create the foal's horse record plus a pending registration."""
     who = require_actor(actor)
     clean_sex = require_choice(sex, "sex", FOAL_SEXES)
@@ -98,21 +108,23 @@ def register_foal(store: Store, *, actor: str, foaling_ref: str, name: str,
     stamp, ref, horse_ref = utc_now_iso(), new_reference("FGR"), new_reference("HRS")
     with store.transaction() as conn:
         foaling = fetch_ref(conn, "foaling", foaling_ref)
-        capacity = live_foals(str(foaling["outcome"]),
-                              int(str(foaling["foal_count"])))
+        capacity = live_foals(str(foaling["outcome"]), int(str(foaling["foal_count"])))
         taken = conn.execute(
             "SELECT COUNT(*) FROM foal_registrations WHERE foaling_id = ?"
             " AND status IN ('pending', 'registered')",
-            (foaling["id"],)).fetchone()[0]
+            (foaling["id"],),
+        ).fetchone()[0]
         if int(taken) >= capacity:
-            raise ConflictError("no live foal left to register",
-                                detail=str(foaling["ref"]))
+            raise ConflictError("no live foal left to register", detail=str(foaling["ref"]))
         fields = validate_identity(
-            name=name, breed=breed,
+            name=name,
+            breed=breed,
             sex="stallion" if clean_sex == "colt" else "mare",
-            birth_date=str(foaling["foaled_on"]), colour=colour,
+            birth_date=str(foaling["foaled_on"]),
+            colour=colour,
             height_cm=height_cm,
-            today=date.fromisoformat(str(foaling["foaled_on"])))
+            today=date.fromisoformat(str(foaling["foaled_on"])),
+        )
         cursor = conn.execute(
             "INSERT INTO horses (ref, name, breed, sex, birth_date, colour,"
             " height_cm, status, created_at, created_by, updated_at,"
