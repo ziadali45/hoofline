@@ -129,14 +129,25 @@ def register_foal(
             "INSERT INTO horses (ref, name, breed, sex, birth_date, colour,"
             " height_cm, status, created_at, created_by, updated_at,"
             " updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'resident', ?, ?, ?, ?)",
-            (horse_ref, fields["name"], fields["breed"], fields["sex"],
-             fields["birth_date"], fields["colour"], fields["height_cm"],
-             stamp, who, stamp, who))
+            (
+                horse_ref,
+                fields["name"],
+                fields["breed"],
+                fields["sex"],
+                fields["birth_date"],
+                fields["colour"],
+                fields["height_cm"],
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
         sire_id = None
         if foaling["covering_id"] is not None:
             sire_id = conn.execute(
-                "SELECT stallion_id FROM coverings WHERE id = ?",
-                (foaling["covering_id"],)).fetchone()[0]
+                "SELECT stallion_id FROM coverings WHERE id = ?", (foaling["covering_id"],)
+            ).fetchone()[0]
         conn.execute(
             "INSERT INTO foal_registrations (ref, foaling_id, horse_id,"
             " dam_id, sire_id, registry, registration_number, status,"
