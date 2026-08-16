@@ -155,28 +155,50 @@ def register_foal(
             " created_by, updated_at, updated_by)"
             " VALUES (?, ?, ?, ?, ?, ?, NULL, 'pending', ?, NULL, NULL,"
             " ?, ?, ?, ?)",
-            (ref, foaling["id"], cursor.lastrowid, foaling["mare_id"],
-             sire_id, clean_registry, fee, stamp, who, stamp, who))
-        audit(conn, who, "breeding.foal.register", ref,
-              {"foaling": foaling["ref"], "horse": horse_ref,
-               "sex": clean_sex, "registry": clean_registry,
-               "fee_cents": fee}, stamp)
+            (
+                ref,
+                foaling["id"],
+                cursor.lastrowid,
+                foaling["mare_id"],
+                sire_id,
+                clean_registry,
+                fee,
+                stamp,
+                who,
+                stamp,
+                who,
+            ),
+        )
+        audit(
+            conn,
+            who,
+            "breeding.foal.register",
+            ref,
+            {
+                "foaling": foaling["ref"],
+                "horse": horse_ref,
+                "sex": clean_sex,
+                "registry": clean_registry,
+                "fee_cents": fee,
+            },
+            stamp,
+        )
         return _view_of(conn, ref)
 
 
-def confirm_registration(store: Store, *, actor: str, ref: str,
-                         registration_number: str,
-                         registered_on: str) -> dict[str, object]:
+def confirm_registration(
+    store: Store, *, actor: str, ref: str, registration_number: str, registered_on: str
+) -> dict[str, object]:
     """Confirm a pending registration with its registry number."""
     who = require_actor(actor)
-    number = require_text(registration_number, "registration_number",
-                          max_length=60)
+    number = require_text(registration_number, "registration_number", max_length=60)
     day = parse_iso_date(registered_on, "registered_on")
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "foal registration", ref)
-        check_transition(REGISTRATION_TRANSITIONS, "foal registration",
-                         str(row["status"]), "registered")
+        check_transition(
+            REGISTRATION_TRANSITIONS, "foal registration", str(row["status"]), "registered"
+        )
         foaled_on = conn.execute(
             "SELECT foaled_on FROM foalings WHERE id = ?",
             (row["foaling_id"],)).fetchone()[0]
