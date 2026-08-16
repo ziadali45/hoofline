@@ -200,27 +200,39 @@ def confirm_registration(
             REGISTRATION_TRANSITIONS, "foal registration", str(row["status"]), "registered"
         )
         foaled_on = conn.execute(
-            "SELECT foaled_on FROM foalings WHERE id = ?",
-            (row["foaling_id"],)).fetchone()[0]
+            "SELECT foaled_on FROM foalings WHERE id = ?", (row["foaling_id"],)
+        ).fetchone()[0]
         if day < str(foaled_on):
             raise ConflictError("registered_on precedes foaling", detail=day)
         clash = conn.execute(
             "SELECT ref FROM foal_registrations WHERE registry = ?"
             " AND registration_number = ? AND id != ?",
-            (row["registry"], number, row["id"])).fetchone()
+            (row["registry"], number, row["id"]),
+        ).fetchone()
         if clash is not None:
-            raise ConflictError("registration number already used",
-                                detail=str(clash[0]))
-        _update_row(conn, "foal_registrations", row["id"],
-                    {"status": "registered", "registration_number": number,
-                     "registered_on": day}, stamp=stamp, actor=who)
-        audit(conn, who, "breeding.foal.confirm", str(row["ref"]),
-              {"registration_number": number, "registered_on": day}, stamp)
+            raise ConflictError("registration number already used", detail=str(clash[0]))
+        _update_row(
+            conn,
+            "foal_registrations",
+            row["id"],
+            {"status": "registered", "registration_number": number, "registered_on": day},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn,
+            who,
+            "breeding.foal.confirm",
+            str(row["ref"]),
+            {"registration_number": number, "registered_on": day},
+            stamp,
+        )
         return _view_of(conn, str(row["ref"]))
 
 
-def _close_registration(store: Store, *, actor: str, ref: str, target: str,
-                        reason: str) -> dict[str, object]:
+def _close_registration(
+    store: Store, *, actor: str, ref: str, target: str, reason: str
+) -> dict[str, object]:
     """Reject/withdraw a pending registration; reason mandatory."""
     who = require_actor(actor)
     clean_reason = _note_rule(reason, required=True, label=f"{target} registration")
