@@ -239,38 +239,42 @@ def _close_registration(
     stamp = utc_now_iso()
     with store.transaction() as conn:
         row = fetch_ref(conn, "foal registration", ref)
-        check_transition(REGISTRATION_TRANSITIONS, "foal registration",
-                         str(row["status"]), target)
-        _update_row(conn, "foal_registrations", row["id"],
-                    {"status": target, "decision_note": clean_reason},
-                    stamp=stamp, actor=who)
-        audit(conn, who, f"breeding.foal.{target}", str(row["ref"]),
-              {"reason": clean_reason}, stamp)
+        check_transition(REGISTRATION_TRANSITIONS, "foal registration", str(row["status"]), target)
+        _update_row(
+            conn,
+            "foal_registrations",
+            row["id"],
+            {"status": target, "decision_note": clean_reason},
+            stamp=stamp,
+            actor=who,
+        )
+        audit(
+            conn, who, f"breeding.foal.{target}", str(row["ref"]), {"reason": clean_reason}, stamp
+        )
         return _view_of(conn, str(row["ref"]))
 
 
-
-def reject_registration(store: Store, *, actor: str, ref: str,
-                        reason: str) -> dict[str, object]:
+def reject_registration(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Reject a pending registration; frees the capacity slot."""
-    return _close_registration(store, actor=actor, ref=ref,
-                               target="rejected", reason=reason)
+    return _close_registration(store, actor=actor, ref=ref, target="rejected", reason=reason)
 
 
-def withdraw_registration(store: Store, *, actor: str, ref: str,
-                          reason: str) -> dict[str, object]:
+def withdraw_registration(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Withdraw a pending registration; frees the capacity slot."""
-    return _close_registration(store, actor=actor, ref=ref,
-                               target="withdrawn", reason=reason)
+    return _close_registration(store, actor=actor, ref=ref, target="withdrawn", reason=reason)
 
 
 def get_registration(store: Store, ref: str) -> dict[str, object]:
-    return get_joined(store, "foal registration", ref, _SELECT, "r",
-                      registration_view)
+    return get_joined(store, "foal registration", ref, _SELECT, "r", registration_view)
 
 
-_SORTS = {"ref": "r.ref", "horse": "h.name", "registry": "r.registry",
-          "status": "r.status", "registered_on": "r.registered_on"}
+_SORTS = {
+    "ref": "r.ref",
+    "horse": "h.name",
+    "registry": "r.registry",
+    "status": "r.status",
+    "registered_on": "r.registered_on",
+}
 
 
 def list_registrations(store: Store, *, page: Page, sort: str = "horse",
