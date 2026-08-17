@@ -102,10 +102,17 @@ def offer_renewal(
     clean_note = optional_text(note, "note", max_length=500)
     with store.transaction() as conn:
         row = fetch_renewal(conn, ref)
-        ic.move(conn, "renewal", row, "offered",
-                {"offered_premium_cents": premium, "offered_on": offered,
-                 "note": clean_note}, who, stamp, "insurance.renewal.offer",
-                {"premium_cents": premium, "offered_on": offered})
+        ic.move(
+            conn,
+            "renewal",
+            row,
+            "offered",
+            {"offered_premium_cents": premium, "offered_on": offered, "note": clean_note},
+            who,
+            stamp,
+            "insurance.renewal.offer",
+            {"premium_cents": premium, "offered_on": offered},
+        )
         return renewal_view(fetch_renewal(conn, ref))
 
 
@@ -116,17 +123,30 @@ def get_renewal(store: Store, ref: str) -> dict[str, object]:
 _SORTS = {"ref": "r.ref", "due_on": "r.due_on", "status": "r.status"}
 
 
-def list_renewals(store: Store, *, page: fc.Page, sort: str = "due_on",
-                  status: str | None = None, policy_ref: str | None = None,
-                  horse_ref: str | None = None,
-                  due_before: str | None = None) -> dict[str, object]:
+def list_renewals(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "due_on",
+    status: str | None = None,
+    policy_ref: str | None = None,
+    horse_ref: str | None = None,
+    due_before: str | None = None,
+) -> dict[str, object]:
     """Paged renewals; exact filters, allow-list sort, bound params."""
     return fc.listing(
-        store, alias="r", from_where=_FROM, select=_SELECT, view=renewal_view,
-        page=page, sort=sort, sorts=_SORTS,
+        store,
+        alias="r",
+        from_where=_FROM,
+        select=_SELECT,
+        view=renewal_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
         choices=(("r.status", status, RENEWAL_STATUSES),),
         refs=(("p.ref", policy_ref, "policy ref"), ("h.ref", horse_ref, "horse ref")),
-        before=("r.due_on", due_before, "due_before"))
+        before=("r.due_on", due_before, "due_before"),
+    )
 
 
 def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
