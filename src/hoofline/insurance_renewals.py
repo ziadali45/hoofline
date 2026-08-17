@@ -60,19 +60,41 @@ def schedule_renewal(
         policy = ic.fetch_ref(conn, "policy", policy_ref)
         if policy["status"] not in ("active", "lapsed"):
             raise ConflictError(f"{policy['status']} policy takes no renewal", detail=policy_ref)
-        live = ic.exists(conn, "SELECT COUNT(*) FROM insurance_renewals WHERE policy_id = ?"
-                              " AND status IN ('pending', 'offered')", (policy["id"],))
+        live = ic.exists(
+            conn,
+            "SELECT COUNT(*) FROM insurance_renewals WHERE policy_id = ?"
+            " AND status IN ('pending', 'offered')",
+            (policy["id"],),
+        )
         if live:
             raise ConflictError("policy already has a live renewal", detail=policy_ref)
-        ic.create(conn, "insurance_renewals", {"ref": ref, "policy_id": policy["id"],
-                  "status": "pending", "due_on": due or str(policy["ends_on"])},
-                  who, stamp, "insurance.renewal.schedule", ref,
-                  {"policy_ref": policy_ref, "due_on": due or policy["ends_on"]})
+        ic.create(
+            conn,
+            "insurance_renewals",
+            {
+                "ref": ref,
+                "policy_id": policy["id"],
+                "status": "pending",
+                "due_on": due or str(policy["ends_on"]),
+            },
+            who,
+            stamp,
+            "insurance.renewal.schedule",
+            ref,
+            {"policy_ref": policy_ref, "due_on": due or policy["ends_on"]},
+        )
         return renewal_view(fetch_renewal(conn, ref))
 
 
-def offer_renewal(store: Store, *, actor: str, ref: str, premium_cents: int,
-                  offered_on: str, note: str | None = None) -> dict[str, object]:
+def offer_renewal(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    premium_cents: int,
+    offered_on: str,
+    note: str | None = None,
+) -> dict[str, object]:
     """Pending to offered at a quoted premium for the successor term."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
     premium = ic.positive_cents(premium_cents, "premium_cents")
