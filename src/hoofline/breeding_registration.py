@@ -277,11 +277,17 @@ _SORTS = {
 }
 
 
-def list_registrations(store: Store, *, page: Page, sort: str = "horse",
-                       status: str | None = None, registry: str | None = None,
-                       foaling_ref: str | None = None,
-                       dam_ref: str | None = None,
-                       sire_ref: str | None = None) -> dict[str, object]:
+def list_registrations(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "horse",
+    status: str | None = None,
+    registry: str | None = None,
+    foaling_ref: str | None = None,
+    dam_ref: str | None = None,
+    sire_ref: str | None = None,
+) -> dict[str, object]:
     """Paged foal registrations; exact filters, allow-list sort."""
     clauses, params = choice_filters((("r.status", status, REGISTRATION_STATUSES),))
     if registry is not None:
@@ -291,6 +297,15 @@ def list_registrations(store: Store, *, page: Page, sort: str = "horse",
     ref_filter(clauses, params, "d.ref", dam_ref, "dam ref")
     ref_filter(clauses, params, "s.ref", sire_ref, "sire ref")
     where = where_of(clauses)
-    return paged_view(store, alias="r", from_where=_FROM + where, params=params,
-                      page=page, sort=sort, sorts=_SORTS,
-                      view=registration_view, select=_SELECT, where=where)
+    return paged_view(
+        store,
+        alias="r",
+        from_where=_FROM + where,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        view=registration_view,
+        select=_SELECT,
+        where=where,
+    )
