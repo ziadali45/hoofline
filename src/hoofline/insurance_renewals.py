@@ -16,30 +16,43 @@ from hoofline.validation import (
     require_text,
 )
 
-_FROM = ("insurance_renewals r JOIN insurance_policies p ON p.id = r.policy_id"
-         " JOIN horses h ON h.id = p.horse_id LEFT JOIN insurance_policies s"
-         " ON s.id = r.successor_policy_id")
-_SELECT = ("SELECT r.*, p.ref AS policy_ref, p.ends_on AS policy_ends_on,"
-           " p.premium_cents AS policy_premium_cents, h.ref AS horse_ref,"
-           " h.name AS horse_name, s.ref AS successor_ref FROM " + _FROM)
+_FROM = (
+    "insurance_renewals r JOIN insurance_policies p ON p.id = r.policy_id"
+    " JOIN horses h ON h.id = p.horse_id LEFT JOIN insurance_policies s"
+    " ON s.id = r.successor_policy_id"
+)
+_SELECT = (
+    "SELECT r.*, p.ref AS policy_ref, p.ends_on AS policy_ends_on,"
+    " p.premium_cents AS policy_premium_cents, h.ref AS horse_ref,"
+    " h.name AS horse_name, s.ref AS successor_ref FROM " + _FROM
+)
 
 
 def renewal_view(row: dict[str, object]) -> dict[str, object]:
-    return {"id": int(str(row["id"])), "ref": str(row["ref"]), "policy_ref": str(row["policy_ref"]),
-            "successor_ref": row.get("successor_ref"), **fc.label_fields(row, "horse"),
-            "due_on": str(row["due_on"]), "status": str(row["status"]),
-            "offered_premium_cents": row["offered_premium_cents"],
-            "current_premium_cents": int(str(row["policy_premium_cents"])),
-            "offered_on": row["offered_on"], "decided_on": row["decided_on"], "note": row["note"],
-            **fc.meta(row)}
+    return {
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        "policy_ref": str(row["policy_ref"]),
+        "successor_ref": row.get("successor_ref"),
+        **fc.label_fields(row, "horse"),
+        "due_on": str(row["due_on"]),
+        "status": str(row["status"]),
+        "offered_premium_cents": row["offered_premium_cents"],
+        "current_premium_cents": int(str(row["policy_premium_cents"])),
+        "offered_on": row["offered_on"],
+        "decided_on": row["decided_on"],
+        "note": row["note"],
+        **fc.meta(row),
+    }
 
 
 def fetch_renewal(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return ic.fetch_joined(conn, "renewal", ref, _SELECT, "r")
 
 
-def schedule_renewal(store: Store, *, actor: str, policy_ref: str,
-                     due_on: str | None = None) -> dict[str, object]:
+def schedule_renewal(
+    store: Store, *, actor: str, policy_ref: str, due_on: str | None = None
+) -> dict[str, object]:
     """Open a pending renewal; due defaults to the policy end."""
     who, stamp, ref = require_actor(actor), fc.utc_now_iso(), fc.new_reference("REN")
     due = parse_iso_date(due_on, "due_on") if due_on is not None else None
