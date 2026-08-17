@@ -149,9 +149,16 @@ def list_renewals(
     )
 
 
-def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
-                   decided_on: str, starts_on: str | None = None,
-                   ends_on: str | None = None) -> dict[str, object]:
+def accept_renewal(
+    store: Store,
+    *,
+    actor: str,
+    ref: str,
+    policy_number: str,
+    decided_on: str,
+    starts_on: str | None = None,
+    ends_on: str | None = None,
+) -> dict[str, object]:
     """Accept an offer: successor draft at the offered premium,
     coverage copied, term defaulting to the old length."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
@@ -160,13 +167,22 @@ def accept_renewal(store: Store, *, actor: str, ref: str, policy_number: str,
     with store.transaction() as conn:
         row = fetch_renewal(conn, ref)
         ic.require_status(row, "renewal", "offered")
-        old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
-                                (row["policy_id"],)).fetchone())
-        starts = (parse_iso_date(starts_on, "starts_on") if starts_on is not None
-                  else fc.add_days(str(old["ends_on"]), 1))
+        old = dict(
+            conn.execute(
+                "SELECT * FROM insurance_policies WHERE id = ?", (row["policy_id"],)
+            ).fetchone()
+        )
+        starts = (
+            parse_iso_date(starts_on, "starts_on")
+            if starts_on is not None
+            else fc.add_days(str(old["ends_on"]), 1)
+        )
         term_days = fc.days_between(str(old["starts_on"]), str(old["ends_on"]))
-        ends = (parse_iso_date(ends_on, "ends_on") if ends_on is not None
-                else fc.add_days(starts, term_days))
+        ends = (
+            parse_iso_date(ends_on, "ends_on")
+            if ends_on is not None
+            else fc.add_days(starts, term_days)
+        )
         if ends <= starts:
             raise ValidationError("ends_on must follow starts_on", detail=ends)
         ic.check_policy_number(conn, old["insurer"], number)
