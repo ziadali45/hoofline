@@ -35,33 +35,45 @@ def window_end(today: date, lead_days: int) -> str:
     return (today + timedelta(days=lead_days)).isoformat()
 
 
-def invoice_candidates(conn: sqlite3.Connection, *, event: str, channel: str,
-                       today: date, lead_days: int) -> list[Candidate]:
+def invoice_candidates(
+    conn: sqlite3.Connection, *, event: str, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Invoice due (upcoming) or overdue, balance still outstanding."""
-    clause, params = (("due_on BETWEEN ? AND ?",
-                       (today.isoformat(), window_end(today, lead_days)))
-                      if event == "invoice_due" else ("due_on < ?", (today.isoformat(),)))
+    clause, params = (
+        ("due_on BETWEEN ? AND ?", (today.isoformat(), window_end(today, lead_days)))
+        if event == "invoice_due"
+        else ("due_on < ?", (today.isoformat(),))
+    )
     rows = conn.execute(
         f"SELECT * FROM invoices WHERE {clause}"
         " AND status IN ('issued', 'part_paid', 'overdue')"
         " AND total_cents - paid_cents - credited_cents > 0 ORDER BY due_on, ref",
-        params).fetchall()
+        params,
+    ).fetchall()
     out: list[Candidate] = []
     for row in rows:
         balance = int(row["total_cents"]) - int(row["paid_cents"]) - int(row["credited_cents"])
         label = "due" if event == "invoice_due" else "overdue"
-        out.append(_cand("invoice", row["ref"],
-                         _recipient(channel, _owner(conn, row["owner_id"])),
-                         f"Invoice {row['ref']} {label} {row['due_on']}",
-                         f"Invoice {row['ref']} is {label} on {row['due_on']};"
-                         f" balance {balance} USD cents.", row["due_on"]))
+        out.append(
+            _cand(
+                "invoice",
+                row["ref"],
+                _recipient(channel, _owner(conn, row["owner_id"])),
+                f"Invoice {row['ref']} {label} {row['due_on']}",
+                f"Invoice {row['ref']} is {label} on {row['due_on']}; balance {balance} USD cents.",
+                row["due_on"],
+            )
+        )
     return out
 
 
 def _horse_owner(conn: sqlite3.Connection, horse_id: object) -> dict[str, object] | None:
-    return _owner_row(conn, "SELECT o.* FROM horse_owners ho JOIN owners o"
-                      " ON o.id = ho.owner_id WHERE ho.horse_id = ? AND ho.is_primary = 1",
-                      horse_id)
+    return _owner_row(
+        conn,
+        "SELECT o.* FROM horse_owners ho JOIN owners o"
+        " ON o.id = ho.owner_id WHERE ho.horse_id = ? AND ho.is_primary = 1",
+        horse_id,
+    )
 
 
 def _cand(entity_type: str, entity_id: object, recipient: str, subject: str,
