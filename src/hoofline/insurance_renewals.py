@@ -227,13 +227,29 @@ def accept_renewal(
                 who,
                 stamp,
             )
-        ic.move(conn, "renewal", row, "accepted",
-                {"successor_policy_id": successor_id, "decided_on": decided},
-                who, stamp, "insurance.renewal.accept",
-                {"successor_ref": successor_ref, "decided_on": decided})
-        ic.audit(conn, who, "insurance.policy.add", successor_ref,
-                 {"renewal_ref": ref, "policy_ref": old["ref"],
-                  "premium_cents": row["offered_premium_cents"]}, stamp)
+        ic.move(
+            conn,
+            "renewal",
+            row,
+            "accepted",
+            {"successor_policy_id": successor_id, "decided_on": decided},
+            who,
+            stamp,
+            "insurance.renewal.accept",
+            {"successor_ref": successor_ref, "decided_on": decided},
+        )
+        ic.audit(
+            conn,
+            who,
+            "insurance.policy.add",
+            successor_ref,
+            {
+                "renewal_ref": ref,
+                "policy_ref": old["ref"],
+                "premium_cents": row["offered_premium_cents"],
+            },
+            stamp,
+        )
         return renewal_view(fetch_renewal(conn, ref))
 
 
