@@ -206,16 +206,27 @@ def accept_renewal(
             who,
             stamp,
         )
-        for line in conn.execute("SELECT * FROM insurance_coverage WHERE policy_id = ?"
-                                 " AND status = 'active' ORDER BY kind",
-                                 (old["id"],)).fetchall():
-            ic.insert(conn, "insurance_coverage",
-                      {"ref": fc.new_reference("COV"), "policy_id": successor_id,
-                       "kind": line["kind"], "status": "active",
-                       "limit_cents": line["limit_cents"],
-                       "excess_cents": line["excess_cents"],
-                       "waiting_days": line["waiting_days"], "note": line["note"]},
-                      who, stamp)
+        for line in conn.execute(
+            "SELECT * FROM insurance_coverage WHERE policy_id = ?"
+            " AND status = 'active' ORDER BY kind",
+            (old["id"],),
+        ).fetchall():
+            ic.insert(
+                conn,
+                "insurance_coverage",
+                {
+                    "ref": fc.new_reference("COV"),
+                    "policy_id": successor_id,
+                    "kind": line["kind"],
+                    "status": "active",
+                    "limit_cents": line["limit_cents"],
+                    "excess_cents": line["excess_cents"],
+                    "waiting_days": line["waiting_days"],
+                    "note": line["note"],
+                },
+                who,
+                stamp,
+            )
         ic.move(conn, "renewal", row, "accepted",
                 {"successor_policy_id": successor_id, "decided_on": decided},
                 who, stamp, "insurance.renewal.accept",
