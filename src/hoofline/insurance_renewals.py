@@ -188,13 +188,24 @@ def accept_renewal(
         ic.check_policy_number(conn, old["insurer"], number)
         successor_ref = fc.new_reference("POL")
         successor_id = ic.insert(
-            conn, "insurance_policies",
-            {"ref": successor_ref, "horse_id": old["horse_id"], "owner_id": old["owner_id"],
-             "insurer": old["insurer"], "policy_number": number, "status": "draft",
-             "starts_on": starts, "ends_on": ends,
-             "premium_cents": row["offered_premium_cents"],
-             "sum_insured_cents": old["sum_insured_cents"],
-             "excess_cents": old["excess_cents"]}, who, stamp)
+            conn,
+            "insurance_policies",
+            {
+                "ref": successor_ref,
+                "horse_id": old["horse_id"],
+                "owner_id": old["owner_id"],
+                "insurer": old["insurer"],
+                "policy_number": number,
+                "status": "draft",
+                "starts_on": starts,
+                "ends_on": ends,
+                "premium_cents": row["offered_premium_cents"],
+                "sum_insured_cents": old["sum_insured_cents"],
+                "excess_cents": old["excess_cents"],
+            },
+            who,
+            stamp,
+        )
         for line in conn.execute("SELECT * FROM insurance_coverage WHERE policy_id = ?"
                                  " AND status = 'active' ORDER BY kind",
                                  (old["id"],)).fetchall():
