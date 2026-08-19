@@ -253,17 +253,26 @@ def accept_renewal(
         return renewal_view(fetch_renewal(conn, ref))
 
 
-def decline_renewal(store: Store, *, actor: str, ref: str, decided_on: str,
-                    note: str | None = None) -> dict[str, object]:
+def decline_renewal(
+    store: Store, *, actor: str, ref: str, decided_on: str, note: str | None = None
+) -> dict[str, object]:
     """Pending/offered to declined; the policy itself is untouched."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
     decided = parse_iso_date(decided_on, "decided_on")
     clean_note = optional_text(note, "note", max_length=500)
     with store.transaction() as conn:
         row = fetch_renewal(conn, ref)
-        ic.move(conn, "renewal", row, "declined",
-                {"decided_on": decided, "note": clean_note}, who, stamp,
-                "insurance.renewal.decline", {"decided_on": decided})
+        ic.move(
+            conn,
+            "renewal",
+            row,
+            "declined",
+            {"decided_on": decided, "note": clean_note},
+            who,
+            stamp,
+            "insurance.renewal.decline",
+            {"decided_on": decided},
+        )
         return renewal_view(fetch_renewal(conn, ref))
 
 
@@ -274,6 +283,15 @@ def expire_renewal(store: Store, *, actor: str, ref: str, on: str) -> dict[str, 
         row = fetch_renewal(conn, ref)
         if day <= str(row["due_on"]):
             raise ConflictError("renewal is not past due", detail=str(row["due_on"]))
-        ic.move(conn, "renewal", row, "expired", {"decided_on": day}, who, stamp,
-                "insurance.renewal.expire", {"on": day})
+        ic.move(
+            conn,
+            "renewal",
+            row,
+            "expired",
+            {"decided_on": day},
+            who,
+            stamp,
+            "insurance.renewal.expire",
+            {"on": day},
+        )
         return renewal_view(fetch_renewal(conn, ref))
