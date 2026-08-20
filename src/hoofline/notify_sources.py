@@ -120,8 +120,9 @@ def programme_candidates(
     ]
 
 
-def visit_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
-                     lead_days: int) -> list[Candidate]:
+def visit_candidates(
+    conn: sqlite3.Connection, *, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Scheduled/confirmed visits inside ``[today, today + lead]``."""
     rows = conn.execute(
         "SELECT v.*, h.name AS horse_name, h.ref AS horse_ref,"
@@ -129,24 +130,33 @@ def visit_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
         " JOIN professionals p ON p.id = v.professional_id"
         " WHERE v.status IN ('scheduled', 'confirmed')"
         " AND date(v.scheduled_at) BETWEEN ? AND ? ORDER BY v.scheduled_at, v.ref",
-        (today.isoformat(), window_end(today, lead_days))).fetchall()
-    return [_cand("visit", row["ref"],
-                  _recipient(channel, _horse_owner(conn, row["horse_id"])),
-                  f"Visit {row['ref']} for {row['horse_name']} {row['scheduled_at']}",
-                  f"{row['kind']} visit by {row['pro_name']} for"
-                  f" {row['horse_name']} ({row['horse_ref']}) at {row['scheduled_at']}.",
-                  str(row["scheduled_at"])[:10]) for row in rows]
+        (today.isoformat(), window_end(today, lead_days)),
+    ).fetchall()
+    return [
+        _cand(
+            "visit",
+            row["ref"],
+            _recipient(channel, _horse_owner(conn, row["horse_id"])),
+            f"Visit {row['ref']} for {row['horse_name']} {row['scheduled_at']}",
+            f"{row['kind']} visit by {row['pro_name']} for"
+            f" {row['horse_name']} ({row['horse_ref']}) at {row['scheduled_at']}.",
+            str(row["scheduled_at"])[:10],
+        )
+        for row in rows
+    ]
 
 
-def lesson_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
-                      lead_days: int) -> list[Candidate]:
+def lesson_candidates(
+    conn: sqlite3.Connection, *, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Booked lessons inside ``[today, today + lead]``."""
     rows = conn.execute(
         "SELECT l.*, i.name AS instructor_name FROM lessons l"
         " JOIN instructors i ON i.id = l.instructor_id"
         " WHERE l.status = 'booked' AND date(l.starts_at) BETWEEN ? AND ?"
         " ORDER BY l.starts_at, l.ref",
-        (today.isoformat(), window_end(today, lead_days))).fetchall()
+        (today.isoformat(), window_end(today, lead_days)),
+    ).fetchall()
     out: list[Candidate] = []
     for row in rows:
         owner = _owner_row(conn, "SELECT o.* FROM lesson_riders r JOIN owners o"
