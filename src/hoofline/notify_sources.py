@@ -76,19 +76,28 @@ def _horse_owner(conn: sqlite3.Connection, horse_id: object) -> dict[str, object
     )
 
 
-def _cand(entity_type: str, entity_id: object, recipient: str, subject: str,
-          body: str, due_date: object) -> Candidate:
-    return {"entity_type": entity_type, "entity_id": str(entity_id),
-            "recipient": recipient, "subject": subject, "body": body,
-            "due_date": str(due_date)}
+def _cand(
+    entity_type: str, entity_id: object, recipient: str, subject: str, body: str, due_date: object
+) -> Candidate:
+    return {
+        "entity_type": entity_type,
+        "entity_id": str(entity_id),
+        "recipient": recipient,
+        "subject": subject,
+        "body": body,
+        "due_date": str(due_date),
+    }
 
 
-_PROGRAMMES = {"vaccination_due": ("vaccination_programmes", "vaccine", "Vaccination"),
-               "worming_due": ("worming_programmes", "product", "Worming")}
+_PROGRAMMES = {
+    "vaccination_due": ("vaccination_programmes", "vaccine", "Vaccination"),
+    "worming_due": ("worming_programmes", "product", "Worming"),
+}
 
 
-def programme_candidates(conn: sqlite3.Connection, *, event: str, channel: str,
-                         today: date, lead_days: int) -> list[Candidate]:
+def programme_candidates(
+    conn: sqlite3.Connection, *, event: str, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Vaccination/worming programmes due within the lead window."""
     table, field, label = _PROGRAMMES[event]
     rows = conn.execute(
@@ -96,12 +105,19 @@ def programme_candidates(conn: sqlite3.Connection, *, event: str, channel: str,
         " JOIN horses h ON h.id = p.horse_id"
         " WHERE p.status = 'active' AND p.next_due_on <= ?"
         " ORDER BY p.next_due_on, h.ref",
-        (window_end(today, lead_days),)).fetchall()
-    return [_cand(event.removesuffix("_due") + "_programme", row["id"],
-                  _recipient(channel, _horse_owner(conn, row["horse_id"])),
-                  f"{label} due for {row['horse_name']} ({row['horse_ref']})",
-                  f"{label} {row[field]} for {row['horse_name']} is due"
-                  f" {row['next_due_on']}.", row["next_due_on"]) for row in rows]
+        (window_end(today, lead_days),),
+    ).fetchall()
+    return [
+        _cand(
+            event.removesuffix("_due") + "_programme",
+            row["id"],
+            _recipient(channel, _horse_owner(conn, row["horse_id"])),
+            f"{label} due for {row['horse_name']} ({row['horse_ref']})",
+            f"{label} {row[field]} for {row['horse_name']} is due {row['next_due_on']}.",
+            row["next_due_on"],
+        )
+        for row in rows
+    ]
 
 
 def visit_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
