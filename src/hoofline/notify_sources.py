@@ -235,21 +235,29 @@ def contract_candidates(
         " JOIN horses h ON h.id = c.horse_id WHERE c.status = 'notice'"
         " AND c.termination_on IS NOT NULL AND c.termination_on <= ?"
         " ORDER BY c.termination_on, c.ref",
-        (window_end(today, lead_days),)).fetchall()
-    return [_cand("contract", row["ref"],
-                  _recipient(channel, _owner(conn, row["owner_id"])),
-                  f"Contract {row['ref']} notice ends {row['termination_on']}",
-                  f"Livery contract for {row['horse_name']} ends"
-                  f" {row['termination_on']}; monthly {row['monthly_cents']} USD cents.",
-                  row["termination_on"]) for row in rows]
+        (window_end(today, lead_days),),
+    ).fetchall()
+    return [
+        _cand(
+            "contract",
+            row["ref"],
+            _recipient(channel, _owner(conn, row["owner_id"])),
+            f"Contract {row['ref']} notice ends {row['termination_on']}",
+            f"Livery contract for {row['horse_name']} ends"
+            f" {row['termination_on']}; monthly {row['monthly_cents']} USD cents.",
+            row["termination_on"],
+        )
+        for row in rows
+    ]
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")}
 
 
-def tack_candidates(conn: sqlite3.Connection, *, event: str, today: date,
-                    lead_days: int) -> list[Candidate]:
+def tack_candidates(
+    conn: sqlite3.Connection, *, event: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Tack fit-check due / loan overdue from the group-13 tables.
 
     The column guard keeps the sweep working on a database that
@@ -262,11 +270,19 @@ def tack_candidates(conn: sqlite3.Connection, *, event: str, today: date,
             "SELECT item_id, MIN(next_due_on) AS due FROM tack_maintenance"
             " WHERE kind = 'fit_check' AND next_due_on IS NOT NULL AND next_due_on <= ?"
             " GROUP BY item_id ORDER BY due, item_id",
-            (window_end(today, lead_days),)).fetchall()
-        return [_cand("tack_item", row["item_id"], "yard",
-                      f"Tack fit check due {row['due']}",
-                      f"Saddle fit check for tack item {row['item_id']}"
-                      f" is due {row['due']}.", row["due"]) for row in rows]
+            (window_end(today, lead_days),),
+        ).fetchall()
+        return [
+            _cand(
+                "tack_item",
+                row["item_id"],
+                "yard",
+                f"Tack fit check due {row['due']}",
+                f"Saddle fit check for tack item {row['item_id']} is due {row['due']}.",
+                row["due"],
+            )
+            for row in rows
+        ]
     if not {"item_id", "borrower", "due_on", "returned_at"} <= _columns(conn, "tack_loans"):
         return []
     rows = conn.execute(
