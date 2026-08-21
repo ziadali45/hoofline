@@ -188,13 +188,20 @@ def passport_candidates(
         "SELECT p.*, h.name AS horse_name, h.ref AS horse_ref FROM passports p"
         " JOIN horses h ON h.id = p.horse_id WHERE h.status != 'deceased'"
         " AND p.expires_on <= ? ORDER BY p.expires_on, h.ref",
-        (window_end(today, lead_days),)).fetchall()
-    return [_cand("passport", row["horse_ref"],
-                  _recipient(channel, _horse_owner(conn, row["horse_id"])),
-                  f"Passport for {row['horse_name']} expires {row['expires_on']}",
-                  f"Passport {row['number']} ({row['issuer']}) for"
-                  f" {row['horse_name']} expires {row['expires_on']}.",
-                  row["expires_on"]) for row in rows]
+        (window_end(today, lead_days),),
+    ).fetchall()
+    return [
+        _cand(
+            "passport",
+            row["horse_ref"],
+            _recipient(channel, _horse_owner(conn, row["horse_id"])),
+            f"Passport for {row['horse_name']} expires {row['expires_on']}",
+            f"Passport {row['number']} ({row['issuer']}) for"
+            f" {row['horse_name']} expires {row['expires_on']}.",
+            row["expires_on"],
+        )
+        for row in rows
+    ]
 
 
 def stock_candidates(conn: sqlite3.Connection, *, today: date) -> list[Candidate]:
@@ -203,16 +210,25 @@ def stock_candidates(conn: sqlite3.Connection, *, today: date) -> list[Candidate
         "SELECT i.*, COALESCE(SUM(m.qty_x100), 0) AS on_hand_x100"
         " FROM stock_items i LEFT JOIN stock_movements m ON m.item_id = i.id"
         " WHERE i.status = 'active' GROUP BY i.id"
-        " HAVING on_hand_x100 <= i.reorder_level_x100 ORDER BY i.ref").fetchall()
-    return [_cand("stock_item", row["ref"], "yard",
-                  f"Stock reorder: {row['name']} ({row['ref']})",
-                  f"{row['name']} on hand {row['on_hand_x100']} x100 {row['unit']},"
-                  f" reorder level {row['reorder_level_x100']} x100.",
-                  today.isoformat()) for row in rows]
+        " HAVING on_hand_x100 <= i.reorder_level_x100 ORDER BY i.ref"
+    ).fetchall()
+    return [
+        _cand(
+            "stock_item",
+            row["ref"],
+            "yard",
+            f"Stock reorder: {row['name']} ({row['ref']})",
+            f"{row['name']} on hand {row['on_hand_x100']} x100 {row['unit']},"
+            f" reorder level {row['reorder_level_x100']} x100.",
+            today.isoformat(),
+        )
+        for row in rows
+    ]
 
 
-def contract_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
-                        lead_days: int) -> list[Candidate]:
+def contract_candidates(
+    conn: sqlite3.Connection, *, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Contracts in notice whose termination lands in the window."""
     rows = conn.execute(
         "SELECT c.*, h.name AS horse_name FROM contracts c"
