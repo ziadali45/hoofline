@@ -159,20 +159,30 @@ def lesson_candidates(
     ).fetchall()
     out: list[Candidate] = []
     for row in rows:
-        owner = _owner_row(conn, "SELECT o.* FROM lesson_riders r JOIN owners o"
-                           " ON o.id = r.owner_id WHERE r.lesson_id = ?"
-                           " ORDER BY o.ref LIMIT 1", row["id"]) or (
-            _horse_owner(conn, row["horse_id"]) if row["horse_id"] else None)
-        out.append(_cand("lesson", row["ref"], _recipient(channel, owner),
-                         f"Lesson {row['ref']} {row['starts_at']}",
-                         f"Lesson with {row['instructor_name']} starts"
-                         f" {row['starts_at']}, price {row['price_cents']} USD cents.",
-                         str(row["starts_at"])[:10]))
+        owner = _owner_row(
+            conn,
+            "SELECT o.* FROM lesson_riders r JOIN owners o"
+            " ON o.id = r.owner_id WHERE r.lesson_id = ?"
+            " ORDER BY o.ref LIMIT 1",
+            row["id"],
+        ) or (_horse_owner(conn, row["horse_id"]) if row["horse_id"] else None)
+        out.append(
+            _cand(
+                "lesson",
+                row["ref"],
+                _recipient(channel, owner),
+                f"Lesson {row['ref']} {row['starts_at']}",
+                f"Lesson with {row['instructor_name']} starts"
+                f" {row['starts_at']}, price {row['price_cents']} USD cents.",
+                str(row["starts_at"])[:10],
+            )
+        )
     return out
 
 
-def passport_candidates(conn: sqlite3.Connection, *, channel: str, today: date,
-                        lead_days: int) -> list[Candidate]:
+def passport_candidates(
+    conn: sqlite3.Connection, *, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Passports expiring within the lead window (expired included)."""
     rows = conn.execute(
         "SELECT p.*, h.name AS horse_name, h.ref AS horse_ref FROM passports p"
