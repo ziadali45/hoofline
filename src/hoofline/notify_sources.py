@@ -287,24 +287,37 @@ def tack_candidates(
         return []
     rows = conn.execute(
         "SELECT * FROM tack_loans WHERE returned_at IS NULL AND due_on < ?"
-        " ORDER BY due_on, item_id", (today.isoformat(),)).fetchall()
-    return [_cand("tack_loan", row["item_id"], str(row["borrower"]),
-                  f"Tack loan overdue since {row['due_on']}",
-                  f"Tack item {row['item_id']} loaned to {row['borrower']}"
-                  f" was due back {row['due_on']}.", row["due_on"]) for row in rows]
+        " ORDER BY due_on, item_id",
+        (today.isoformat(),),
+    ).fetchall()
+    return [
+        _cand(
+            "tack_loan",
+            row["item_id"],
+            str(row["borrower"]),
+            f"Tack loan overdue since {row['due_on']}",
+            f"Tack item {row['item_id']} loaned to {row['borrower']} was due back {row['due_on']}.",
+            row["due_on"],
+        )
+        for row in rows
+    ]
 
 
-def candidates_for(conn: sqlite3.Connection, *, event: str, channel: str,
-                   today: date, lead_days: int) -> list[Candidate]:
+def candidates_for(
+    conn: sqlite3.Connection, *, event: str, channel: str, today: date, lead_days: int
+) -> list[Candidate]:
     """Dispatch one rule event to its source query."""
     if event in ("invoice_due", "invoice_overdue") or event in _PROGRAMMES:
         source = invoice_candidates if event.startswith("invoice") else programme_candidates
         return source(conn, event=event, channel=channel, today=today, lead_days=lead_days)
     if event == "stock_reorder":
         return stock_candidates(conn, today=today)
-    simple = {"visit_tomorrow": visit_candidates, "lesson_tomorrow": lesson_candidates,
-              "passport_expiry": passport_candidates,
-              "contract_notice_end": contract_candidates}
+    simple = {
+        "visit_tomorrow": visit_candidates,
+        "lesson_tomorrow": lesson_candidates,
+        "passport_expiry": passport_candidates,
+        "contract_notice_end": contract_candidates,
+    }
     if event in simple:
         return simple[event](conn, channel=channel, today=today, lead_days=lead_days)
     return tack_candidates(conn, event=event, today=today, lead_days=lead_days)
