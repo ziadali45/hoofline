@@ -51,29 +51,49 @@ def _handle_asset(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "condition":
-        return _result(facilities.set_asset_condition(
-            store, actor=args.actor, ref=args.ref, condition=args.condition,
-            note=args.note))
+        return _result(
+            facilities.set_asset_condition(
+                store, actor=args.actor, ref=args.ref, condition=args.condition, note=args.note
+            )
+        )
     raise unknown_command("asset", command)
 
 
 def _handle_contractor(store: Store, args: argparse.Namespace) -> Result:
     command = args.contractor_command
     if command == "add":
-        return _result(facilities.add_contractor(
-            store, actor=args.actor, name=args.name, trade=args.trade,
-            email=args.email, phone=args.phone, hourly_cents=args.hourly_cents,
-            insurance_expires_on=args.insurance_expires_on,
-            license_no=args.license_no))
+        return _result(
+            facilities.add_contractor(
+                store,
+                actor=args.actor,
+                name=args.name,
+                trade=args.trade,
+                email=args.email,
+                phone=args.phone,
+                hourly_cents=args.hourly_cents,
+                insurance_expires_on=args.insurance_expires_on,
+                license_no=args.license_no,
+            )
+        )
     if command == "show":
         return _result(facilities.get_contractor(store, args.ref))
     if command == "list":
-        return _result(facilities.list_contractors(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            trade=args.trade, insured_on=args.insured_on))
+        return _result(
+            facilities.list_contractors(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                trade=args.trade,
+                insured_on=args.insured_on,
+            )
+        )
     if command == "status":
-        return _result(facilities.set_contractor_status(
-            store, actor=args.actor, ref=args.ref, status=args.status))
+        return _result(
+            facilities.set_contractor_status(
+                store, actor=args.actor, ref=args.ref, status=args.status
+            )
+        )
     if command == "insurance":
         return _result(facilities.set_contractor_insurance(
             store, actor=args.actor, ref=args.ref,
