@@ -138,33 +138,51 @@ def _handle_work(store: Store, args: argparse.Namespace) -> Result:
             )
         )
     if command == "assign":
-        return _result(facilities.assign_work_order(
-            store, actor=args.actor, ref=args.ref, contractor_ref=args.contractor,
-            scheduled_on=args.scheduled_on))
+        return _result(
+            facilities.assign_work_order(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                contractor_ref=args.contractor,
+                scheduled_on=args.scheduled_on,
+            )
+        )
     if command == "unassign":
-        return _result(facilities.unassign_work_order(
-            store, actor=args.actor, ref=args.ref))
+        return _result(facilities.unassign_work_order(store, actor=args.actor, ref=args.ref))
     if command == "start":
-        return _result(facilities.start_work_order(
-            store, actor=args.actor, ref=args.ref, at=args.at))
+        return _result(
+            facilities.start_work_order(store, actor=args.actor, ref=args.ref, at=args.at)
+        )
     if command == "hold":
-        return _result(facilities.hold_work_order(
-            store, actor=args.actor, ref=args.ref, reason=args.reason))
+        return _result(
+            facilities.hold_work_order(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
     if command == "complete":
-        return _result(facilities.complete_work_order(
-            store, actor=args.actor, ref=args.ref, note=args.note, at=args.at))
+        return _result(
+            facilities.complete_work_order(
+                store, actor=args.actor, ref=args.ref, note=args.note, at=args.at
+            )
+        )
     if command == "cancel":
-        return _result(facilities.cancel_work_order(
-            store, actor=args.actor, ref=args.ref, reason=args.reason))
+        return _result(
+            facilities.cancel_work_order(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
     raise unknown_command("work", command)
 
 
 def _handle_inspection(store: Store, args: argparse.Namespace) -> Result:
     command = args.inspection_command
     if command == "schedule":
-        return _result(facilities.schedule_inspection(
-            store, actor=args.actor, asset_ref=args.asset, kind=args.kind,
-            scheduled_on=args.scheduled_on, inspector=args.inspector))
+        return _result(
+            facilities.schedule_inspection(
+                store,
+                actor=args.actor,
+                asset_ref=args.asset,
+                kind=args.kind,
+                scheduled_on=args.scheduled_on,
+                inspector=args.inspector,
+            )
+        )
     if command == "show":
         return _result(facilities.get_inspection(store, args.ref, today=args.today))
     if command == "list":
