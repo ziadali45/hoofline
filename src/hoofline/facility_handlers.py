@@ -259,9 +259,13 @@ def _handle_cost(store: Store, args: argparse.Namespace) -> Result:
     raise unknown_command("cost", command)
 
 
-_HANDLERS = {"asset": _handle_asset, "contractor": _handle_contractor,
-             "work": _handle_work, "inspection": _handle_inspection,
-             "cost": _handle_cost}
+_HANDLERS = {
+    "asset": _handle_asset,
+    "contractor": _handle_contractor,
+    "work": _handle_work,
+    "inspection": _handle_inspection,
+    "cost": _handle_cost,
+}
 
 
 def _handle_facility(store: Store, args: argparse.Namespace) -> Result:
@@ -272,8 +276,7 @@ def _handle_facility(store: Store, args: argparse.Namespace) -> Result:
     if command == "overdue":
         return _result(facilities.overdue_report(store, today=_today(args)))
     if command == "spend":
-        return _result(facilities.spend_report(
-            store, from_on=args.from_on, to_on=args.to_on))
+        return _result(facilities.spend_report(store, from_on=args.from_on, to_on=args.to_on))
     if command == "metrics":
         return _result(facilities.facility_metrics(store))
     if command == "health":
