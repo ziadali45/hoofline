@@ -16,12 +16,21 @@ from hoofline.store import Store
 def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
     command = args.policy_command
     if command == "add":
-        return _result(insurance.add_policy(
-            store, actor=args.actor, horse_ref=args.horse, owner_ref=args.owner,
-            insurer=args.insurer, policy_number=args.policy_number,
-            starts_on=args.starts_on, ends_on=args.ends_on,
-            premium_cents=args.premium_cents, sum_insured_cents=args.sum_insured_cents,
-            excess_cents=args.excess_cents))
+        return _result(
+            insurance.add_policy(
+                store,
+                actor=args.actor,
+                horse_ref=args.horse,
+                owner_ref=args.owner,
+                insurer=args.insurer,
+                policy_number=args.policy_number,
+                starts_on=args.starts_on,
+                ends_on=args.ends_on,
+                premium_cents=args.premium_cents,
+                sum_insured_cents=args.sum_insured_cents,
+                excess_cents=args.excess_cents,
+            )
+        )
     if command == "show":
         return _result(insurance.get_policy(store, args.ref))
     if command == "list":
