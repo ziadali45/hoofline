@@ -221,21 +221,41 @@ def _handle_inspection(store: Store, args: argparse.Namespace) -> Result:
 def _handle_cost(store: Store, args: argparse.Namespace) -> Result:
     command = args.cost_command
     if command == "add":
-        return _result(facilities.add_cost(
-            store, actor=args.actor, asset_ref=args.asset, work_ref=args.work,
-            contractor_ref=args.contractor, kind=args.kind,
-            amount_cents=args.amount_cents, incurred_on=args.incurred_on,
-            description=args.description, invoice_ref=args.invoice_ref))
+        return _result(
+            facilities.add_cost(
+                store,
+                actor=args.actor,
+                asset_ref=args.asset,
+                work_ref=args.work,
+                contractor_ref=args.contractor,
+                kind=args.kind,
+                amount_cents=args.amount_cents,
+                incurred_on=args.incurred_on,
+                description=args.description,
+                invoice_ref=args.invoice_ref,
+            )
+        )
     if command == "show":
         return _result(facilities.get_cost(store, args.ref))
     if command == "list":
-        return _result(facilities.list_costs(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            kind=args.kind, asset_ref=args.asset, work_ref=args.work,
-            contractor_ref=args.contractor, from_on=args.from_on, to_on=args.to_on))
+        return _result(
+            facilities.list_costs(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                kind=args.kind,
+                asset_ref=args.asset,
+                work_ref=args.work,
+                contractor_ref=args.contractor,
+                from_on=args.from_on,
+                to_on=args.to_on,
+            )
+        )
     if command == "void":
-        return _result(facilities.void_cost(
-            store, actor=args.actor, ref=args.ref, reason=args.reason))
+        return _result(
+            facilities.void_cost(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
     raise unknown_command("cost", command)
 
 
