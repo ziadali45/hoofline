@@ -34,20 +34,35 @@ def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
     if command == "show":
         return _result(insurance.get_policy(store, args.ref))
     if command == "list":
-        return _result(insurance.list_policies(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            horse_ref=args.horse, owner_ref=args.owner, insurer=args.insurer,
-            expiring_before=args.expiring_before))
-    moves = {"activate": lambda: insurance.activate_policy(
-                 store, actor=args.actor, ref=args.ref, on=args.on),
-             "lapse": lambda: insurance.lapse_policy(
-                 store, actor=args.actor, ref=args.ref, note=args.note),
-             "reinstate": lambda: insurance.reinstate_policy(
-                 store, actor=args.actor, ref=args.ref, on=args.on),
-             "expire": lambda: insurance.expire_policy(
-                 store, actor=args.actor, ref=args.ref, on=args.on),
-             "cancel": lambda: insurance.cancel_policy(
-                 store, actor=args.actor, ref=args.ref, reason=args.reason)}
+        return _result(
+            insurance.list_policies(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                horse_ref=args.horse,
+                owner_ref=args.owner,
+                insurer=args.insurer,
+                expiring_before=args.expiring_before,
+            )
+        )
+    moves = {
+        "activate": lambda: insurance.activate_policy(
+            store, actor=args.actor, ref=args.ref, on=args.on
+        ),
+        "lapse": lambda: insurance.lapse_policy(
+            store, actor=args.actor, ref=args.ref, note=args.note
+        ),
+        "reinstate": lambda: insurance.reinstate_policy(
+            store, actor=args.actor, ref=args.ref, on=args.on
+        ),
+        "expire": lambda: insurance.expire_policy(
+            store, actor=args.actor, ref=args.ref, on=args.on
+        ),
+        "cancel": lambda: insurance.cancel_policy(
+            store, actor=args.actor, ref=args.ref, reason=args.reason
+        ),
+    }
     return _dispatch(command, moves, "policy")
 
 
