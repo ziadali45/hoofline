@@ -69,23 +69,47 @@ def _handle_policy(store: Store, args: argparse.Namespace) -> Result:
 def _handle_coverage(store: Store, args: argparse.Namespace) -> Result:
     command = args.coverage_command
     if command == "add":
-        return _result(insurance.add_coverage(
-            store, actor=args.actor, policy_ref=args.policy, kind=args.kind,
-            limit_cents=args.limit_cents, excess_cents=args.excess_cents,
-            waiting_days=args.waiting_days, note=args.note))
+        return _result(
+            insurance.add_coverage(
+                store,
+                actor=args.actor,
+                policy_ref=args.policy,
+                kind=args.kind,
+                limit_cents=args.limit_cents,
+                excess_cents=args.excess_cents,
+                waiting_days=args.waiting_days,
+                note=args.note,
+            )
+        )
     if command == "show":
         return _result(insurance.get_coverage(store, args.ref))
     if command == "list":
-        return _result(insurance.list_coverage(
-            store, page=_page(args), sort=args.sort, status=args.status, kind=args.kind,
-            policy_ref=args.policy, horse_ref=args.horse))
+        return _result(
+            insurance.list_coverage(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                kind=args.kind,
+                policy_ref=args.policy,
+                horse_ref=args.horse,
+            )
+        )
     if command == "status":
-        return _result(insurance.set_coverage_status(
-            store, actor=args.actor, ref=args.ref, status=args.status))
+        return _result(
+            insurance.set_coverage_status(store, actor=args.actor, ref=args.ref, status=args.status)
+        )
     if command == "terms":
-        return _result(insurance.set_coverage_terms(
-            store, actor=args.actor, ref=args.ref, limit_cents=args.limit_cents,
-            excess_cents=args.excess_cents, waiting_days=args.waiting_days))
+        return _result(
+            insurance.set_coverage_terms(
+                store,
+                actor=args.actor,
+                ref=args.ref,
+                limit_cents=args.limit_cents,
+                excess_cents=args.excess_cents,
+                waiting_days=args.waiting_days,
+            )
+        )
     raise unknown_command("coverage", command)
 
 
