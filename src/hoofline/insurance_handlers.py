@@ -116,10 +116,17 @@ def _handle_coverage(store: Store, args: argparse.Namespace) -> Result:
 def _handle_claim(store: Store, args: argparse.Namespace) -> Result:
     command = args.claim_command
     if command == "file":
-        return _result(insurance.file_claim(
-            store, actor=args.actor, coverage_ref=args.coverage,
-            incident_on=args.incident_on, reported_on=args.reported_on,
-            description=args.description, claimed_cents=args.claimed_cents))
+        return _result(
+            insurance.file_claim(
+                store,
+                actor=args.actor,
+                coverage_ref=args.coverage,
+                incident_on=args.incident_on,
+                reported_on=args.reported_on,
+                description=args.description,
+                claimed_cents=args.claimed_cents,
+            )
+        )
     if command == "show":
         return _result(insurance.get_claim(store, args.ref))
     if command == "list":
