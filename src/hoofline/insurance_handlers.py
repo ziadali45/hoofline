@@ -130,21 +130,35 @@ def _handle_claim(store: Store, args: argparse.Namespace) -> Result:
     if command == "show":
         return _result(insurance.get_claim(store, args.ref))
     if command == "list":
-        return _result(insurance.list_claims(
-            store, page=_page(args), sort=args.sort, status=args.status, kind=args.kind,
-            policy_ref=args.policy, coverage_ref=args.coverage, horse_ref=args.horse))
-    moves = {"review": lambda: insurance.review_claim(
-                 store, actor=args.actor, ref=args.ref),
-             "decide": lambda: insurance.decide_claim(
-                 store, actor=args.actor, ref=args.ref,
-                 approved_cents=args.approved_cents, decided_on=args.decided_on,
-                 note=args.note),
-             "deny": lambda: insurance.deny_claim(
-                 store, actor=args.actor, ref=args.ref, note=args.note,
-                 decided_on=args.decided_on),
-             "withdraw": lambda: insurance.withdraw_claim(
-                 store, actor=args.actor, ref=args.ref, reason=args.reason,
-                 decided_on=args.decided_on)}
+        return _result(
+            insurance.list_claims(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                kind=args.kind,
+                policy_ref=args.policy,
+                coverage_ref=args.coverage,
+                horse_ref=args.horse,
+            )
+        )
+    moves = {
+        "review": lambda: insurance.review_claim(store, actor=args.actor, ref=args.ref),
+        "decide": lambda: insurance.decide_claim(
+            store,
+            actor=args.actor,
+            ref=args.ref,
+            approved_cents=args.approved_cents,
+            decided_on=args.decided_on,
+            note=args.note,
+        ),
+        "deny": lambda: insurance.deny_claim(
+            store, actor=args.actor, ref=args.ref, note=args.note, decided_on=args.decided_on
+        ),
+        "withdraw": lambda: insurance.withdraw_claim(
+            store, actor=args.actor, ref=args.ref, reason=args.reason, decided_on=args.decided_on
+        ),
+    }
     return _dispatch(command, moves, "claim")
 
 
