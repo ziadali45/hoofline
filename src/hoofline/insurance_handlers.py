@@ -211,22 +211,42 @@ def _handle_renewal(store: Store, args: argparse.Namespace) -> Result:
     if command == "show":
         return _result(insurance.get_renewal(store, args.ref))
     if command == "list":
-        return _result(insurance.list_renewals(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            policy_ref=args.policy, horse_ref=args.horse, due_before=args.due_before))
-    moves = {"offer": lambda: insurance.offer_renewal(
-                 store, actor=args.actor, ref=args.ref,
-                 premium_cents=args.premium_cents, offered_on=args.offered_on,
-                 note=args.note),
-             "accept": lambda: insurance.accept_renewal(
-                 store, actor=args.actor, ref=args.ref,
-                 policy_number=args.policy_number, decided_on=args.decided_on,
-                 starts_on=args.starts_on, ends_on=args.ends_on),
-             "decline": lambda: insurance.decline_renewal(
-                 store, actor=args.actor, ref=args.ref, decided_on=args.decided_on,
-                 note=args.note),
-             "expire": lambda: insurance.expire_renewal(
-                 store, actor=args.actor, ref=args.ref, on=args.on)}
+        return _result(
+            insurance.list_renewals(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                policy_ref=args.policy,
+                horse_ref=args.horse,
+                due_before=args.due_before,
+            )
+        )
+    moves = {
+        "offer": lambda: insurance.offer_renewal(
+            store,
+            actor=args.actor,
+            ref=args.ref,
+            premium_cents=args.premium_cents,
+            offered_on=args.offered_on,
+            note=args.note,
+        ),
+        "accept": lambda: insurance.accept_renewal(
+            store,
+            actor=args.actor,
+            ref=args.ref,
+            policy_number=args.policy_number,
+            decided_on=args.decided_on,
+            starts_on=args.starts_on,
+            ends_on=args.ends_on,
+        ),
+        "decline": lambda: insurance.decline_renewal(
+            store, actor=args.actor, ref=args.ref, decided_on=args.decided_on, note=args.note
+        ),
+        "expire": lambda: insurance.expire_renewal(
+            store, actor=args.actor, ref=args.ref, on=args.on
+        ),
+    }
     return _dispatch(command, moves, "renewal")
 
 
