@@ -165,28 +165,49 @@ def _handle_claim(store: Store, args: argparse.Namespace) -> Result:
 def _handle_payout(store: Store, args: argparse.Namespace) -> Result:
     command = args.payout_command
     if command == "record":
-        return _result(insurance.record_payout(
-            store, actor=args.actor, claim_ref=args.claim,
-            amount_cents=args.amount_cents, paid_on=args.paid_on, method=args.method,
-            payee=args.payee, external_ref=args.external_ref))
+        return _result(
+            insurance.record_payout(
+                store,
+                actor=args.actor,
+                claim_ref=args.claim,
+                amount_cents=args.amount_cents,
+                paid_on=args.paid_on,
+                method=args.method,
+                payee=args.payee,
+                external_ref=args.external_ref,
+            )
+        )
     if command == "show":
         return _result(insurance.get_payout(store, args.ref))
     if command == "list":
-        return _result(insurance.list_payouts(
-            store, page=_page(args), sort=args.sort, status=args.status,
-            method=args.method, claim_ref=args.claim, policy_ref=args.policy,
-            from_on=args.from_on, to_on=args.to_on))
+        return _result(
+            insurance.list_payouts(
+                store,
+                page=_page(args),
+                sort=args.sort,
+                status=args.status,
+                method=args.method,
+                claim_ref=args.claim,
+                policy_ref=args.policy,
+                from_on=args.from_on,
+                to_on=args.to_on,
+            )
+        )
     if command == "void":
-        return _result(insurance.void_payout(store, actor=args.actor, ref=args.ref,
-                                             reason=args.reason))
+        return _result(
+            insurance.void_payout(store, actor=args.actor, ref=args.ref, reason=args.reason)
+        )
     raise unknown_command("payout", command)
 
 
 def _handle_renewal(store: Store, args: argparse.Namespace) -> Result:
     command = args.renewal_command
     if command == "schedule":
-        return _result(insurance.schedule_renewal(
-            store, actor=args.actor, policy_ref=args.policy, due_on=args.due_on))
+        return _result(
+            insurance.schedule_renewal(
+                store, actor=args.actor, policy_ref=args.policy, due_on=args.due_on
+            )
+        )
     if command == "show":
         return _result(insurance.get_renewal(store, args.ref))
     if command == "list":
