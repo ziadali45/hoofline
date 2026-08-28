@@ -21,28 +21,36 @@ from hoofline.validation import (
     require_text,
 )
 
-_FROM = ("insurance_policies p JOIN horses h ON h.id = p.horse_id"
-         " JOIN owners o ON o.id = p.owner_id")
-_SELECT = ("SELECT p.*, h.ref AS horse_ref, h.name AS horse_name,"
-           " o.ref AS owner_ref, o.display_name AS owner_name,"
-           " (SELECT COUNT(*) FROM insurance_coverage c WHERE c.policy_id = p.id"
-           " AND c.status = 'active') AS active_coverage_count,"
-           " (SELECT COUNT(*) FROM insurance_claims k WHERE k.policy_id = p.id"
-           " AND k.status IN " + ic.OPEN_CLAIMS_SQL + ") AS open_claim_count FROM " + _FROM)
+_FROM = "insurance_policies p JOIN horses h ON h.id = p.horse_id JOIN owners o ON o.id = p.owner_id"
+_SELECT = (
+    "SELECT p.*, h.ref AS horse_ref, h.name AS horse_name,"
+    " o.ref AS owner_ref, o.display_name AS owner_name,"
+    " (SELECT COUNT(*) FROM insurance_coverage c WHERE c.policy_id = p.id"
+    " AND c.status = 'active') AS active_coverage_count,"
+    " (SELECT COUNT(*) FROM insurance_claims k WHERE k.policy_id = p.id"
+    " AND k.status IN " + ic.OPEN_CLAIMS_SQL + ") AS open_claim_count FROM " + _FROM
+)
 
 
 def policy_view(row: dict[str, object]) -> dict[str, object]:
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **fc.label_fields(row, "horse"), **fc.label_fields(row, "owner"),
-        "insurer": str(row["insurer"]), "policy_number": str(row["policy_number"]),
-        "status": str(row["status"]), "starts_on": str(row["starts_on"]),
-        "ends_on": str(row["ends_on"]), "premium_cents": int(str(row["premium_cents"])),
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        **fc.label_fields(row, "horse"),
+        **fc.label_fields(row, "owner"),
+        "insurer": str(row["insurer"]),
+        "policy_number": str(row["policy_number"]),
+        "status": str(row["status"]),
+        "starts_on": str(row["starts_on"]),
+        "ends_on": str(row["ends_on"]),
+        "premium_cents": int(str(row["premium_cents"])),
         "sum_insured_cents": int(str(row["sum_insured_cents"])),
         "excess_cents": int(str(row["excess_cents"])),
-        "status_note": row["status_note"], "cancel_reason": row["cancel_reason"],
+        "status_note": row["status_note"],
+        "cancel_reason": row["cancel_reason"],
         "active_coverage_count": int(str(row.get("active_coverage_count") or 0)),
-        "open_claim_count": int(str(row.get("open_claim_count") or 0)), **fc.meta(row),
+        "open_claim_count": int(str(row.get("open_claim_count") or 0)),
+        **fc.meta(row),
     }
 
 
