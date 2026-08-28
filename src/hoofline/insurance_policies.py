@@ -59,10 +59,20 @@ def fetch_policy(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return ic.fetch_joined(conn, "policy", ref, _SELECT, "p")
 
 
-def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
-               insurer: str, policy_number: str, starts_on: str, ends_on: str,
-               premium_cents: int, sum_insured_cents: int,
-               excess_cents: int) -> dict[str, object]:
+def add_policy(
+    store: Store,
+    *,
+    actor: str,
+    horse_ref: str,
+    owner_ref: str,
+    insurer: str,
+    policy_number: str,
+    starts_on: str,
+    ends_on: str,
+    premium_cents: int,
+    sum_insured_cents: int,
+    excess_cents: int,
+) -> dict[str, object]:
     """Create a draft policy for one horse and policyholder owner.
 
     A deceased horse or archived owner takes no new policy, the
@@ -79,8 +89,7 @@ def add_policy(store: Store, *, actor: str, horse_ref: str, owner_ref: str,
     total = ic.positive_cents(sum_insured_cents, "sum_insured_cents")
     excess = require_money_cents(excess_cents, "excess_cents")
     if excess >= total:
-        raise ValidationError("excess_cents must stay below sum_insured_cents",
-                              detail=str(excess))
+        raise ValidationError("excess_cents must stay below sum_insured_cents", detail=str(excess))
     stamp, ref = fc.utc_now_iso(), fc.new_reference("POL")
     with store.transaction() as conn:
         horse = ic.fetch_ref(conn, "horse", horse_ref)
