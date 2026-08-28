@@ -250,9 +250,13 @@ def _handle_renewal(store: Store, args: argparse.Namespace) -> Result:
     return _dispatch(command, moves, "renewal")
 
 
-_HANDLERS = {"policy": _handle_policy, "coverage": _handle_coverage,
-             "claim": _handle_claim, "payout": _handle_payout,
-             "renewal": _handle_renewal}
+_HANDLERS = {
+    "policy": _handle_policy,
+    "coverage": _handle_coverage,
+    "claim": _handle_claim,
+    "payout": _handle_payout,
+    "renewal": _handle_renewal,
+}
 
 
 def handle_insurance_command(args: argparse.Namespace) -> Result:
@@ -269,4 +273,3 @@ def handle_insurance_command(args: argparse.Namespace) -> Result:
         if command == "health":
             return _result(insurance.insurance_health(store, today=_today(args)))
         raise unknown_command("insurance", command)
-
