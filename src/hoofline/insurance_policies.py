@@ -99,15 +99,34 @@ def add_policy(
         if owner["status"] == "archived":
             raise ConflictError("archived owner takes no new policy", detail=owner_ref)
         ic.check_policy_number(conn, clean_insurer, number)
-        ic.create(conn, "insurance_policies",
-                  {"ref": ref, "horse_id": horse["id"], "owner_id": owner["id"],
-                   "insurer": clean_insurer, "policy_number": number, "status": "draft",
-                   "starts_on": starts, "ends_on": ends, "premium_cents": premium,
-                   "sum_insured_cents": total, "excess_cents": excess}, who, stamp,
-                  "insurance.policy.add", ref,
-                  {"horse_ref": horse_ref, "owner_ref": owner_ref,
-                   "insurer": clean_insurer, "premium_cents": premium,
-                   "sum_insured_cents": total})
+        ic.create(
+            conn,
+            "insurance_policies",
+            {
+                "ref": ref,
+                "horse_id": horse["id"],
+                "owner_id": owner["id"],
+                "insurer": clean_insurer,
+                "policy_number": number,
+                "status": "draft",
+                "starts_on": starts,
+                "ends_on": ends,
+                "premium_cents": premium,
+                "sum_insured_cents": total,
+                "excess_cents": excess,
+            },
+            who,
+            stamp,
+            "insurance.policy.add",
+            ref,
+            {
+                "horse_ref": horse_ref,
+                "owner_ref": owner_ref,
+                "insurer": clean_insurer,
+                "premium_cents": premium,
+                "sum_insured_cents": total,
+            },
+        )
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -115,9 +134,15 @@ def get_policy(store: Store, ref: str) -> dict[str, object]:
     return ic.get_joined(store, "policy", ref, _SELECT, "p", policy_view)
 
 
-_SORTS = {"ref": "p.ref", "insurer": "p.insurer", "status": "p.status",
-          "starts_on": "p.starts_on", "ends_on": "p.ends_on",
-          "premium_cents": "p.premium_cents", "sum_insured_cents": "p.sum_insured_cents"}
+_SORTS = {
+    "ref": "p.ref",
+    "insurer": "p.insurer",
+    "status": "p.status",
+    "starts_on": "p.starts_on",
+    "ends_on": "p.ends_on",
+    "premium_cents": "p.premium_cents",
+    "sum_insured_cents": "p.sum_insured_cents",
+}
 
 
 def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
