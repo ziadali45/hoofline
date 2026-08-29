@@ -145,24 +145,42 @@ _SORTS = {
 }
 
 
-def list_policies(store: Store, *, page: fc.Page, sort: str = "ends_on",
-                  status: str | None = None, horse_ref: str | None = None,
-                  owner_ref: str | None = None, insurer: str | None = None,
-                  expiring_before: str | None = None) -> dict[str, object]:
+def list_policies(
+    store: Store,
+    *,
+    page: fc.Page,
+    sort: str = "ends_on",
+    status: str | None = None,
+    horse_ref: str | None = None,
+    owner_ref: str | None = None,
+    insurer: str | None = None,
+    expiring_before: str | None = None,
+) -> dict[str, object]:
     """Paged policies; exact filters, allow-list sort, bound params."""
     extra: tuple[list[str], list[object]] | None = (
-        ["p.insurer = ?"], [require_text(insurer, "insurer", max_length=120)]
-    ) if insurer is not None else None
+        (["p.insurer = ?"], [require_text(insurer, "insurer", max_length=120)])
+        if insurer is not None
+        else None
+    )
     return fc.listing(
-        store, alias="p", from_where=_FROM, select=_SELECT, view=policy_view,
-        page=page, sort=sort, sorts=_SORTS,
+        store,
+        alias="p",
+        from_where=_FROM,
+        select=_SELECT,
+        view=policy_view,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
         choices=(("p.status", status, POLICY_STATUSES),),
         refs=(("h.ref", horse_ref, "horse ref"), ("o.ref", owner_ref, "owner ref")),
-        before=("p.ends_on", expiring_before, "expiring_before"), extra=extra)
+        before=("p.ends_on", expiring_before, "expiring_before"),
+        extra=extra,
+    )
 
 
-def _check_activatable(conn: sqlite3.Connection, row: dict[str, object], on: str,
-                       exclude_id: object = None) -> None:
+def _check_activatable(
+    conn: sqlite3.Connection, row: dict[str, object], on: str, exclude_id: object = None
+) -> None:
     """In-term, covered, and the horse's only active policy."""
     if not str(row["starts_on"]) <= on <= str(row["ends_on"]):
         raise ConflictError("activation day outside policy term", detail=on)
