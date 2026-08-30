@@ -217,15 +217,45 @@ def activate_policy(
                 ).fetchone()
             )
             if old["status"] in ("active", "lapsed"):
-                ic.move(conn, "policy", old, "expired", {"status_note": None}, who, stamp,
-                      "insurance.policy.expire", {"on": day})
-        ic.move(conn, "policy", row, "active", {"status_note": None}, who, stamp,
-                "insurance.policy.activate", {"on": day})
+                ic.move(
+                    conn,
+                    "policy",
+                    old,
+                    "expired",
+                    {"status_note": None},
+                    who,
+                    stamp,
+                    "insurance.policy.expire",
+                    {"on": day},
+                )
+        ic.move(
+            conn,
+            "policy",
+            row,
+            "active",
+            {"status_note": None},
+            who,
+            stamp,
+            "insurance.policy.activate",
+            {"on": day},
+        )
         if renewal is not None:
-            fc.update_row(conn, "insurance_renewals", renewal["id"],
-                          {"status": "completed"}, stamp=stamp, actor=who)
-            ic.audit(conn, who, "insurance.renewal.complete", str(renewal["ref"]),
-                     {"policy_ref": old["ref"], "successor_ref": ref}, stamp)
+            fc.update_row(
+                conn,
+                "insurance_renewals",
+                renewal["id"],
+                {"status": "completed"},
+                stamp=stamp,
+                actor=who,
+            )
+            ic.audit(
+                conn,
+                who,
+                "insurance.renewal.complete",
+                str(renewal["ref"]),
+                {"policy_ref": old["ref"], "successor_ref": ref},
+                stamp,
+            )
         return policy_view(fetch_policy(conn, ref))
 
 
