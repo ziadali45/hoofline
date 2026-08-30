@@ -185,29 +185,37 @@ def _check_activatable(
     if not str(row["starts_on"]) <= on <= str(row["ends_on"]):
         raise ConflictError("activation day outside policy term", detail=on)
     if not int(str(row["active_coverage_count"])):
-        raise ConflictError("policy needs active coverage to activate",
-                            detail=str(row["ref"]))
-    others = ic.exists(conn, "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
-                            " AND status = 'active' AND id != ? AND id != ?",
-                      (row["horse_id"], row["id"], exclude_id or -1))
+        raise ConflictError("policy needs active coverage to activate", detail=str(row["ref"]))
+    others = ic.exists(
+        conn,
+        "SELECT COUNT(*) FROM insurance_policies WHERE horse_id = ?"
+        " AND status = 'active' AND id != ? AND id != ?",
+        (row["horse_id"], row["id"], exclude_id or -1),
+    )
     if others:
         raise ConflictError("horse already has an active policy", detail=str(row["ref"]))
 
 
-def activate_policy(store: Store, *, actor: str, ref: str,
-                    on: str | None = None) -> dict[str, object]:
+def activate_policy(
+    store: Store, *, actor: str, ref: str, on: str | None = None
+) -> dict[str, object]:
     """Draft to active; completes an accepted renewal, expiring its predecessor."""
     who, stamp = require_actor(actor), fc.utc_now_iso()
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
         day = parse_iso_date(on, "on") if on is not None else str(row["starts_on"])
-        renewal = conn.execute("SELECT * FROM insurance_renewals"
-                               " WHERE successor_policy_id = ? AND status = 'accepted'",
-                               (row["id"],)).fetchone()
+        renewal = conn.execute(
+            "SELECT * FROM insurance_renewals"
+            " WHERE successor_policy_id = ? AND status = 'accepted'",
+            (row["id"],),
+        ).fetchone()
         _check_activatable(conn, row, day, renewal["policy_id"] if renewal else None)
         if renewal is not None:
-            old = dict(conn.execute("SELECT * FROM insurance_policies WHERE id = ?",
-                                    (renewal["policy_id"],)).fetchone())
+            old = dict(
+                conn.execute(
+                    "SELECT * FROM insurance_policies WHERE id = ?", (renewal["policy_id"],)
+                ).fetchone()
+            )
             if old["status"] in ("active", "lapsed"):
                 ic.move(conn, "policy", old, "expired", {"status_note": None}, who, stamp,
                       "insurance.policy.expire", {"on": day})
