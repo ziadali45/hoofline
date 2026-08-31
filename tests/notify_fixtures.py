@@ -18,17 +18,30 @@ STAMP, TODAY = "2027-01-01T09:00:00Z", "2027-01-05"
 
 
 def make_rule(store: Store, code: str = "INV-DUE", **over: object) -> dict[str, object]:
-    args: dict[str, object] = {"actor": "jo", "code": code, "event": "invoice_due",
-                               "channel": "log", "lead_days": 3, "at": STAMP}
+    args: dict[str, object] = {
+        "actor": "jo",
+        "code": code,
+        "event": "invoice_due",
+        "channel": "log",
+        "lead_days": 3,
+        "at": STAMP,
+    }
     args.update(over)
     return notifications.set_rule(store, **args)  # type: ignore[arg-type]
 
 
 def queue_one(store: Store, **over: object) -> dict[str, object]:
-    args: dict[str, object] = {"actor": "jo", "rule": "INV-DUE", "entity_type": "invoice",
-                               "entity_id": "INV-TEST01", "recipient": "yard",
-                               "subject": "Invoice due", "body": "Balance 12000 USD cents.",
-                               "due_at": "2027-01-08", "at": STAMP}
+    args: dict[str, object] = {
+        "actor": "jo",
+        "rule": "INV-DUE",
+        "entity_type": "invoice",
+        "entity_id": "INV-TEST01",
+        "recipient": "yard",
+        "subject": "Invoice due",
+        "body": "Balance 12000 USD cents.",
+        "due_at": "2027-01-08",
+        "at": STAMP,
+    }
     args.update(over)
     return notifications.queue_notification(store, **args)  # type: ignore[arg-type]
 
@@ -37,8 +50,11 @@ def owner_with_email(store: Store, name: str = "Sam Reed") -> dict[str, object]:
     return make_owner(store, name, email="sam@example.com", phone="+447700900123")
 
 
-def owned_horse(store: Store, owner: dict[str, object], name: str = "Amber",
-                ) -> dict[str, object]:
+def owned_horse(
+    store: Store,
+    owner: dict[str, object],
+    name: str = "Amber",
+) -> dict[str, object]:
     horse = make_horse(store, name)
     set_shares(store, str(horse["ref"]), actor="jo", shares=[(int(str(owner["id"])), 10000, True)])
     return horse
