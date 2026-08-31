@@ -265,8 +265,17 @@ def lapse_policy(store: Store, *, actor: str, ref: str, note: str) -> dict[str, 
     clean = ic.required_note(note, "lapsed policy")
     with store.transaction() as conn:
         row = fetch_policy(conn, ref)
-        ic.move(conn, "policy", row, "lapsed", {"status_note": clean}, who, stamp,
-                "insurance.policy.lapse", {"note": clean})
+        ic.move(
+            conn,
+            "policy",
+            row,
+            "lapsed",
+            {"status_note": clean},
+            who,
+            stamp,
+            "insurance.policy.lapse",
+            {"note": clean},
+        )
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -277,8 +286,17 @@ def reinstate_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str
         row = fetch_policy(conn, ref)
         ic.require_status(row, "policy", "lapsed")
         _check_activatable(conn, row, day)
-        ic.move(conn, "policy", row, "active", {"status_note": None}, who, stamp,
-                "insurance.policy.reinstate", {"on": day})
+        ic.move(
+            conn,
+            "policy",
+            row,
+            "active",
+            {"status_note": None},
+            who,
+            stamp,
+            "insurance.policy.reinstate",
+            {"on": day},
+        )
         return policy_view(fetch_policy(conn, ref))
 
 
@@ -289,8 +307,17 @@ def expire_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str, o
         row = fetch_policy(conn, ref)
         if day <= str(row["ends_on"]):
             raise ConflictError("policy term has not ended", detail=str(row["ends_on"]))
-        ic.move(conn, "policy", row, "expired", {"status_note": None}, who, stamp,
-                "insurance.policy.expire", {"on": day})
+        ic.move(
+            conn,
+            "policy",
+            row,
+            "expired",
+            {"status_note": None},
+            who,
+            stamp,
+            "insurance.policy.expire",
+            {"on": day},
+        )
         return policy_view(fetch_policy(conn, ref))
 
 
