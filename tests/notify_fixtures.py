@@ -98,15 +98,26 @@ def _insert(store: Store, sql: str, params: tuple[object, ...]) -> None:
         conn.execute(sql, params)
 
 
-def seed_programme(store: Store, horse_id: int, *, kind: str = "vaccination",
-                   next_due_on: str = "2027-01-07", status: str = "active") -> None:
-    table, field, label = (("vaccination_programmes", "vaccine", "flu")
-                           if kind == "vaccination" else
-                           ("worming_programmes", "product", "wormer"))
-    _insert(store, f"INSERT INTO {table} (horse_id, {field}, interval_days, next_due_on,"
-            " status, created_at, created_by, updated_at, updated_by)"
-            " VALUES (?, ?, 180, ?, ?, ?, 'seed', ?, 'seed')",
-            (horse_id, label, next_due_on, status, STAMP, STAMP))
+def seed_programme(
+    store: Store,
+    horse_id: int,
+    *,
+    kind: str = "vaccination",
+    next_due_on: str = "2027-01-07",
+    status: str = "active",
+) -> None:
+    table, field, label = (
+        ("vaccination_programmes", "vaccine", "flu")
+        if kind == "vaccination"
+        else ("worming_programmes", "product", "wormer")
+    )
+    _insert(
+        store,
+        f"INSERT INTO {table} (horse_id, {field}, interval_days, next_due_on,"
+        " status, created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, 180, ?, ?, ?, 'seed', ?, 'seed')",
+        (horse_id, label, next_due_on, status, STAMP, STAMP),
+    )
 
 
 def seed_visit(store: Store, horse_id: int, *, scheduled_at: str = "2027-01-06T10:00:00Z",
