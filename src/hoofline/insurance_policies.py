@@ -329,7 +329,15 @@ def cancel_policy(store: Store, *, actor: str, ref: str, reason: str) -> dict[st
         row = fetch_policy(conn, ref)
         if int(str(row["open_claim_count"])):
             raise ConflictError("policy has open claims", detail=ref)
-        ic.move(conn, "policy", row, "cancelled",
-                {"cancel_reason": clean, "status_note": None}, who, stamp,
-                "insurance.policy.cancel", {"reason": clean})
+        ic.move(
+            conn,
+            "policy",
+            row,
+            "cancelled",
+            {"cancel_reason": clean, "status_note": None},
+            who,
+            stamp,
+            "insurance.policy.cancel",
+            {"reason": clean},
+        )
         return policy_view(fetch_policy(conn, ref))
