@@ -60,17 +60,37 @@ def owned_horse(
     return horse
 
 
-def seed_invoice(store: Store, owner_id: int, *, ref: str = "INV-SEED01",
-                 due_on: str = "2027-01-08", status: str = "issued",
-                 total_cents: int = 12000, paid_cents: int = 0, credited_cents: int = 0,
-                 ) -> None:
-    _insert(store, "INSERT INTO invoices (ref, owner_id, kind, period_start, period_end,"
-            " issued_on, due_on, terms_days, status, subtotal_cents, tax_cents, total_cents,"
-            " paid_cents, credited_cents, created_at, created_by, updated_at, updated_by)"
-            " VALUES (?, ?, 'manual', '2027-01-01', '2027-01-31', '2027-01-01', ?, 14, ?,"
-            " ?, 0, ?, ?, ?, ?, 'seed', ?, 'seed')",
-            (ref, owner_id, due_on, status, total_cents, total_cents, paid_cents,
-             credited_cents, STAMP, STAMP))
+def seed_invoice(
+    store: Store,
+    owner_id: int,
+    *,
+    ref: str = "INV-SEED01",
+    due_on: str = "2027-01-08",
+    status: str = "issued",
+    total_cents: int = 12000,
+    paid_cents: int = 0,
+    credited_cents: int = 0,
+) -> None:
+    _insert(
+        store,
+        "INSERT INTO invoices (ref, owner_id, kind, period_start, period_end,"
+        " issued_on, due_on, terms_days, status, subtotal_cents, tax_cents, total_cents,"
+        " paid_cents, credited_cents, created_at, created_by, updated_at, updated_by)"
+        " VALUES (?, ?, 'manual', '2027-01-01', '2027-01-31', '2027-01-01', ?, 14, ?,"
+        " ?, 0, ?, ?, ?, ?, 'seed', ?, 'seed')",
+        (
+            ref,
+            owner_id,
+            due_on,
+            status,
+            total_cents,
+            total_cents,
+            paid_cents,
+            credited_cents,
+            STAMP,
+            STAMP,
+        ),
+    )
 
 
 def _insert(store: Store, sql: str, params: tuple[object, ...]) -> None:
