@@ -120,16 +120,28 @@ def seed_programme(
     )
 
 
-def seed_visit(store: Store, horse_id: int, *, scheduled_at: str = "2027-01-06T10:00:00Z",
-               status: str = "scheduled") -> None:
-    _insert(store, "INSERT INTO professionals (ref, kind, name, status, created_at,"
-            " created_by, updated_at, updated_by) VALUES ('PRO-SEED01', 'vet',"
-            " 'Dr Vale', 'active', ?, 'seed', ?, 'seed')", (STAMP, STAMP))
-    _insert(store, "INSERT INTO visits (ref, horse_id, professional_id, scheduled_at,"
-            " ends_at, duration_min, kind, status, created_at, created_by, updated_at,"
-            " updated_by) VALUES ('VIS-SEED01', ?, 1, ?, '2027-01-06T11:00:00Z', 60,"
-            " 'routine', ?, ?, 'seed', ?, 'seed')",
-            (horse_id, scheduled_at, status, STAMP, STAMP))
+def seed_visit(
+    store: Store,
+    horse_id: int,
+    *,
+    scheduled_at: str = "2027-01-06T10:00:00Z",
+    status: str = "scheduled",
+) -> None:
+    _insert(
+        store,
+        "INSERT INTO professionals (ref, kind, name, status, created_at,"
+        " created_by, updated_at, updated_by) VALUES ('PRO-SEED01', 'vet',"
+        " 'Dr Vale', 'active', ?, 'seed', ?, 'seed')",
+        (STAMP, STAMP),
+    )
+    _insert(
+        store,
+        "INSERT INTO visits (ref, horse_id, professional_id, scheduled_at,"
+        " ends_at, duration_min, kind, status, created_at, created_by, updated_at,"
+        " updated_by) VALUES ('VIS-SEED01', ?, 1, ?, '2027-01-06T11:00:00Z', 60,"
+        " 'routine', ?, ?, 'seed', ?, 'seed')",
+        (horse_id, scheduled_at, status, STAMP, STAMP),
+    )
 
 
 def seed_lesson(store: Store, owner_id: int, *, starts_at: str = "2027-01-06T09:00:00Z",
