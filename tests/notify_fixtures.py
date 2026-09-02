@@ -207,13 +207,22 @@ def seed_stock(
         )
 
 
-def seed_contract(store: Store, horse_id: int, owner_id: int, *,
-                  termination_on: str = "2027-01-07", status: str = "notice") -> None:
-    _insert(store, "INSERT INTO contracts (ref, horse_id, owner_id, package, monthly_cents,"
-            " starts_on, notice_days, status, notice_given_on, termination_on, created_at,"
-            " created_by, updated_at, updated_by) VALUES ('CON-SEED01', ?, ?, 'full',"
-            " 90000, '2026-01-01', 30, ?, '2026-12-08', ?, ?, 'seed', ?, 'seed')",
-            (horse_id, owner_id, status, termination_on, STAMP, STAMP))
+def seed_contract(
+    store: Store,
+    horse_id: int,
+    owner_id: int,
+    *,
+    termination_on: str = "2027-01-07",
+    status: str = "notice",
+) -> None:
+    _insert(
+        store,
+        "INSERT INTO contracts (ref, horse_id, owner_id, package, monthly_cents,"
+        " starts_on, notice_days, status, notice_given_on, termination_on, created_at,"
+        " created_by, updated_at, updated_by) VALUES ('CON-SEED01', ?, ?, 'full',"
+        " 90000, '2026-01-01', 30, ?, '2026-12-08', ?, ?, 'seed', ?, 'seed')",
+        (horse_id, owner_id, status, termination_on, STAMP, STAMP),
+    )
 
 
 def seed_tack(store: Store) -> None:
