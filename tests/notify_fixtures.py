@@ -227,18 +227,44 @@ def seed_contract(
 
 def seed_tack(store: Store) -> None:
     """Real tack rows: fit check due 2027-01-06, loan overdue 2027-01-02."""
-    saddle = add_item(store, actor="jo", kind="saddle", name="Seed saddle",
-                      size="17.5", owner_ref=None, condition="good",
-                      purchase_cents=120000, purchased_on="2026-01-01")
-    record_maintenance(store, actor="jo", ref=str(saddle["ref"]),
-                       kind="fit_check", on="2026-07-10", cost_cents=5000)
-    bridle = add_item(store, actor="jo", kind="bridle", name="Seed bridle",
-                      size=None, owner_ref=None, condition="good",
-                      purchase_cents=20000, purchased_on="2026-01-01")
-    loan_item(store, actor="jo", ref=str(bridle["ref"]),
-              borrower="Ana Ruiz", due_on="2027-01-02",
-              out_at="2026-12-20T09:00:00Z")
-
+    saddle = add_item(
+        store,
+        actor="jo",
+        kind="saddle",
+        name="Seed saddle",
+        size="17.5",
+        owner_ref=None,
+        condition="good",
+        purchase_cents=120000,
+        purchased_on="2026-01-01",
+    )
+    record_maintenance(
+        store,
+        actor="jo",
+        ref=str(saddle["ref"]),
+        kind="fit_check",
+        on="2026-07-10",
+        cost_cents=5000,
+    )
+    bridle = add_item(
+        store,
+        actor="jo",
+        kind="bridle",
+        name="Seed bridle",
+        size=None,
+        owner_ref=None,
+        condition="good",
+        purchase_cents=20000,
+        purchased_on="2026-01-01",
+    )
+    loan_item(
+        store,
+        actor="jo",
+        ref=str(bridle["ref"]),
+        borrower="Ana Ruiz",
+        due_on="2027-01-02",
+        out_at="2026-12-20T09:00:00Z",
+    )
 
 
 def page_values(page: dict[str, object], key: str) -> list[object]:
