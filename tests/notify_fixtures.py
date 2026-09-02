@@ -179,22 +179,32 @@ def seed_lesson(
 
 
 def seed_passport(store: Store, horse_id: int, *, expires_on: str = "2027-01-20") -> None:
-    _insert(store, "INSERT INTO passports (horse_id, number, issuer, issued_on, expires_on,"
-            " microchip, created_at, created_by, updated_at, updated_by) VALUES"
-            " (?, 'P123', 'FEI', '2020-01-01', ?, '123456789012345', ?, 'seed', ?, 'seed')",
-            (horse_id, expires_on, STAMP, STAMP))
+    _insert(
+        store,
+        "INSERT INTO passports (horse_id, number, issuer, issued_on, expires_on,"
+        " microchip, created_at, created_by, updated_at, updated_by) VALUES"
+        " (?, 'P123', 'FEI', '2020-01-01', ?, '123456789012345', ?, 'seed', ?, 'seed')",
+        (horse_id, expires_on, STAMP, STAMP),
+    )
 
 
-def seed_stock(store: Store, *, on_hand_x100: int = 500, reorder_x100: int = 1000,
-               status: str = "active") -> None:
-    _insert(store, "INSERT INTO stock_items (ref, name, kind, unit, reorder_level_x100,"
-            " avg_cost_cents, status, created_at, created_by, updated_at, updated_by)"
-            " VALUES ('STK-SEED01', 'Oats', 'feed', 'kg', ?, 200, ?, ?, 'seed', ?, 'seed')",
-            (reorder_x100, status, STAMP, STAMP))
+def seed_stock(
+    store: Store, *, on_hand_x100: int = 500, reorder_x100: int = 1000, status: str = "active"
+) -> None:
+    _insert(
+        store,
+        "INSERT INTO stock_items (ref, name, kind, unit, reorder_level_x100,"
+        " avg_cost_cents, status, created_at, created_by, updated_at, updated_by)"
+        " VALUES ('STK-SEED01', 'Oats', 'feed', 'kg', ?, 200, ?, ?, 'seed', ?, 'seed')",
+        (reorder_x100, status, STAMP, STAMP),
+    )
     if on_hand_x100:
-        _insert(store, "INSERT INTO stock_movements (item_id, kind, qty_x100,"
-                " unit_cost_cents, at, actor) VALUES (1, 'receipt', ?, 200, ?, 'seed')",
-                (on_hand_x100, STAMP))
+        _insert(
+            store,
+            "INSERT INTO stock_movements (item_id, kind, qty_x100,"
+            " unit_cost_cents, at, actor) VALUES (1, 'receipt', ?, 200, ?, 'seed')",
+            (on_hand_x100, STAMP),
+        )
 
 
 def seed_contract(store: Store, horse_id: int, owner_id: int, *,
