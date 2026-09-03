@@ -273,7 +273,6 @@ def page_values(page: dict[str, object], key: str) -> list[object]:
     return [item[key] for item in items]
 
 
-
 def listed_notifications(store: Store) -> list[dict[str, object]]:
     items = notifications.list_notifications(store, page=Page(limit=100), sort="due_at")["items"]
     assert isinstance(items, list)
