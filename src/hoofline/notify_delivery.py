@@ -168,22 +168,52 @@ def _attempt(
                 next_attempt=None,
             )
             dead = {**row, "status": "failed"}
-            _move(conn, dead, actor=actor, target="dead", detail=detail, at=at,
-                  attempts=attempts, next_attempt=None)
+            _move(
+                conn,
+                dead,
+                actor=actor,
+                target="dead",
+                detail=detail,
+                at=at,
+                attempts=attempts,
+                next_attempt=None,
+            )
             return "dead"
-        retry_at = format_stamp(parse_stamp(at, "at")
-                                + timedelta(hours=RETRY_HOURS[attempts - 1]))
-        _move(conn, row, actor=actor, target="failed", detail=detail, at=at,
-              attempts=attempts, next_attempt=retry_at)
+        retry_at = format_stamp(parse_stamp(at, "at") + timedelta(hours=RETRY_HOURS[attempts - 1]))
+        _move(
+            conn,
+            row,
+            actor=actor,
+            target="failed",
+            detail=detail,
+            at=at,
+            attempts=attempts,
+            next_attempt=retry_at,
+        )
         return "failed"
     record("sent", detail)
-    _move(conn, row, actor=actor, target="sent", detail=detail, at=at,
-          attempts=attempts + 1, next_attempt=None, sent_at=at)
+    _move(
+        conn,
+        row,
+        actor=actor,
+        target="sent",
+        detail=detail,
+        at=at,
+        attempts=attempts + 1,
+        next_attempt=None,
+        sent_at=at,
+    )
     return "sent"
 
 
-def send_pending(store: Store, *, actor: str, at: str | None = None, limit: int = 50,
-                 transport: Transport | None = None) -> dict[str, object]:
+def send_pending(
+    store: Store,
+    *,
+    actor: str,
+    at: str | None = None,
+    limit: int = 50,
+    transport: Transport | None = None,
+) -> dict[str, object]:
     """Attempt due queued notifications, requeueing due failures first.
 
     ``limit`` bounds one pass (1-500, never clamped). Outcomes are
