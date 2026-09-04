@@ -88,22 +88,43 @@ def _move(
     )
 
 
-def _attempt(conn: sqlite3.Connection, row: dict[str, object], *, actor: str,
-             at: str, transport: Transport | None) -> str:
+def _attempt(
+    conn: sqlite3.Connection,
+    row: dict[str, object],
+    *,
+    actor: str,
+    at: str,
+    transport: Transport | None,
+) -> str:
     """Attempt one queued notification; returns the outcome name."""
     attempts = int(str(row["attempt_count"]))
 
     def record(result: str, detail: str) -> None:
-        record_delivery(conn, notification_id=int(str(row["id"])), actor=actor,
-                        result=result, detail=detail, at=at)
+        record_delivery(
+            conn,
+            notification_id=int(str(row["id"])),
+            actor=actor,
+            result=result,
+            detail=detail,
+            at=at,
+        )
 
-    rule = conn.execute("SELECT enabled FROM notification_rules WHERE code = ?",
-                        (row["rule_code"],)).fetchone()
+    rule = conn.execute(
+        "SELECT enabled FROM notification_rules WHERE code = ?", (row["rule_code"],)
+    ).fetchone()
     if rule is None or not int(rule[0]):
         detail = f"rule {row['rule_code']} disabled before send"
         record("suppressed", detail)
-        _move(conn, row, actor=actor, target="suppressed", detail=detail, at=at,
-              attempts=attempts, next_attempt=None)
+        _move(
+            conn,
+            row,
+            actor=actor,
+            target="suppressed",
+            detail=detail,
+            at=at,
+            attempts=attempts,
+            next_attempt=None,
+        )
         return "suppressed"
     if row["channel"] != "log" and transport is None:
         detail = f"no transport configured for {row['channel']}; stays queued"
