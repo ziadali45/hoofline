@@ -130,22 +130,43 @@ def _attempt(
         detail = f"no transport configured for {row['channel']}; stays queued"
         record("no_transport", detail)
         conn.execute(
-            "UPDATE notifications SET last_detail = ?, updated_at = ?, updated_by = ?"
-            " WHERE id = ?", (detail, at, actor, row["id"]))
-        audit(conn, actor, "notify.no_transport", str(row["ref"]),
-              {"channel": str(row["channel"])}, at)
+            "UPDATE notifications SET last_detail = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+            (detail, at, actor, row["id"]),
+        )
+        audit(
+            conn,
+            actor,
+            "notify.no_transport",
+            str(row["ref"]),
+            {"channel": str(row["channel"])},
+            at,
+        )
         return "no_transport"
     try:
-        detail = ("written to yard log" if row["channel"] == "log"
-                  else require_text(transport(notification_view(row)), "detail",  # type: ignore[misc]
-                                    max_length=500))
+        detail = (
+            "written to yard log"
+            if row["channel"] == "log"
+            else require_text(
+                transport(notification_view(row)),
+                "detail",  # type: ignore[misc]
+                max_length=500,
+            )
+        )
     except Exception as exc:  # transport failure is data, recorded below
         attempts += 1
         detail = f"{type(exc).__name__}: {exc}"[:500]
         record("failed", detail)
         if attempts >= MAX_ATTEMPTS:
-            _move(conn, row, actor=actor, target="failed", detail=detail, at=at,
-                  attempts=attempts, next_attempt=None)
+            _move(
+                conn,
+                row,
+                actor=actor,
+                target="failed",
+                detail=detail,
+                at=at,
+                attempts=attempts,
+                next_attempt=None,
+            )
             dead = {**row, "status": "failed"}
             _move(conn, dead, actor=actor, target="dead", detail=detail, at=at,
                   attempts=attempts, next_attempt=None)
