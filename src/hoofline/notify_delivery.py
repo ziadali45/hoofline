@@ -258,23 +258,49 @@ def send_pending(
             outcome = _attempt(conn, row, actor=who, at=moment, transport=transport)
             counts[outcome] += 1
             refs[outcome].append(str(row["ref"]))
-        audit(conn, who, "notify.send_pending", "all",
-              {**counts, "requeued": len(due_failed), "attempted": len(rows)}, moment)
-    return {"at": moment, "requeued": len(due_failed), "attempted": len(rows),
-            **counts, "refs": refs}
+        audit(
+            conn,
+            who,
+            "notify.send_pending",
+            "all",
+            {**counts, "requeued": len(due_failed), "attempted": len(rows)},
+            moment,
+        )
+    return {
+        "at": moment,
+        "requeued": len(due_failed),
+        "attempted": len(rows),
+        **counts,
+        "refs": refs,
+    }
 
 
-def suppress_notification(store: Store, *, actor: str, ref: str, reason: str,
-                          at: str | None = None) -> dict[str, object]:
+def suppress_notification(
+    store: Store, *, actor: str, ref: str, reason: str, at: str | None = None
+) -> dict[str, object]:
     """Suppress one queued/failed notification with a recorded reason."""
     who, moment = require_actor(actor), stamp(at)
     detail = require_text(reason, "reason", max_length=500)
     with store.transaction() as conn:
         row = fetch(conn, "notification", require_text(ref, "ref", max_length=20))
-        record_delivery(conn, notification_id=int(str(row["id"])), actor=who,
-                        result="suppressed", detail=detail, at=moment)
-        _move(conn, row, actor=who, target="suppressed", detail=detail, at=moment,
-              attempts=int(str(row["attempt_count"])), next_attempt=None)
+        record_delivery(
+            conn,
+            notification_id=int(str(row["id"])),
+            actor=who,
+            result="suppressed",
+            detail=detail,
+            at=moment,
+        )
+        _move(
+            conn,
+            row,
+            actor=who,
+            target="suppressed",
+            detail=detail,
+            at=moment,
+            attempts=int(str(row["attempt_count"])),
+            next_attempt=None,
+        )
         updated = fetch(conn, "notification", str(row["ref"]))
     return notification_view(updated)
 
