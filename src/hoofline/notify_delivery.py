@@ -225,18 +225,35 @@ def send_pending(
     counts = {"sent": 0, "failed": 0, "dead": 0, "suppressed": 0, "no_transport": 0}
     refs: dict[str, list[str]] = {name: [] for name in counts}
     with store.transaction() as conn:
-        due_failed = [dict(r) for r in conn.execute(
-            "SELECT * FROM notifications WHERE status = 'failed'"
-            " AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?"
-            " ORDER BY next_attempt_at, id LIMIT ?", (moment, batch))]
+        due_failed = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM notifications WHERE status = 'failed'"
+                " AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?"
+                " ORDER BY next_attempt_at, id LIMIT ?",
+                (moment, batch),
+            )
+        ]
         for row in due_failed:
-            _move(conn, row, actor=who, target="queued",
-                  detail=str(row["last_detail"] or "retry due"), at=moment,
-                  attempts=int(str(row["attempt_count"])), next_attempt=None)
-        rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM notifications WHERE status = 'queued'"
-            " AND (next_attempt_at IS NULL OR next_attempt_at <= ?)"
-            " ORDER BY due_at, id LIMIT ?", (moment, batch))]
+            _move(
+                conn,
+                row,
+                actor=who,
+                target="queued",
+                detail=str(row["last_detail"] or "retry due"),
+                at=moment,
+                attempts=int(str(row["attempt_count"])),
+                next_attempt=None,
+            )
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM notifications WHERE status = 'queued'"
+                " AND (next_attempt_at IS NULL OR next_attempt_at <= ?)"
+                " ORDER BY due_at, id LIMIT ?",
+                (moment, batch),
+            )
+        ]
         for row in rows:
             outcome = _attempt(conn, row, actor=who, at=moment, transport=transport)
             counts[outcome] += 1
