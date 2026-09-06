@@ -305,14 +305,23 @@ def suppress_notification(
     return notification_view(updated)
 
 
-def retry_notification(store: Store, *, actor: str, ref: str,
-                       at: str | None = None) -> dict[str, object]:
+def retry_notification(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
     """Manually requeue a failed/dead notification, attempts reset."""
     who, moment = require_actor(actor), stamp(at)
     with store.transaction() as conn:
         row = fetch(conn, "notification", require_text(ref, "ref", max_length=20))
-        _move(conn, row, actor=who, target="queued", detail="manual retry",
-              at=moment, attempts=0, next_attempt=None)
+        _move(
+            conn,
+            row,
+            actor=who,
+            target="queued",
+            detail="manual retry",
+            at=moment,
+            attempts=0,
+            next_attempt=None,
+        )
         updated = fetch(conn, "notification", str(row["ref"]))
     return notification_view(updated)
 
@@ -320,9 +329,14 @@ def retry_notification(store: Store, *, actor: str, ref: str,
 _SORTS = {"attempted_at": "d.attempted_at", "result": "d.result", "id": "d.id"}
 
 
-def list_deliveries(store: Store, *, page: Page, sort: str = "attempted_at",
-                    ref: str | None = None, result: str | None = None,
-                    ) -> dict[str, object]:
+def list_deliveries(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "attempted_at",
+    ref: str | None = None,
+    result: str | None = None,
+) -> dict[str, object]:
     """Paged delivery attempts, optionally for one notification."""
     clauses: list[str] = []
     params: list[object] = []
@@ -334,8 +348,15 @@ def list_deliveries(store: Store, *, page: Page, sort: str = "attempted_at",
         params.append(require_choice(result, "result", DELIVERY_RESULTS))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     join = "notification_deliveries d JOIN notifications n ON n.id = d.notification_id"
-    rows = paged(store, select="SELECT d.*, n.ref AS notification_ref",
-                 from_where=f"{join}{where}", params=tuple(params), order="d.id",
-                 page=page, sort=sort, sorts=_SORTS)
+    rows = paged(
+        store,
+        select="SELECT d.*, n.ref AS notification_ref",
+        from_where=f"{join}{where}",
+        params=tuple(params),
+        order="d.id",
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+    )
     count = total(store, f"{join}{where}", tuple(params))
     return page_of([delivery_view(row) for row in rows], count, page)
