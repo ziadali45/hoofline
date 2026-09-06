@@ -151,9 +151,19 @@ def get_view(store: Store, entity: str, ref: str, view: View) -> dict[str, objec
         return view(fetch_ref(conn, entity, ref))
 
 
-def paged_view(store: Store, *, alias: str, from_where: str, params: list[object],
-               page: Page, sort: str, sorts: dict[str, str], view: View,
-               select: str | None = None, where: str = "") -> dict[str, object]:
+def paged_view(
+    store: Store,
+    *,
+    alias: str,
+    from_where: str,
+    params: list[object],
+    page: Page,
+    sort: str,
+    sorts: dict[str, str],
+    view: View,
+    select: str | None = None,
+    where: str = "",
+) -> dict[str, object]:
     """One allow-list-sorted page of views with its total.
 
     Without ``select`` the page is ``SELECT alias.*`` over
@@ -161,22 +171,35 @@ def paged_view(store: Store, *, alias: str, from_where: str, params: list[object
     ``where`` its filter, and ``from_where`` only counts.
     """
     if select is None:
-        rows = paged(store, select=f"SELECT {alias}.*", from_where=from_where,
-                     params=tuple(params), order=f"{alias}.id", page=page, sort=sort,
-                     sorts=sorts)
+        rows = paged(
+            store,
+            select=f"SELECT {alias}.*",
+            from_where=from_where,
+            params=tuple(params),
+            order=f"{alias}.id",
+            page=page,
+            sort=sort,
+            sorts=sorts,
+        )
     else:
         field, descending = require_sort(sort, tuple(sorts))
         direction = "DESC" if descending else "ASC"
         rows = store.query(
-            select + where + f" ORDER BY {sorts[field]} {direction}, {alias}.id"
-            " LIMIT ? OFFSET ?", (*params, page.limit, page.offset))
-    return page_of([view(row) for row in rows],
-                   row_total(store, from_where, tuple(params)), page)
+            select + where + f" ORDER BY {sorts[field]} {direction}, {alias}.id LIMIT ? OFFSET ?",
+            (*params, page.limit, page.offset),
+        )
+    return page_of([view(row) for row in rows], row_total(store, from_where, tuple(params)), page)
 
 
-
-def update_row(conn: sqlite3.Connection, table: str, row_id: object,
-               fields: dict[str, object], *, stamp: str, actor: str) -> None:
+def update_row(
+    conn: sqlite3.Connection,
+    table: str,
+    row_id: object,
+    fields: dict[str, object],
+    *,
+    stamp: str,
+    actor: str,
+) -> None:
     """Update static ``fields`` plus the updated stamp, bound params.
 
     Column names come only from static caller dicts, never from
