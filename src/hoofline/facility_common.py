@@ -42,25 +42,34 @@ from hoofline.validation import (
 )
 
 __all__ = [
-    "Page", "check_transition", "choice_filters", "meta",
-    "new_reference", "utc_now_iso", "where_of",
+    "Page",
+    "check_transition",
+    "choice_filters",
+    "meta",
+    "new_reference",
+    "utc_now_iso",
+    "where_of",
 ]
 
 # Explicit state machines: any pair not listed is a ConflictError.
 ASSET_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "active": ("maintenance", "out_of_service", "retired"),
     "maintenance": ("active", "out_of_service", "retired"),
-    "out_of_service": ("maintenance", "active", "retired"), "retired": (),
+    "out_of_service": ("maintenance", "active", "retired"),
+    "retired": (),
 }
 CONTRACTOR_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "active": ("suspended", "archived"), "suspended": ("active", "archived"),
+    "active": ("suspended", "archived"),
+    "suspended": ("active", "archived"),
     "archived": (),
 }
 WORK_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "open": ("scheduled", "cancelled"),
     "scheduled": ("open", "in_progress", "cancelled"),
     "in_progress": ("on_hold", "completed", "cancelled"),
-    "on_hold": ("in_progress", "cancelled"), "completed": (), "cancelled": (),
+    "on_hold": ("in_progress", "cancelled"),
+    "completed": (),
+    "cancelled": (),
 }
 WORK_LIVE = ("open", "scheduled", "in_progress", "on_hold")
 INSURANCE_WARN_DAYS, FAIL_DUE_DAYS = 30, 7
@@ -69,8 +78,10 @@ INSURANCE_WARN_DAYS, FAIL_DUE_DAYS = 30, 7
 audit = domain_audit("facility")
 
 _TABLES = {
-    "facility asset": "facility_assets", "contractor": "facility_contractors",
-    "work order": "facility_work_orders", "inspection": "facility_inspections",
+    "facility asset": "facility_assets",
+    "contractor": "facility_contractors",
+    "work order": "facility_work_orders",
+    "inspection": "facility_inspections",
     "facility cost": "facility_costs",
 }
 
@@ -79,8 +90,7 @@ def fetch_ref(conn: sqlite3.Connection, entity: str, ref: str) -> dict[str, obje
     return fetch_by_ref(conn, _TABLES, entity, ref)
 
 
-def label(conn: sqlite3.Connection, table: str,
-          row_id: object) -> tuple[str | None, str | None]:
+def label(conn: sqlite3.Connection, table: str, row_id: object) -> tuple[str | None, str | None]:
     """``(ref, name)`` for a row id; ``(None, None)`` when unset."""
     return (None, None) if row_id is None else ref_name(conn, table, row_id)
 
@@ -106,13 +116,14 @@ def check_contractor_assignable(contractor: dict[str, object], scheduled_on: str
     missing expiry means no insurance on file and also refuses.
     """
     if contractor["status"] != "active":
-        raise ConflictError(f"{contractor['status']} contractor cannot take work",
-                            detail=str(contractor["ref"]))
+        raise ConflictError(
+            f"{contractor['status']} contractor cannot take work", detail=str(contractor["ref"])
+        )
     expires = contractor["insurance_expires_on"]
     if expires is None or str(expires) < scheduled_on:
-        raise ConflictError("contractor insurance does not cover scheduled_on",
-                            detail=str(contractor["ref"]))
-
+        raise ConflictError(
+            "contractor insurance does not cover scheduled_on", detail=str(contractor["ref"])
+        )
 
 
 def note_rule(note: str | None, *, required: bool, label: str) -> str | None:
@@ -129,7 +140,6 @@ def note_rule(note: str | None, *, required: bool, label: str) -> str | None:
     if not required and clean is not None:
         raise ConflictError(f"note is only for {label}")
     return clean
-
 
 
 View = Callable[[dict[str, object]], dict[str, object]]
