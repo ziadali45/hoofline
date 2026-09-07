@@ -208,32 +208,52 @@ def update_row(
     assignments = ", ".join(f"{column} = ?" for column in fields)
     conn.execute(
         f"UPDATE {table} SET {assignments}, updated_at = ?, updated_by = ? WHERE id = ?",
-        (*fields.values(), stamp, actor, row_id))
+        (*fields.values(), stamp, actor, row_id),
+    )
 
 
-
-def fetch_joined(conn: sqlite3.Connection, entity: str, ref: str, select: str,
-                 alias: str, tables: dict[str, str] | None = None) -> dict[str, object]:
+def fetch_joined(
+    conn: sqlite3.Connection,
+    entity: str,
+    ref: str,
+    select: str,
+    alias: str,
+    tables: dict[str, str] | None = None,
+) -> dict[str, object]:
     """Joined row by ref; the plain fetch raises NotFound first."""
     return _fetch_joined(conn, tables or _TABLES, entity, ref, select, alias)
 
 
-def get_joined(store: Store, entity: str, ref: str, select: str, alias: str,
-               view: View, tables: dict[str, str] | None = None) -> dict[str, object]:
+def get_joined(
+    store: Store,
+    entity: str,
+    ref: str,
+    select: str,
+    alias: str,
+    view: View,
+    tables: dict[str, str] | None = None,
+) -> dict[str, object]:
     """One joined record by ref, rendered by its domain view."""
     with store.transaction() as conn:
         return view(fetch_joined(conn, entity, ref, select, alias, tables))
 
 
-def view_of(conn: sqlite3.Connection, entity: str, ref: str, select: str,
-            alias: str, view: View,
-            tables: dict[str, str] | None = None) -> dict[str, object]:
+def view_of(
+    conn: sqlite3.Connection,
+    entity: str,
+    ref: str,
+    select: str,
+    alias: str,
+    view: View,
+    tables: dict[str, str] | None = None,
+) -> dict[str, object]:
     """Joined view by ref inside a transaction, spelled once."""
     return view(fetch_joined(conn, entity, ref, select, alias, tables))
 
 
-def window_filter(clauses: list[str], params: list[object], column: str,
-                  from_on: str | None, to_on: str | None) -> None:
+def window_filter(
+    clauses: list[str], params: list[object], column: str, from_on: str | None, to_on: str | None
+) -> None:
     """Inclusive date-window clauses on one static column."""
     start = parse_iso_date(from_on, "from_on") if from_on is not None else None
     end = parse_iso_date(to_on, "to_on") if to_on is not None else None
