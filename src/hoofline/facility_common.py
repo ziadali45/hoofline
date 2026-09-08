@@ -457,10 +457,18 @@ def create_row(
     return row_id
 
 
-def audited_update(conn: sqlite3.Connection, table: str, row_id: object,
-                   fields: dict[str, object], actor: str, stamp: str,
-                   audit: Callable[..., None], action: str, ref: str,
-                   detail: dict[str, object] | None = None) -> None:
+def audited_update(
+    conn: sqlite3.Connection,
+    table: str,
+    row_id: object,
+    fields: dict[str, object],
+    actor: str,
+    stamp: str,
+    audit: Callable[..., None],
+    action: str,
+    ref: str,
+    detail: dict[str, object] | None = None,
+) -> None:
     """Update plus its audit entry, in the caller's transaction."""
     update_row(conn, table, row_id, fields, stamp=stamp, actor=actor)
     audit(conn, actor, action, ref, detail if detail is not None else dict(fields), stamp)
@@ -469,14 +477,24 @@ def audited_update(conn: sqlite3.Connection, table: str, row_id: object,
 Moves = dict[str, tuple[str, dict[str, tuple[str, ...]]]]
 
 
-def move(conn: sqlite3.Connection, entity: str, row: dict[str, object], target: str,
-         fields: dict[str, object], actor: str, stamp: str, action: str,
-         detail: dict[str, object], *, moves: Moves,
-         audit: Callable[..., None]) -> None:
+def move(
+    conn: sqlite3.Connection,
+    entity: str,
+    row: dict[str, object],
+    target: str,
+    fields: dict[str, object],
+    actor: str,
+    stamp: str,
+    action: str,
+    detail: dict[str, object],
+    *,
+    moves: Moves,
+    audit: Callable[..., None],
+) -> None:
     """Checked status move plus audit, in the caller's transaction."""
     table, transitions = moves[entity]
     check_transition(transitions, entity, str(row["status"]), target)
-    update_row(conn, table, row["id"], {"status": target, **fields},
-               stamp=stamp, actor=actor)
-    audit(conn, actor, action, str(row["ref"]),
-          {"from": row["status"], "to": target, **detail}, stamp)
+    update_row(conn, table, row["id"], {"status": target, **fields}, stamp=stamp, actor=actor)
+    audit(
+        conn, actor, action, str(row["ref"]), {"from": row["status"], "to": target, **detail}, stamp
+    )
