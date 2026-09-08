@@ -44,15 +44,18 @@ from hoofline.validation import (
     require_text,
 )
 
-_FROM = ("facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
-         " LEFT JOIN facility_contractors c ON c.id = w.contractor_id")
+_FROM = (
+    "facility_work_orders w JOIN facility_assets a ON a.id = w.asset_id"
+    " LEFT JOIN facility_contractors c ON c.id = w.contractor_id"
+)
 _SELECT = (
     "SELECT w.*, a.ref AS asset_ref, a.name AS asset_name,"
     " c.ref AS contractor_ref, c.name AS contractor_name,"
     " c.insurance_expires_on AS contractor_insurance_expires_on,"
     " COALESCE((SELECT SUM(amount_cents) FROM facility_costs"
     " WHERE work_order_id = w.id AND status = 'recorded'), 0) AS actual_cents"
-    " FROM " + _FROM)
+    " FROM " + _FROM
+)
 
 
 def work_view(row: dict[str, object], *, today: str | None = None) -> dict[str, object]:
@@ -60,19 +63,30 @@ def work_view(row: dict[str, object], *, today: str | None = None) -> dict[str, 
     actual = int(str(row.get("actual_cents") or 0))
     insurance = row.get("contractor_insurance_expires_on")
     return {
-        "id": int(str(row["id"])), "ref": str(row["ref"]),
-        **_label_fields(row, "asset"), **_label_fields(row, "contractor"),
-        "title": str(row["title"]), "description": row["description"],
-        "priority": str(row["priority"]), "status": str(row["status"]),
-        "scheduled_on": row["scheduled_on"], "due_on": str(row["due_on"]),
-        "started_at": row["started_at"], "completed_at": row["completed_at"],
-        "completion_note": row["completion_note"], "cancel_reason": row["cancel_reason"],
-        "estimated_cents": estimated, "actual_cents": actual,
-        "variance_cents": actual - estimated, "over_estimate": actual > estimated,
+        "id": int(str(row["id"])),
+        "ref": str(row["ref"]),
+        **_label_fields(row, "asset"),
+        **_label_fields(row, "contractor"),
+        "title": str(row["title"]),
+        "description": row["description"],
+        "priority": str(row["priority"]),
+        "status": str(row["status"]),
+        "scheduled_on": row["scheduled_on"],
+        "due_on": str(row["due_on"]),
+        "started_at": row["started_at"],
+        "completed_at": row["completed_at"],
+        "completion_note": row["completion_note"],
+        "cancel_reason": row["cancel_reason"],
+        "estimated_cents": estimated,
+        "actual_cents": actual,
+        "variance_cents": actual - estimated,
+        "over_estimate": actual > estimated,
         "insurance_covers_due": bool(insurance and str(insurance) >= str(row["due_on"])),
-        "overdue": bool(today and row["status"] in
-                        ("open", "scheduled", "in_progress", "on_hold")
-                        and str(row["due_on"]) < today),
+        "overdue": bool(
+            today
+            and row["status"] in ("open", "scheduled", "in_progress", "on_hold")
+            and str(row["due_on"]) < today
+        ),
         **meta(row),
     }
 
