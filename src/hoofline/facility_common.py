@@ -310,13 +310,22 @@ def ref_filters(
         ref_filter(clauses, params, column, value, field)
 
 
-def listing(store: Store, *, alias: str, from_where: str, select: str, view: View,
-            page: Page, sort: str, sorts: dict[str, str],
-            choices: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (),
-            refs: tuple[tuple[str, str | None, str], ...] = (),
-            window: tuple[str, str | None, str | None] | None = None,
-            before: tuple[str, str | None, str] | None = None,
-            extra: tuple[list[str], list[object]] | None = None) -> dict[str, object]:
+def listing(
+    store: Store,
+    *,
+    alias: str,
+    from_where: str,
+    select: str,
+    view: View,
+    page: Page,
+    sort: str,
+    sorts: dict[str, str],
+    choices: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (),
+    refs: tuple[tuple[str, str | None, str], ...] = (),
+    window: tuple[str, str | None, str | None] | None = None,
+    before: tuple[str, str | None, str] | None = None,
+    extra: tuple[list[str], list[object]] | None = None,
+) -> dict[str, object]:
     """One joined listing: choice/ref/date filters, then the page."""
     clauses, params = choice_filters(choices)
     ref_filters(clauses, params, refs)
@@ -327,9 +336,18 @@ def listing(store: Store, *, alias: str, from_where: str, select: str, view: Vie
     if extra is not None:
         clauses += extra[0]
         params += extra[1]
-    return list_joined(store, alias=alias, from_where=from_where,
-                       where=where_of(clauses), params=params, page=page,
-                       sort=sort, sorts=sorts, select=select, view=view)
+    return list_joined(
+        store,
+        alias=alias,
+        from_where=from_where,
+        where=where_of(clauses),
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=sorts,
+        select=select,
+        view=view,
+    )
 
 
 def parse_today(today: str | None) -> str | None:
@@ -337,11 +355,9 @@ def parse_today(today: str | None) -> str | None:
     return parse_iso_date(today, "today") if today is not None else None
 
 
-
 def label_fields(row: dict[str, object], prefix: str) -> dict[str, object]:
     """``{prefix_ref, prefix_name}`` from a joined row's columns."""
-    return {f"{prefix}_ref": row.get(f"{prefix}_ref"),
-            f"{prefix}_name": row.get(f"{prefix}_name")}
+    return {f"{prefix}_ref": row.get(f"{prefix}_ref"), f"{prefix}_name": row.get(f"{prefix}_name")}
 
 
 def labelled(alias: str, prefix: str) -> str:
