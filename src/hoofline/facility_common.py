@@ -372,10 +372,18 @@ def join_horse(alias: str, fk_column: str) -> str:
 
 def joined_select(table: str, alias: str, extra: str = "") -> tuple[str, str]:
     """(from_where, select) joining horse and professional labels."""
-    from_where = (f"{table} {alias}" + join_horse("h", f"{alias}.horse_id")
-                  + f" JOIN professionals p ON p.id = {alias}.professional_id")
-    select = (f"SELECT {alias}.*, " + labelled("h", "horse") + ", "
-              + labelled("p", "professional") + f"{extra} FROM {from_where}")
+    from_where = (
+        f"{table} {alias}"
+        + join_horse("h", f"{alias}.horse_id")
+        + f" JOIN professionals p ON p.id = {alias}.professional_id"
+    )
+    select = (
+        f"SELECT {alias}.*, "
+        + labelled("h", "horse")
+        + ", "
+        + labelled("p", "professional")
+        + f"{extra} FROM {from_where}"
+    )
     return from_where, select
 
 
@@ -387,8 +395,9 @@ def positive_cents(value: int, field: str) -> int:
     return cents
 
 
-def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
-           actor: str, stamp: str) -> int:
+def insert(
+    conn: sqlite3.Connection, table: str, values: dict[str, object], actor: str, stamp: str
+) -> int:
     """Insert one meta-stamped row; static table/columns, bound values."""
     return insert_meta_row(conn, table, values, actor, at=stamp)
 
@@ -396,8 +405,7 @@ def insert(conn: sqlite3.Connection, table: str, values: dict[str, object],
 def require_status(row: dict[str, object], entity: str, expected: str) -> None:
     """Conflict unless the row is in exactly ``expected`` status."""
     if row["status"] != expected:
-        raise ConflictError(f"{entity} is {row['status']}, not {expected}",
-                            detail=str(row["ref"]))
+        raise ConflictError(f"{entity} is {row['status']}, not {expected}", detail=str(row["ref"]))
 
 
 def count(conn: sqlite3.Connection, sql: str, params: tuple[object, ...]) -> int:
@@ -422,18 +430,27 @@ def required_note(note: str | None, label: str) -> str | None:
     return note_rule(note, required=True, label=label)
 
 
-def before_filter(clauses: list[str], params: list[object], column: str,
-                  value: str | None, field: str) -> None:
+def before_filter(
+    clauses: list[str], params: list[object], column: str, value: str | None, field: str
+) -> None:
     """``column <= value`` clause when a cutoff date is present."""
     if value is not None:
         clauses.append(f"{column} <= ?")
         params.append(parse_iso_date(value, field))
 
 
-def create_row(conn: sqlite3.Connection, table: str, values: dict[str, object],
-               actor: str, stamp: str, action: str, ref: str,
-               detail: dict[str, object], *,
-               audit: Callable[..., None]) -> int:
+def create_row(
+    conn: sqlite3.Connection,
+    table: str,
+    values: dict[str, object],
+    actor: str,
+    stamp: str,
+    action: str,
+    ref: str,
+    detail: dict[str, object],
+    *,
+    audit: Callable[..., None],
+) -> int:
     """Insert plus its audit entry, in the caller's transaction."""
     row_id = insert(conn, table, values, actor, stamp)
     audit(conn, actor, action, ref, detail, stamp)
