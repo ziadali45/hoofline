@@ -265,26 +265,46 @@ def window_filter(
             params.append(value)
 
 
-def list_joined(store: Store, *, alias: str, from_where: str, where: str,
-                params: list[object], page: Page, sort: str,
-                sorts: dict[str, str], select: str, view: View) -> dict[str, object]:
+def list_joined(
+    store: Store,
+    *,
+    alias: str,
+    from_where: str,
+    where: str,
+    params: list[object],
+    page: Page,
+    sort: str,
+    sorts: dict[str, str],
+    select: str,
+    view: View,
+) -> dict[str, object]:
     """One joined page; the paged_view call spelled once."""
-    return paged_view(store, alias=alias, from_where=from_where + where, params=params,
-                      page=page, sort=sort, sorts=sorts, select=select, where=where,
-                      view=view)
+    return paged_view(
+        store,
+        alias=alias,
+        from_where=from_where + where,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=sorts,
+        select=select,
+        where=where,
+        view=view,
+    )
 
 
-
-def ref_filter(clauses: list[str], params: list[object], column: str,
-               value: str | None, field: str) -> None:
+def ref_filter(
+    clauses: list[str], params: list[object], column: str, value: str | None, field: str
+) -> None:
     """Append an exact ref filter when ``value`` is present."""
     if value is not None:
         clauses.append(f"{column} = ?")
         params.append(require_text(value, field, max_length=20))
 
 
-def ref_filters(clauses: list[str], params: list[object],
-                specs: tuple[tuple[str, str | None, str], ...]) -> None:
+def ref_filters(
+    clauses: list[str], params: list[object], specs: tuple[tuple[str, str | None, str], ...]
+) -> None:
     """Several exact ref filters, spelled once per listing."""
     for column, value, field in specs:
         ref_filter(clauses, params, column, value, field)
