@@ -96,9 +96,18 @@ def fetch_work(conn: sqlite3.Connection, ref: str) -> dict[str, object]:
     return fetch_joined(conn, "work order", ref, _SELECT, "w")
 
 
-def insert_work(conn: sqlite3.Connection, *, actor: str, asset: dict[str, object],
-                title: str, description: str | None, priority: str, due_on: str,
-                estimated_cents: int, stamp: str) -> str:
+def insert_work(
+    conn: sqlite3.Connection,
+    *,
+    actor: str,
+    asset: dict[str, object],
+    title: str,
+    description: str | None,
+    priority: str,
+    due_on: str,
+    estimated_cents: int,
+    stamp: str,
+) -> str:
     """Insert one open work order; shared by raise and inspection
     failure follow-up. Inputs arrive already validated."""
     if asset["status"] == "retired":
@@ -108,11 +117,33 @@ def insert_work(conn: sqlite3.Connection, *, actor: str, asset: dict[str, object
         "INSERT INTO facility_work_orders (ref, asset_id, title, description, priority,"
         " status, due_on, estimated_cents, created_at, created_by, updated_at, updated_by)"
         " VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)",
-        (ref, asset["id"], title, description, priority, due_on, estimated_cents,
-         stamp, actor, stamp, actor))
-    audit(conn, actor, "facility.work.add", ref,
-          {"asset_ref": asset["ref"], "priority": priority, "due_on": due_on,
-           "estimated_cents": estimated_cents}, stamp)
+        (
+            ref,
+            asset["id"],
+            title,
+            description,
+            priority,
+            due_on,
+            estimated_cents,
+            stamp,
+            actor,
+            stamp,
+            actor,
+        ),
+    )
+    audit(
+        conn,
+        actor,
+        "facility.work.add",
+        ref,
+        {
+            "asset_ref": asset["ref"],
+            "priority": priority,
+            "due_on": due_on,
+            "estimated_cents": estimated_cents,
+        },
+        stamp,
+    )
     return ref
 
 
