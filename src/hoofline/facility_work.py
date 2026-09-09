@@ -147,9 +147,17 @@ def insert_work(
     return ref
 
 
-def add_work_order(store: Store, *, actor: str, asset_ref: str, title: str,
-                   description: str | None, priority: str, due_on: str,
-                   estimated_cents: int) -> dict[str, object]:
+def add_work_order(
+    store: Store,
+    *,
+    actor: str,
+    asset_ref: str,
+    title: str,
+    description: str | None,
+    priority: str,
+    due_on: str,
+    estimated_cents: int,
+) -> dict[str, object]:
     """Raise an open work order against a non-retired asset."""
     who = require_actor(actor)
     clean_title = require_text(title, "title", max_length=160)
@@ -160,9 +168,17 @@ def add_work_order(store: Store, *, actor: str, asset_ref: str, title: str,
     stamp = utc_now_iso()
     with store.transaction() as conn:
         asset = fetch_ref(conn, "facility asset", asset_ref)
-        ref = insert_work(conn, actor=who, asset=asset, title=clean_title,
-                          description=clean_description, priority=clean_priority,
-                          due_on=due, estimated_cents=estimated, stamp=stamp)
+        ref = insert_work(
+            conn,
+            actor=who,
+            asset=asset,
+            title=clean_title,
+            description=clean_description,
+            priority=clean_priority,
+            due_on=due,
+            estimated_cents=estimated,
+            stamp=stamp,
+        )
         return work_view(fetch_work(conn, ref))
 
 
@@ -171,17 +187,25 @@ def get_work_order(store: Store, ref: str, *, today: str | None = None) -> dict[
         return work_view(fetch_work(conn, ref), today=_parse_today(today))
 
 
-def _move(conn: sqlite3.Connection, row: dict[str, object], fields: dict[str, object],
-          *, actor: str, stamp: str, action: str,
-          detail: dict[str, object]) -> dict[str, object]:
+def _move(
+    conn: sqlite3.Connection,
+    row: dict[str, object],
+    fields: dict[str, object],
+    *,
+    actor: str,
+    stamp: str,
+    action: str,
+    detail: dict[str, object],
+) -> dict[str, object]:
     """One stamped work-order update plus its audit entry and view."""
     update_row(conn, "facility_work_orders", row["id"], fields, stamp=stamp, actor=actor)
     audit(conn, actor, action, str(row["ref"]), detail, stamp)
     return work_view(fetch_work(conn, str(row["ref"])))
 
 
-def assign_work_order(store: Store, *, actor: str, ref: str, contractor_ref: str,
-                      scheduled_on: str) -> dict[str, object]:
+def assign_work_order(
+    store: Store, *, actor: str, ref: str, contractor_ref: str, scheduled_on: str
+) -> dict[str, object]:
     """Schedule (or reschedule) with an insured active contractor."""
     who = require_actor(actor)
     scheduled = parse_iso_date(scheduled_on, "scheduled_on")
