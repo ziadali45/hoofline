@@ -269,14 +269,14 @@ def _asset_status_if(
     )
 
 
-def _park_asset(conn: sqlite3.Connection, asset_id: object, *, stamp: str,
-                actor: str) -> None:
+def _park_asset(conn: sqlite3.Connection, asset_id: object, *, stamp: str, actor: str) -> None:
     """An active asset under live work reads ``maintenance``."""
     _asset_status_if(conn, asset_id, "maintenance", "active", stamp=stamp, actor=actor)
 
 
-def start_work_order(store: Store, *, actor: str, ref: str,
-                     at: str | None = None) -> dict[str, object]:
+def start_work_order(
+    store: Store, *, actor: str, ref: str, at: str | None = None
+) -> dict[str, object]:
     """Start a scheduled job or resume a held one; ``started_at``
     is stamped once and the asset parks in ``maintenance``."""
     who = require_actor(actor)
@@ -286,15 +286,18 @@ def start_work_order(store: Store, *, actor: str, ref: str,
         row = fetch_work(conn, ref)
         check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "in_progress")
         _park_asset(conn, row["asset_id"], stamp=stamp, actor=who)
-        return _move(conn, row,
-                     {"status": "in_progress",
-                      "started_at": row["started_at"] or started},
-                     actor=who, stamp=stamp, action="facility.work.start",
-                     detail={"from": row["status"], "asset_ref": row["asset_ref"]})
+        return _move(
+            conn,
+            row,
+            {"status": "in_progress", "started_at": row["started_at"] or started},
+            actor=who,
+            stamp=stamp,
+            action="facility.work.start",
+            detail={"from": row["status"], "asset_ref": row["asset_ref"]},
+        )
 
 
-def hold_work_order(store: Store, *, actor: str, ref: str,
-                    reason: str) -> dict[str, object]:
+def hold_work_order(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Hold an in-progress job; the reason rides the audit entry."""
     who = require_actor(actor)
     clean_reason = require_text(reason, "reason", max_length=500)
@@ -302,17 +305,26 @@ def hold_work_order(store: Store, *, actor: str, ref: str,
     with store.transaction() as conn:
         row = fetch_work(conn, ref)
         check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "on_hold")
-        return _move(conn, row, {"status": "on_hold"}, actor=who, stamp=stamp,
-                     action="facility.work.hold", detail={"reason": clean_reason})
+        return _move(
+            conn,
+            row,
+            {"status": "on_hold"},
+            actor=who,
+            stamp=stamp,
+            action="facility.work.hold",
+            detail={"reason": clean_reason},
+        )
 
 
-def _release_asset(conn: sqlite3.Connection, row: dict[str, object], *, stamp: str,
-                   actor: str) -> None:
+def _release_asset(
+    conn: sqlite3.Connection, row: dict[str, object], *, stamp: str, actor: str
+) -> None:
     """Back to ``active`` when no other live job holds the asset."""
     others = conn.execute(
         "SELECT COUNT(*) FROM facility_work_orders WHERE asset_id = ? AND id != ?"
         " AND status IN ('in_progress', 'on_hold')",
-        (row["asset_id"], row["id"])).fetchone()[0]
+        (row["asset_id"], row["id"]),
+    ).fetchone()[0]
     if not others:
         _asset_status_if(conn, row["asset_id"], "active", "maintenance",
                          stamp=stamp, actor=actor, guard=" AND condition != 'unsafe'")
