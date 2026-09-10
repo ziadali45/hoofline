@@ -218,12 +218,19 @@ def assign_work_order(
             raise ValidationError("scheduled_on must not follow due_on", detail=scheduled)
         contractor = fetch_ref(conn, "contractor", contractor_ref)
         check_contractor_assignable(contractor, scheduled)
-        return _move(conn, row,
-                     {"contractor_id": contractor["id"], "scheduled_on": scheduled,
-                      "status": "scheduled"}, actor=who, stamp=stamp,
-                     action="facility.work.assign",
-                     detail={"contractor_ref": contractor["ref"],
-                             "scheduled_on": scheduled, "from": row["status"]})
+        return _move(
+            conn,
+            row,
+            {"contractor_id": contractor["id"], "scheduled_on": scheduled, "status": "scheduled"},
+            actor=who,
+            stamp=stamp,
+            action="facility.work.assign",
+            detail={
+                "contractor_ref": contractor["ref"],
+                "scheduled_on": scheduled,
+                "from": row["status"],
+            },
+        )
 
 
 def unassign_work_order(store: Store, *, actor: str, ref: str) -> dict[str, object]:
@@ -233,18 +240,33 @@ def unassign_work_order(store: Store, *, actor: str, ref: str) -> dict[str, obje
     with store.transaction() as conn:
         row = fetch_work(conn, ref)
         check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "open")
-        return _move(conn, row,
-                     {"contractor_id": None, "scheduled_on": None, "status": "open"},
-                     actor=who, stamp=stamp, action="facility.work.unassign",
-                     detail={"contractor_ref": row["contractor_ref"]})
+        return _move(
+            conn,
+            row,
+            {"contractor_id": None, "scheduled_on": None, "status": "open"},
+            actor=who,
+            stamp=stamp,
+            action="facility.work.unassign",
+            detail={"contractor_ref": row["contractor_ref"]},
+        )
 
 
-def _asset_status_if(conn: sqlite3.Connection, asset_id: object, target: str,
-                     current: str, *, stamp: str, actor: str, guard: str = "") -> None:
+def _asset_status_if(
+    conn: sqlite3.Connection,
+    asset_id: object,
+    target: str,
+    current: str,
+    *,
+    stamp: str,
+    actor: str,
+    guard: str = "",
+) -> None:
     """Move an asset between two statuses, only from ``current``."""
     conn.execute(
         f"UPDATE facility_assets SET status = ?, updated_at = ?, updated_by = ?"
-        f" WHERE id = ? AND status = ?{guard}", (target, stamp, actor, asset_id, current))
+        f" WHERE id = ? AND status = ?{guard}",
+        (target, stamp, actor, asset_id, current),
+    )
 
 
 def _park_asset(conn: sqlite3.Connection, asset_id: object, *, stamp: str,
