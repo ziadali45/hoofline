@@ -419,6 +419,15 @@ def list_work_orders(
         )
         params.append(parse_iso_date(overdue_on, "overdue_on"))
     where = where_of(clauses)
-    return paged_view(store, alias="w", from_where=_FROM + where, params=params, page=page,
-                      sort=sort, sorts=_SORTS, select=_SELECT, where=where,
-                      view=lambda row: work_view(row, today=overdue_on))
+    return paged_view(
+        store,
+        alias="w",
+        from_where=_FROM + where,
+        params=params,
+        page=page,
+        sort=sort,
+        sorts=_SORTS,
+        select=_SELECT,
+        where=where,
+        view=lambda row: work_view(row, today=overdue_on),
+    )
