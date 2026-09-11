@@ -375,27 +375,48 @@ def cancel_work_order(store: Store, *, actor: str, ref: str, reason: str) -> dic
         row = fetch_work(conn, ref)
         check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "cancelled")
         _release_asset(conn, row, stamp=stamp, actor=who)
-        return _move(conn, row, {"status": "cancelled", "cancel_reason": clean_reason},
-                     actor=who, stamp=stamp, action="facility.work.cancel",
-                     detail={"reason": clean_reason, "from": row["status"]})
+        return _move(
+            conn,
+            row,
+            {"status": "cancelled", "cancel_reason": clean_reason},
+            actor=who,
+            stamp=stamp,
+            action="facility.work.cancel",
+            detail={"reason": clean_reason, "from": row["status"]},
+        )
 
 
-_SORTS = {"ref": "w.ref", "due_on": "w.due_on", "scheduled_on": "w.scheduled_on",
-          "priority": "w.priority", "status": "w.status", "estimated_cents": "w.estimated_cents"}
+_SORTS = {
+    "ref": "w.ref",
+    "due_on": "w.due_on",
+    "scheduled_on": "w.scheduled_on",
+    "priority": "w.priority",
+    "status": "w.status",
+    "estimated_cents": "w.estimated_cents",
+}
 
 
-def list_work_orders(store: Store, *, page: Page, sort: str = "due_on",
-                     status: str | None = None, priority: str | None = None,
-                     asset_ref: str | None = None, contractor_ref: str | None = None,
-                     overdue_on: str | None = None) -> dict[str, object]:
+def list_work_orders(
+    store: Store,
+    *,
+    page: Page,
+    sort: str = "due_on",
+    status: str | None = None,
+    priority: str | None = None,
+    asset_ref: str | None = None,
+    contractor_ref: str | None = None,
+    overdue_on: str | None = None,
+) -> dict[str, object]:
     """Paged work orders; ``overdue_on`` keeps live jobs past due."""
     clauses, params = choice_filters(
-        (("w.status", status, WORK_STATUSES), ("w.priority", priority, PRIORITIES)))
+        (("w.status", status, WORK_STATUSES), ("w.priority", priority, PRIORITIES))
+    )
     ref_filter(clauses, params, "a.ref", asset_ref, "asset ref")
     ref_filter(clauses, params, "c.ref", contractor_ref, "contractor ref")
     if overdue_on is not None:
-        clauses.append("w.due_on < ? AND w.status IN"
-                       " ('open', 'scheduled', 'in_progress', 'on_hold')")
+        clauses.append(
+            "w.due_on < ? AND w.status IN ('open', 'scheduled', 'in_progress', 'on_hold')"
+        )
         params.append(parse_iso_date(overdue_on, "overdue_on"))
     where = where_of(clauses)
     return paged_view(store, alias="w", from_where=_FROM + where, params=params, page=page,
