@@ -326,12 +326,20 @@ def _release_asset(
         (row["asset_id"], row["id"]),
     ).fetchone()[0]
     if not others:
-        _asset_status_if(conn, row["asset_id"], "active", "maintenance",
-                         stamp=stamp, actor=actor, guard=" AND condition != 'unsafe'")
+        _asset_status_if(
+            conn,
+            row["asset_id"],
+            "active",
+            "maintenance",
+            stamp=stamp,
+            actor=actor,
+            guard=" AND condition != 'unsafe'",
+        )
 
 
-def complete_work_order(store: Store, *, actor: str, ref: str, note: str,
-                        at: str | None = None) -> dict[str, object]:
+def complete_work_order(
+    store: Store, *, actor: str, ref: str, note: str, at: str | None = None
+) -> dict[str, object]:
     """Complete an in-progress job with a note; releases the asset."""
     who = require_actor(actor)
     clean_note = note_rule(note, required=True, label="completed work order")
@@ -341,19 +349,24 @@ def complete_work_order(store: Store, *, actor: str, ref: str, note: str,
         row = fetch_work(conn, ref)
         check_transition(WORK_TRANSITIONS, "work order", str(row["status"]), "completed")
         if completed < str(row["started_at"]):
-            raise ValidationError("completed_at must not precede started_at",
-                                  detail=completed)
+            raise ValidationError("completed_at must not precede started_at", detail=completed)
         _release_asset(conn, row, stamp=stamp, actor=who)
-        return _move(conn, row,
-                     {"status": "completed", "completed_at": completed,
-                      "completion_note": clean_note},
-                     actor=who, stamp=stamp, action="facility.work.complete",
-                     detail={"note": clean_note, "actual_cents": row["actual_cents"],
-                             "estimated_cents": row["estimated_cents"]})
+        return _move(
+            conn,
+            row,
+            {"status": "completed", "completed_at": completed, "completion_note": clean_note},
+            actor=who,
+            stamp=stamp,
+            action="facility.work.complete",
+            detail={
+                "note": clean_note,
+                "actual_cents": row["actual_cents"],
+                "estimated_cents": row["estimated_cents"],
+            },
+        )
 
 
-def cancel_work_order(store: Store, *, actor: str, ref: str,
-                      reason: str) -> dict[str, object]:
+def cancel_work_order(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, object]:
     """Cancel any live job with a reason; releases the asset."""
     who = require_actor(actor)
     clean_reason = note_rule(reason, required=True, label="cancelled work order")
