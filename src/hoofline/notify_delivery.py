@@ -143,15 +143,11 @@ def _attempt(
         )
         return "no_transport"
     try:
-        detail = (
-            "written to yard log"
-            if row["channel"] == "log"
-            else require_text(
-                transport(notification_view(row)),
-                "detail",  # type: ignore[misc]
-                max_length=500,
-            )
-        )
+        if row["channel"] == "log":
+            detail = "written to yard log"
+        else:
+            assert transport is not None  # non-log without transport returned above
+            detail = require_text(transport(notification_view(row)), "detail", max_length=500)
     except Exception as exc:  # transport failure is data, recorded below
         attempts += 1
         detail = f"{type(exc).__name__}: {exc}"[:500]
