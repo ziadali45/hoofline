@@ -86,48 +86,7 @@ def test_orphan_rows_refuse_loudly_until_fixed(
     assert current_version(store) == 84
     assert _fk_parents(store, "horse_owners") == {"horses"}
     seed_refs(store, owners=(999,))
-    assert apply_migrations(store) == [
-        85,
-        86,
-        87,
-        88,
-        89,
-        90,
-        91,
-        92,
-        93,
-        94,
-        95,
-        96,
-        97,
-        98,
-        99,
-        100,
-        101,
-        102,
-        103,
-        104,
-        105,
-        106,
-        107,
-        108,
-        109,
-        110,
-        111,
-        112,
-        113,
-        114,
-        115,
-        116,
-        117,
-        118,
-        119,
-        120,
-        121,
-        122,
-        123,
-        124,
-    ]
+    assert apply_migrations(store) == list(range(85, 125))
     store.close()
 
 
