@@ -15,7 +15,6 @@ from hoofline.breeding_common import (
     GESTATION_MAX_DAYS,
     GESTATION_MIN_DAYS,
     Page,
-    audit,
     check_breeding_age,
     days_between,
     fetch_horse,
@@ -37,6 +36,7 @@ from hoofline.breeding_common import (
     utc_now_iso,
     view_of,
 )
+from hoofline.breeding_common import audit as record_audit
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.breeding_migrations import ASSISTANCE_KINDS, FOALING_OUTCOMES
 from hoofline.store import Store
@@ -132,7 +132,7 @@ def record_foaling(
                 who,
             ),
         )
-        audit(
+        record_audit(
             conn,
             who,
             "breeding.foaling.record",
