@@ -15,7 +15,6 @@ from datetime import date
 from hoofline.breeding_common import (
     REGISTRATION_TRANSITIONS,
     Page,
-    audit,
     check_transition,
     choice_filters,
     fetch_ref,
@@ -36,6 +35,7 @@ from hoofline.breeding_common import (
     view_of,
     where_of,
 )
+from hoofline.breeding_common import audit as record_audit
 from hoofline.breeding_common import meta as _meta
 from hoofline.breeding_common import note_rule as _note_rule
 from hoofline.breeding_common import update_row as _update_row
@@ -169,7 +169,7 @@ def register_foal(
                 who,
             ),
         )
-        audit(
+        record_audit(
             conn,
             who,
             "breeding.foal.register",
@@ -219,7 +219,7 @@ def confirm_registration(
             stamp=stamp,
             actor=who,
         )
-        audit(
+        record_audit(
             conn,
             who,
             "breeding.foal.confirm",
@@ -248,7 +248,7 @@ def _close_registration(
             stamp=stamp,
             actor=who,
         )
-        audit(
+        record_audit(
             conn, who, f"breeding.foal.{target}", str(row["ref"]), {"reason": clean_reason}, stamp
         )
         return _view_of(conn, str(row["ref"]))
