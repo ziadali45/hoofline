@@ -19,7 +19,7 @@ from hoofline.errors import ConflictError
 from hoofline.schema.breeding_migrations import CHECK_METHODS, CHECK_RESULTS
 from hoofline.store import Store
 
-CHECK_MIN_DAYS, audit = _bc.CHECK_MIN_DAYS, _bc.audit
+CHECK_MIN_DAYS, record_audit = _bc.CHECK_MIN_DAYS, _bc.audit
 days_between, expected_foaling_on = _bc.days_between, _bc.expected_foaling_on
 fetch_ref, get_joined, join_horse = _bc.fetch_ref, _bc.get_joined, _bc.join_horse
 label_fields, labelled, listing, meta = _bc.label_fields, _bc.labelled, _bc.listing, _bc.meta
@@ -125,7 +125,7 @@ def record_check(
                 who,
             ),
         )
-        audit(
+        record_audit(
             conn,
             who,
             "breeding.check.record",
