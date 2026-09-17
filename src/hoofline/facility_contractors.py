@@ -14,7 +14,6 @@ from hoofline.errors import ConflictError
 from hoofline.facility_common import (
     CONTRACTOR_TRANSITIONS,
     Page,
-    audit,
     check_transition,
     choice_filters,
     fetch_ref,
@@ -25,6 +24,7 @@ from hoofline.facility_common import (
     utc_now_iso,
     where_of,
 )
+from hoofline.facility_common import audit as record_audit
 from hoofline.facility_common import get_view as _get_view
 from hoofline.schema.facility_migrations import CONTRACTOR_STATUSES, TRADES
 from hoofline.store import Store
@@ -109,7 +109,7 @@ def add_contractor(
                 who,
             ),
         )
-        audit(
+        record_audit(
             conn,
             who,
             "facility.contractor.add",
@@ -181,7 +181,7 @@ def set_contractor_status(store: Store, *, actor: str, ref: str, status: str) ->
         update_row(
             conn, "facility_contractors", row["id"], {"status": target}, stamp=stamp, actor=who
         )
-        audit(
+        record_audit(
             conn,
             who,
             "facility.contractor.status",
@@ -216,7 +216,7 @@ def set_contractor_insurance(
             stamp=stamp,
             actor=who,
         )
-        audit(
+        record_audit(
             conn,
             who,
             "facility.contractor.insurance",
