@@ -27,11 +27,11 @@ from hoofline.tack_common import (
     TERMINAL_STATUSES,
     TRANSITIONS,
     active_loan,
-    audit,
     check_transition,
     fetch_ref,
     item_view,
 )
+from hoofline.tack_common import audit as record_audit
 from hoofline.validation import (
     optional_text,
     parse_iso_date,
@@ -92,7 +92,7 @@ def add_item(
                 who,
             ),
         )
-        audit(
+        record_audit(
             conn,
             who,
             "tack.add",
@@ -209,7 +209,7 @@ def set_status(
             " updated_at = ?, updated_by = ? WHERE id = ?",
             (target, condition, clean_note, stamp, who, row["id"]),
         )
-        audit(
+        record_audit(
             conn,
             who,
             f"tack.{target}",
@@ -248,7 +248,7 @@ def set_condition(store: Store, *, actor: str, ref: str, condition: str) -> dict
             " updated_by = ? WHERE id = ?",
             (target, status, stamp, who, row["id"]),
         )
-        audit(
+        record_audit(
             conn,
             who,
             "tack.condition",
