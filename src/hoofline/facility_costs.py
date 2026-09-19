@@ -25,7 +25,7 @@ from hoofline.facility_common import (
     utc_now_iso,
     where_of,
 )
-from hoofline.facility_common import audit as record_audit
+from hoofline.facility_common import audit as cost_audit
 from hoofline.facility_common import note_rule as _note_rule
 from hoofline.schema.facility_migrations import COST_KINDS, COST_STATUSES
 from hoofline.store import Store
@@ -154,7 +154,7 @@ def add_cost(
                 who,
             ),
         )
-        record_audit(
+        cost_audit(
             conn,
             who,
             "facility.cost.add",
@@ -193,7 +193,7 @@ def void_cost(store: Store, *, actor: str, ref: str, reason: str) -> dict[str, o
             stamp=stamp,
             actor=who,
         )
-        record_audit(
+        cost_audit(
             conn,
             who,
             "facility.cost.void",
