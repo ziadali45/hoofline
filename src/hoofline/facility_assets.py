@@ -25,7 +25,7 @@ from hoofline.facility_common import (
     utc_now_iso,
     where_of,
 )
-from hoofline.facility_common import audit as record_audit
+from hoofline.facility_common import audit as asset_audit
 from hoofline.schema.facility_migrations import ASSET_CONDITIONS, ASSET_KINDS, ASSET_STATUSES
 from hoofline.store import Store
 from hoofline.validation import (
@@ -113,7 +113,7 @@ def add_asset(
                 who,
             ),
         )
-        record_audit(
+        asset_audit(
             conn,
             who,
             "facility.asset.add",
@@ -219,7 +219,7 @@ def set_asset_status(
             stamp=stamp,
             actor=who,
         )
-        record_audit(
+        asset_audit(
             conn,
             who,
             "facility.asset.status",
@@ -264,7 +264,7 @@ def set_asset_condition(
             stamp=stamp,
             actor=who,
         )
-        record_audit(
+        asset_audit(
             conn,
             who,
             "facility.asset.condition",
