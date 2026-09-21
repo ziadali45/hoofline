@@ -189,7 +189,7 @@ def update_horse(
         if horse["status"] == "deceased":
             raise ConflictError("a deceased horse cannot be updated", detail=ref)
         merged = {key: (given[key] if given[key] is not None else horse[key]) for key in given}
-        fields = validate_identity(
+        identity = validate_identity(
             name=str(merged["name"]),
             breed=str(merged["breed"]),
             sex=str(merged["sex"]),
@@ -203,12 +203,12 @@ def update_horse(
             "UPDATE horses SET name = ?, breed = ?, sex = ?, birth_date = ?,"
             " colour = ?, height_cm = ?, updated_at = ?, updated_by = ? WHERE id = ?",
             (
-                fields["name"],
-                fields["breed"],
-                fields["sex"],
-                fields["birth_date"],
-                fields["colour"],
-                fields["height_cm"],
+                identity["name"],
+                identity["breed"],
+                identity["sex"],
+                identity["birth_date"],
+                identity["colour"],
+                identity["height_cm"],
                 stamp,
                 who,
                 horse["id"],
