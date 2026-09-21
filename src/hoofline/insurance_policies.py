@@ -292,10 +292,10 @@ def reinstate_policy(store: Store, *, actor: str, ref: str, on: str) -> dict[str
             row,
             "active",
             {"status_note": None},
-            who,
-            stamp,
-            "insurance.policy.reinstate",
-            {"on": day},
+            actor=who,
+            stamp=stamp,
+            action="insurance.policy.reinstate",
+            detail={"on": day},
         )
         return policy_view(fetch_policy(conn, ref))
 
