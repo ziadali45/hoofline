@@ -9,12 +9,7 @@ from hoofline import insurance_common as ic
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.schema.insurance_migrations import RENEWAL_STATUSES
 from hoofline.store import Store
-from hoofline.validation import (
-    optional_text,
-    parse_iso_date,
-    require_actor,
-    require_text,
-)
+from hoofline.validation import optional_text, parse_iso_date, require_actor, require_text
 
 _FROM = (
     "insurance_renewals r JOIN insurance_policies p ON p.id = r.policy_id"
