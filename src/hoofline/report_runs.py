@@ -93,10 +93,10 @@ def list_runs(
     if definition is not None:
         clauses.append("d.code = ?")
         params.append(require_text(definition, "definition", max_length=41).upper())
-    table = "report_runs r JOIN report_definitions d ON d.id = r.definition_id"
+    runs_table = "report_runs r JOIN report_definitions d ON d.id = r.definition_id"
     return filtered_page(
         store,
-        table=table,
+        table=runs_table,
         clauses=clauses,
         params=params,
         page=page,
