@@ -140,6 +140,20 @@ def run_definition(
         if definition["status"] == "archived":
             raise ConflictError("archived report definition cannot run", detail=code)
         params = json.loads(str(definition["params_json"]))
+
+        def insert_run(result: dict[str, object] | None, error: str | None) -> str:
+            return _insert_run(
+                conn,
+                definition=definition,
+                who=who,
+                start=period_start,
+                end=period_end,
+                as_of=as_of,
+                started=started,
+                result=result,
+                error=error,
+            )
+
         try:
             result = compute(
                 store,
@@ -151,17 +165,7 @@ def run_definition(
             )
         except HooflineError as error:
             failure = error
-            ref = _insert_run(
-                conn,
-                definition=definition,
-                who=who,
-                start=period_start,
-                end=period_end,
-                as_of=as_of,
-                started=started,
-                result=None,
-                error=f"{error.code}: {error.message}",
-            )
+            ref = insert_run(None, f"{error.code}: {error.message}")
             audit(
                 conn,
                 who,
@@ -179,17 +183,7 @@ def run_definition(
                 rows = result["rows"]
                 assert isinstance(rows, list)
                 result = {**result, "rows": rows[:limit]}
-            ref = _insert_run(
-                conn,
-                definition=definition,
-                who=who,
-                start=period_start,
-                end=period_end,
-                as_of=as_of,
-                started=started,
-                result=result,
-                error=None,
-            )
+            ref = insert_run(result, None)
             run = fetch_run(conn, ref)
             _persist(
                 conn,
