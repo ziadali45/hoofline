@@ -29,6 +29,7 @@ from hoofline.records import (
     require_sort,
     utc_now_iso,
     where_of,
+    window_filter,
 )
 from hoofline.records import fetch_joined as _fetch_joined
 from hoofline.records import meta_view as meta
@@ -249,20 +250,6 @@ def view_of(
 ) -> dict[str, object]:
     """Joined view by ref inside a transaction, spelled once."""
     return view(fetch_joined(conn, entity, ref, select, alias, tables))
-
-
-def window_filter(
-    clauses: list[str], params: list[object], column: str, from_on: str | None, to_on: str | None
-) -> None:
-    """Inclusive date-window clauses on one static column."""
-    start = parse_iso_date(from_on, "from_on") if from_on is not None else None
-    end = parse_iso_date(to_on, "to_on") if to_on is not None else None
-    if start is not None and end is not None and end < start:
-        raise ValidationError("to_on must not precede from_on", detail=end)
-    for op, value in ((">=", start), ("<=", end)):
-        if value is not None:
-            clauses.append(f"{column} {op} ?")
-            params.append(value)
 
 
 def list_joined(
