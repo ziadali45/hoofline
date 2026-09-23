@@ -170,29 +170,10 @@ def _attempt(
             move_to("dead", detail, attempt_count=attempts, next_attempt=None, source=dead)
             return "dead"
         retry_at = format_stamp(parse_stamp(at, "at") + timedelta(hours=RETRY_HOURS[attempts - 1]))
-        _move(
-            conn,
-            row,
-            actor=actor,
-            target="failed",
-            detail=detail,
-            at=at,
-            attempts=attempts,
-            next_attempt=retry_at,
-        )
+        move_to("failed", detail, attempt_count=attempts, next_attempt=retry_at)
         return "failed"
     record("sent", detail)
-    _move(
-        conn,
-        row,
-        actor=actor,
-        target="sent",
-        detail=detail,
-        at=at,
-        attempts=attempts + 1,
-        next_attempt=None,
-        sent_at=at,
-    )
+    move_to("sent", detail, attempt_count=attempts + 1, next_attempt=None, sent_at=at)
     return "sent"
 
 
