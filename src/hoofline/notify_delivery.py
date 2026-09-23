@@ -109,22 +109,34 @@ def _attempt(
             at=at,
         )
 
+    def move_to(
+        target: str,
+        detail: str,
+        *,
+        attempt_count: int,
+        next_attempt: str | None,
+        sent_at: str | None = None,
+        source: dict[str, object] | None = None,
+    ) -> None:
+        _move(
+            conn,
+            source if source is not None else row,
+            actor=actor,
+            target=target,
+            detail=detail,
+            at=at,
+            attempts=attempt_count,
+            next_attempt=next_attempt,
+            sent_at=sent_at,
+        )
+
     rule = conn.execute(
         "SELECT enabled FROM notification_rules WHERE code = ?", (row["rule_code"],)
     ).fetchone()
     if rule is None or not int(rule[0]):
         detail = f"rule {row['rule_code']} disabled before send"
         record("suppressed", detail)
-        _move(
-            conn,
-            row,
-            actor=actor,
-            target="suppressed",
-            detail=detail,
-            at=at,
-            attempts=attempts,
-            next_attempt=None,
-        )
+        move_to("suppressed", detail, attempt_count=attempts, next_attempt=None)
         return "suppressed"
     if row["channel"] != "log" and transport is None:
         detail = f"no transport configured for {row['channel']}; stays queued"
@@ -153,27 +165,9 @@ def _attempt(
         detail = f"{type(exc).__name__}: {exc}"[:500]
         record("failed", detail)
         if attempts >= MAX_ATTEMPTS:
-            _move(
-                conn,
-                row,
-                actor=actor,
-                target="failed",
-                detail=detail,
-                at=at,
-                attempts=attempts,
-                next_attempt=None,
-            )
+            move_to("failed", detail, attempt_count=attempts, next_attempt=None)
             dead = {**row, "status": "failed"}
-            _move(
-                conn,
-                dead,
-                actor=actor,
-                target="dead",
-                detail=detail,
-                at=at,
-                attempts=attempts,
-                next_attempt=None,
-            )
+            move_to("dead", detail, attempt_count=attempts, next_attempt=None, source=dead)
             return "dead"
         retry_at = format_stamp(parse_stamp(at, "at") + timedelta(hours=RETRY_HOURS[attempts - 1]))
         _move(
