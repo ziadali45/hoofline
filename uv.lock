@@ -635,8 +635,8 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
-    { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=2.0" },
-    { name = "structlog", specifier = ">=24.1" },
+    { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=1.40" },
+    { name = "structlog", specifier = ">=23.2" },
 ]
 provides-extras = ["sentry", "dev"]
 
