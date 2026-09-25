@@ -216,14 +216,11 @@ def list_changes(
 ) -> dict[str, object]:
     """Bounded change history for one contract, oldest first."""
     contract = cc.fetch_contract(store.conn, ref)
+    contract_id = int(str(contract["id"]))
     result = cc.list_child(
-        store,
-        "contract_changes",
-        int(str(contract["id"])),
-        page=page,
-        sort=sort,
-        status=status,
-    )
+        store, "contract_changes", contract_id,
+        page=page, sort=sort, status=status,
+    )  # fmt: skip
     items = result["items"]
     if not isinstance(items, list):
         raise TypeError("items must be a list")

@@ -192,6 +192,7 @@ def create_invoice_conn(
     terms = resolve_terms_days(conn, terms_days) if terms_days is not None else None
     stamp = utc_now_iso()
     ref = new_reference("INV")
+    audit_cols = (stamp, actor, stamp, actor)
     cur = conn.execute(
         "INSERT INTO invoices (ref, owner_id, contract_id, kind, period_start, period_end,"
         " terms_days, status, generation_key, source_invoice_id,"
@@ -207,10 +208,7 @@ def create_invoice_conn(
             terms,
             generation_key,
             source_invoice_id,
-            stamp,
-            actor,
-            stamp,
-            actor,
+            *audit_cols,
         ),
     )
     if cur.lastrowid is None:

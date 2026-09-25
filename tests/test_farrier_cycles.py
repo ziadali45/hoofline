@@ -16,19 +16,24 @@ def _farrier(store: Store) -> str:
     return str(pro["ref"])
 
 
+def _default_cycle(store: Store, horse_ref: str, farrier_ref: str, **overrides: object) -> dict:
+    defaults: dict[str, object] = {
+        "actor": "jo",
+        "horse_ref": horse_ref,
+        "professional_ref": farrier_ref,
+        "shoe_kind": "full_set",
+        "interval_days": 42,
+        "starts_on": "2026-04-01",
+    }
+    defaults.update(overrides)
+    return add_cycle(store, **defaults)  # type: ignore[arg-type]
+
+
 def test_add_cycle(yard_store: Store) -> None:
     make_owner(yard_store)
     horse = make_horse(yard_store)
     farrier_ref = _farrier(yard_store)
-    cycle = add_cycle(
-        yard_store,
-        actor="jo",
-        horse_ref=str(horse["ref"]),
-        professional_ref=farrier_ref,
-        shoe_kind="full_set",
-        interval_days=42,
-        starts_on="2026-04-01",
-    )
+    cycle = _default_cycle(yard_store, str(horse["ref"]), farrier_ref)
     assert cycle["shoe_kind"] == "full_set"
     assert cycle["status"] == "active"
     assert cycle["interval_days"] == 42
@@ -38,21 +43,12 @@ def test_duplicate_cycle_rejected(yard_store: Store) -> None:
     make_owner(yard_store)
     horse = make_horse(yard_store)
     farrier_ref = _farrier(yard_store)
-    add_cycle(
-        yard_store,
-        actor="jo",
-        horse_ref=str(horse["ref"]),
-        professional_ref=farrier_ref,
-        shoe_kind="full_set",
-        interval_days=42,
-        starts_on="2026-04-01",
-    )
+    _default_cycle(yard_store, str(horse["ref"]), farrier_ref)
     with pytest.raises(ConflictError, match="already has a live shoeing cycle"):
-        add_cycle(
+        _default_cycle(
             yard_store,
-            actor="jo",
-            horse_ref=str(horse["ref"]),
-            professional_ref=farrier_ref,
+            str(horse["ref"]),
+            farrier_ref,
             shoe_kind="barefoot",
             interval_days=56,
             starts_on="2026-05-01",
@@ -64,11 +60,10 @@ def test_due_before_start_rejected(yard_store: Store) -> None:
     horse = make_horse(yard_store)
     farrier_ref = _farrier(yard_store)
     with pytest.raises(ValidationError, match="next_due_on must follow"):
-        add_cycle(
+        _default_cycle(
             yard_store,
-            actor="jo",
-            horse_ref=str(horse["ref"]),
-            professional_ref=farrier_ref,
+            str(horse["ref"]),
+            farrier_ref,
             shoe_kind="corrective",
             interval_days=28,
             starts_on="2026-06-01",
@@ -80,15 +75,7 @@ def test_fetch_cycle(yard_store: Store) -> None:
     make_owner(yard_store)
     horse = make_horse(yard_store)
     farrier_ref = _farrier(yard_store)
-    created = add_cycle(
-        yard_store,
-        actor="jo",
-        horse_ref=str(horse["ref"]),
-        professional_ref=farrier_ref,
-        shoe_kind="full_set",
-        interval_days=42,
-        starts_on="2026-04-01",
-    )
+    created = _default_cycle(yard_store, str(horse["ref"]), farrier_ref)
     with yard_store.transaction() as conn:
         fetched = fetch_cycle(conn, str(created["ref"]))
     assert fetched["ref"] == created["ref"]

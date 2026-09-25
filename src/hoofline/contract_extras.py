@@ -137,14 +137,11 @@ def list_services(
 ) -> dict[str, object]:
     """Bounded page of extras with the active monthly total."""
     contract = cc.fetch_contract(store.conn, ref)
+    contract_id = int(str(contract["id"]))
     result = cc.list_child(
-        store,
-        "contract_services",
-        int(str(contract["id"])),
-        page=page,
-        sort=sort,
-        status=status,
-    )
+        store, "contract_services", contract_id,
+        page=page, sort=sort, status=status,
+    )  # fmt: skip
     items = result["items"]
     if not isinstance(items, list):
         raise TypeError("items must be a list")
