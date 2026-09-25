@@ -133,7 +133,8 @@ def _rate_row(conn: sqlite3.Connection, arena_id: int, purpose: str) -> dict[str
     row = conn.execute(
         _RATE_SELECT + " WHERE r.arena_id = ? AND r.purpose = ?", (arena_id, purpose)
     ).fetchone()
-    assert row is not None
+    if row is None:
+        raise RuntimeError("expected row not found")
     return dict(row)
 
 

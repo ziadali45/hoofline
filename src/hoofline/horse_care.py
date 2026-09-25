@@ -118,7 +118,8 @@ def list_measurements(
         store, ref, "horse_measurements", page=page, sort=sort, allowed=MEASURE_SORTABLE
     )
     items = result["items"]
-    assert isinstance(items, list)
+    if not isinstance(items, list):
+        raise TypeError("items must be a list")
     result["items"] = [present_measurement(row) for row in items]
     return result
 

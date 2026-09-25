@@ -181,7 +181,8 @@ def list_deposits(
         store, "deposits", int(str(contract["id"])), page=page, sort=sort, status=status
     )
     items = result["items"]
-    assert isinstance(items, list)
+    if not isinstance(items, list):
+        raise TypeError("items must be a list")
     views = [_deposit_view(store.conn, item, ref) for item in items]
     result["items"] = views
     result["held_cents"] = sum(int(str(view["amount_cents"])) for view in views)

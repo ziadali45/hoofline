@@ -116,7 +116,8 @@ def generate_invoice(
             monthly = int(str(price["unit_cents"]))
             tax = int(str(price["tax_bp"]))
             clean = str(price["code"])
-        assert monthly is not None
+        if monthly is None:
+            raise RuntimeError("monthly rate must not be None")
         lines = livery_lines(monthly, first, last, code=clean, tax_bp=tax, contract_id=contract)
         row = create_invoice_conn(
             conn,

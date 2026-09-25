@@ -135,6 +135,7 @@ def list_documents(
         status=status,
     )
     items = result["items"]
-    assert isinstance(items, list)
+    if not isinstance(items, list):
+        raise TypeError("items must be a list")
     result["items"] = [_document_view(item, ref) for item in items]
     return result

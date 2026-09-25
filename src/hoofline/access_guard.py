@@ -31,6 +31,7 @@ _DOMAIN: dict[str, str] = {
     "notify": "notify.manage", "digest": "notify.manage",
     "facility": "facility.manage", "breeding": "breeding.manage",
     "insurance": "insurance.manage",
+    "data": "data.manage", "portal": "portal.manage",
     "user": "user.manage", "perm": "user.manage",
 }  # fmt: skip
 
@@ -58,6 +59,9 @@ _OVERRIDES: dict[tuple[str, str], str] = {
     ("report", "set"): "report.snapshot",
     ("report", "archive"): "report.snapshot",
     ("report", "reactivate"): "report.snapshot",
+    ("data", "restore"): "data.restore",
+    ("data", "import-bundle"): "data.restore",
+    ("portal", "token"): "portal.manage",
 }
 
 _READ_VERBS = frozenset(

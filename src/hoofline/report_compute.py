@@ -55,7 +55,8 @@ def _summary(
     kpis: list[dict[str, object]] = []
     for part in parts:
         part_kpis = part["kpis"]
-        assert isinstance(part_kpis, list)
+        if not isinstance(part_kpis, list):
+            raise TypeError("part_kpis must be a list")
         kpis.extend(part_kpis)
         headline = part_kpis[0]
         rows.append(

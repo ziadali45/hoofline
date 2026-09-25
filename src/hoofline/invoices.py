@@ -139,7 +139,8 @@ def insert_line_conn(
             actor,
         ),
     )
-    assert cur.lastrowid is not None
+    if cur.lastrowid is None:
+        raise RuntimeError("insert did not return a row id")
     return int(cur.lastrowid)
 
 
@@ -212,7 +213,8 @@ def create_invoice_conn(
             actor,
         ),
     )
-    assert cur.lastrowid is not None
+    if cur.lastrowid is None:
+        raise RuntimeError("insert did not return a row id")
     invoice_id = int(cur.lastrowid)
     for line in lines:
         insert_line_conn(conn, invoice_id, line, actor, stamp)

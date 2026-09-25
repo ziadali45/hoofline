@@ -184,10 +184,9 @@ Remaining domain modules land in later slices on this base.
 Requires Python 3.10 or newer.
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -e ".[dev]"
-hoofline --db yard.db init --actor jo
+pip install -e .
+pip install -e '.[dev]'
+uv run hoofline --db yard.db init --actor jo
 hoofline --db yard.db health
 hoofline --db yard.db owner add --actor jo --kind person \
   --display-name "Sam Reed" --status active
@@ -233,7 +232,9 @@ src/hoofline/
                     transport 60-64, competitions 65-69, tack 70-74,
                     notifications 75-79, access/reports/DQ/audit
                     80-84, integrity FKs 85-89, reports 90-94,
-                    portal 95-99, portability 100-104)
+                    portal 95-99, portability 100-104,
+                    facility 105-109, breeding 110-114,
+                    insurance 115-119, farrier 120-124)
   observability.py  structlog logging, metrics, health checks
   error_tracking.py optional Sentry reporting, PII-scrubbed
   metrics.py        thread-safe counters and duration samples
@@ -276,6 +277,14 @@ src/hoofline/
                     hashed tokens, scoped views, requests
   portability_*.py, portability.py
                     bundles, CSV, backup/restore, search
+  facility_*.py, facility_common.py
+                    assets, contractors, inspections, costs, work
+  insurance_*.py, insurance.py
+                    policies, coverage, claims, payouts, renewals
+  breeding_*.py, breeding.py
+                    mare cycles, coverings, foal records, stud
+  farrier_*.py, farrier_common.py
+                    visits, shoeing, hoof notes, schedules
   cli.py, cli_*.py  argparse tree, shared rendering/paging/actor
                     helpers, exit-code mapping
 tools/              checks library + duplication/hygiene/secrets CLIs

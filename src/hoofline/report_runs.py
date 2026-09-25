@@ -207,7 +207,8 @@ def snapshot_kpis(
             store, kind="summary", period_start=period_start, period_end=period_end, as_of=as_of
         )
         kpis = result["kpis"]
-        assert isinstance(kpis, list)
+        if not isinstance(kpis, list):
+            raise TypeError("kpis must be a list")
         refs = [
             insert_kpi(conn, None, item, period_start, period_end, as_of, who, moment)
             for item in kpis

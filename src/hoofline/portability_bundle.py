@@ -265,7 +265,8 @@ def import_bundle(
     require_choice(on_conflict, "on_conflict", ("skip", "fail"))
     payload = load_bundle(path)
     sections = payload["sections"]
-    assert isinstance(sections, dict)
+    if not isinstance(sections, dict):
+        raise TypeError("sections must be a dict")
     total = sum(len(rows) for rows in sections.values())
     created: list[str] = []
     skipped: list[str] = []

@@ -282,7 +282,8 @@ def health_report(store: Store) -> dict[str, object]:
         )
     }
     billing = billing_health(store)["metrics"]
-    assert isinstance(billing, dict)
+    if not isinstance(billing, dict):
+        raise TypeError("billing must be a dict")
     livery: dict[str, object] = (
         livery_metrics(store) if livery_tables_present(store) else {"error": "not migrated"}
     )

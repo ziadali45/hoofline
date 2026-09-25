@@ -28,11 +28,13 @@ def overdue_sweep(store: Store, *, today: str, grace_days: int = 0) -> dict[str,
     overdue_cycles = cycles.list_cycles(store, page=page, status="active", due_before=cutoff)[
         "items"
     ]
-    assert isinstance(overdue_cycles, list)
+    if not isinstance(overdue_cycles, list):
+        raise TypeError("overdue_cycles must be a list")
     soon = cycles.list_cycles(
         store, page=page, status="active", due_before=fc.add_days(day, fr.DUE_WARN_DAYS)
     )["items"]
-    assert isinstance(soon, list)
+    if not isinstance(soon, list):
+        raise TypeError("soon must be a list")
     due_soon = [
         item
         for item in soon

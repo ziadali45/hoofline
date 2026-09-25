@@ -31,7 +31,8 @@ def attention_report(store: Store, *, today: str) -> dict[str, object]:
     lapsed = policies.list_policies(store, page=page, status="lapsed")
     due = renewals.list_renewals(store, page=page, due_before=warn_until)
     raw_due = due["items"]
-    assert isinstance(raw_due, list)
+    if not isinstance(raw_due, list):
+        raise TypeError("raw_due must be a list")
     due_items = [
         item
         for item in raw_due

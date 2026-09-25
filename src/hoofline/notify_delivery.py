@@ -158,7 +158,8 @@ def _attempt(
         if row["channel"] == "log":
             detail = "written to yard log"
         else:
-            assert transport is not None  # non-log without transport returned above
+            if transport is None:
+                raise RuntimeError("transport must not be None")
             detail = require_text(transport(notification_view(row)), "detail", max_length=500)
     except Exception as exc:  # transport failure is data, recorded below
         attempts += 1

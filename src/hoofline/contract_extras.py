@@ -146,7 +146,8 @@ def list_services(
         status=status,
     )
     items = result["items"]
-    assert isinstance(items, list)
+    if not isinstance(items, list):
+        raise TypeError("items must be a list")
     result["items"] = [_service_view(item, ref) for item in items]
     result["active_monthly_cents"] = services_monthly_cents(store, ref)
     return result

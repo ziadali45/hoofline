@@ -40,7 +40,8 @@ def _driver_id(
         raise ValidationError("exactly one of driver user or external driver is required")
     if external is not None:
         return None, v.require_text(external, "external_driver", max_length=120)
-    assert username is not None
+    if username is None:
+        raise RuntimeError("username must not be None")
     cleaned = v.require_text(username, "driver", max_length=120)
     row = conn.execute(
         "SELECT id, role, is_active FROM users WHERE username = ?", (cleaned,)
