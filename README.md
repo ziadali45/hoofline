@@ -192,11 +192,11 @@ Requires Python 3.10 or newer.
 pip install -e .
 pip install -e '.[dev]'
 uv run hoofline --db yard.db init --actor jo
-hoofline --db yard.db health
-hoofline --db yard.db owner add --actor jo --kind person \
+uv run hoofline --db yard.db health
+uv run hoofline --db yard.db owner add --actor jo --kind person \
   --display-name "Sam Reed" --status active
-hoofline --db yard.db owner list
-hoofline version
+uv run hoofline --db yard.db owner list
+uv run hoofline version
 ```
 
 Every command accepts `--db PATH` (or the `HOOFLINE_DB` environment

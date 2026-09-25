@@ -1,7 +1,7 @@
 services:
   hoofline:
     build: .
-    image: hoofline:0.1.0
+    image: hoofline:0.2.0
     environment:
       HOOFLINE_DB: /data/yard.db
       HOOFLINE_LOG_LEVEL: ${HOOFLINE_LOG_LEVEL:-INFO}
