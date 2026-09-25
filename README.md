@@ -177,7 +177,9 @@ every basis-point value), and per-invoice ageing entries so results
 never drift; live analytics under `hoofline report ...`. See
 [docs/reports.md](docs/reports.md).
 
-Remaining domain modules land in later slices on this base.
+Additional modules (facility, breeding, insurance, farrier) build
+on this base and ship with their own migrations, CLI groups, and
+documentation.
 
 ## Quick start
 
