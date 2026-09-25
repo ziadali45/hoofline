@@ -24,7 +24,7 @@ def iter_files(
     """Sorted files under ``root``, skipping VCS/cache directories."""
     files: list[Path] = []
     for path in sorted(root.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.parts) or not path.is_file():
+        if any(part in SKIP_DIRS or part.endswith(".egg-info") for part in path.parts) or not path.is_file():
             continue
         if suffixes is not None and path.suffix not in suffixes:
             continue
