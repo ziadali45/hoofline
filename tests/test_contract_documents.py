@@ -1,12 +1,12 @@
 """Contract documents: record, sha256, void, list."""
 
 import pytest
-from livery_fixtures import draft, seed
 
 from hoofline.contract_documents import list_documents, record_document, void_document
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from livery_fixtures import draft, seed
 
 
 def test_record_void_list(yard_store: Store) -> None:

@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from portal_fixtures import STAMP, portal_setup
-
 from hoofline import portal
 from hoofline.observability import health_report, metric_counters
 from hoofline.store import Store
+from portal_fixtures import STAMP, portal_setup
 
 
 def test_metrics_count_tokens_requests_access(yard_store: Store) -> None:

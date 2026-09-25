@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import pytest
+
+from hoofline import notifications
+from hoofline.errors import ConflictError
+from hoofline.store import Store
 from notify_fixtures import (
     TODAY,
     listed_notifications,
@@ -18,10 +22,6 @@ from notify_fixtures import (
     seed_tack,
     seed_visit,
 )
-
-from hoofline import notifications
-from hoofline.errors import ConflictError
-from hoofline.store import Store
 
 _listed = listed_notifications
 

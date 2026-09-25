@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from transport_fixtures import START, add_leg, book, transport_setup
 
 from hoofline import transport
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.store import Store
+from transport_fixtures import START, add_leg, book, transport_setup
 
 
 def test_happy_path_states(yard_store: Store) -> None:

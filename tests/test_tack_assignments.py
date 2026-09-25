@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from tack_fixtures import make_item, tack_setup
 
 from hoofline import tack_assignments, tack_items
 from hoofline.errors import ConflictError
 from hoofline.records import Page
 from hoofline.store import Store
+from tack_fixtures import make_item, tack_setup
 
 
 def test_assign_and_unassign_round_trip(yard_store: Store) -> None:

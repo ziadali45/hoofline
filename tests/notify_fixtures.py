@@ -5,7 +5,6 @@ Source rows use fixed dates so lead-window boundaries are exact.
 from __future__ import annotations
 
 from conftest import make_horse, make_owner
-
 from hoofline import notifications
 from hoofline.horse_records import set_shares
 from hoofline.records import Page

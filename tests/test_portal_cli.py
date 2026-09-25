@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import cli_owner, run_cli
 
+from conftest import cli_owner, run_cli
 from hoofline.cli import main
 
 

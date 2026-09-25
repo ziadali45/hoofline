@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from conftest import make_owner
-from tack_fixtures import make_item, tack_setup
 
+from conftest import make_owner
 from hoofline import tack_items
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.store import Store
+from tack_fixtures import make_item, tack_setup
 
 
 def test_add_yard_item_defaults_stored(yard_store: Store) -> None:

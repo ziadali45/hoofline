@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from tack_fixtures import make_item, tack_setup
 
 from hoofline import tack_assignments, tack_loans
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from tack_fixtures import make_item, tack_setup
 
 
 def loan(store: Store, ref: str, **over: str) -> dict[str, object]:

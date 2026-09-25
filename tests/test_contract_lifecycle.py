@@ -3,12 +3,12 @@
 from datetime import date
 
 import pytest
-from livery_fixtures import draft, seed
 
 from hoofline.contract_lifecycle import end_contract, give_notice
 from hoofline.contracts import activate_contract
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.store import Store
+from livery_fixtures import draft, seed
 
 TODAY = date(2026, 2, 1)
 

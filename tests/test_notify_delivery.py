@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from notify_fixtures import STAMP, make_rule, queue_one
 
 from hoofline import notifications
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from notify_fixtures import STAMP, make_rule, queue_one
 
 
 def _deliveries(store: Store, ref: str) -> list[dict[str, object]]:

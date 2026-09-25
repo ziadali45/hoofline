@@ -8,13 +8,13 @@ import stat
 from pathlib import Path
 
 import pytest
-from conftest import make_owner
-from portability_fixtures import count_rows, export_yard, fresh_store, seeded, tamper
 
+from conftest import make_owner
 from hoofline import portability
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store, verify_chain
+from portability_fixtures import count_rows, export_yard, fresh_store, seeded, tamper
 
 
 def test_export_records_bundle_and_sections(yard_store: Store, tmp_path: Path) -> None:

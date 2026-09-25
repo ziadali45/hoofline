@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from notify_fixtures import make_rule, page_values, queue_one
 
 from hoofline import notifications
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from notify_fixtures import make_rule, page_values, queue_one
 
 
 def test_queue_snapshots_rule_and_dedupe_key(yard_store: Store) -> None:

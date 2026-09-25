@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from portability_fixtures import HORSES_CSV, OWNERS_CSV, count_rows, seeded, write_csv
 
 from hoofline import portability
 from hoofline.errors import ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from portability_fixtures import HORSES_CSV, OWNERS_CSV, count_rows, seeded, write_csv
 
 
 def test_import_owners_csv(yard_store: Store, tmp_path: Path) -> None:

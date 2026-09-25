@@ -1,7 +1,6 @@
 """Shared livery test seed: active owner, resident horse, draft."""
 
 from conftest import make_owner
-
 from hoofline.contracts import create_contract
 from hoofline.horse_records import set_shares
 from hoofline.horses import add_horse

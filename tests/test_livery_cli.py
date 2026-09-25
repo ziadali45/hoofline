@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
-from livery_fixtures import seed
 
 from hoofline.cli import main
 from hoofline.schema import apply_migrations
 from hoofline.store import Store
+from livery_fixtures import seed
 
 
 def run(capsys: pytest.CaptureFixture[str], db: str, *argv: str) -> dict:

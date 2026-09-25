@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from conftest import make_horse, make_owner
-from transport_fixtures import add_leg, book, make_box, own_horse, transport_setup
 
+from conftest import make_horse, make_owner
 from hoofline import transport
 from hoofline.errors import ValidationError
 from hoofline.store import Store
+from transport_fixtures import add_leg, book, make_box, own_horse, transport_setup
 
 
 def test_mileage_arithmetic_x10() -> None:

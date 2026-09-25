@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from insurance_fixtures import insurance_setup, make_coverage, make_policy
 
 from hoofline import insurance
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from insurance_fixtures import insurance_setup, make_coverage, make_policy
 
 
 def test_add_policy_draft_defaults(yard_store: Store) -> None:

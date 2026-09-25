@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from conftest import make_owner
-from portal_fixtures import STAMP, first_page, make_token, page_refs
 
+from conftest import make_owner
 from hoofline import portal
 from hoofline.errors import ConflictError, NotFoundError, PermissionDeniedError, ValidationError
 from hoofline.store import Store
+from portal_fixtures import STAMP, first_page, make_token, page_refs
 
 
 def test_issue_returns_raw_once_and_stores_only_hash(yard_store: Store) -> None:

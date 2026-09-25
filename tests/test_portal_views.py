@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from portal_fixtures import STAMP, make_token, portal_setup
 
 from hoofline import portal
 from hoofline.errors import PermissionDeniedError, ValidationError
 from hoofline.store import Store
+from portal_fixtures import STAMP, make_token, portal_setup
 
 
 def test_profile_and_horses_views_are_scoped(yard_store: Store) -> None:

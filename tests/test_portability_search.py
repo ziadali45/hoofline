@@ -5,13 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import make_owner
-from portability_fixtures import export_yard, seeded
 
+from conftest import make_owner
 from hoofline import portability
 from hoofline.errors import ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from portability_fixtures import export_yard, seeded
 
 
 def test_rebuild_and_search(yard_store: Store) -> None:

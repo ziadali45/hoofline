@@ -7,12 +7,12 @@ import stat
 from pathlib import Path
 
 import pytest
-from portability_fixtures import count_rows, fresh_store, seeded
 
 from hoofline import portability
 from hoofline.errors import ConflictError, NotFoundError, ValidationError
 from hoofline.records import Page
 from hoofline.store import Store
+from portability_fixtures import count_rows, fresh_store, seeded
 
 
 def test_backup_and_verify(yard_store: Store, tmp_path: Path) -> None:

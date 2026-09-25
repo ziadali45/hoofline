@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+
 from facility_fixtures import assign_work, facility_setup, make_asset
 from facility_fixtures import record_cost as _cost
-
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page

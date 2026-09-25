@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from transport_fixtures import add_leg, book, make_box, transport_setup
-
 from hoofline import transport
 from hoofline.observability import health_report, metric_counters
 from hoofline.store import Store
+from transport_fixtures import add_leg, book, make_box, transport_setup
 
 
 def test_manifest_contents(yard_store: Store) -> None:

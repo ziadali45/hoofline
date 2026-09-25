@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import pytest
+
 from facility_fixtures import (
     assign_work,
     facility_setup,
     make_contractor,
     record_cost,
 )
-
 from hoofline import facilities
 from hoofline.errors import ValidationError
 from hoofline.store import Store

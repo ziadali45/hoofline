@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from notify_fixtures import STAMP, make_rule, queue_one
-
 from hoofline import notifications
 from hoofline.store import Store
+from notify_fixtures import STAMP, make_rule, queue_one
 
 
 def test_metrics_counts(yard_store: Store) -> None:

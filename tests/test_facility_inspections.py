@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from facility_fixtures import facility_setup
 
+from facility_fixtures import facility_setup
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.store import Store

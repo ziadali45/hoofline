@@ -7,11 +7,10 @@ expiry boundaries are exact.
 from __future__ import annotations
 
 from conftest import make_owner
-from notify_fixtures import owned_horse, page_values, seed_contract, seed_invoice
-
 from hoofline import portal
 from hoofline.records import Page
 from hoofline.store import Store
+from notify_fixtures import owned_horse, page_values, seed_contract, seed_invoice
 
 STAMP = "2027-01-01T09:00:00Z"
 ALL_SCOPES = ("profile", "horses", "invoices", "contracts", "requests")
