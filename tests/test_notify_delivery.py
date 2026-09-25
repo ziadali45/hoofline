@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.notify_fixtures import STAMP, make_rule, queue_one
+from notify_fixtures import STAMP, make_rule, queue_one
 
 from hoofline import notifications
 from hoofline.errors import ConflictError, ValidationError

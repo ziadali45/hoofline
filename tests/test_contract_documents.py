@@ -1,7 +1,7 @@
 """Contract documents: record, sha256, void, list."""
 
 import pytest
-from tests.livery_fixtures import draft, seed
+from livery_fixtures import draft, seed
 
 from hoofline.contract_documents import list_documents, record_document, void_document
 from hoofline.errors import ConflictError, ValidationError

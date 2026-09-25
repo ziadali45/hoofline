@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.transport_fixtures import START, add_leg, book, transport_setup
+from transport_fixtures import START, add_leg, book, transport_setup
 
 from hoofline import transport
 from hoofline.errors import ConflictError, ValidationError

@@ -3,7 +3,7 @@
 from datetime import date
 
 import pytest
-from tests.livery_fixtures import draft, seed
+from livery_fixtures import draft, seed
 
 from hoofline.contract_lifecycle import end_contract, give_notice
 from hoofline.contracts import activate_contract

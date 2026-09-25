@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.portal_fixtures import STAMP, make_token, portal_setup
+from portal_fixtures import STAMP, make_token, portal_setup
 
 from hoofline import portal
 from hoofline.errors import PermissionDeniedError, ValidationError

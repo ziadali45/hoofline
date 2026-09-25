@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.notify_fixtures import make_rule, page_values, queue_one
+from notify_fixtures import make_rule, page_values, queue_one
 
 from hoofline import notifications
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

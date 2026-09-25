@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import make_owner
-from tests.portal_fixtures import STAMP, first_page, make_token, page_refs
+from conftest import make_owner
+from portal_fixtures import STAMP, first_page, make_token, page_refs
 
 from hoofline import portal
 from hoofline.errors import ConflictError, NotFoundError, PermissionDeniedError, ValidationError

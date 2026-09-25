@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.facility_fixtures import make_asset, make_work
+from facility_fixtures import make_asset, make_work
 
 from hoofline import facilities
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

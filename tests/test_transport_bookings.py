@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import make_horse, make_owner
-from tests.transport_fixtures import (
+from conftest import make_horse, make_owner
+from transport_fixtures import (
     END,
     START,
     book,

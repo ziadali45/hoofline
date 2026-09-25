@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import make_owner
-from tests.tack_fixtures import make_item, tack_setup
+from conftest import make_owner
+from tack_fixtures import make_item, tack_setup
 
 from hoofline import tack_items
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

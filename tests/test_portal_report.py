@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.portal_fixtures import STAMP, portal_setup
+from portal_fixtures import STAMP, portal_setup
 
 from hoofline import portal
 from hoofline.observability import health_report, metric_counters

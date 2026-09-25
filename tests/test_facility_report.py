@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.facility_fixtures import (
+from facility_fixtures import (
     assign_work,
     facility_setup,
     make_contractor,

@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import make_owner
-from tests.portability_fixtures import export_yard, seeded
+from conftest import make_owner
+from portability_fixtures import export_yard, seeded
 
 from hoofline import portability
 from hoofline.errors import ValidationError

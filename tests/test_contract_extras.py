@@ -1,7 +1,7 @@
 """Contract extras: add, duplicate, remove, totals."""
 
 import pytest
-from tests.livery_fixtures import draft, seed
+from livery_fixtures import draft, seed
 
 from hoofline.contract_extras import (
     add_service,

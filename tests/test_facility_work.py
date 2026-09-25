@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.facility_fixtures import assign_work, facility_setup, make_contractor
+from facility_fixtures import assign_work, facility_setup, make_contractor
 
 from hoofline import facilities
 from hoofline.errors import ConflictError, ValidationError

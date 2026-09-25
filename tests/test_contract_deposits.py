@@ -1,7 +1,7 @@
 """Deposits: hold, itemized deduction, over-return conflict."""
 
 import pytest
-from tests.livery_fixtures import draft, seed
+from livery_fixtures import draft, seed
 
 from hoofline.contract_deposits import (
     deduct_deposit,

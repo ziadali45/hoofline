@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.insurance_fixtures import insurance_setup, make_coverage, make_policy
+from insurance_fixtures import insurance_setup, make_coverage, make_policy
 
 from hoofline import insurance
 from hoofline.errors import ConflictError, NotFoundError, ValidationError

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.tack_fixtures import make_item, tack_setup
+from tack_fixtures import make_item, tack_setup
 
 from hoofline import tack_assignments, tack_loans
 from hoofline.errors import ConflictError, ValidationError

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.transport_fixtures import add_leg, book, make_box, transport_setup
+from transport_fixtures import add_leg, book, make_box, transport_setup
 
 from hoofline import transport
 from hoofline.observability import health_report, metric_counters

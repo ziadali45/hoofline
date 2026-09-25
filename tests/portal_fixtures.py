@@ -6,8 +6,8 @@ expiry boundaries are exact.
 
 from __future__ import annotations
 
-from tests.conftest import make_owner
-from tests.notify_fixtures import owned_horse, page_values, seed_contract, seed_invoice
+from conftest import make_owner
+from notify_fixtures import owned_horse, page_values, seed_contract, seed_invoice
 
 from hoofline import portal
 from hoofline.records import Page

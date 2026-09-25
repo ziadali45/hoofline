@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.livery_fixtures import seed
+from livery_fixtures import seed
 
 from hoofline.cli import main
 from hoofline.schema import apply_migrations

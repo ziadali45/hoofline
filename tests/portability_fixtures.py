@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tests.conftest import make_horse, make_owner
+from conftest import make_horse, make_owner
 
 from hoofline import portability
 from hoofline.schema import apply_migrations

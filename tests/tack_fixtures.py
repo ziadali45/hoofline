@@ -7,7 +7,7 @@ the real ``horse_owners`` rows.
 
 from __future__ import annotations
 
-from tests.conftest import make_horse, make_owner
+from conftest import make_horse, make_owner
 
 from hoofline import tack_items
 from hoofline.horse_records import set_shares

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.notify_fixtures import (
+from notify_fixtures import (
     TODAY,
     listed_notifications,
     make_rule,

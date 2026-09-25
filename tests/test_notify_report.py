@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.notify_fixtures import STAMP, make_rule, queue_one
+from notify_fixtures import STAMP, make_rule, queue_one
 
 from hoofline import notifications
 from hoofline.store import Store

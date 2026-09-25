@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from tests.livery_fixtures import draft, seed
+from livery_fixtures import draft, seed
 
 from hoofline import livery
 from hoofline.observability import health_report

@@ -1,8 +1,8 @@
 """Livery contracts: creation rules, lifecycle, one-live rule."""
 
 import pytest
-from tests.conftest import make_owner
-from tests.livery_fixtures import draft, seed
+from conftest import make_owner
+from livery_fixtures import draft, seed
 
 from hoofline.contracts import (
     activate_contract,
