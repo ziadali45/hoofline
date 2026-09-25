@@ -3,9 +3,8 @@
 ## Setup
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e .
+pip install -e '.[dev]'
 ```
 
 Python 3.10, 3.11, and 3.12 are supported and tested in CI.
@@ -18,9 +17,9 @@ Run the same gates CI runs:
 ruff check src tests tools
 ruff format --check src tests tools
 mypy src/hoofline tools
-python tools/check_duplication.py .
-python tools/check_hygiene.py .
-python tools/check_secrets.py .
+uv run python tools/check_duplication.py .
+uv run python tools/check_hygiene.py .
+uv run python tools/check_secrets.py .
 pytest --cov=src/hoofline --cov-report=term-missing
 ```
 

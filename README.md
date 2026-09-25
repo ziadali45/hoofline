@@ -292,8 +292,8 @@ tests/              pytest suite mirroring the package layout
 docs/               per-domain operator guides
 ```
 
-Remaining domain modules land as services above this
-foundation, each with its own migration block.
+Every domain module sits as a service above the shared
+foundation, each owning a contiguous migration block.
 
 ## Development
 
