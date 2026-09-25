@@ -6,18 +6,23 @@ resulting foal ownership.
 
 ## Domain objects
 
-| Entity          | Key columns                        | Lifecycle                |
-|-----------------|------------------------------------|--------------------------|
-| **Mare cycle**  | mare_id, season, heat_start        | recorded → confirmed     |
-| **Covering**    | mare_id, stallion_id, date         | scheduled → confirmed    |
-| **Foal record** | dam_id, sire_id, foal_id, dob     | pending → registered     |
-| **Stallion**    | horse_id, stud_fee, available      | active / suspended       |
+| Entity               | Table                 | Lifecycle                      |
+|----------------------|-----------------------|--------------------------------|
+| **Profile**          | breeding_profiles     | active → resting / retired     |
+| **Covering**         | coverings             | booked → completed / cancelled |
+| **Pregnancy check**  | pregnancy_checks      | one-shot record per exam       |
+| **Foaling**          | foalings              | recorded once per birth event  |
+| **Foal registration**| foal_registrations    | pending → registered / rejected|
 
 ## Invariants
 
-* A covering date must fall within the mare's recorded heat window.
-* A foal record links dam, sire and the resulting foal horse; the
-  foal horse must already exist via ``horse add`` before registration.
+* Each horse may have at most one active breeding profile; the
+  profile's role must match the horse's sex.
+* A covering links a mare profile and a stallion profile; both
+  must be active, and the covering date must fall within each
+  profile's availability window.
+* A foal registration links a foaling to the resulting foal
+  horse, which must already exist via ``horse add``.
 * Stud fees are integer USD cents, consistent with the billing
   module's money representation.
 * All mutations require the ``breeding.manage`` permission (see
