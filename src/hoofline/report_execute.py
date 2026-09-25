@@ -95,6 +95,8 @@ def _persist(
             for seq, i in enumerate(rows, start=1)
         ],
     )
+    if not isinstance(kpis, list):
+        raise TypeError("kpis must be a list")
     for item in kpis:
         insert_kpi(conn, run_id, item, start, end, as_of, who, moment)
     entries = result.get("entries", [])
