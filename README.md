@@ -287,9 +287,9 @@ src/hoofline/
   insurance_*.py, insurance.py
                     policies, coverage, claims, payouts, renewals
   breeding_*.py, breeding.py
-                    mare cycles, coverings, foal records, stud
+                    profiles, coverings, pregnancy, foaling, registration
   farrier_*.py, farrier_common.py
-                    visits, shoeing, hoof notes, schedules
+                    cycles, visits, dental, findings, costs
   cli.py, cli_*.py  argparse tree, shared rendering/paging/actor
                     helpers, exit-code mapping
 tools/              checks library + duplication/hygiene/secrets CLIs
