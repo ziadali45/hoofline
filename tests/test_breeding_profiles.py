@@ -36,8 +36,11 @@ def test_enrol_stallion_with_fee(yard_store: Store) -> None:
     make_owner(yard_store)
     horse = make_horse(yard_store, name="Storm", sex="stallion")
     profile = _enrol(
-        yard_store, str(horse["ref"]), role="stallion",
-        stud_fee_cents=50000, season_cap=10,
+        yard_store,
+        str(horse["ref"]),
+        role="stallion",
+        stud_fee_cents=50000,
+        season_cap=10,
     )
     assert profile["role"] == "stallion"
     assert profile["stud_fee_cents"] == 50000
@@ -81,6 +84,8 @@ def test_availability_window_order(yard_store: Store) -> None:
     horse = make_horse(yard_store, name="Luna", sex="mare")
     with pytest.raises(ValidationError, match="available_to must not precede"):
         _enrol(
-            yard_store, str(horse["ref"]),
-            available_from="2026-06-01", available_to="2026-01-01",
+            yard_store,
+            str(horse["ref"]),
+            available_from="2026-06-01",
+            available_to="2026-01-01",
         )
