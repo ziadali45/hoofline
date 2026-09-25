@@ -18,20 +18,21 @@ resulting foal ownership.
 * A covering date must fall within the mare's recorded heat window.
 * A foal record links dam, sire and the resulting foal horse; the
   foal horse must already exist via ``horse add`` before registration.
-* Stud fees are integer pence, consistent with the billing module's
-  money representation.
+* Stud fees are integer USD cents, consistent with the billing
+  module's money representation.
 * All mutations require the ``breeding.manage`` permission (see
   :mod:`hoofline.access_guard`).
 
-## CLI commands
+## Programmatic API
 
-```text
-hoofline breeding cycle   <mare> --season <year>
-hoofline breeding cover   <mare> <stallion> --date <ISO>
-hoofline breeding foal    <dam> <sire> <foal> --dob <ISO>
-hoofline breeding list    [--season <year>]
-hoofline breeding show    <mare>
-```
+The breeding module exposes its operations through the
+``hoofline.breeding`` facade:
+
+* ``add_profile`` / ``get_profile`` / ``list_profiles`` / ``set_profile_status``
+* ``book_covering`` / ``complete_covering`` / ``cancel_covering``
+* ``record_foaling`` / ``record_check``
+* ``register_foal`` / ``confirm_registration`` / ``reject_registration``
+* ``season_report`` / ``due_report`` / ``breeding_metrics``
 
 ## Storage
 

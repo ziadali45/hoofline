@@ -15,7 +15,7 @@ every horse in the yard.
 
 * Visit dates cannot overlap for the same horse (a horse cannot be
   with two farriers on the same day).
-* Shoeing cost is integer pence, consistent with the billing
+* Shoeing cost is integer USD cents, consistent with the billing
   module's money representation.
 * Completed visits are immutable; corrections append a new hoof
   note rather than editing the visit.
@@ -23,15 +23,16 @@ every horse in the yard.
   with the veterinary and vaccination modules (see
   :mod:`hoofline.access_guard`).
 
-## CLI commands
+## Programmatic API
 
-```text
-hoofline farrier schedule <horse> --farrier <name> --date <ISO>
-hoofline farrier complete <visit-id> --type <hot|cold|trim> --cost <pence>
-hoofline farrier note     <horse> --condition <good|fair|poor> --notes <text>
-hoofline farrier list     [--horse <name>] [--upcoming]
-hoofline farrier show     <visit-id>
-```
+The farrier module exposes its operations through the
+``hoofline.farrier_*`` modules:
+
+* ``add_cycle`` / ``pause_cycle`` / ``end_cycle`` (shoeing cycles)
+* ``schedule_visit`` / ``complete_visit`` / ``cancel_visit``
+* ``add_finding`` / ``list_findings`` (hoof condition notes)
+* ``add_cost`` / ``list_costs`` (care costs per visit)
+* ``record_dental`` / ``list_dentals`` (dental records)
 
 ## Storage
 

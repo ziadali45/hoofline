@@ -184,7 +184,8 @@ def run_definition(
             limit = params.get("limit_rows")
             if isinstance(limit, int):
                 rows = result["rows"]
-                assert isinstance(rows, list)
+                if not isinstance(rows, list):
+                    raise RuntimeError("expected rows to be a list")
                 result = {**result, "rows": rows[:limit]}
             ref = insert_run(result, None)
             run = fetch_run(conn, ref)

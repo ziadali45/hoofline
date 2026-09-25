@@ -178,8 +178,10 @@ never drift; live analytics under `hoofline report ...`. See
 [docs/reports.md](docs/reports.md).
 
 Additional modules (facility, breeding, insurance, farrier) build
-on this base and ship with their own migrations, CLI groups, and
-documentation.
+on this base with their own migration blocks and documentation;
+facility and insurance are CLI-accessible, while breeding and
+farrier expose a programmatic API (see ``docs/breeding.md`` and
+``docs/farrier.md``).
 
 ## Quick start
 
