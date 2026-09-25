@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from conftest import make_horse, make_owner
-
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.farrier_cycles import add_cycle, fetch_cycle
 from hoofline.professionals import add_professional

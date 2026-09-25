@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from conftest import make_horse, make_owner
-
 from hoofline import breeding
 from hoofline.errors import ConflictError, ValidationError
 from hoofline.records import Page
