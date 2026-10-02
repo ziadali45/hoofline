@@ -5,7 +5,7 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
-## [0.2.0] - 2024-09-23
+## [0.2.0] - 2025-09-23
 
 ### Added
 
