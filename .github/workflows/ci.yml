@@ -12,9 +12,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Every job installs exactly the pinned set in uv.lock
-# (pip install -e .); a stale lockfile fails CI instead of
-# silently resolving fresh dependency versions.
+# Every job installs exactly the pinned set in uv.lock;
+# a stale lockfile fails CI instead of silently resolving
+# fresh dependency versions.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -23,14 +23,14 @@ jobs:
       - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
         with:
           python-version: "3.12"
-      - run: pip install -e .==0.14.0
-      - run: pip install -e '.[dev]'
-      - run: uv run --no-sync ruff check src tests tools
-      - run: uv run --no-sync ruff format --check src tests tools
-      - run: uv run --no-sync mypy src/hoofline tools
-      - run: uv run --no-sync python tools/check_duplication.py .
-      - run: uv run --no-sync python tools/check_hygiene.py .
-      - run: uv run --no-sync python tools/check_secrets.py .
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --extra dev
+      - run: uv run ruff check src tests tools
+      - run: uv run ruff format --check src tests tools
+      - run: uv run mypy src/hoofline tools
+      - run: uv run python tools/check_duplication.py .
+      - run: uv run python tools/check_hygiene.py .
+      - run: uv run python tools/check_secrets.py .
 
   test:
     runs-on: ubuntu-latest
@@ -43,9 +43,9 @@ jobs:
       - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e .==0.14.0
-      - run: pip install -e '.[dev]'
-      - run: uv run --no-sync pytest --cov=src/hoofline --cov-report=term-missing
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --extra dev
+      - run: uv run pytest --cov=src/hoofline --cov-report=term-missing
 
   audit:
     runs-on: ubuntu-latest
@@ -54,9 +54,7 @@ jobs:
       - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
         with:
           python-version: "3.12"
-      - run: pip install -e .==0.14.0
-      # Audit the locked runtime+extra set, not whatever pip
-      # would resolve today: export requirements from uv.lock.
-      - run: pip install -e '.[dev]' --extra sentry
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --extra dev --extra sentry
       - run: uv export --locked --extra sentry --no-hashes -o requirements-audit.txt
-      - run: uv run --no-sync pip-audit -r requirements-audit.txt
+      - run: uv run pip-audit -r requirements-audit.txt
