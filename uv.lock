@@ -630,11 +630,11 @@ sentry = [
 
 [package.metadata]
 requires-dist = [
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11" },
-    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.7" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
+    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.7" },
+    { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.6" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.4" },
+    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.1" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1" },
     { name = "sentry-sdk", marker = "extra == 'sentry'", specifier = ">=1.40" },
     { name = "structlog", specifier = ">=23.2" },
 ]
