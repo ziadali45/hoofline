@@ -1,10 +1,8 @@
 FROM python:3.12-slim AS build
 WORKDIR /app
-# uv-removed:0.6 /uv /usr/local/bin/uv
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN uv export --locked --no-dev --no-emit-project -o requirements.txt \
-    && pip install --no-cache-dir --prefix=/install -r requirements.txt \
+RUN pip install --no-cache-dir --prefix=/install . \
     && pip install --no-cache-dir --no-deps --prefix=/install .
 
 FROM python:3.12-slim

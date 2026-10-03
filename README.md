@@ -191,12 +191,12 @@ Requires Python 3.10 or newer.
 ```bash
 pip install -e .
 pip install -e '.[dev]'
-uv run hoofline --db yard.db init --actor jo
-uv run hoofline --db yard.db health
-uv run hoofline --db yard.db owner add --actor jo --kind person \
+hoofline --db yard.db init --actor jo
+hoofline --db yard.db health
+hoofline --db yard.db owner add --actor jo --kind person \
   --display-name "Sam Reed" --status active
-uv run hoofline --db yard.db owner list
-uv run hoofline version
+hoofline --db yard.db owner list
+hoofline version
 ```
 
 Every command accepts `--db PATH` (or the `HOOFLINE_DB` environment
@@ -206,7 +206,7 @@ JSON, so piping stdout never mixes log lines into data.
 `hoofline metrics` exports the health counters in Prometheus text
 format. Error tracking is off unless `HOOFLINE_SENTRY_DSN` is set
 and the `sentry` extra is installed; events are PII-scrubbed before
-sending. Dependencies are pinned in `uv.lock` (`pip install -e .`).
+sending. Dependencies are pinned in `pyproject.toml` (`pip install -e .`).
 
 ## Exit codes
 

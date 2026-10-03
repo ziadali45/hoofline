@@ -44,7 +44,7 @@ rather than mitigated. It complements [SECURITY.md](../SECURITY.md).
    separate duties inside the application; they do not stop a
    shell user from passing another name.
 3. **Process.** Hoofline trusts its own code and dependencies.
-   Dependencies are pinned in `uv.lock`, audited in CI
+   Dependencies are pinned in `pyproject.toml`, audited in CI
    (`pip-audit` over the locked set), and updated via Dependabot.
 4. **Network.** None at runtime by default. Setting
    `HOOFLINE_SENTRY_DSN` crosses this boundary deliberately:

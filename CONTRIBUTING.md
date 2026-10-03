@@ -17,9 +17,9 @@ Run the same gates CI runs:
 ruff check src tests tools
 ruff format --check src tests tools
 mypy src/hoofline tools
-uv run python tools/check_duplication.py .
-uv run python tools/check_hygiene.py .
-uv run python tools/check_secrets.py .
+python tools/check_duplication.py .
+python tools/check_hygiene.py .
+python tools/check_secrets.py .
 pytest --cov=src/hoofline --cov-report=term-missing
 ```
 

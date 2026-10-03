@@ -137,8 +137,8 @@ follows Keep a Changelog, and versions follow Semantic Versioning.
   loud configuration error when a DSN is set without the extra.
 - `hoofline metrics`: health counters exported in Prometheus
   text format (`--json` mirrors the counter mapping).
-- `uv.lock` pinning the full dependency set (structlog runtime,
-  sentry/dev extras), Dependabot for uv and GitHub Actions, and
+- `pyproject.toml` pinning the full dependency set (structlog runtime,
+  sentry/dev extras), Dependabot for GitHub Actions, and
   CI installing/auditing from the lockfile (`pip install -e .`).
 - `docs/threat-model.md`: assets, actors, trust boundaries,
   STRIDE analysis, abuse cases, and PII retention guidance,
